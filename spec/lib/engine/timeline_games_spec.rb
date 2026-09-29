@@ -6,7 +6,7 @@ describe 'progress bar timelines' do
   def current_label(file, action_id)
     data = JSON.parse(File.read(File.join(FIXTURES_DIR, file)))
     game = Engine::Game.load(data, at_action: action_id)
-    cell = game.timeline_grid.current_cell
+    cell = game.game_timeline.current_cell
     cell && "#{cell.label}|#{cell.value}"
   end
 
@@ -32,19 +32,19 @@ describe 'progress bar timelines' do
     it "#{klass.title} shows a single-row timeline of #{cells} cells" do
       game = klass.new(%w[a b c])
       expect(game.show_progress_bar?).to be(true)
-      expect(game.timeline_grid.rows.size).to eq(1)
-      expect(game.timeline_grid.width).to eq(cells)
+      expect(game.game_timeline.rows.size).to eq(1)
+      expect(game.game_timeline.width).to eq(cells)
     end
   end
 
   it '18MS adds OR 11 with the or_11 optional rule' do
     game = Engine::Game::G18MS::Game.new(%w[a b c], optional_rules: [:or_11])
-    expect(game.timeline_grid.rows[0].map(&:label)).to include('OR 11')
+    expect(game.game_timeline.rows[0].map(&:label)).to include('OR 11')
   end
 
   it '18ZOO keeps its uncolored END cell' do
     game = Engine::Game::G18ZOOMapA::Game.new(%w[a b c])
-    last = game.timeline_grid.rows[0].last
+    last = game.game_timeline.rows[0].last
     expect([last.label, last.value, last.color]).to eq(['END', '20', nil])
   end
 end
