@@ -398,7 +398,9 @@ describe 'Assets' do
       expect(extended).to include('Player 8', 'Extended Full Game')
       expect(extended).to match(%r{<button[^>]*disabled="false"[^>]*>Create</button>})
       expect(without_rule).to match(%r{<button[^>]*disabled="true"[^>]*>Create</button>})
-      expect(two_players).to match(/<input[^>]*id="extended_full_game"[^>]*disabled="true"/)
+      expect(two_players).not_to match(/<input[^>]*id="extended_full_game"[^>]*disabled/)
+      expect(extended).to match(/<input[^>]*id="max_players"[^>]*min="3"[^>]*max="8"/)
+      expect(without_rule).to match(/<input[^>]*id="max_players"[^>]*min="2"[^>]*max="7"/)
       expect(scenario).not_to include('Extended Full Game')
     end
 
