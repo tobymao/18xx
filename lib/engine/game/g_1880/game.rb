@@ -42,7 +42,7 @@ module Engine
         EBUY_CAN_TAKE_PLAYER_LOAN = true
         MARKET_SHARE_LIMIT = 80 # percent
 
-        BANK_CASH = 37_860
+        BANK_CASH = :unlimited
 
         CERT_LIMIT = { 3 => 20, 4 => 16, 5 => 14, 6 => 12, 7 => 11 }.freeze
 
@@ -55,7 +55,9 @@ module Engine
           'P5' => '/icons/1880/D.svg',
         }.freeze
 
-        TRAINS_NOT_TRIGGERING_SR = %w[2P 8E 10].freeze
+        TRAINS_NOT_TRIGGERING_SR = %w[2R 8E 10].freeze
+
+        ROCKET_TRAIN = '4'
 
         GAME_END_REASONS_TEXT = {
           final_train: 'Last 8 train sold',
@@ -234,8 +236,8 @@ module Engine
                     price: 900,
                     num: 2,
                   },
-                  { name: '10', distance: 10, price: 1000, num: 10 },
-                  { name: '2P', distance: 2, price: 250, num: 10, available_on: 'C2' }].freeze
+                  { name: '10', distance: 10, price: 1000, num: 'unlimited' },
+                  { name: '2R', distance: 2, price: 250, num: 10, available_on: 'C2' }].freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
           'float_30' => ['30% to Float', "Corporation's President must own 30% or corporation sold out to float"],
@@ -257,17 +259,17 @@ module Engine
         ).freeze
 
         def event_float_30!
-          @log << "-- Event: #{EVENTS_TEXT['float_30'][1]} --"
+          @log << "-- Event: #{self.class::EVENTS_TEXT['float_30'][1]} --"
           update_float_percent(30)
         end
 
         def event_float_40!
-          @log << "-- Event: #{EVENTS_TEXT['float_40'][1]} --"
+          @log << "-- Event: #{self.class::EVENTS_TEXT['float_40'][1]} --"
           update_float_percent(40)
         end
 
         def event_float_60!
-          @log << "-- Event: #{EVENTS_TEXT['float_60'][1]} --"
+          @log << "-- Event: #{self.class::EVENTS_TEXT['float_60'][1]} --"
           update_float_percent(60)
         end
 
@@ -351,8 +353,12 @@ module Engine
           @can_cross_buy = true
         end
 
+        def rocket_train_name
+          self.class::ROCKET_TRAIN
+        end
+
         def force_exchange_rocket
-          return if rocket.closed?
+          return if rocket.nil? || rocket.closed?
 
           player_corps = @corporations.select { |c| c.owner == rocket.owner }
 
@@ -615,12 +621,18 @@ module Engine
           @minors.select { |m| m.owner == player }
         end
 
+        def stop_type(stop)
+          return 'town' if stop.hex.tile.color == :blue
+
+          super
+        end
+
         def revenue_for(route, stops)
           revenue = super
-          revenue -= 10 * (route.all_hexes & ferry_hexes).size unless route.corporation.owner == ferry_company.owner
+          revenue -= 10 * (route.all_hexes & ferry_hexes).size unless route.corporation.owner == ferry_company&.owner
 
           stop_hexes = stops.map(&:hex)
-          revenue += 20 if route.corporation.owner == taiwan_company.owner && stop_hexes.include?(taiwan_hex)
+          revenue += 20 if route.corporation.owner == taiwan_company&.owner && stop_hexes.include?(taiwan_hex)
           revenue += 50 if trans_siberian_bonus?(stops)
 
           revenue
@@ -736,7 +748,8 @@ module Engine
         def after_buying_train(train, source)
           return unless trigger_sr?(train, source)
 
-          if train.name == '4' && !rocket.closed? && @depot.upcoming.first.name != train.name
+          if train.name == rocket_train_name && rocket && !rocket.closed? &&
+             @depot.upcoming.first.name != train.name
             @rocket_train = train
             return
           end
@@ -766,7 +779,7 @@ module Engine
         end
 
         def must_buy_train?(entity)
-          entity.trains.reject { |t| t.name == '2P' }.empty?
+          entity.trains.reject { |t| t.name == '2R' }.empty?
         end
 
         def additional_ending_after_text

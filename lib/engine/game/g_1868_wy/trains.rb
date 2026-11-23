@@ -84,13 +84,13 @@ module Engine
                       { 'type' => 'trigger_endgame' },
                       { 'type' => 'remove_forts' },
                     ]),
-          def_train('8', 1000, '8+5', 1100, 15, events: [
+          def_train('8', 1000, '8+5', 1100, 'unlimited', events: [
                       { 'type' => 'close_privates' },
                       { 'type' => 'close_coal_companies' },
                     ]),
 
           # LHP train
-          { name: '2+1', distance: distance(2, 1), price: 0, num: 1 },
+          { name: '2+1', distance: distance(2, 1), price: 0, num: 1, extra: true },
         ].freeze
       end
     end
