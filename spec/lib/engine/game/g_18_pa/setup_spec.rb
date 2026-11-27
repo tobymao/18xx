@@ -54,12 +54,13 @@ module Engine
     it 'activates the operating minor when its ownership certificate is auctioned' do
       company = game.company_by_id('P1')
       owner = game.players.first
-      game.process_action(Action::Bid.new(owner, company: company, price: 110))
+      game.process_action(Action::Bid.new(owner, price: 0))
       game.maybe_raise!
       game.players.drop(1).each do |player|
         game.process_action(Action::Pass.new(player))
         game.maybe_raise!
       end
+      game.process_action(Action::Choose.new(owner, choice: company.id)).maybe_raise!
 
       expect(company.owner).to eq(owner)
       expect(owner.companies).to include(company)
