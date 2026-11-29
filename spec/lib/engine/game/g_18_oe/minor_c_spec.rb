@@ -258,35 +258,44 @@ describe '18OE Minor C operating position (§15.3)' do
         expect(following.current_operator).to eq(first)
       end
 
-      [[], [:long_endgame]].each do |rules|
-        context "with final-round options #{rules}" do
-          let(:game) { new_game(%w[a b c], klass: klass, optional_rules: rules) }
+      context 'with Long Endgame' do
+        let(:game) { new_game(%w[a b c], klass: klass, optional_rules: [:long_endgame]) }
 
-          it 'offers the opening choice in the final OR and preserves the appropriate operating steps' do
-            group_with_minor
-            game.buy_train(minor, game.depot.upcoming.first, :free)
-            allow(game).to receive(:can_run_route?).with(minor).and_return(true)
-            game.instance_variable_set(:@final_turn, game.turn)
-            game.instance_variable_set(:@operating_rounds, 2)
-            round = operating_round!(2)
+        it 'offers the opening choice in the final OR and keeps the full operating steps' do
+          group_with_minor
+          game.buy_train(minor, game.depot.upcoming.first, :free)
+          allow(game).to receive(:can_run_route?).with(minor).and_return(true)
+          game.instance_variable_set(:@final_turn, game.turn)
+          game.instance_variable_set(:@operating_rounds, 2)
+          round = operating_round!(2)
 
-            expect(round.active_step.actions(minor)).to eq(['choose'])
-            choose!(round, minor, 'first')
-            expect(round.current_operator).to eq(minor)
-            expect(round.actions_for(minor).include?('lay_tile')).to eq(rules.include?(:long_endgame))
-          end
+          expect(round.active_step.actions(minor)).to eq(['choose'])
+          choose!(round, minor, 'first')
+          expect(round.current_operator).to eq(minor)
+          expect(round.actions_for(minor)).to include('lay_tile')
         end
+      end
+
+      it 'offers no choice in the abbreviated final OR (§13)' do
+        group_with_minor
+        game.buy_train(minor, game.depot.upcoming.first, :free)
+        allow(game).to receive(:can_run_route?).with(minor).and_return(true)
+        game.instance_variable_set(:@final_turn, game.turn)
+        game.instance_variable_set(:@operating_rounds, 2)
+        round = operating_round!(2)
+
+        expect(round.actions_for(round.current_entity)).not_to include('choose')
+        expect(round.actions_for(minor)).not_to include('choose')
       end
 
       it 'operates each railroad once when the abbreviated final OR automatically skips every turn' do
         ordinary = group_with_minor
         game.instance_variable_set(:@final_turn, game.turn)
         game.instance_variable_set(:@operating_rounds, 2)
-        round = operating_round!(2)
         ordinary.each do |corporation|
           expect(game).to receive(:after_end_of_operating_turn).with(corporation).once.and_call_original
         end
-        choose!(round, minor, 'first')
+        round = operating_round!(2)
 
         expect(round).to be_finished
         expect(round.current_operator).to be_nil
