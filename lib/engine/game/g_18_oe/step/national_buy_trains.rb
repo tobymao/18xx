@@ -97,7 +97,9 @@ module Engine
             owned_rusted = exchange.owner == entity && exchange.rusted
             raise GameError, "#{exchange.name} is not a rusted train of #{entity.name}" unless owned_rusted
 
-            if train.rusted
+            if train == exchange
+              flip(entity, train, variant)
+            elsif train.rusted
               swap(entity, train, exchange, variant)
             else
               upgrade(entity, train, exchange, variant)
@@ -111,6 +113,15 @@ module Engine
             raise GameError, "#{variant} is not a variant of #{train.name}" unless train.variants.key?(variant)
 
             @game.national_swap_train!(entity, exchange, train, variant)
+          end
+
+          def flip(entity, train, variant)
+            raise GameError, 'Flips are closed after an upgrade' unless @game.national_swaps_open?
+
+            other_side = variant != train.name && train.variants.key?(variant)
+            raise GameError, "#{variant} is not the other side of #{train.name}" unless other_side
+
+            @game.national_flip_train!(entity, train, variant)
           end
 
           def upgrade(entity, train, exchange, variant)
