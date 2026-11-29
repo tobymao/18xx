@@ -285,26 +285,24 @@ module Engine
           industry?(entity) && INDUSTRIES.find { |id, *| id == entity.id }[2] == :orchard
         end
 
-        # The winner pays the bid to the bank; the industry is parred at $30 and
-        # starts with $60 in its treasury.
-        def float_industry(company, player, price)
+        # The industry is parred at $30, so its certificate costs $60, which
+        # becomes its treasury; the rest of the bid goes to the bank.
+        def float_industry!(company, player, price)
           industry = find_corporation(company)
+          @log << "#{player.name} wins #{industry.name} for #{format_currency(price)}"
           share_price = @stock_market.market.first.find { |sp| sp&.price == self.class::INDUSTRY_PAR_PRICE }
           par_corporation(industry, share_price)
           @share_pool.buy_shares(player, industry.shares.first.to_bundle, allow_president_change: true)
-          # Buying the certificate paid its price into the treasury; route that
-          # to the bank too, so the player pays exactly the bid.
-          paid = industry.cash
-          industry.spend(paid, @bank) if paid.positive?
-          player.spend(price - paid, @bank) if price > paid
-          @bank.spend(self.class::INDUSTRY_FLOAT_CASH, industry)
+          excess = price - industry.cash
+          if excess.positive?
+            player.spend(excess, @bank)
+            @log << "#{player.name} pays #{format_currency(excess)} to the bank"
+          end
           company.close!
           @companies.delete(company)
-          @log << "#{player.name} wins #{industry.name} for #{format_currency(price)}; "\
-                  "#{industry.name} starts with #{format_currency(self.class::INDUSTRY_FLOAT_CASH)}"
         end
 
-        def remove_industry(company, auctioned: true)
+        def remove_industry!(company, auctioned: true)
           # Also called from setup_preround, before the id lookup cache exists
           industry = @corporations.find { |c| c.id == company.id[1..] }
           company.close!
@@ -336,7 +334,7 @@ module Engine
         def setup_preround
           industries = @companies.select { |c| c.id[0] == self.class::COMPANY_INDUSTRY_PREFIX }.sort_by { rand }
           @auction_industries = industries.first(self.class::INDUSTRIES_IN_AUCTION)
-          industries.drop(self.class::INDUSTRIES_IN_AUCTION).each { |c| remove_industry(c, auctioned: false) }
+          industries.drop(self.class::INDUSTRIES_IN_AUCTION).each { |c| remove_industry!(c, auctioned: false) }
         end
 
         def setup_companies

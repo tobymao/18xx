@@ -136,10 +136,10 @@ module Engine
             high = highest_bid(company)
             if @bidders.empty?
               @log << "#{company.name} receives no bids and is removed from the game"
-              @game.remove_industry(company)
+              @game.remove_industry!(company)
               next_auction!
             elsif high && @bidders == [high.entity]
-              @game.float_industry(company, high.entity, high.price)
+              @game.float_industry!(company, high.entity, high.price)
               next_auction!
             end
           end
