@@ -3,7 +3,7 @@
 module Engine
   module Game
     module G18OE
-      FerryLeg = Struct.new(:units, :nodes) do
+      FerryLeg = Struct.new(:units, :nodes, :sea) do
         def areas
           nil
         end
