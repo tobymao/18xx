@@ -864,9 +864,9 @@ module Engine
           end
         end
 
-        def remove_train(train)
+        def remove_train(train, exported: false)
           inventor_payout(train)
-          super
+          super(train, exported: exported)
         end
 
         def loan_shark_private

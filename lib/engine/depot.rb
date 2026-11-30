@@ -15,7 +15,6 @@ module Engine
       @trains.each { |train| train.owner = self }
       @upcoming = @trains.dup
       @discarded = []
-      @exported_unlimited = []
     end
 
     def export!
@@ -27,9 +26,8 @@ module Engine
 
     def export_all!(name, silent: false)
       @game.log << "-- Event: All #{name} trains are exported --" unless silent
-      @exported_unlimited << name
       while (train = @upcoming.first)&.name == name
-        @game.remove_train(train)
+        @game.remove_train(train, exported: true)
         @game.phase.buying_train!(nil, train, self)
       end
     end
@@ -72,8 +70,8 @@ module Engine
       train.variants.map { |_, v| v[:price] }.max
     end
 
-    def remove_train(train)
-      delete_from_upcoming(train)
+    def remove_train(train, exported: false)
+      delete_from_upcoming(train, exported: exported)
       @discarded.delete(train)
       @depot_trains = nil
     end
@@ -83,16 +81,20 @@ module Engine
       remove_train(train)
     end
 
-    def delete_from_upcoming(train)
+    def delete_from_upcoming(train, exported:)
       index = @upcoming.index(train)
-      deleted = @upcoming.delete(train)
-      return if !index ||
-                  !deleted&.unlimited ||
-                  @exported_unlimited.include?(train.name) ||
-                  (@upcoming[index]&.name == train.name)
+      @upcoming.delete(train)
+      return unless replace_unlimited?(train, index, exported)
 
       insert_train(train.clone_unlimited(index: next_clone_index(train)), index)
       @game.update_trains_cache
+    end
+
+    def replace_unlimited?(train, index, exported)
+      index &&
+        train.unlimited &&
+        !exported &&
+        @upcoming[index]&.name != train.name
     end
 
     def next_clone_index(train)
