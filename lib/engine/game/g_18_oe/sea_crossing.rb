@@ -32,6 +32,10 @@ module Engine
           !!@game.sea_zone(hex.id)
         end
 
+        def sea
+          @hexes.filter_map { |hex| @game.sea_zone(hex.id) }.map { |zone| @game.sea(zone) }.first
+        end
+
         def channel_passage_cost
           @game.sea_channel_passage_cost
         end
