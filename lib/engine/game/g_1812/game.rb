@@ -326,6 +326,7 @@ module Engine
 
         def setup_preround
           setup_companies
+          setup_tile_lay_abilities
           setup_minors if remove_some_minors?
           setup_corps
         end
@@ -338,6 +339,23 @@ module Engine
             @companies.delete(company)
           end
           @log << msg.sub(/, $/, '.')
+        end
+
+        def setup_tile_lay_abilities
+          @tile_lay_abilities = {}
+          @companies.each do |company|
+            company.all_abilities.each do |ability|
+              next unless ability.type == :tile_lay
+
+              ability.hexes.each { |hex_id| (@tile_lay_abilities[hex_id] ||= []) << ability }
+            end
+          end
+        end
+
+        def remove_used_tile_lay_abilities!(hex)
+          @tile_lay_abilities.delete(hex.id)&.each do |ability|
+            ability.owner.remove_ability(ability) if ability.hexes.none? { |hex_id| @tile_lay_abilities.key?(hex_id) }
+          end
         end
 
         def setup_minors
