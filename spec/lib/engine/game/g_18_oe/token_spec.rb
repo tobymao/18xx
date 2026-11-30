@@ -198,6 +198,35 @@ describe 'G18OE place token (§11.2)' do
       expect(tokenable_cities).to eq([0, 2])
     end
 
+    it 'does not charge the home station a second time when it is chosen at the float' do
+      lay_metropolis!
+      round = stock_round!(game)
+      sb = start_regional!(game, 'SB', player)
+
+      expect { act!(round, Engine::Action::PlaceToken.new(sb, city: hex.tile.cities[1], slot: 0)) }
+        .not_to(change { [sb.cash, sb.tokens.first.price] })
+    end
+
+    it 'lets a regional with an empty treasury choose its home station' do
+      lay_metropolis!
+      round = stock_round!(game)
+      sb = start_regional!(game, 'SB', player)
+      sb.spend(sb.cash, game.bank)
+      act!(round, Engine::Action::PlaceToken.new(sb, city: hex.tile.cities[1], slot: 0))
+
+      expect(hex.tile.cities[1].tokened_by?(sb)).to be(true)
+    end
+
+    it 'does not charge the home station again when the metropolis tile is laid after the float' do
+      sb = start_regional!(game, 'SB', player)
+      round = enter_round!(game, game.operating_round(1))
+      lay_first_legal!(game, round, hex.id)
+
+      expect { act!(round, Engine::Action::PlaceToken.new(sb, city: hex.tile.cities[1], slot: 0)) }
+        .not_to(change { sb.cash })
+      expect(hex.tile.cities[1].tokened_by?(sb)).to be(true)
+    end
+
     it 'unblocks the metropolis when the unfloated railroad closes' do
       lay_metropolis!
       game.close_corporation(corp('SB'))
