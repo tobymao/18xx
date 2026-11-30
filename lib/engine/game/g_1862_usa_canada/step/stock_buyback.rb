@@ -18,7 +18,6 @@ module Engine
           end
 
           def actions(entity)
-            return [] unless entity.corporation?
             return [] unless entity == current_entity
             return [] unless buyback_available?(entity)
 

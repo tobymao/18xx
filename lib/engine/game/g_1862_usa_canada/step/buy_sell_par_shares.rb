@@ -31,8 +31,6 @@ module Engine
           private
 
           def director_bond_blocks_sale?(entity, bundle)
-            return false unless bundle
-
             bundle.corporation.president?(entity) && @game.bond?(bundle.corporation)
           end
 

@@ -18,7 +18,6 @@ module Engine
           end
 
           def actions(entity)
-            return [] unless entity.corporation?
             return [] unless entity == current_entity
             return [] unless @game.bond?(entity)
             return [] unless entity.cash >= @game.bond_amount(entity)
