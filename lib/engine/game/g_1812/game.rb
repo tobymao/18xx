@@ -362,6 +362,11 @@ module Engine
           @log << "#{removed.name} corporation is removed because there are fewer than 4 players"
         end
 
+        def current_city_revenue(city)
+          @phase.tiles.reverse_each { |color| return city.revenue[color] if city.revenue[color] }
+          0
+        end
+
         def major_token_count
           @players.size == 4 ? 3 : 4
         end

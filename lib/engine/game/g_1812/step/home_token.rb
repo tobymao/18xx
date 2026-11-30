@@ -12,7 +12,7 @@ module Engine
             super
             return if corporation.type == :minor
 
-            cost = 2 * action.city.revenue.values_at(*@game.phase.tiles).compact.last
+            cost = 2 * @game.current_city_revenue(action.city)
             return if cost.zero?
 
             corporation.spend(cost, @game.bank)
