@@ -77,11 +77,21 @@ describe 'G18OE National Buy Trains' do
       end
 
       it 'offers no swap for a Works train of lower level' do
-        owned_rusted_train!(lnwr, '4')
+        four = owned_rusted_train!(lnwr, '4')
         national_for(lnwr)
         works_train!('3')
 
-        expect(game.discountable_trains_for(lnwr)).to eq([])
+        expect(game.discountable_trains_for(lnwr)).to eq([[four, four, '4+4', 0]])
+      end
+
+      it 'offers the other side of each owned rusted train' do
+        three = owned_rusted_train!(lnwr, '3')
+        four = owned_rusted_train!(lnwr, '4')
+        four.variant = '4+4'
+        owned_rusted_train!(lnwr, '2+2')
+        national_for(lnwr)
+
+        expect(game.discountable_trains_for(lnwr)).to contain_exactly([three, three, '3+3', 0], [four, four, '4', 0])
       end
 
       it 'offers no swap once the national has upgraded' do
@@ -333,6 +343,32 @@ describe 'G18OE National Buy Trains' do
       expect(national.trains.size).to eq(4)
     end
 
+    it 'flips an owned rusted train to its other side for free at the train limit' do
+      owned = Array.new(4) { owned_rusted_train!(lnwr, '3') }
+      national = national_for(lnwr)
+      round = national_round!(national)
+      cash = national.cash
+
+      buy!(round, national, owned.last, variant: '3+3', exchange: owned.last)
+
+      expect(owned.last.name).to eq('3+3')
+      expect(national.trains).to match_array(owned)
+      expect(national.cash).to eq(cash)
+      expect(game.national_revenue(national).town_capacity).to eq(3)
+    end
+
+    it 'refuses a flip after an upgrade' do
+      five = give_upgradeable_five!
+      two = owned_rusted_train!(lnwr, '2+2')
+      three = owned_rusted_train!(lnwr, '3')
+      national = national_for(lnwr)
+      round = national_round!(national)
+
+      buy!(round, national, five, variant: '5', exchange: two)
+
+      expect { buy!(round, national, three, variant: '3+3', exchange: three) }.to raise_error(Engine::GameError)
+    end
+
     it 'refuses a swap to a train of equal or lower level' do
       owned_three = owned_rusted_train!(lnwr, '3')
       national = national_for(lnwr)
@@ -455,13 +491,13 @@ describe 'G18OE National Buy Trains' do
       expect(step.buyable_train_variants(three, national).map { |v| v[:name] }).to contain_exactly('3', '3+3')
     end
 
-    it 'passes the step once nothing remains to claim, swap or upgrade' do
-      three = works_train!('3')
+    it 'passes the step once nothing remains to claim, swap, flip or upgrade' do
+      two = works_train!('2+2')
       national = national_for(lnwr)
       round = national_round!(national)
       step = round_step(round, step_class)
 
-      buy!(round, national, three, variant: '3')
+      buy!(round, national, two, variant: '2+2')
 
       expect(step.passed?).to be true
     end
