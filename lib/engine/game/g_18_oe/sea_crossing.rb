@@ -33,6 +33,8 @@ module Engine
         end
 
         def sea
+          return unless @kind == :ferry
+
           @hexes.filter_map { |hex| @game.sea_zone(hex.id) }.map { |zone| @game.sea(zone) }.first
         end
 

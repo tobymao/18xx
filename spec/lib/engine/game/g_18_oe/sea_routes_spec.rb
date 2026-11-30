@@ -460,6 +460,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(forward.areas).to eq(%i[north_sea mediterranean mediterranean])
       expect(backward.areas).to eq(%i[mediterranean mediterranean north_sea])
       expect(forward.areas.size).to eq(forward.units)
+      expect(forward.sea).to be_nil
     end
 
     it 'has no areas for a ferry crossing' do
