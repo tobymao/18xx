@@ -1148,6 +1148,7 @@ module Engine
         abilities(company, :shares) do |ability|
           ability.shares.each do |share|
             if share.president
+              @log << "#{player.name} receives the #{share.percent}% President's certificate #{share.corporation.name}"
               @round.companies_pending_par << company
             else
               share_pool.buy_shares(player, share, exchange: :free)
@@ -1464,7 +1465,28 @@ module Engine
       end
 
       def float_str(entity)
-        "#{entity.percent_to_float}% to float" if entity.corporation? && entity.floatable
+        return unless entity.corporation?
+        return unless entity.floatable
+
+        "#{entity.percent_to_float - pending_par_percent(entity)}% to float"
+      end
+
+      def pending_par_company(corporation)
+        return unless @round.respond_to?(:companies_pending_par)
+
+        @round.companies_pending_par.find do |company|
+          abilities(company, :shares)&.shares&.any? { |share| share.president && share.corporation == corporation }
+        end
+      end
+
+      def pending_par_owner(corporation)
+        pending_par_company(corporation)&.owner
+      end
+
+      def pending_par_percent(corporation)
+        return 0 unless pending_par_company(corporation)
+
+        corporation.presidents_share.percent
       end
 
       def route_distance_str(route)
