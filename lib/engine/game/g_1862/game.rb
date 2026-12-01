@@ -206,7 +206,7 @@ module Engine
               distance: 99,
               price: 100,
               rusts_on: 'C',
-              num: @optional_rules&.include?(:short_length) ? 6 : 1,
+              num: @optional_rules&.include?(:short_length) ? 6 : 7,
               no_local: true,
               variants: [
                 {
