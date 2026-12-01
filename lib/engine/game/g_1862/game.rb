@@ -206,7 +206,7 @@ module Engine
               distance: 99,
               price: 100,
               rusts_on: 'C',
-              num: @optional_rules&.include?(:short_length) ? 6 : 7,
+              num: @optional_rules&.include?(:short_length) ? 6 : 1,
               no_local: true,
               variants: [
                 {
@@ -867,7 +867,7 @@ module Engine
           elsif upgrade_tokenable?(hex)
             # wait for upgrade
             @log << "#{corporation.name} must upgrade #{hex.name} in order to place home token"
-            @round.upgrade_before_token << corporation
+            @round.upgrade_before_token << corporation unless @round.upgrade_before_token.include?(corporation)
             @round.clear_cache!
           else
             # displace existing token
@@ -988,10 +988,10 @@ module Engine
 
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
-            G1862::Step::HomeUpgrade,
             G1862::Step::OptionShare,
             G1862::Step::RemoveTokens,
             G1862::Step::Merge,
+            G1862::Step::HomeUpgrade,
             G1862::Step::Track,
             G1862::Step::Token,
             G1862::Step::Route,
@@ -2314,6 +2314,7 @@ module Engine
           ns_placed.each { |t| swap_token(survivor, nonsurvivor, t) }
 
           # allow the nonsurvivor to restart later
+          @round.upgrade_before_token.delete(nonsurvivor)
           restart_corporation!(nonsurvivor)
 
           # finally done with Merge/Acquire step
