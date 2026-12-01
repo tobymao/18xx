@@ -44,7 +44,7 @@ module Engine
           def can_sell?(entity, bundle)
             return unless bundle
 
-            can_dump?(entity, bundle)
+            @game.check_sale_timing(entity, bundle) && can_dump?(entity, bundle)
           end
 
           # can't sell partial president's share to pool if pool doesn't have enough
