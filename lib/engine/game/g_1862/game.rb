@@ -716,7 +716,7 @@ module Engine
 
               # sell shares of company until either debt is repaid, or out of those shares
               share_value = effective_price(corp)
-              shares = player.shares_of(corp).sort_by(&:percent)
+              shares = shares_sellable_for_fine(player, corp)
               share_revenue = 0
               while new_fine.positive? && !shares.empty?
                 share = shares.shift
@@ -759,8 +759,14 @@ module Engine
         def can_sell_any_shares?(entity)
           @corporations.any? do |corporation|
             bundles = bundles_for_corporation(entity, corporation)
-            bundles.any? { |bundle| can_dump_share?(entity, bundle) }
+            bundles.any? { |bundle| check_sale_timing(entity, bundle) && can_dump_share?(entity, bundle) }
           end
+        end
+
+        def shares_sellable_for_fine(player, corporation)
+          held_before_round = player.percent_of(corporation) - @round.players_bought[player][corporation]
+          total = 0
+          player.shares_of(corporation).sort_by(&:percent).take_while { |share| (total += share.percent) <= held_before_round }
         end
 
         def can_dump_share?(entity, bundle)
