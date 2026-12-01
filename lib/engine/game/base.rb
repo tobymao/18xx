@@ -1148,7 +1148,7 @@ module Engine
         abilities(company, :shares) do |ability|
           ability.shares.each do |share|
             if share.president
-              @log << "#{player.name} receives the #{share.percent}% President's certificate #{share.corporation.name}"
+              @log << "#{player.name} receives the #{share.percent}% President's certificate for #{share.corporation.name}"
               @round.companies_pending_par << company
             else
               share_pool.buy_shares(player, share, exchange: :free)
