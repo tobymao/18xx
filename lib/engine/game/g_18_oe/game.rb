@@ -1856,7 +1856,7 @@ module Engine
             Engine::Step::Exchange,
             G18OE::Step::FormNational,
             Engine::Step::DiscardTrain,
-            Engine::Step::HomeToken,
+            G18OE::Step::HomeToken,
             G18OE::Step::Assign,
             G18OE::Step::SpecialTrack,
             G18OE::Step::Track,

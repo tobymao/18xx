@@ -198,6 +198,54 @@ describe 'G18OE place token (§11.2)' do
       expect(tokenable_cities).to eq([0, 2])
     end
 
+    it 'does not charge the home station a second time when it is chosen at the float' do
+      lay_metropolis!
+      round = stock_round!(game)
+      sb = start_regional!(game, 'SB', player)
+
+      expect { act!(round, Engine::Action::PlaceToken.new(sb, city: hex.tile.cities[1], slot: 0)) }
+        .not_to(change { [sb.cash, sb.tokens.first.price] })
+    end
+
+    it 'lets a regional with an empty treasury choose its home station' do
+      lay_metropolis!
+      round = stock_round!(game)
+      sb = start_regional!(game, 'SB', player)
+      sb.spend(sb.cash, game.bank)
+      act!(round, Engine::Action::PlaceToken.new(sb, city: hex.tile.cities[1], slot: 0))
+
+      expect(hex.tile.cities[1].tokened_by?(sb)).to be(true)
+    end
+
+    it 'does not charge the home station again when the metropolis tile is laid after the float' do
+      sb = start_regional!(game, 'SB', player)
+      round = enter_round!(game, game.operating_round(1))
+      lay_first_legal!(game, round, hex.id)
+
+      expect { act!(round, Engine::Action::PlaceToken.new(sb, city: hex.tile.cities[1], slot: 0)) }
+        .not_to(change { sb.cash })
+      expect(hex.tile.cities[1].tokened_by?(sb)).to be(true)
+    end
+
+    it 'keeps the choice free when a minor lays the metropolis tile' do
+      sb = start_regional!(game, 'SB', player)
+      minor = start_minor!(game, 'A', game.players[1], 'AH')
+      game.minor_regional_order.unshift(game.minor_regional_order.delete(minor))
+      round = enter_round!(game, game.operating_round(1))
+      tile = game.tiles.find { |t| t.name == 'OE4' && !t.hex }
+      old_tile = hex.tile
+      hex.lay(tile)
+      round.active_step.update_token!(Engine::Action::LayTile.new(minor, tile: tile, hex: hex, rotation: 0), minor, tile,
+                                      old_tile)
+      round.clear_cache!
+      chits = game.minor_available_regions.dup
+
+      expect { act!(round, Engine::Action::PlaceToken.new(minor, city: hex.tile.cities[1], slot: 0)) }
+        .not_to(change { [sb.cash, minor.cash] })
+      expect(hex.tile.cities[1].tokened_by?(sb)).to be(true)
+      expect(game.minor_available_regions).to eq(chits)
+    end
+
     it 'unblocks the metropolis when the unfloated railroad closes' do
       lay_metropolis!
       game.close_corporation(corp('SB'))
