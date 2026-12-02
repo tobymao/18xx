@@ -2,6 +2,7 @@
 
 require 'view/game/bank'
 require 'view/game/player'
+require 'view/game/tranches'
 
 module View
   module Game
@@ -51,6 +52,7 @@ module View
         end
         children << h(:div, [
           h(Bank, game: @game),
+          (h(Tranches, game: @game) if @game.respond_to?(:tranches)),
           h(GameInfo, game: @game, layout: 'upcoming_trains'),
           *@game.unowned_purchasable_companies(@current_entity).map { |company| h(Company, company: company) },
           *receivership.map { |c| h(Corporation, corporation: c) },
