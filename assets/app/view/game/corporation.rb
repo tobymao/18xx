@@ -392,11 +392,15 @@ module View
           end
         end
 
+        pending_par_owner = @game.pending_par_owner(@corporation)
+        pending_par_shares = @game.pending_par_percent(@corporation).to_f / @corporation.share_percent
+
         entity_info = entities.map do |entity|
+          pending_par = entity == pending_par_owner
           [
             entity,
-            @corporation.president?(entity),
-            entity.num_shares_of(@corporation, ceil: false),
+            pending_par || @corporation.president?(entity),
+            entity.num_shares_of(@corporation, ceil: false) + (pending_par ? pending_par_shares : 0),
             step&.did_sell?(@corporation, entity),
             pres_transfer_order ? players_in_order.index(entity.name) : 0,
             step&.last_acted_upon?(@corporation, entity),
@@ -452,7 +456,8 @@ module View
 
         other_minor_rows = entities_rows(@game.minors) if @game.class::MINORS_CAN_OWN_SHARES
 
-        num_ipo_shares = share_number_str(@corporation.num_ipo_shares - @corporation.num_ipo_reserved_shares)
+        pending_par_shares = @game.pending_par_percent(@corporation) / @corporation.share_percent
+        num_ipo_shares = share_number_str(@corporation.num_ipo_shares - @corporation.num_ipo_reserved_shares - pending_par_shares)
         if @game.respond_to?(:reissued?) && @game.reissued?(@corporation) && !num_ipo_shares.empty?
           num_ipo_shares = '* ' + num_ipo_shares
         end
