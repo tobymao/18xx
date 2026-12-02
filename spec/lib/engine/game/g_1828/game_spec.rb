@@ -135,5 +135,55 @@ module Engine
         expect(game.coal_marker?(co)).to be_truthy
       end
     end
+
+    context 'merger with a president\'s share' do
+      let(:erie) { game.corporation_by_id('ERIE') }
+      let(:bm) { game.corporation_by_id('B&M') }
+      let(:merger_step) { game.round.steps.find { |step| step.is_a?(Game::G1828::Step::Merger) } }
+
+      def merge_bm_with_erie
+        game.round.process_action(Engine::Action::Choose.new(player_1, choice: bm.id))
+        game.round.process_action(Engine::Action::Merge.new(bm, corporation: erie))
+      end
+
+      before do
+        player_1.set_cash(10_000, game.bank)
+        [erie, bm].each do |corporation|
+          game.par_corporation(corporation, game.par_prices.first)
+          corporation.floated = true
+        end
+
+        next_sr!
+        2.times { game.share_pool.buy_shares(player_1, erie.shares.first) }
+        game.share_pool.buy_shares(player_1, bm.shares.find(&:president))
+      end
+
+      it 'lets the player choose to keep the B&M share as the odd share' do
+        merge_bm_with_erie
+
+        expect(merger_step.description).to include('Choose odd share to retain for trading up')
+        expect(merger_step.choices).to include(a_string_starting_with('B&M'), a_string_starting_with('ERIE'))
+      end
+
+      it 'splits the B&M president\'s share to retain a single B&M share' do
+        merge_bm_with_erie
+        game.round.process_action(Engine::Action::Choose.new(player_1, choice: bm.id))
+        system = game.corporations.find(&:system?)
+
+        expect(player_1.shares_of(bm).size).to eq(1)
+        expect(player_1.shares_of(erie)).to be_empty
+        expect(player_1.percent_of(system)).to eq(20)
+        expect(merger_step.description).to include('Trade up or sell share')
+      end
+
+      it 'keeps the ERIE share when the B&M president\'s share cannot be split' do
+        bm.shares.drop(1).each { |share| share.transfer(game.share_pool) }
+        merge_bm_with_erie
+
+        expect(merger_step.description).not_to include('Choose odd share to retain for trading up')
+        expect(player_1.shares_of(erie).size).to eq(1)
+        expect(player_1.shares_of(bm)).to be_empty
+      end
+    end
   end
 end
