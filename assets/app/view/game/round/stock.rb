@@ -104,7 +104,7 @@ module View
             children << h(BuyCompanyFromOtherPlayer, game: @game, companies: companies) unless companies.empty?
           end
           children << render_bank
-          children << h(StockMarket, game: @game, show_bank: true)
+          children << h(StockMarket, game: @game, show_bank: true, show_tranches: false)
 
           h(:div, children)
         end

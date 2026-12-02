@@ -5,6 +5,7 @@ require 'lib/hex'
 require 'view/game/token'
 require 'view/game/par_chart'
 require 'view/game/loan_chart'
+require 'view/game/tranches'
 
 module View
   module Game
@@ -14,6 +15,7 @@ module View
       needs :game
       needs :user, default: nil, store: true
       needs :show_bank, default: true
+      needs :show_tranches, default: true
       needs :explain_colors, default: false
 
       COLOR_MAP = {
@@ -505,6 +507,7 @@ module View
         }
 
         children << h(:div, props, [h(Bank, game: @game)].compact) if @show_bank
+        children << h(:div, props, [h(Tranches, game: @game)]) if @show_tranches && @game.respond_to?(:tranches)
         grid_props = {
           style: {
             width: '100%',
