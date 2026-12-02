@@ -507,7 +507,6 @@ module View
         }
 
         children << h(:div, props, [h(Bank, game: @game)].compact) if @show_bank
-        children << h(:div, props, [h(Tranches, game: @game)]) if @show_tranches && @game.respond_to?(:tranches)
         grid_props = {
           style: {
             width: '100%',
@@ -548,6 +547,10 @@ module View
           end
 
           children << h('div#legend', legend_items)
+        end
+
+        if @show_tranches && @game.respond_to?(:tranches)
+          children << h(:div, { style: { marginTop: '1rem' } }, [h(Tranches, game: @game)])
         end
 
         if @game.respond_to?(:price_movement_chart)
