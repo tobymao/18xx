@@ -192,7 +192,7 @@ module Engine
         def stock_round
           G1867::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
-            Engine::Step::HomeToken,
+            G1812::Step::HomeToken,
             G1867::Step::BuySellParShares,
           ])
         end
@@ -364,6 +364,11 @@ module Engine
           removed = @corporations.select { |c| c.type == :major }.min_by { rand }
           @corporations.delete(removed)
           @log << "#{removed.name} corporation is removed because there are fewer than 4 players"
+        end
+
+        def current_city_revenue(city)
+          @phase.tiles.reverse_each { |color| return city.revenue[color] if city.revenue[color] }
+          0
         end
 
         def major_token_count
