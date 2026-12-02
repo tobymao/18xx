@@ -26,6 +26,18 @@ module Engine
             short_name: 'Column Stock Market',
             desc: 'Play with the Column (1D) Stock Market from 1867 rather than the default Grid (2D) Stock Market',
           },
+          {
+            sym: :rsr_exports_train,
+            short_name: 'RSR Exports Trains',
+            desc: 'The RSR does not operate and has no treasury. Instead, the next available train is exported ' \
+                  'at the end of each OR set while the RSR would operate (phases 4-7)',
+          },
+          {
+            sym: :first_six_train_ends_game,
+            short_name: 'First 6-Train Ends Game',
+            desc: 'The game end is triggered by the purchase of the first 6-train rather than the first 8-train. ' \
+                  'Finish the current OR, then play two more ORs with a stock round in the usual sequence',
+          },
         ].freeze
       end
     end
