@@ -47,7 +47,44 @@ module Engine
         DH_COMPANY = 'P6'
         DH_HEX = 'A12'
         DH_PURCHASE_FEE = 40
-        OFFBOARD_TOKEN_COMPANIES = { 'P4' => 'A6', DH_COMPANY => DH_HEX }.freeze
+        OGDENSBURG_COMPANY = 'P4'
+        OFFBOARD_TOKEN_COMPANIES = { OGDENSBURG_COMPANY => 'A6', DH_COMPANY => DH_HEX }.freeze
+        OGDENSBURG_DOUBLING_PHASES = %w[I II III].freeze
+        CONNECTION_BONUS_TIERS = { 'I' => :i_ii, 'II' => :i_ii, 'III' => :iii_iv, 'IV' => :iii_iv, 'V' => :v }.freeze
+
+        DIRECT_CONNECTION_BONUSES = [
+          {
+            label: 'Albany/Troy and Boston direct bonus',
+            groups: [%w[Albany Troy], %w[Boston]],
+            values: { i_ii: 100, iii_iv: 0, v: 0 },
+          },
+          {
+            label: 'NYC and Boston direct bonus',
+            groups: [['New York'], %w[Boston]],
+            values: { i_ii: 0, iii_iv: 60, v: 80 },
+          },
+          {
+            label: 'Montreal and Boston direct bonus',
+            groups: [%w[Montreal], %w[Boston]],
+            values: { i_ii: 150, iii_iv: 200, v: 0 },
+          },
+          {
+            label: 'Ogdensburg and Boston direct bonus',
+            groups: [['Ogdensburg RR'], %w[Boston]],
+            values: { i_ii: 120, iii_iv: 180, v: 0 },
+            ogdensburg_owner: true,
+          },
+          {
+            label: 'Montreal and Portland direct bonus',
+            groups: [%w[Montreal], %w[Portland]],
+            values: { i_ii: 60, iii_iv: 120, v: 80 },
+          },
+          {
+            label: 'Montreal and New Haven/Norwich direct bonus',
+            groups: [%w[Montreal], ['New Haven', 'Norwich']],
+            values: { i_ii: 0, iii_iv: 50, v: 80 },
+          },
+        ].map(&:freeze).freeze
 
         BANKRUPTCY_ENDS_GAME_AFTER = :all_but_one
         GAME_END_CHECK = {
@@ -614,10 +651,42 @@ module Engine
 
         # A12 is worth $0 unless the route goes to or through Montreal
         def revenue_for(route, stops)
-          revenue = super
+          revenue = super + connection_bonuses(route).sum(&:last)
           return revenue if route.all_hexes.any? { |hex| hex.id == MONTREAL_HEX }
 
           revenue - stops.sum { |stop| stop.hex.id == DH_HEX ? stop.route_revenue(route.phase, route.train) : 0 }
+        end
+
+        def revenue_str(route)
+          bonuses = connection_bonuses(route).map { |label, value| "#{label} #{format_currency(value)}" }
+          bonuses.empty? ? super : "#{super} (#{bonuses.join(', ')})"
+        end
+
+        def connection_bonuses(route)
+          direct_connection_bonuses(route, route.visited_stops)
+        end
+
+        def direct_connection_bonuses(route, stops)
+          self.class::DIRECT_CONNECTION_BONUSES.filter_map do |bonus|
+            next unless bonus[:groups].all? { |group| stops.any? { |stop| stop_in_group?(stop, group) } }
+
+            value = bonus_value(bonus, route.corporation)
+            [bonus[:label], value] if value.positive?
+          end
+        end
+
+        def bonus_value(bonus, corporation)
+          value = bonus[:values][self.class::CONNECTION_BONUS_TIERS[phase.name]]
+          bonus[:ogdensburg_owner] && ogdensburg_doubling?(corporation) ? value * 2 : value
+        end
+
+        def ogdensburg_doubling?(corporation)
+          self.class::OGDENSBURG_DOUBLING_PHASES.include?(phase.name) &&
+            company_by_id(self.class::OGDENSBURG_COMPANY).owner == corporation
+        end
+
+        def stop_in_group?(stop, group)
+          group.include?(stop.tile.location_name)
         end
 
         def lowell_merchants_company
