@@ -33,7 +33,7 @@ module Engine
       game.after_buy_company(player, baltimore_ohio_company, 220)
 
       expect(game.log.last.message).to eq(
-        "#{player.name} must choose a par price for B&O to receive its 20% President's certificate"
+        "#{player.name} receives the 20% President's certificate for B&O"
       )
     end
   end
