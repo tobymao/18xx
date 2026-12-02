@@ -76,7 +76,13 @@ module Engine
             type = presidents_cert ? 'presidency' : 'cert'
             @log << "#{current_entity.name} gifts #{type} of #{corp.id} to #{receiving_player.name}"
             if presidents_cert
-              @game.share_pool.transfer_shares(corp.presidents_share.to_bundle, receiving_player)
+              @game.share_pool.transfer_shares(
+                corp.presidents_share.to_bundle,
+                receiving_player,
+                allow_president_change: false
+              )
+              corp.owner = receiving_player
+              @log << "#{receiving_player.name} becomes the president of #{corp.name}"
               @round.presidencies_gifted.append(corp)
             else
               share = current_entity.shares_by_corporation[corp].find { |i| !i.president }
