@@ -183,5 +183,31 @@ describe Engine::Game::G1861::Game do
         expect { game.or_round_finished }.not_to(change { game.depot.upcoming.size })
       end
     end
+
+    describe 'phase_8_train_upgrades' do
+      def upgrade_prices(game)
+        corporation = game.corporation_by_id('MKN')
+        game.buy_train(corporation, game.depot.upcoming.find { |train| train.name == '5' }, :free)
+        game.phase.next! until game.phase.name == '8'
+        game.depot.depot_trains(clear: true)
+
+        game.discountable_trains_for(corporation).map { |_, _, name, price| [name, price] }
+      end
+
+      it 'discounts the 2+2 and 5+5E when a 5-train is traded in during phase 8' do
+        expect(upgrade_prices(new_game(:phase_8_train_upgrades))).to include(['2+2', 325], ['5+5E', 1225])
+      end
+
+      it 'offers no trade-ins when the option is off' do
+        expect(upgrade_prices(new_game)).to be_empty
+      end
+
+      it 'only shows trade-in discounts on the trains when the option is on' do
+        discounted = ->(game) { game.depot.trains.select(&:discount).map(&:name).uniq }
+
+        expect(discounted.call(new_game)).to be_empty
+        expect(discounted.call(new_game(:phase_8_train_upgrades))).to contain_exactly('8', '2+2', '5+5E')
+      end
+    end
   end
 end

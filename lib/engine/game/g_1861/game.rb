@@ -193,6 +193,24 @@ module Engine
           @optional_rules&.include?(:first_six_train_ends_game)
         end
 
+        UPGRADE_TARGET_TRAINS = %w[8 2+2 5+5E].freeze
+        TRAIN_UPGRADE_DISCOUNT = {
+          '5' => 275,
+          '6' => 325,
+          '7' => 400,
+          '8' => 500,
+          '2+2' => 300,
+          '5+5E' => 750,
+        }.freeze
+
+        def game_trains
+          return super unless @optional_rules&.include?(:phase_8_train_upgrades)
+
+          super.map do |train|
+            UPGRADE_TARGET_TRAINS.include?(train[:name]) ? train.merge(discount: TRAIN_UPGRADE_DISCOUNT) : train
+          end
+        end
+
         def game_market
           @optional_rules&.include?(:column_market) ? self.class::COLUMN_MARKET : self.class::GRID_MARKET
         end

@@ -38,6 +38,12 @@ module Engine
             desc: 'The game end is triggered by the purchase of the first 6-train rather than the first 8-train. ' \
                   'Finish the current OR, then play two more ORs with a stock round in the usual sequence',
           },
+          {
+            sym: :phase_8_train_upgrades,
+            short_name: 'Phase 8 Train Upgrades',
+            desc: 'In phase 8, a corporation may trade in a train towards the purchase of an 8, 2+2 or 5+5E train, ' \
+                  'as in 1867',
+          },
         ].freeze
       end
     end
