@@ -92,7 +92,7 @@ describe Engine::Game::G1861::Game do
 
         game.game_end_set_final_turn!(:first_six_train, :one_more_full_or_set)
 
-        expect(game.final_operating_rounds).to eq(1)
+        expect(game.instance_variable_get(:@final_operating_rounds)).to eq(1)
         expect(game.instance_variable_get(:@final_turn)).to eq(8)
       end
 
@@ -102,7 +102,7 @@ describe Engine::Game::G1861::Game do
 
         game.game_end_set_final_turn!(:first_six_train, :one_more_full_or_set)
 
-        expect(game.final_operating_rounds).to eq(2)
+        expect(game.instance_variable_get(:@final_operating_rounds)).to eq(2)
         expect(game.instance_variable_get(:@final_turn)).to eq(8)
       end
 
@@ -114,7 +114,7 @@ describe Engine::Game::G1861::Game do
         move_to_operating_round(game, round_num: 2)
         game.game_end_set_final_turn!(:first_six_train, :one_more_full_or_set)
 
-        expect(game.final_operating_rounds).to eq(1)
+        expect(game.instance_variable_get(:@final_operating_rounds)).to eq(1)
         expect(game.instance_variable_get(:@final_turn)).to eq(8)
       end
     end
