@@ -24,6 +24,13 @@ module Engine
         )
       end
 
+      def run_and_pay_actions(entity, _program)
+        return unless actions(entity).include?('dividend')
+        return unless dividend_types.include?(:payout)
+
+        [Action::Dividend.new(entity, kind: 'payout')]
+      end
+
       DIVIDEND_TYPES = %i[payout withhold].freeze
       def dividend_types
         self.class::DIVIDEND_TYPES
