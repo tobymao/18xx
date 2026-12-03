@@ -2,12 +2,16 @@
 
 require_relative '../helper/type'
 require_relative '../passer'
+require_relative 'programmer'
+require_relative 'programmer_run_and_pay'
 
 module Engine
   module Step
     class Base
       include Helper::Type
       include Passer
+      include Programmer
+      include ProgrammerRunAndPay
       attr_accessor :acted
 
       ACTIONS = [].freeze
@@ -32,7 +36,9 @@ module Engine
         []
       end
 
-      def auto_actions(_entity); end
+      def auto_actions(entity)
+        programmed_auto_actions(entity) if entity&.player
+      end
 
       def available_hex(entity, hex); end
 
