@@ -17,7 +17,7 @@ describe Engine::Game::G18CZ::Step::BuyTrain do
   before do
     step.instance_variable_set(:@game, game)
     allow(game).to receive(:phase).and_return(instance_double(Engine::Phase, upcoming: upcoming_phase,
-                                                                              current: current_phase))
+                                                                             current: current_phase))
   end
 
   def owned_train(name, rusts_on: nil)
