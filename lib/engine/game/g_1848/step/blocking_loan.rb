@@ -12,12 +12,10 @@ module Engine
           # Used when a company is one step away from receivership & places a token.
           # Should be able to take a loan before receivership
           def actions(entity)
-            return [] if !entity.corporation? || entity != current_entity
-            return [] if entity == @game.boe
+            return [] if !entity.corporation? || entity != current_entity || entity == @game.boe
+            return [] unless check_blocking_loan(entity)
 
-            actions = []
-            actions << %w[take_loan pass] if check_blocking_loan(entity)
-            actions
+            %w[take_loan pass]
           end
 
           def check_blocking_loan(entity)
