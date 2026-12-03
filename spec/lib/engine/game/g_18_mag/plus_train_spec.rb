@@ -21,7 +21,7 @@ describe Engine::Game::G18Mag::Game do
 
   describe 'a 3+1 train from Magyar Államvastutak while G&C is bought' do
     let(:plus_one_route) { route_with(plus_one_distance, [city, city, city, town]) }
-    let(:four_train_route) { route_with(4, [city] * 4 + [town] * 3) }
+    let(:four_train_route) { route_with(4, ([city] * 4) + ([town] * 3)) }
 
     before do
       game.instance_variable_set(:@round, double(rail_cars: ['G&C']))
