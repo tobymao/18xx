@@ -203,7 +203,9 @@ module Engine
         FRANCE_HEX = nil
         MERTHYR_TYDFIL_PONTYPOOL_HEX = nil
         MINOR_14_ID = nil
-        PENDING_HOME_TOKENERS = [].freeze
+        # Every pending token in 1887 is a home token, which doesn't need a
+        # route connection.
+        PENDING_HOME_TOKENERS = STARTING_CORPORATIONS
         UPGRADEABLE_S_HEX_NAME = nil
 
         # Industries are already running, so an empty first stock round
