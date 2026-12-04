@@ -41,9 +41,13 @@ module Engine
 
           def place_token(entity, city, token, connected: true, extra_action: false,
                           special_ability: nil, check_tokenable: true)
-            hex = city.hex
-            return super unless @game.class::LONDON_TOKEN_HEXES.include?(hex.id)
+            return place_london_link(entity, city, token, check_tokenable) if london_hex?(city.hex)
 
+            super
+            @game.record_token_placement!(token)
+          end
+
+          def place_london_link(entity, city, token, check_tokenable)
             raise GameError, 'Must be connected to London to place rail link' if !@game.loading && !london_reachable?(entity)
 
             raise GameError, 'Cannot build rail link after laying track' unless @round.num_laid_track.zero?
@@ -58,9 +62,13 @@ module Engine
             @round.tokened = true
           end
 
+          def london_hex?(hex)
+            @game.class::LONDON_TOKEN_HEXES.include?(hex.id)
+          end
+
           def available_hex(entity, hex)
             @game.graph.reachable_hexes(entity)[hex] ||
-              (can_token_london?(entity) && @game.class::LONDON_TOKEN_HEXES.include?(hex.id))
+              (can_token_london?(entity) && london_hex?(hex))
           end
         end
       end
