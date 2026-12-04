@@ -9,6 +9,7 @@ require_relative 'step/buy_train'
 require_relative 'step/first_turn_housekeeping'
 require_relative 'step/industry_auction'
 require_relative 'step/minor_acquisition'
+require_relative 'step/track'
 
 module Engine
   module Game
@@ -52,6 +53,9 @@ module Engine
         INDUSTRY_BID_INCREMENT = 5
         INDUSTRY_PAR_PRICE = 30
         INDUSTRY_FLOAT_CASH = 60
+        INDUSTRY_HOMES = INDUSTRIES.map(&:last).freeze
+        INDUSTRY_UPGRADE_COST = { yellow: 50, green: 100, brown: 150 }.freeze
+        INDUSTRY_TILE_COLORS = %i[white yellow green brown].freeze
 
         STOCKMARKET_COLORS = Base::STOCKMARKET_COLORS.merge(
           par_1: :blue,
@@ -255,7 +259,7 @@ module Engine
             G1822::Step::SpecialChoose,
             G1822::Step::SpecialTrack,
             G1822::Step::SpecialToken,
-            G1822::Step::Track,
+            G1887::Step::Track,
             G1822::Step::DestinationToken,
             G1822::Step::Token,
             G1822::Step::Route,
@@ -271,6 +275,82 @@ module Engine
           return false if industry?(entity)
 
           super
+        end
+
+        attr_accessor :upgrading_industry_home
+
+        # Industries have no tokens; their track connects from their home tile.
+        def graph_for_entity(entity)
+          return super unless industry?(entity)
+
+          @industry_graph ||= Graph.new(self, home_as_token: true)
+        end
+
+        def clear_graph_for_entity(entity)
+          super
+          @graph.clear
+          @industry_graph&.clear
+        end
+
+        def clear_graph
+          super
+          @industry_graph&.clear
+        end
+
+        # Only an industry may upgrade its own home tile, and it may jump
+        # straight to the current phase's color.
+        def upgrades_to?(from, to, special = false, selected_company: nil)
+          return super unless self.class::INDUSTRY_HOMES.include?(from.hex&.id)
+          return false unless @upgrading_industry_home
+
+          colors = %i[white yellow green brown gray]
+          to.label.to_s == from.label.to_s && colors.index(to.color).to_i > colors.index(from.color).to_i
+        end
+
+        def industry_home_tile(entity)
+          hex_by_id(entity.coordinates).tile
+        end
+
+        def industry_target_color
+          %i[brown green yellow].find { |c| @phase.tiles.include?(c) }
+        end
+
+        # Colors the home tile must go through to reach the current phase
+        def industry_upgrade_colors(entity, target = industry_target_color)
+          colors = self.class::INDUSTRY_TILE_COLORS
+          current = colors.index(industry_home_tile(entity).color)
+          return [] unless current
+
+          colors[(current + 1)..colors.index(target)] || []
+        end
+
+        def industry_home_upgrade_cost(entity, target = industry_target_color)
+          industry_upgrade_colors(entity, target).sum { |c| self.class::INDUSTRY_UPGRADE_COST[c] }
+        end
+
+        def industry_in_phase?(entity)
+          industry_upgrade_colors(entity).empty?
+        end
+
+        def must_upgrade_industry_home?(entity)
+          cost = industry_home_upgrade_cost(entity)
+          cost.positive? && entity.cash >= cost
+        end
+
+        # The current phase's tile for the industry's home, if it is behind and
+        # the industry can afford it
+        def industry_home_tiles(industry)
+          return [] unless must_upgrade_industry_home?(industry)
+
+          label = industry_home_tile(industry).label.to_s
+          @tiles.select { |t| t.color == industry_target_color && t.label.to_s == label }.uniq(&:name)
+        end
+
+        # The industry whose home tile `hex` is, if `entity` may work on it
+        def industry_at(entity, hex)
+          return nil unless hex
+
+          entity if industry?(entity) && entity.coordinates == hex.id
         end
 
         def industry?(entity)
