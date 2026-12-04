@@ -5,6 +5,7 @@ require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
 require_relative 'round/industry_auction'
+require_relative 'round/stock'
 require_relative 'step/buy_train'
 require_relative 'step/first_turn_housekeeping'
 require_relative 'step/industry_auction'
@@ -237,6 +238,21 @@ module Engine
           init_round_finished
           reorder_players_least_cash
           @round = new_stock_round
+        end
+
+        def stock_round
+          G1887::Round::Stock.new(self, [
+            G1822::Step::DiscardTrain,
+            G1822::Step::BuySellParShares,
+          ])
+        end
+
+        def remove_unbid_private!(company)
+          return if company.owner
+
+          company.close!
+          @companies.delete(company)
+          @log << "#{company.name} received no bids and is removed from the game"
         end
 
         # After the industry auction, the player with the least cash goes first.
