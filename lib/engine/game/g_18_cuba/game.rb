@@ -45,7 +45,8 @@ module Engine
           second_eight_plus: 'Second 8+ exported to FC',
         ).freeze
 
-        CERT_LIMIT = { 2 => 35, 3 => 30, 4 => 20, 5 => 17, 6 => 15 }.freeze
+        CERT_LIMIT = { 2 => 32, 3 => 30, 4 => 20, 5 => 17, 6 => 15 }.freeze
+        CERT_LIMIT_INCLUDES_PRIVATES = false
 
         STARTING_CASH = { 2 => 950, 3 => 900, 4 => 680, 5 => 650, 6 => 650 }.freeze
 
