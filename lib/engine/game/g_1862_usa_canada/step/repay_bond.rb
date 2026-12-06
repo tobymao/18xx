@@ -44,9 +44,7 @@ module Engine
             pass!
           end
 
-          def log_skip(_entity)
-            # silent skip
-          end
+          def log_skip(_entity); end
         end
       end
     end

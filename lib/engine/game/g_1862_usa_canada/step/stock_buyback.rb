@@ -46,9 +46,7 @@ module Engine
             pass!
           end
 
-          def log_skip(_entity)
-            # silent skip — only floated corps in phase 3+ will see this
-          end
+          def log_skip(_entity); end
 
           private
 

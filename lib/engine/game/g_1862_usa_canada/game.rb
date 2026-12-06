@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-# Developed with Claude (Anthropic) AI assistance — claude.ai/code
-
 require_relative 'meta'
 require_relative 'entities'
 require_relative 'map'
@@ -19,29 +17,12 @@ module Engine
         include Entities
         include Map
 
-        # ---------------------------------------------------------------------------
-        # Corporation groups — unlocked progressively.
-        # Group 1 available when ALL private companies have been sold.
-        # Group 2 unlocks when ALL Group 1 IPO shares have been sold.
-        # Group 3 unlocks when ALL Group 2 corporations have floated.
-        #
-        # Director share sizes by group (from rulebook):
-        #   Group 1 (NYH, NYC, CP):       30% Director + 7×10%
-        #   Group 2 (CPR, UP, ATS, SP):   20% Director + 8×10%
-        #   Group 3 (NP, CN, GMO):        20% Director + 8×10%
-        #   Group 3 (TP, ORN, WP):        30% Director + 7×10%
-        # ---------------------------------------------------------------------------
         CORP_GROUPS = {
           1 => %w[NYH NYC CP],
           2 => %w[CPR UP ATS SP],
           3 => %w[NP CN TP ORN WP GMO],
         }.freeze
 
-        # ---------------------------------------------------------------------------
-        # Bonus markers (Bonusplättchen) — pre-placed on cities.
-        # Activation: corporation's route passes through BOTH home hex AND bonus hex.
-        # Director chooses: take cash immediately OR keep as permanent +N revenue bonus.
-        # ---------------------------------------------------------------------------
         CORP_BONUSES = {
           'CP' => [
             { hexes: %w[E25],          cash: 100, route_bonus: 30,  name: 'Toronto'     },
@@ -69,20 +50,13 @@ module Engine
             { hexes: %w[B2 D2 G3 I5], cash: 100, route_bonus: 30, name: 'V/P/S/L' },
             { hexes: %w[B10], cash: 200, route_bonus: 60, name: 'Regina' },
           ],
-          # FIXME: TP El Paso bonus amount unconfirmed from rulebook — entry omitted until confirmed
         }.freeze
 
-        # ---------------------------------------------------------------------------
-        # SLC (Salt Lake City) transcontinental bonus.
-        # CPR and UP each earn a per-OR route bonus when route passes through SLC.
-        # When BOTH connect through SLC for the first time the "Golden Spike" fires.
-        # FIXME: GOLDEN_SPIKE_SHAREHOLDER_BONUS amount unconfirmed from rulebook.
-        # ---------------------------------------------------------------------------
         SLC_HEX                        = 'G9'.freeze
         SLC_CORPS                      = %w[CPR UP].freeze
         SLC_ROUTE_BONUS                = 30
         SLC_ROUTE_BONUS_SOC            = 15
-        GOLDEN_SPIKE_SHAREHOLDER_BONUS = 50 # FIXME: amount unconfirmed from rulebook
+        GOLDEN_SPIKE_SHAREHOLDER_BONUS = 50
 
         CLOSE_ON_FLOATED         = { 'CPR' => 'SOC', 'UP' => 'SOC', 'NYH' => 'NHSC' }.freeze
         CLOSE_ON_FIRST_DIVIDEND  = { 'WP' => 'PSC', 'NYC' => 'FNY' }.freeze
@@ -109,11 +83,6 @@ module Engine
 
         CAPITALIZATION = :full
 
-        # ---------------------------------------------------------------------------
-        # Stock market — 2D ledge layout, Kurstabelle 1863.
-        # p = valid par/IPO cell
-        # e = end-game zone (stock price > 310 triggers game end after current OR set)
-        # ---------------------------------------------------------------------------
         MARKET = [
           ['', '', '85', '92', '100p', '110', '120', '132', '146', '162', '180', '200', '225', '250', '280', '310',
            '340e', '370e'],
@@ -139,11 +108,6 @@ module Engine
           endgame: :orange
         ).freeze
 
-        # ---------------------------------------------------------------------------
-        # Tile-lay budget — phase-gated.
-        # Phase 2:   1 yellow tile only.
-        # Phase 3+:  2 yellow tiles OR 1 upgrade (no mixing).
-        # ---------------------------------------------------------------------------
         YELLOW_TILE_LAY = [{ lay: true, upgrade: false }].freeze
         TWO_TILE_LAYS = [
           { lay: true, upgrade: true },
@@ -154,10 +118,6 @@ module Engine
           'two_tile_lays' => ['Two tile lays', 'Corporations may lay 2 yellow tiles OR 1 upgrade tile per OR']
         ).freeze
 
-        # ---------------------------------------------------------------------------
-        # Phases
-        # FIXME: verify exact operating_rounds count per phase from rulebook.
-        # ---------------------------------------------------------------------------
         PHASES = [
           {
             name: '2',
@@ -215,15 +175,6 @@ module Engine
           },
         ].freeze
 
-        # ---------------------------------------------------------------------------
-        # Trains — base types 2–8; each of 2–7 has an E-variant (express).
-        # E-trains pay N stops, visit unlimited nodes.
-        # Rusting (confirmed from rulebook summary card):
-        #   2/2E → first 4/4E purchase
-        #   3/3E → first 6/6E purchase
-        #   4/4E → first 8 purchase
-        #   5/5E, 6/6E, 7/7E, 8 → never rust
-        # ---------------------------------------------------------------------------
         TRAINS = [
           {
             name: '2',
@@ -287,14 +238,6 @@ module Engine
 
         GAME_END_CHECK = { bank: :full_or, stock_market: :full_or }.freeze
 
-        # ---------------------------------------------------------------------------
-        # Bonus state initialisation.
-        # @bonus_state: { [corp_sym, bonus_index] => :unactivated | :permanent | :cash }
-        # :unactivated — bonus not yet earned.
-        # :permanent   — director chose to keep as recurring per-OR revenue.
-        # :cash        — director chose the one-time cash payout (not yet implemented;
-        #                auto-selects :permanent for now — FIXME).
-        # ---------------------------------------------------------------------------
         def setup
           @bonus_state = {}
           CORP_BONUSES.each do |sym, bonuses|
@@ -302,13 +245,10 @@ module Engine
           end
           @slc_connected = {}
           @slc_bonus_paid = false
-          @corp_bonds   = {}  # corp_id => Integer (outstanding bond amount)
-          @buyback_done = {}  # corp_id => player entity (director who triggered buyback)
+          @corp_bonds = {}
+          @buyback_done = {}
         end
 
-        # Bond (Schuldschein): one buyback per corporation, ever. Director cannot
-        # sell shares while the bond is active; outstanding bond at game end is
-        # the director's personal liability.
         def bond?(corporation)
           bond_amount(corporation).positive?
         end
@@ -321,13 +261,10 @@ module Engine
           @buyback_done.key?(corporation.id)
         end
 
-        # Bond = 50% of full market capitalisation (10x market price),
-        # rounded up to the nearest $100.
         def buyback_bond_amount(corporation)
           (corporation.share_price.price * 5).ceil(-2)
         end
 
-        # Funds the corporation for the buyback and records the bond liability.
         def record_bond!(corporation)
           return if buyback_done?(corporation)
 
@@ -340,8 +277,6 @@ module Engine
                   "#{director.name} receives a non-reissuable cert limit marker"
         end
 
-        # Pays each shareholder 50% of the current market price per cert-unit,
-        # then halves all certs. Called by Step::StockBuyback after record_bond!.
         def execute_buyback_payout!(corporation)
           half_price = corporation.share_price.price / 2
           corporation.share_holders.each do |entity, percent|
@@ -356,7 +291,6 @@ module Engine
           halve_shares!(corporation)
         end
 
-        # Full repayment only; no-op if corp cash is insufficient.
         def repay_bond!(corporation)
           owed = bond_amount(corporation)
           return unless owed.positive?
@@ -367,7 +301,6 @@ module Engine
           @log << "#{corporation.name} repays #{format_currency(owed)} bond"
         end
 
-        # Include the buyback penalty cert in the director's cert count.
         def num_certs(entity)
           super + (@buyback_done || {}).values.count { |director| director == entity }
         end
@@ -376,15 +309,11 @@ module Engine
           60
         end
 
-        # Fee per newly-over-threshold 10%-cert = 20% of par (face) value.
         def monopoly_fee(share)
           par = share.corporation.par_price&.price || 0
           (par * 0.2).ceil
         end
 
-        # Halves every outstanding cert (20%->10%, 10%->5%, 30%->10%+5% split) and
-        # issues a non-reissuable 50% treasury cert, so a 5% cert costs half the
-        # current market price going forward.
         def halve_shares!(corporation)
           return if corporation.shares_of(corporation).any? { |s| s.percent == 50 && !s.buyable }
 
@@ -401,7 +330,7 @@ module Engine
               next_idx += 1
               split_certs << extra
             else
-              share.percent /= 2 # 20->10, 10->5
+              share.percent /= 2
             end
             corporation.share_holders[share.owner] += share.percent
           end
@@ -445,13 +374,6 @@ module Engine
           end
         end
 
-        # ---------------------------------------------------------------------------
-        # Bonus markers (Bonusplättchen) — revenue and activation.
-        # A bonus activates when a corp's route passes through BOTH its home hex AND
-        # the bonus target hex in the same OR turn.
-        # ---------------------------------------------------------------------------
-
-        # Pure calculation — called by routes_revenue and during route display.
         def corp_bonus_revenue(corporation, routes)
           return 0 unless (bonuses = CORP_BONUSES[corporation.id])
 
@@ -468,8 +390,6 @@ module Engine
           end
         end
 
-        # Called from Step::Dividend before super — commits any newly earned bonuses.
-        # FIXME: should offer cash-vs-permanent choice; auto-selects :permanent for now.
         def activate_new_bonuses!(corporation, routes)
           return unless (bonuses = CORP_BONUSES[corporation.id])
 
@@ -491,14 +411,6 @@ module Engine
           super + corp_bonus_revenue(corp, routes) + slc_route_bonus(corp, routes)
         end
 
-        # ---------------------------------------------------------------------------
-        # SLC transcontinental bonus + Golden Spike event.
-        # CPR and UP each earn a per-OR bonus whenever their route passes through SLC.
-        # The first time both corps have connected through SLC the Golden Spike fires:
-        # a one-time shareholder bonus is paid from the bank and both stocks advance.
-        # ---------------------------------------------------------------------------
-
-        # Called from Step::Dividend before super each time a corporation runs routes.
         def check_golden_spike!(corporation, routes)
           return unless SLC_CORPS.include?(corporation.id)
           return if @slc_connected[corporation.id]
@@ -514,14 +426,6 @@ module Engine
           golden_spike_event!
         end
 
-        # ---------------------------------------------------------------------------
-        # Private company close triggers.
-        # SOC closes when CPR or UP floats.
-        # NHSC closes when NYH floats.
-        # PSC closes when WP pays its first dividend (via on_first_payout!).
-        # FNY closes when NYC pays its first dividend (via on_first_payout!).
-        # TOR closes automatically via closed_when_used_up on its tile_lay ability.
-        # ---------------------------------------------------------------------------
         def float_corporation(corporation)
           super
           on_corporation_floated!(corporation)
@@ -549,28 +453,15 @@ module Engine
           @log << "#{company.name} closes (#{reason})"
         end
 
-        # ---------------------------------------------------------------------------
-        # Tile-lay budget override.
-        # ---------------------------------------------------------------------------
         def tile_lays(_entity)
           @phase.status.include?('two_tile_lays') ? self.class::TWO_TILE_LAYS : self.class::YELLOW_TILE_LAY
         end
 
-        # ---------------------------------------------------------------------------
-        # Home token — placed automatically at start of corp's first OR turn.
-        # Base place_home_token calls city.place_token directly (bypasses step
-        # layer) so clear_graph_for_entity is never called. Override to flush the
-        # graph cache immediately, otherwise the corp sees zero connected hexes
-        # and cannot lay track on the same turn.
-        # ---------------------------------------------------------------------------
         def place_home_token(corporation)
           super
           clear_graph_for_entity(corporation)
         end
 
-        # ---------------------------------------------------------------------------
-        # Corporation group unlock logic.
-        # ---------------------------------------------------------------------------
         def corp_groups
           @corp_groups ||= CORP_GROUPS.transform_values { |syms| syms.map { |s| corporation_by_id(s) } }
         end
@@ -598,17 +489,12 @@ module Engine
           group_available?(corp_group(corporation))
         end
 
-        # A sell of 10% or more of a corporation's shares drops the market price
-        # a full block, matching the buyback/monopoly-fee cert-size rules.
         def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
           effective_percent = bundle.percent - (swap&.percent || 0)
           movement ||= effective_percent >= 10 ? :down_block : :none
           super(bundle, allow_president_change: allow_president_change, swap: swap, movement: movement)
         end
 
-        # ---------------------------------------------------------------------------
-        # Round definitions — engine defaults only; custom steps added in later PRs.
-        # ---------------------------------------------------------------------------
         def stock_round
           Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
