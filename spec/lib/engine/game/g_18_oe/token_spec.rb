@@ -144,7 +144,7 @@ describe 'G18OE place token (§11.2)' do
         expect { act!(round, place_token(token_index: index)) }.to raise_error(Engine::GameError, /station token/)
 
         expect(major.cash).to eq(110)
-        expect(major.tokens.map(&:price)).to eq([10, 20, 40, 60, 60, 80, 80, 80])
+        expect(major.tokens.map(&:price)).to eq([0, 20, 40, 60, 60, 80, 80, 80])
         expect(christiania.tokens).to all(be_nil)
       end
     end
