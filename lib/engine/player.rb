@@ -25,10 +25,6 @@ module Engine
       @penalty = 0
     end
 
-    def value
-      @cash + shares.select { |s| s.corporation.ipoed }.sum(&:price) + @companies.sum(&:value) - debt - @penalty
-    end
-
     def owner
       self
     end

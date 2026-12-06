@@ -26,6 +26,8 @@ module Engine
         # bankrupt is allowed, player leaves game
         BANKRUPTCY_ALLOWED = true
 
+        PLAYER_VALUE_INCLUDES_COMPANIES = false
+
         BANK_CASH = 12_000
         PAR_PRICES = {
           'PR' => 154,

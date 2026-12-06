@@ -306,6 +306,8 @@ module Engine
       # player's final score for taking a loan
       PLAYER_LOAN_ENDGAME_PENALTY = 0
 
+      PLAYER_VALUE_INCLUDES_COMPANIES = true
+
       # where should sold shares go to?
       # :bank - bank pool
       # :corporation - back to corporation/ipo
@@ -1166,7 +1168,15 @@ module Engine
       def after_sell_company(_buyer, _company, _price, _seller); end
 
       def player_value(player)
-        player.value
+        player.cash + player_shares_value(player) + player_companies_value(player) - player.debt - player.penalty
+      end
+
+      def player_shares_value(player)
+        player.shares.select { |s| s.corporation.ipoed }.sum(&:price)
+      end
+
+      def player_companies_value(player)
+        self.class::PLAYER_VALUE_INCLUDES_COMPANIES ? player.companies.sum(&:value) : 0
       end
 
       def liquidity(player, emergency: false)

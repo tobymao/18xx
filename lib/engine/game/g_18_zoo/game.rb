@@ -421,10 +421,8 @@ module Engine
           companies_for_corporation
         end
 
-        def player_value(player)
-          player.cash + player.shares.select { |s| s.corporation.ipoed }.sum(&:price) +
-            player.companies.select { |company| company.name.start_with?('ZOOTicket') }.sum(&:value) -
-            player.penalty
+        def player_companies_value(player)
+          player.companies.select { |company| company.name.start_with?('ZOOTicket') }.sum(&:value)
         end
 
         def end_game!(game_end_reason)
