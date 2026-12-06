@@ -247,6 +247,15 @@ module Engine
           @slc_bonus_paid = false
           @corp_bonds = {}
           @buyback_done = {}
+          setup_ipo_shares
+        end
+
+        def setup_ipo_shares
+          @corporations.each do |corporation|
+            corporation.ipo_owner = @bank
+            @share_pool.transfer_shares(ShareBundle.new(corporation.shares_of(corporation)), @bank,
+                                        price: 0, allow_president_change: false)
+          end
         end
 
         def bond?(corporation)
@@ -284,7 +293,7 @@ module Engine
             next if percent.zero?
 
             payment = (percent / 10) * half_price
-            corporation.spend(payment, entity)
+            corporation.spend(payment, entity.player? ? entity : @bank)
             @log << "#{entity.name} receives #{format_currency(payment)} " \
                     "(#{percent}% -> halved certs)"
           end

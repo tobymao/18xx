@@ -25,6 +25,18 @@ module Engine
             collect_monopoly_fee(action.entity, action.bundle)
           end
 
+          def can_buy_any_from_ipo?(entity)
+            @game.corporations.any? do |corporation|
+              corporation.ipoed && can_buy_shares?(entity, corporation.ipo_shares)
+            end
+          end
+
+          def can_ipo_any?(entity)
+            !bought? && @game.corporations.any? do |corporation|
+              @game.can_par?(corporation, entity) && can_buy?(entity, corporation.ipo_shares.first&.to_bundle)
+            end
+          end
+
           private
 
           def director_bond_blocks_sale?(entity, bundle)

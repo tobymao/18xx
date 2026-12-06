@@ -117,6 +117,65 @@ module Engine
       end
     end
 
+    describe 'IPO and treasury shares' do
+      let(:cpr) { game.corporation_by_id('CPR') }
+      let(:player) { game.players.first }
+
+      def move_shares(shares, to)
+        game.share_pool.transfer_shares(Engine::ShareBundle.new(shares), to, price: 0, allow_president_change: false)
+      end
+
+      it 'keeps unsold shares in the bank IPO, not the corporation treasury' do
+        expect(cpr.ipo_owner).to eq(game.bank)
+        expect(game.bank.percent_of(cpr)).to eq(100)
+        expect(cpr.shares_of(cpr)).to be_empty
+      end
+
+      it 'lets a player par a corporation once its group is available' do
+        game.companies.each { |c| c.owner = player }
+        expect(game.stock_round.active_step.actions(player)).to include('par')
+      end
+
+      it 'pays no dividend to the corporation for pool shares' do
+        div_step = game.operating_round(1).steps.find { |s| s.is_a?(Game::G1862UsaCanada::Step::Dividend) }
+        move_shares(cpr.ipo_shares.reject(&:president).take(2), game.share_pool)
+        expect(div_step.corporation_dividends(cpr, 10)).to eq(0)
+      end
+
+      describe 'buyback payout (rulebook example, price $110)' do
+        let(:nyh) { game.corporation_by_id('NYH') }
+        let(:alice) { game.players[0] }
+        let(:bob) { game.players[1] }
+        let(:charlie) { game.players[2] }
+
+        before do
+          allow(nyh).to receive(:share_price).and_return(double('SharePrice', price: 110))
+          nyh.instance_variable_set(:@cash, 600)
+          tens = nyh.ipo_shares.reject(&:president)
+          move_shares([nyh.presidents_share, tens[0]], alice)
+          move_shares(tens[1..2], bob)
+          move_shares([tens[3]], charlie)
+          move_shares(tens[4..5], game.share_pool)
+          @before = [alice, bob, charlie, game.bank].to_h { |e| [e, e.cash] }
+          game.execute_buyback_payout!(nyh)
+        end
+
+        it 'pays each player half the price per 10%' do
+          expect(alice.cash - @before[alice]).to eq(220)
+          expect(bob.cash - @before[bob]).to eq(110)
+          expect(charlie.cash - @before[charlie]).to eq(55)
+        end
+
+        it 'pays the bank for IPO and pool shares' do
+          expect(game.bank.cash - @before[game.bank]).to eq(165)
+        end
+
+        it 'leaves the corporation the unused bond money' do
+          expect(nyh.cash).to eq(50)
+        end
+      end
+    end
+
     describe 'tile-lay budget' do
       it 'phase 2: single yellow tile only' do
         lays = game.tile_lays(game.corporations.first)
@@ -439,7 +498,7 @@ module Engine
         let(:step) do
           game.stock_round.steps.find { |s| s.is_a?(Game::G1862UsaCanada::Step::BuySellParShares) }
         end
-        let(:share) { cpr.shares.find { |s| !s.president } }
+        let(:share) { cpr.ipo_shares.find { |s| !s.president } }
 
         before { allow(share).to receive(:owner).and_return(player) }
 
@@ -483,7 +542,7 @@ module Engine
         end
 
         it 'all regular certs are 5%' do
-          regulars = cpr.shares.select { |s| !s.president && s.buyable }
+          regulars = cpr.ipo_shares.select { |s| !s.president && s.buyable }
           expect(regulars.map(&:percent).uniq).to eq([5])
         end
 
@@ -515,7 +574,7 @@ module Engine
 
         it 'president holder has an extra 5% split cert' do
           director = nyh.presidents_share.owner
-          dir_certs = nyh.shares_of(director)
+          dir_certs = director.shares_of(nyh)
           expect(dir_certs.map(&:percent).sort).to include(5, 10)
         end
 
@@ -584,13 +643,13 @@ module Engine
       end
 
       it 'monopoly_fee is 20% of par price, rounded up' do
-        share = cpr.shares.first
+        share = cpr.ipo_shares.first
         allow(cpr).to receive(:par_price).and_return(double('SharePrice', price: 100))
         expect(game.monopoly_fee(share)).to eq(20)
       end
 
       it 'monopoly_fee is 0 when corp is unparred' do
-        share = cpr.shares.first
+        share = cpr.ipo_shares.first
         allow(cpr).to receive(:par_price).and_return(nil)
         expect(game.monopoly_fee(share)).to eq(0)
       end

@@ -17,10 +17,7 @@ module Engine
           end
 
           def corporation_dividends(entity, per_share)
-            treasury_units = entity.shares_of(entity)
-                                   .reject(&:buyable)
-                                   .sum { |s| s.num_shares(ceil: false) }
-            super + (treasury_units * per_share).ceil
+            dividends_for_entity(entity, entity, per_share)
           end
         end
       end
