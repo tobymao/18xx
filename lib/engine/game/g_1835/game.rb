@@ -245,8 +245,8 @@ module Engine
             G1835::Step::MinorExchange,
             Engine::Step::DiscardTrain,
             Engine::Step::HomeToken,
-            Engine::Step::SpecialTrack,
-            Engine::Step::Track,
+            G1835::Step::SpecialTrack,
+            G1835::Step::Track,
             Engine::Step::SpecialToken,
             G1835::Step::Token,
             Engine::Step::Route,
@@ -404,6 +404,24 @@ module Engine
           super
         end
 
+        def after_tile_lay
+          possibly_close_obb
+        end
+
+        def possibly_close_obb
+          return if obb.closed?
+
+          @obb_hexes ||= obb.abilities
+                   .find { |ability| ability.type == :tile_lay }
+                   .hexes.map { |hex_id| hex_by_id(hex_id) }
+          return unless @obb_hexes
+                           .map(&:tile)
+                           .none? { |hex| hex.color == :white }
+
+          @log << "#{obb.name} closes"
+          obb.close!
+        end
+
         def entity_can_use_company?(entity, _company)
           return false if entity.minor?
 
@@ -478,6 +496,10 @@ module Engine
 
         def major?(corporation)
           corporation.type == :major || corporation.type == :prussian
+        end
+
+        def obb
+          @obb ||= company_by_id('OBB')
         end
 
         def prussian
