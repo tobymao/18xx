@@ -11,6 +11,7 @@ module Engine
           def actions(entity)
             return [] unless entity == current_entity
             return [] unless can_exchange?(entity)
+            return [] if @round.operating? && crowded_converting_entity?
 
             ACTIONS
           end
