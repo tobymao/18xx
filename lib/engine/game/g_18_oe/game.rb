@@ -418,7 +418,7 @@ module Engine
                      T45 T47 T49 T51 T53 T55 T57 T59 T61 T63 T65 T67 T69 T71 T73 T75
                      U50 U52 U54 U56 U58 U60 U62 U64 U66 U68 U70 U72 U74
                      V51 V53 V55 V57 V59 V61 V63 V65 V67 V69
-                     W54 W56 W58 W60 X55 X57 X59 X61 Y56 Y58 Y60 Y62],
+                     W54 W56 W58 W60 X55 X57 X59 X61 Y56 Y58 Y60 Y62 Y64],
           # Italy
           'IT' => %w[U38 U40 U42 U44 U46 U48 V37 V39 V41 V43 V45 V47
                      W38 W40 W42 W44 W46 W48 X43 X45 X47 X49 Y44 Y46 Y48 Y50
