@@ -404,6 +404,18 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect { game.check_distance(route, route.visited_stops) }.to raise_error(Engine::RouteTooLong)
     end
 
+    it 'reduces a pathless ferry with a port authority in its sea' do
+      buy_pa!(:north_sea)
+
+      expect(game.sea_distance(explicit_route(two_plus_two, city('B41'), city('G26')))).to eq(0)
+    end
+
+    it 'ignores a port authority for the other sea on a pathless ferry' do
+      buy_pa!(:mediterranean)
+
+      expect(game.sea_distance(explicit_route(two_plus_two, city('B41'), city('G26')))).to eq(1)
+    end
+
     it 'reduces with Minor H on ferries' do
       two_plus_two.owner = minor_h
 
@@ -448,6 +460,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(forward.areas).to eq(%i[north_sea mediterranean mediterranean])
       expect(backward.areas).to eq(%i[mediterranean mediterranean north_sea])
       expect(forward.areas.size).to eq(forward.units)
+      expect(forward.sea).to be_nil
     end
 
     it 'has no areas for a ferry crossing' do
