@@ -26,6 +26,8 @@ module Engine
         # bankrupt is allowed, player leaves game
         BANKRUPTCY_ALLOWED = true
 
+        PLAYER_VALUE_INCLUDES_COMPANIES = false
+
         BANK_CASH = 12_000
         PAR_PRICES = {
           'PR' => 154,
@@ -187,10 +189,6 @@ module Engine
 
         def option_clemens?
           @optional_rules&.include?(:clemens)
-        end
-
-        def player_value(player)
-          super - player.companies.sum(&:value)
         end
 
         def company_header(company)

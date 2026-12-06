@@ -889,8 +889,8 @@ module Engine
           'Face down' if face_down_private?(company)
         end
 
-        def player_value(player)
-          super - player.companies.select { |company| face_down_private?(company) }.sum(&:value)
+        def player_companies_value(player)
+          player.companies.reject { |company| face_down_private?(company) }.sum(&:value)
         end
 
         def remove_private!(company)

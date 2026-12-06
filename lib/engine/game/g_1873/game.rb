@@ -2028,7 +2028,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value +
+          super +
             @minors.select { |m| m.owner == player }.sum { |m| mine_face_value(m) }
         end
 
