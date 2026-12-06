@@ -1543,6 +1543,7 @@ module Engine
 
         def status_array(corporation)
           lines = []
+          lines << [track_rights_status(corporation)] if corporation.type == :regional
           lines << ["National (#{entity_track_rights_zone(corporation)})"] if national?(corporation)
           lines << ['Orient Express marker'] if orient_express_marker?(corporation)
           port_authorities(corporation).each { |sea| lines << [port_authority_name(sea)] }
@@ -1550,6 +1551,13 @@ module Engine
           insolvent_line = insolvency_status_line(corporation)
           lines << insolvent_line if insolvent_line
           lines unless lines.empty?
+        end
+
+        def track_rights_status(corporation)
+          zone = entity_track_rights_zone(corporation)
+          return "Track rights: #{zone}" if corporation.floated?
+
+          "Track rights: #{zone} (#{format_currency(track_rights_cost(zone))})"
         end
 
         def port_authority_cost
@@ -1672,7 +1680,7 @@ module Engine
           super
           return unless corporation.type == :regional
 
-          pay_home_token_cost!(corporation)
+          pay_track_rights_cost!(corporation)
         end
 
         def new_fast_start_round
@@ -1792,9 +1800,12 @@ module Engine
           highest.price, returned.price = returned.price, highest.price
         end
 
-        def pay_home_token_cost!(corporation)
-          cost = TRACK_RIGHTS_COST[CORPORATIONS_TRACK_RIGHTS[corporation.id]]
-          corporation.spend(cost, @bank) if cost&.positive?
+        def pay_track_rights_cost!(corporation)
+          cost = track_rights_cost(entity_track_rights_zone(corporation))
+          return unless cost.positive?
+
+          corporation.spend(cost, @bank)
+          @log << "#{corporation.name} pays #{format_currency(cost)} for track rights"
         end
 
         def add_new_share(share)
