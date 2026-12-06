@@ -179,6 +179,10 @@ module Engine
 
           # PR does not need a reservation, since its home token is put where 2's token was
           hex_by_id('E19').tile.remove_reservation!(prussian)
+
+          @minors.each do |minor|
+            hex_by_id(minor.coordinates).tile.cities[minor.city || 0].add_reservation!(minor)
+          end
         end
 
         def option_clemens?
