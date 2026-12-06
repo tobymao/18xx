@@ -480,7 +480,7 @@ module Engine
 
           it 'drops the share price to the lowest value that is at least half (rules examples)' do
             expect(game.half_share_price(125).price).to eq(65)
-            expect(game.half_share_price(75).price).to eq(45)
+            expect(game.half_share_price(75).price).to eq(40)
           end
 
           context 'when the marker is on the Military side' do
@@ -746,11 +746,23 @@ module Engine
         describe 'info, cards and log' do
           it 'shows the political track scale, the corruption bag and the penalty table on the Info page' do
             lines = game.timeline
-            expect(lines[0]).to end_with(': NEUTRAL')
+            expect(lines[0]).to end_with(": #{game.bold('NEUTRAL')}")
             expect(lines[1]).to include("MIL 5 >> | MIL 4 >> | MIL 3 >> | MIL 2 | MIL 1 | \u25B6")
             expect(lines[1]).to end_with('CIV 2 | << CIV 3 | << CIV 4 | << CIV 5')
             expect(lines).to include("BAG:  28x\u26AA  7x\u26AB")
-            expect(lines.last).to start_with('<=').and end_with('+: $44/$60')
+            expect(lines[-2]).to start_with('<=').and end_with('+: $44/$60')
+            expect(lines.last).to eq('Current tokens held by players: 0')
+          end
+
+          it 'writes bold text with Unicode letters, leaving other characters alone' do
+            expect(game.bold('CIV 3 (x)')).to eq("\u{1D5D6}\u{1D5DC}\u{1D5E9} \u{1D7EF} (\u{1D605})")
+          end
+
+          it 'shows the coup status in bold' do
+            expect(game.timeline).to include('COUP: Not yet')
+
+            game.resolve_coup!
+            expect(game.timeline).to include("COUP RESULT: #{game.bold(game.coup_outcome.to_s.upcase)}")
           end
 
           it 'drops Neutral from the scale once the marker has left it' do
@@ -760,10 +772,13 @@ module Engine
 
           it 'shows the marker on the A2 status tile' do
             tile = game.hex_by_id('A2').tile
-            expect(tile.location_name).to eq('NEUTRAL')
+            status_icons = -> { tile.icons.select { |icon| icon.name == 'status' }.map(&:image) }
+            expect(tile.location_name).to be_nil
+            expect(status_icons.call).to eq(['/icons/18_junta/status_neutral.svg'])
+            expect(tile.color).to eq(:orange)
 
             game.move_political_track!(:military)
-            expect(tile.location_name).to eq("STATUS: \nMIL 1")
+            expect(status_icons.call).to eq(['/icons/18_junta/status_mil1.svg'])
             expect(tile.color).to eq(:green)
           end
 

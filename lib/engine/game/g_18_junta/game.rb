@@ -58,9 +58,9 @@ module Engine
           %w[65 70 80 90 100p 110 125 140 155 175 200 225 250 280],
           %w[55 65 70 80p 90p 100 110 125 140 155 175 200],
           %w[50 55 65 70p 80 90 100 110 125 140],
-          %w[45 50 60 65p 70 80 90 100],
-          %w[35 45 55 60 65 70],
-          %w[25 35 45 55],
+          %w[40 50 60 65p 70 80 90 100],
+          %w[30 45 55 60 65 70],
+          %w[20 35 45 55],
           %w[10 25 35],
         ].freeze
 
@@ -148,7 +148,7 @@ module Engine
         STATUS_TEXT = Base::STATUS_TEXT.merge(
           'coup_attempt' => [
             'Coup Attempt',
-            'Each 5-train bought reveals the top card of the Political Situation deck '\
+            'Each 5-train bought from stock reveals the top card of the Political Situation deck '\
             '(three cards: 2 Calm and 1 Coup Attempt). The coup is resolved when the Coup Attempt card appears.',
           ],
         ).freeze
@@ -196,6 +196,7 @@ module Engine
         ].freeze
 
         def setup
+          @random_in_last_action = false
           @or_round_number = 0
           @upgrade_licenses = {}
           @corruption_bag = CORRUPTION_BAG_INITIAL.flat_map { |color, count| [color] * count }.sort_by { rand }
@@ -488,12 +489,24 @@ module Engine
         # Rules summary 5.1: a player draws a corruption token from the bag. If the bag is empty, the
         # token is black, from the unlimited stock.
         def draw_corruption_token!(player, reason, corporation: nil)
+          @random_in_last_action = true unless @corruption_bag.empty?
           source = @corruption_bag.empty? ? ' (the bag is empty, so it comes from the stock)' : ''
           color = @corruption_bag.pop || :black
           color = redraw_with_private_k(player, corporation) if color == :black && source.empty? && corporation
           player.corruption_tokens[color] += 1
           @log << "#{player.name} draws a #{color} corruption token for #{reason}#{source}"
           color
+        end
+
+        # Revealing a random corruption token or Political Situation card cannot be undone: the player
+        # would otherwise learn hidden information and then change the action.
+        def process_single_action(action)
+          @random_in_last_action = false
+          super
+        end
+
+        def undo_possible
+          super && !@random_in_last_action
         end
 
         def total_corruption_tokens
@@ -559,15 +572,42 @@ module Engine
           end
 
           [
-            "POLITICAL TRACK: #{track_scale_label(@political_track)}",
+            "POLITICAL TRACK: #{bold(track_scale_label(@political_track))}#{coup_resolved? ? ' (FINAL)' : ''}",
             political_track_scale,
+            *(coup_resolved? ? [] : ['>> / << : a company supporting the opposite side moves the marker 2 spaces']),
+            coup_status_line,
             "\u00A0",
             'CORRUPTION:',
             "BAG:  #{corruption_counts(bag[:white] || 0, bag[:black] || 0)}",
             *held,
-            'END-GAME CORRUPTION PENALTY ($ per black token) - Dictatorship / Democracy',
+            'END-GAME CORRUPTION PENALTY (range set by all tokens, white and black, held by ALL players; '\
+            'each player pays the rate per black token held - Dictatorship / Democracy)',
             corruption_penalty_table_line,
+            corruption_rate_line,
           ]
+        end
+
+        # The Info page only shows plain text, so bold uses the Unicode "sans-serif bold" letters.
+        SANS_BOLD = {
+          'A' => 0x1D5D4, 'a' => 0x1D5EE, '0' => 0x1D7EC
+        }.flat_map do |first, code|
+          range = first == '0' ? 10 : 26
+          (0...range).map { |i| [(first.ord + i).chr, [code + i].pack('U')] }
+        end.to_h.freeze
+
+        def bold(text)
+          text.to_s.gsub(/[A-Za-z0-9]/, SANS_BOLD)
+        end
+
+        def coup_status_line
+          return "COUP RESULT: #{bold(@coup_outcome.to_s.upcase)}" if coup_resolved?
+
+          'COUP: Not yet'
+        end
+
+        # Same token count used by pay_corruption_penalty! at game end.
+        def corruption_rate_line
+          "Current tokens held by players: #{total_corruption_tokens}"
         end
 
         def political_track_scale
@@ -620,6 +660,7 @@ module Engine
           tokens = military.map { |c| "#{c.name} (Military)" } + civilian.map { |c| "#{c.name} (Civilian)" }
           setup_log << "Starting corporation alignment tokens: #{tokens.join(', ')}."
           flush_setup_log!
+          update_status_tile!
         end
 
         attr_reader :political_track, :coup_outcome
@@ -656,12 +697,31 @@ module Engine
         # the Civilian side.
         def update_status_tile!
           tile = hex_by_id('A2').tile
-          tile.location_name = "STATUS: \n#{track_scale_label(@political_track)}"
-          tile.color = if @political_track.zero?
+          tile.location_name = nil
+          tile.icons.reject! { |icon| icon.name == 'status' }
+          tile.icons << Engine::Part::Icon.new("18_junta/#{status_icon_file}", 'status', large: true)
+          tile.color = if coup_resolved?
+                         :black
+                       elsif @political_track.zero?
                          :orange
                        else
                          @political_track.negative? ? :green : :blue
                        end
+        end
+
+        # Political status icon on A2, one file per track position (public/icons/18_junta).
+        # Unlike a location name, an icon is shown even when "Location Names" is turned off.
+        def status_icon_file
+          return 'status_neutral' if @political_track.zero?
+
+          "status_#{@political_track.positive? ? 'civ' : 'mil'}#{@political_track.abs}"
+        end
+
+        # The status icon is drawn without the white circle used by other large icons.
+        def decorate_marker(icon)
+          return { shape: :none } if icon.name == 'status'
+
+          super
         end
 
         def upgrades_to?(from, to, special = false, selected_company: nil)
@@ -733,6 +793,7 @@ module Engine
         # Rules summary 1.5: each 5-train bought from the bank reveals the top card of the deck; the
         # Coup Attempt card resolves the coup at once.
         def reveal_political_situation_card!
+          @random_in_last_action = true
           card = @political_situation_deck.shift
           return @log << 'Political Situation card: Calm' if card == :calm
 
@@ -783,6 +844,7 @@ module Engine
           @paramilitary_hexes_remaining.each { |hex_id| remove_militia_icon!(hex_id) }.clear
           @coup_report[:other] << 'All Private Companies close, without compensation to the owners.'
           log_coup_report!
+          update_status_tile!
         end
 
         COUP_LOG_RULE = '-' * 61
@@ -814,13 +876,19 @@ module Engine
           end
         end
 
-        # Rules summary 6.4: 8-trains leave the game (gray tiles come with the D phase), Civilian
-        # companies move right once per Civilian token, and the least aligned company's share price
-        # drops to the lowest value that is at least half of it.
+        # Rules summary 6.4: 8-trains leave the game (gray tiles come with the D phase). Following the
+        # rules, the least aligned company first drops to the lowest value that is at least half of its
+        # share price; then each Civilian company moves right once per Civilian token.
         def apply_democracy!
           remove_trains!('8')
           @phase.phases.reject! { |phase| phase[:name] == '8' } unless @phase.name == '8'
           @phase.next_on = Array(@phase.upcoming&.dig(:on))
+
+          if (loser = least_aligned_corporation(:civilian))
+            @stock_market.move(loser, half_share_price(loser.share_price.price).coordinates, force: true)
+            @coup_report[:punishment] << "#{loser.name} (least aligned with the winner) loses share price."
+            @coup_report[:punishment] << "Its share price drops to #{format_currency(loser.share_price.price)}."
+          end
 
           @corporations.select(&:floated?).each do |corporation|
             tokens = @corporation_alignment[corporation][:civilian]
@@ -832,12 +900,6 @@ module Engine
           end
           @coup_report[:direct] << 'Last train type available: D (8-trains removed from the game).'
           @coup_report[:direct] << 'Higher corruption cost at game end.'
-
-          return unless (corporation = least_aligned_corporation(:civilian))
-
-          @stock_market.move(corporation, half_share_price(corporation.share_price.price).coordinates, force: true)
-          @coup_report[:punishment] << "#{corporation.name} (least aligned with the winner) loses share price."
-          @coup_report[:punishment] << "Its share price drops to #{format_currency(corporation.share_price.price)}."
         end
 
         # Rightmost (then highest) space with the lowest value that is at least half of the price.
@@ -942,7 +1004,7 @@ module Engine
         end
 
         # Rules summary 11 (M): once per Stock Round, on the owner's turn, draw a corruption token and
-        # receive $5 times the phase number. The D phase has no number, and an empty bag ends the ability.
+        # receive $5 times the phase number. The D phase has no number; an empty bag gives a black token from the stock.
         def private_m_payment
           5 * @phase.name.to_i
         end
@@ -950,7 +1012,7 @@ module Engine
         def private_m_usable?(player)
           return false unless player&.player?
           return false unless @round.is_a?(Engine::Round::Stock)
-          return false if @private_m_used_turn == @turn || @phase.name == 'D' || @corruption_bag.empty?
+          return false if @private_m_used_turn == @turn || @phase.name == 'D'
 
           @companies.find { |c| c.sym == '(M)' }&.owner == player
         end
