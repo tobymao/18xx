@@ -676,6 +676,16 @@ describe Engine::Game::G1835::Game do
     end
   end
 
+  describe 'offer_fold_into_prussian_in_SR_and_have_swap_choice_in_OR' do
+    it 'marks only the owner of the converting entity as active' do
+      game = fixture_at_action(345)
+      step = game.round.active_step
+
+      expect(step).to be_a(Engine::Game::G1835::Step::MinorExchange)
+      expect(game.active_players).to eq([step.current_entity.player])
+    end
+  end
+
   describe 'num_certs' do
     let(:players) { %w[a b c] }
     it 'should count companies as certs' do

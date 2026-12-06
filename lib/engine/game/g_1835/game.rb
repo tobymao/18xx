@@ -329,6 +329,12 @@ module Engine
           super + owned_minors(entity).size
         end
 
+        def active_players
+          return super unless @round.active_step.is_a?(G1835::Step::MinorExchange)
+
+          [@round.active_step.current_entity.player].compact
+        end
+
         def cert_limit(player = nil)
           return @cert_limit unless player
 
