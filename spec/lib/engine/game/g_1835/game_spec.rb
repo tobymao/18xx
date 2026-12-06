@@ -522,6 +522,29 @@ describe Engine::Game::G1835::Game do
       expect(game.active_step.current_actions).to include('choose')
     end
 
+    def bring_game_to_start_of_or_after_pr_conversion_became_possible
+      bring_game_to_pr_conversion
+
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline'))
+      5.times do
+        pass(game.current_entity) # pass track
+        pass(game.current_entity) # pass train buy
+      end
+      pass(game.current_entity) # pass track for BY
+      pass(game.current_entity) # pass token for BY
+      train = game.depot.depot_trains.first
+      game.process_action(Engine::Action::BuyTrain.new(game.current_entity, train: train, price: train.price))
+      pass(game.current_entity) # pass more trains for BY
+
+      # do not form the Preußen at the beginning of the SR
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline')).maybe_raise!
+      3.times do
+        pass(game.current_entity) # pass stock round
+      end
+      expect(game.round).to be_a(Engine::Round::Operating)
+      expect(game.round.active_step).to be_a(Engine::Game::G1835::Step::MinorExchange)
+    end
+
     it 'should continue with minor 2 in the OR after 1 triggered the PR conversion and 2 declines' do
       bring_game_to_pr_conversion
 
@@ -566,6 +589,61 @@ describe Engine::Game::G1835::Game do
       expect(player_2.percent_of(pr)).to be 10
       expect(player_3.percent_of(pr)).to be 15
       expect(pr.owner).to eq(player_3)
+    end
+
+    it 'should pay out PR privates if PR is elected to not float yet' do
+      bring_game_to_start_of_or_after_pr_conversion_became_possible
+      player_2_cash = player_2.cash
+      player_3_cash = player_3.cash
+
+      expect(game.current_entity.owner).to eq(player_2)
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline')).maybe_raise!
+
+      expect(game.current_entity).to eq(game.minor_by_id('1'))
+      # player 2 (BB -> 25) and player 3 (HB -> 30, LD -> 20) still have their privates, so they need to pay out
+      expect(player_2.cash).to eq(player_2_cash + 25)
+      expect(player_3.cash).to eq(player_3_cash + 30 + 20)
+    end
+
+    it 'should pay out PR privates if they are not folded in' do
+      bring_game_to_start_of_or_after_pr_conversion_became_possible
+      player_2_cash = player_2.cash
+      player_3_cash = player_3.cash
+
+      # Form Preußen, but don't fold anything in
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'form'))
+      7.times do
+        game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline'))
+      end
+
+      expect(game.current_entity).to eq(game.minor_by_id('1'))
+      # player 2 (BB -> 25) and player 3 (HB -> 30, LD -> 20) still have their privates, so they need to pay out
+      expect(player_2.cash).to eq(player_2_cash + 25)
+      expect(player_3.cash).to eq(player_3_cash + 30 + 20)
+    end
+
+    it 'should not pay out PR privates that have been folded in' do
+      bring_game_to_start_of_or_after_pr_conversion_became_possible
+      player_2_cash = player_2.cash
+      player_3_cash = player_3.cash
+
+      # Form Preußen, but don't fold anything in
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'form'))
+
+      # do not fold in anything but Player 3's HB
+      5.times do
+        game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline'))
+      end
+      expect(game.current_entity).to eq(game.company_by_id('HB'))
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'fold_in'))
+
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline'))
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline'))
+
+      expect(game.current_entity).to eq(game.minor_by_id('1'))
+      # player 2 (BB -> 25) and player 3 (LD -> 20) still have their privates, so they need to pay out
+      expect(player_2.cash).to eq(player_2_cash + 25)
+      expect(player_3.cash).to eq(player_3_cash + 20)
     end
   end
 

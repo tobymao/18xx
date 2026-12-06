@@ -454,14 +454,15 @@ module Engine
         def payout_companies
           # omit paying out companies if any Prussian conversion could happen. Payout is then handled by MinorExchange
           # after all choices have been made
-          super unless any_conversion_choice_available?
+          super unless before_first_possible_conversion_choice?
         end
 
         def can_buy_train_from_others?
           @phase.status.include?('can_buy_trains')
         end
 
-        def any_conversion_choice_available?
+        def before_first_possible_conversion_choice?
+          return false unless (@round.declined + @round.converted).empty?
           # Owner of 2 has the choice to form the PR
           return true if @pr_can_form && !prussian.floated?
 
