@@ -11,7 +11,7 @@ module Engine
           def actions(entity)
             return [] unless entity == current_entity
             return [] unless can_exchange?(entity)
-            return [] if @round.operating? && crowded_converting_entity?
+            return [] if awaiting_discard?
 
             ACTIONS
           end
@@ -21,12 +21,11 @@ module Engine
           end
 
           def blocking?
-            (@game.pr_can_form || @game.prussian.floated?) &&
-              !(@round.operating? && crowded_converting_entity?)
+            (@game.pr_can_form || @game.prussian.floated?) && !awaiting_discard?
           end
 
-          def crowded_converting_entity?
-            @game.crowded_corps.any? { |entity| can_exchange?(entity) }
+          def awaiting_discard?
+            @round.operating? && @game.crowded_corps.any? { |entity| entity != @game.prussian }
           end
 
           def active_entities
