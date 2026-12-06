@@ -267,6 +267,19 @@ describe Engine::Game::G1835::Game do
       expect(by.tokens.count { |t| !t.used }).to be bayern_num_unused_tokens - 2
     end
 
+    it 'should let the corporation place the extra token before the token step' do
+      sell_start_packet
+      skip_operation_for_minors
+
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('202-0'), hex: hex('O15'), rotation: 0)).maybe_raise!
+      expect(game.round.active_step).to be_a(Engine::Step::Track)
+
+      game.process_action(Engine::Action::PlaceToken.new(nf, city: hex('L14').tile.cities.first, tokener: by)).maybe_raise!
+
+      expect(nf.closed?).to be true
+      expect(game.round.active_step).to be_a(Engine::Step::Track)
+    end
+
     it 'should let corporation place extra token in Nürnberg with connection' do
       sell_start_packet
       skip_operation_for_minors

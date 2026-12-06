@@ -17,7 +17,7 @@ module Engine
             abilities: [{ type: 'shares', shares: 'BY_2' }, {
               description: 'Free token in Nürnberg or Fürth (L14)',
               type: 'token',
-              when: 'owning_player_token',
+              when: 'owning_player_or_turn',
               hexes: ['L14'],
               teleport_price: 0,
               price: 0,
@@ -199,7 +199,7 @@ module Engine
               { type: 'shares', shares: 'BY_3' },
               {
                 type: 'token',
-                when: 'owning_player_token',
+                when: 'owning_player_or_turn',
                 hexes: ['L6'],
                 teleport_price: 0,
                 price: 0,
