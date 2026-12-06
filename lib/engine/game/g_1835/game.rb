@@ -400,9 +400,11 @@ module Engine
 
         def possibly_close_obb
           return if obb.closed?
-          return unless obb.abilities
-                           .find { |ability| ability.type == :tile_lay }
-                           .hexes.map { |hex_id| hex_by_id(hex_id) }
+
+          @obb_hexes ||= obb.abilities
+                   .find { |ability| ability.type == :tile_lay }
+                   .hexes.map { |hex_id| hex_by_id(hex_id) }
+          return unless @obb_hexes
                            .map(&:tile)
                            .none? { |hex| hex.color == :white }
 
