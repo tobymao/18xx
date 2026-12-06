@@ -704,6 +704,18 @@ describe Engine::Game::G1835::Game do
     end
   end
 
+  describe 'player_value' do
+    let(:players) { %w[a b c] }
+
+    it 'does not count private company values' do
+      buy(player_1, 'NF')
+
+      expect(player_1.companies).to include(game.company_by_id('NF'))
+      expect(player_1.shares).not_to be_empty
+      expect(game.player_value(player_1)).to eq(player_1.cash + player_1.shares.sum(&:price))
+    end
+  end
+
   describe 'num_certs' do
     let(:players) { %w[a b c] }
     it 'should count companies as certs' do

@@ -189,6 +189,10 @@ module Engine
           @optional_rules&.include?(:clemens)
         end
 
+        def player_value(player)
+          super - player.companies.sum(&:value)
+        end
+
         def company_header(company)
           return 'MINOR' if '123456'.include?(company.sym)
           return 'SHARE' if company.sym == 'BY_D'
