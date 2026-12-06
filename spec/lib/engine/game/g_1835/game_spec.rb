@@ -522,6 +522,39 @@ describe Engine::Game::G1835::Game do
       expect(game.active_step.current_actions).to include('choose')
     end
 
+    it 'makes minor 2 discard down to the new train limit before deciding on PR' do
+      player_1.set_cash(3000, game.bank)
+      player_2.set_cash(3000, game.bank)
+      player_3.set_cash(3000, game.bank)
+      sell_start_packet
+      game.players.each do |player|
+        pass(player)
+      end
+      minor_1 = game.minor_by_id('1')
+      minor_2 = game.minor_by_id('2')
+      minor_1.set_cash(3000, game.bank)
+      pass(minor_1) # skip track
+
+      %w[2 2+2].each { |train| game.depot.export_all!(train) }
+      game.depot.upcoming.select { |train| train.name == '3' }.take(2).each do |train|
+        game.buy_train(minor_2, train, :free)
+      end
+      %w[3 3+3].each { |train| game.depot.export_all!(train) }
+
+      train = game.depot.depot_trains.first
+      game.process_action(Engine::Action::BuyTrain.new(minor_1, train: train, price: train.price))
+
+      expect(game.active_step).to be_a(Engine::Step::DiscardTrain)
+      expect(game.current_entity).to eq(minor_2)
+
+      game.process_action(Engine::Action::DiscardTrain.new(minor_2, train: minor_2.trains.last)).maybe_raise!
+
+      expect(game.active_step).to be_a(Engine::Game::G1835::Step::MinorExchange)
+      expect(game.current_entity).to eq(minor_2)
+      game.process_action(Engine::Action::Choose.new(minor_2, choice: 'form')).maybe_raise!
+      expect(game.corporation_by_id('PR').trains.map(&:name)).to eq(['3'])
+    end
+
     def bring_game_to_start_of_or_after_pr_conversion_became_possible
       bring_game_to_pr_conversion
 

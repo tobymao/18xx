@@ -20,7 +20,12 @@ module Engine
           end
 
           def blocking?
-            @game.pr_can_form || @game.prussian.floated?
+            (@game.pr_can_form || @game.prussian.floated?) &&
+              !(@round.operating? && crowded_converting_entity?)
+          end
+
+          def crowded_converting_entity?
+            @game.crowded_corps.any? { |entity| can_exchange?(entity) }
           end
 
           def active_entities
