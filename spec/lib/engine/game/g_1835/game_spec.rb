@@ -686,6 +686,24 @@ describe Engine::Game::G1835::Game do
     end
   end
 
+  describe 'full_game' do
+    it 'lets the president sell shares to contribute to a train' do
+      game = fixture_at_action(505, clear_cache: true)
+      step = game.round.active_step
+      corporation = step.current_entity
+      player = corporation.owner
+      bundle = game.bundles_for_corporation(player, game.corporation_by_id('BY')).find do |candidate|
+        step.can_sell?(player, candidate)
+      end
+
+      expect(step).to be_a(Engine::Game::G1835::Step::BuyTrain)
+      expect(bundle).not_to be_nil
+      expect(step.actions(player)).to include('sell_shares')
+
+      game.process_action(Engine::Action::SellShares.new(player, shares: bundle.shares)).maybe_raise!
+    end
+  end
+
   describe 'num_certs' do
     let(:players) { %w[a b c] }
     it 'should count companies as certs' do
