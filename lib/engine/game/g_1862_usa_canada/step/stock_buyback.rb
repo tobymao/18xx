@@ -25,19 +25,20 @@ module Engine
           end
 
           def choice_name
-            amount = @game.buyback_bond_amount(current_entity)
-            half   = @game.corporation_by_id(current_entity.id)&.share_price&.price.to_i / 2
-            "Stock Buyback — #{@game.format_currency(amount)} bond; " \
-              "shareholders receive #{@game.format_currency(half)} per cert + halved certificate"
+            half = @game.buyback_half_price(current_entity)
+            "Stock Buyback — shareholders receive #{@game.format_currency(half)} per 10% " \
+              '+ halved certificate. Choose the bond (Schuldschein):'
           end
 
           def choices
-            { 'execute' => 'Execute buyback' }
+            @game.buyback_bond_options(current_entity).to_h do |amount|
+              [amount.to_s, amount.zero? ? 'No bond (pay from treasury)' : "Bond #{@game.format_currency(amount)}"]
+            end
           end
 
           def process_choose(action)
             entity = action.entity
-            @game.record_bond!(entity)
+            @game.record_bond!(entity, action.choice.to_i)
             @game.execute_buyback_payout!(entity)
             pass!
           end

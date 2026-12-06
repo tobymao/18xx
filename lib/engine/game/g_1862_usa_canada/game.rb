@@ -5,6 +5,7 @@ require_relative 'entities'
 require_relative 'map'
 require_relative '../base'
 require_relative 'step/buy_sell_par_shares'
+require_relative 'step/company_pending_par'
 require_relative 'step/dividend'
 require_relative 'step/repay_bond'
 require_relative 'step/stock_buyback'
@@ -82,6 +83,7 @@ module Engine
         HOME_TOKEN_TIMING = :operate
 
         CAPITALIZATION = :full
+        SHOW_SHARE_PERCENT_OWNERSHIP = true
 
         MARKET = [
           ['', '', '85', '92', '100p', '110', '120', '132', '146', '162', '180', '200', '225', '250', '280', '310',
@@ -258,6 +260,26 @@ module Engine
           end
         end
 
+        def shares
+          super + @bank.shares
+        end
+
+        def new_auction_round
+          Engine::Round::Auction.new(self, [
+            G1862UsaCanada::Step::CompanyPendingPar,
+            Engine::Step::WaterfallAuction,
+          ])
+        end
+
+        def nhsc_par_locked?(corporation)
+          nhsc = company_by_id('NHSC')
+          corporation&.id == 'NYH' && nhsc && !nhsc.closed?
+        end
+
+        def nhsc_par_prices
+          @stock_market.par_prices.select { |p| p.price == 100 }
+        end
+
         def bond?(corporation)
           bond_amount(corporation).positive?
         end
@@ -270,34 +292,57 @@ module Engine
           @buyback_done.key?(corporation.id)
         end
 
-        def buyback_bond_amount(corporation)
-          (corporation.share_price.price * 5).ceil(-2)
+        def buyback_half_price(corporation)
+          (corporation.share_price.price.to_f / 2).ceil
         end
 
-        def record_bond!(corporation)
-          return if buyback_done?(corporation)
+        def buyback_bond_amount(corporation)
+          (buyback_half_price(corporation) * 10).ceil(-2)
+        end
 
-          amount   = buyback_bond_amount(corporation)
+        def buyback_bond_options(corporation)
+          min_bond = [(buyback_half_price(corporation) * 10) - corporation.cash, 0].max.ceil(-2)
+          (min_bond..buyback_bond_amount(corporation)).step(100).to_a
+        end
+
+        def record_bond!(corporation, amount)
+          return if buyback_done?(corporation)
+          raise GameError, "Invalid bond amount #{amount}" unless buyback_bond_options(corporation).include?(amount)
+
           director = corporation.owner
-          @bank.spend(amount, corporation)
+          @bank.spend(amount, corporation) if amount.positive?
           @corp_bonds[corporation.id]   = amount
           @buyback_done[corporation.id] = director
-          @log << "#{corporation.name} takes #{format_currency(amount)} bond (Schuldschein) — " \
-                  "#{director.name} receives a non-reissuable cert limit marker"
+          @log << if amount.positive?
+                    "#{corporation.name} takes a #{format_currency(amount)} bond (Schuldschein) from the bank"
+                  else
+                    "#{corporation.name} takes no bond (Schuldschein)"
+                  end
+          @log << "#{director.name} takes the Aktienrückkauf marker for #{corporation.name} " \
+                  '(occupies 1 cert limit slot for the rest of the game)'
         end
 
         def execute_buyback_payout!(corporation)
-          half_price = corporation.share_price.price / 2
+          half_price = buyback_half_price(corporation)
+          @log << "#{corporation.name} buys back half of every certificate at #{format_currency(half_price)} " \
+                  "per 10%, paying #{format_currency(half_price * 10)} from its treasury"
           corporation.share_holders.each do |entity, percent|
             next if entity == corporation
             next if percent.zero?
 
             payment = (percent / 10) * half_price
             corporation.spend(payment, entity.player? ? entity : @bank)
-            @log << "#{entity.name} receives #{format_currency(payment)} " \
-                    "(#{percent}% -> halved certs)"
+            @log << "#{corporation.name} pays #{format_currency(payment)} to #{buyback_payee_name(entity)} " \
+                    "(#{percent}% → #{percent / 2}%)"
           end
           halve_shares!(corporation)
+        end
+
+        def buyback_payee_name(entity)
+          return entity.name if entity.player?
+          return 'the Bank for market shares' if entity == @share_pool
+
+          'the Bank for IPO shares'
         end
 
         def repay_bond!(corporation)
@@ -311,7 +356,35 @@ module Engine
         end
 
         def num_certs(entity)
-          super + (@buyback_done || {}).values.count { |director| director == entity }
+          super - paired_five_percent_certs(entity) + buyback_markers(entity).size
+        end
+
+        def paired_five_percent_certs(entity)
+          five_percent_certs = entity.shares.count do |share|
+            share.percent == 5 && share.counts_for_limit && share.corporation.counts_for_limit
+          end
+          (five_percent_certs.to_f / 2).floor
+        end
+
+        def buyback_markers(entity)
+          (@buyback_done || {}).select { |_, director| director == entity }.keys
+        end
+
+        def status_array(corporation)
+          status = []
+          if buyback_done?(corporation)
+            status << ['5% shares', 'bold']
+            status << ['Treasury: one 50% certificate (Aktienrückkauf)', 'bold']
+          end
+          status << ["Bond (Schuldschein) #{format_currency(bond_amount(corporation))}", 'bold'] if bond?(corporation)
+          status unless status.empty?
+        end
+
+        def player_card_rows(player)
+          markers = buyback_markers(player)
+          return if markers.empty?
+
+          ['Aktienrückkauf', markers.join(', ')]
         end
 
         def monopoly_threshold
@@ -361,7 +434,8 @@ module Engine
           @_shares[treasury_cert.id] = treasury_cert
 
           update_cache(:shares)
-          @log << "#{corporation.name}: all certs halved; 50% treasury cert created (non-reissuable)"
+          @log << "#{corporation.name} now holds one 50% certificate in its treasury (cannot be sold); " \
+                  'all other certificates are halved and shares are 5% from now on'
         end
 
         def end_game!(reason = nil)
@@ -517,16 +591,16 @@ module Engine
           Round::Operating.new(self, [
             Engine::Step::Bankrupt,
             Engine::Step::Exchange,
-            G1862UsaCanada::Step::StockBuyback,
             Engine::Step::SpecialTrack,
             Engine::Step::HomeToken,
             Engine::Step::Track,
             Engine::Step::Token,
             Engine::Step::Route,
             G1862UsaCanada::Step::Dividend,
-            G1862UsaCanada::Step::RepayBond,
             Engine::Step::DiscardTrain,
             Engine::Step::BuyTrain,
+            G1862UsaCanada::Step::StockBuyback,
+            G1862UsaCanada::Step::RepayBond,
           ], round_num: round_num)
         end
 

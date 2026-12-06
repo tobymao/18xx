@@ -8,10 +8,9 @@ module Engine
       module Step
         class BuySellParShares < Engine::Step::BuySellParShares
           def get_par_prices(entity, corporation)
-            nhsc = @game.company_by_id('NHSC')
-            return super if corporation&.id != 'NYH' || !nhsc || nhsc.closed?
+            return super unless @game.nhsc_par_locked?(corporation)
 
-            @game.stock_market.par_prices.select { |p| p.price == 100 && entity.cash >= p.price * 3 }
+            @game.nhsc_par_prices.select { |p| entity.cash >= p.price * 3 }
           end
 
           def can_sell?(entity, bundle)
