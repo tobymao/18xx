@@ -1987,7 +1987,7 @@ module Engine
         end
 
         def minor_d_city?(hex)
-          !hex.tile.cities.empty? && !metropolis_hex?(hex)
+          !hex.tile.cities.empty? && hex.tile.color != :red && !metropolis_hex?(hex)
         end
 
         def minor_d_token_placeable?(entity)
