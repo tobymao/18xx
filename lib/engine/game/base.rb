@@ -306,6 +306,8 @@ module Engine
       # player's final score for taking a loan
       PLAYER_LOAN_ENDGAME_PENALTY = 0
 
+      PLAYER_VALUE_INCLUDES_COMPANIES = true
+
       # where should sold shares go to?
       # :bank - bank pool
       # :corporation - back to corporation/ipo
@@ -1166,7 +1168,15 @@ module Engine
       def after_sell_company(_buyer, _company, _price, _seller); end
 
       def player_value(player)
-        player.value
+        player.cash + player_shares_value(player) + player_companies_value(player) - player.debt - player.penalty
+      end
+
+      def player_shares_value(player)
+        player.shares.select { |s| s.corporation.ipoed }.sum(&:price)
+      end
+
+      def player_companies_value(player)
+        self.class::PLAYER_VALUE_INCLUDES_COMPANIES ? player.companies.sum(&:value) : 0
       end
 
       def liquidity(player, emergency: false)
@@ -2748,8 +2758,9 @@ module Engine
 
       def init_train_handler
         trains = game_trains.flat_map do |train|
-          Array.new(num_trains(train)) do |index|
-            self.class::TRAIN_CLASS.new(**train, index: index)
+          unlimited = num_trains(train) == 'unlimited'
+          Array.new(train_rank_count(train)) do |index|
+            self.class::TRAIN_CLASS.new(**train, unlimited: unlimited, index: index)
           end
         end
 
@@ -2760,12 +2771,21 @@ module Engine
         self.class::TRAINS
       end
 
+      # The number of trains available of a train type.
+      # @param train [Hash] The train definition.
+      # @return [integer, String] The number of trains available, or 'unlimited'.
       def num_trains(train)
-        if train[:num] == 'unlimited'
-          (train[:events] || []).filter_map { |e| e['when'] }.max || 1
-        else
-          train[:num]
-        end
+        train[:num]
+      end
+
+      # The number of Train objects to create at the start of a game for a train type.
+      # @param train [Hash] The train definition.
+      # @return [integer] The number of train objects to be created.
+      def train_rank_count(train)
+        count = num_trains(train)
+        return count unless count == 'unlimited'
+
+        (train[:events] || []).filter_map { |e| e['when'] }.max || 1
       end
 
       def init_minors

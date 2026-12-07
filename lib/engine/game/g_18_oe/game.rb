@@ -92,6 +92,7 @@ module Engine
         MUST_SELL_IN_BLOCKS = false
         HOME_TOKEN_TIMING = :float
         TILE_RESERVATION_BLOCKS_OTHERS = :always
+        TOKEN_PLACEMENT_ON_TILE_LAY_ENTITY = :owner
         REVISITABLE_NODES = %w[town double_town].freeze
         # bank-break ends current OR; first level-8 purchase ends after one more full OR set
         GAME_END_CHECK = { bank: :current_or, final_phase: :one_more_full_or_set }.freeze
@@ -418,7 +419,7 @@ module Engine
                      T45 T47 T49 T51 T53 T55 T57 T59 T61 T63 T65 T67 T69 T71 T73 T75
                      U50 U52 U54 U56 U58 U60 U62 U64 U66 U68 U70 U72 U74
                      V51 V53 V55 V57 V59 V61 V63 V65 V67 V69
-                     W54 W56 W58 W60 X55 X57 X59 X61 Y56 Y58 Y60 Y62],
+                     W54 W56 W58 W60 X55 X57 X59 X61 Y56 Y58 Y60 Y62 Y64],
           # Italy
           'IT' => %w[U38 U40 U42 U44 U46 U48 V37 V39 V41 V43 V45 V47
                      W38 W40 W42 W44 W46 W48 X43 X45 X47 X49 Y44 Y46 Y48 Y50
@@ -432,7 +433,7 @@ module Engine
                      Y2 Y4 Y6 Y8 Y10 Y12 Y14 Y16 Y18 Y20 Y22 Y24 Y26 Y28
                      Z1 Z3 Z5 Z7 Z9 Z11 Z13 Z15 Z17 Z19 Z21 Z23 Z25 Z27
                      AA2 AA4 AA6 AA8 AA10 AA12 AA14 AA16 AA18 AA20 AA22
-                     AB1 AB3 AB5 AB7 AB9 AB11 AB13 AB15 AB17 AB19
+                     AB1 AB3 AB5 AB7 AB9 AB11 AB13 AB15 AB17 AB19 AB27
                      AC6 AC8 AC10 AC12 AC14 AC16 AC18 AC20
                      AD1 AD5 AD7 AD9 AD11 AD13 AD15 AD17 AF5 AF11],
           # Russia
@@ -888,8 +889,8 @@ module Engine
           'Face down' if face_down_private?(company)
         end
 
-        def player_value(player)
-          super - player.companies.select { |company| face_down_private?(company) }.sum(&:value)
+        def player_companies_value(player)
+          player.companies.reject { |company| face_down_private?(company) }.sum(&:value)
         end
 
         def remove_private!(company)
@@ -1169,6 +1170,7 @@ module Engine
           @log << "#{minor.name} is abandoned"
           minor.trains.reject { |train| pullman?(train) }.each { |train| @depot.reclaim_train(train) }
           minor.placed_tokens.each(&:remove!)
+          remove_corporation_pass_through_tokens!(minor)
           return_minor_d_token!(minor)
           minor.spend(minor.cash, @bank) if minor.cash.positive?
           @share_pool.transfer_shares(minor.presidents_share.to_bundle, minor.ipo_owner, allow_president_change: false)
@@ -1193,6 +1195,7 @@ module Engine
 
         def add_minor_charter!(minor, major)
           @merged_minors[major] << minor
+          @share_pool.transfer_shares(minor.presidents_share.to_bundle, major)
           unless minor.trains.empty?
             trains = transfer(:trains, minor, major)
             @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
@@ -1541,6 +1544,7 @@ module Engine
 
         def status_array(corporation)
           lines = []
+          lines << [track_rights_status(corporation)] if corporation.type == :regional
           lines << ["National (#{entity_track_rights_zone(corporation)})"] if national?(corporation)
           lines << ['Orient Express marker'] if orient_express_marker?(corporation)
           port_authorities(corporation).each { |sea| lines << [port_authority_name(sea)] }
@@ -1548,6 +1552,13 @@ module Engine
           insolvent_line = insolvency_status_line(corporation)
           lines << insolvent_line if insolvent_line
           lines unless lines.empty?
+        end
+
+        def track_rights_status(corporation)
+          zone = entity_track_rights_zone(corporation)
+          return "Track rights: #{zone}" if corporation.floated?
+
+          "Track rights: #{zone} (#{format_currency(track_rights_cost(zone))})"
         end
 
         def port_authority_cost
@@ -1670,7 +1681,7 @@ module Engine
           super
           return unless corporation.type == :regional
 
-          pay_home_token_cost!(corporation)
+          pay_track_rights_cost!(corporation)
         end
 
         def new_fast_start_round
@@ -1790,9 +1801,12 @@ module Engine
           highest.price, returned.price = returned.price, highest.price
         end
 
-        def pay_home_token_cost!(corporation)
-          cost = TRACK_RIGHTS_COST[CORPORATIONS_TRACK_RIGHTS[corporation.id]]
-          corporation.spend(cost, @bank) if cost&.positive?
+        def pay_track_rights_cost!(corporation)
+          cost = track_rights_cost(entity_track_rights_zone(corporation))
+          return unless cost.positive?
+
+          corporation.spend(cost, @bank)
+          @log << "#{corporation.name} pays #{format_currency(cost)} for track rights"
         end
 
         def add_new_share(share)

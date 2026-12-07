@@ -318,8 +318,11 @@ module Engine
             remaining_leg_zones(leg, at_leg, reduction)
           end
           cost = remaining.sum { |zones| zones.is_a?(Array) ? zones.size : zones }
-          crossing_zones = remaining.select { |zones| zones.is_a?(Array) }.flatten
-          pa_eligible = port_authority_seas.to_h { |sea| [sea, [pool[sea], crossing_zones.count(sea)].min] }
+          pa_units = remaining.select { |zones| zones.is_a?(Array) }.flatten
+          remaining.each_with_index do |zones, index|
+            pa_units.concat([legs[index].sea] * zones) if zones.is_a?(Numeric)
+          end
+          pa_eligible = port_authority_seas.to_h { |sea| [sea, [pool[sea], pa_units.count(sea)].min] }
           h_eligible = [pool[:h], cost].min
           stops = counted_stops(route).count { |stop| !stop.town? }
           SeaPoolNeed.new(cost, [stops + cost - city_limit_level(route.train), 0].max, pa_eligible, h_eligible)
@@ -347,7 +350,7 @@ module Engine
           crossings = chains.each_index.select { |index| chains[index][:crossing]&.kind == :crossing }
           crossings.each_cons(2) do |first, second|
             between = chains[(first + 1)...second]
-            next if between.any? { |chain| chain[:paths].map(&:hex).uniq.size > 1 || chain[:crossing]&.kind == :ferry }
+            next if between.any? { |chain| chain[:paths].map(&:hex).uniq.size > 1 }
 
             raise GameError, 'Sea crossings must be separated by a land hex side'
           end
@@ -424,7 +427,8 @@ module Engine
 
           key = [from || to, entry[0]].map(&:to_s).sort
           nodes = [before&.nodes, after&.nodes].flatten.compact.uniq
-          [key, FerryLeg.new(entry[1], nodes)]
+          sea = run.filter_map { |path| sea_zone(path.hex.id) }.map { |zone| sea(zone) }.first
+          [key, FerryLeg.new(entry[1], nodes, sea)]
         end
 
         def single_ferry_entry(links, ferry_path)

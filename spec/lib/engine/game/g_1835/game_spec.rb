@@ -522,6 +522,62 @@ describe Engine::Game::G1835::Game do
       expect(game.active_step.current_actions).to include('choose')
     end
 
+    it 'makes minor 2 discard down to the new train limit before deciding on PR' do
+      player_1.set_cash(3000, game.bank)
+      player_2.set_cash(3000, game.bank)
+      player_3.set_cash(3000, game.bank)
+      sell_start_packet
+      game.players.each do |player|
+        pass(player)
+      end
+      minor_1 = game.minor_by_id('1')
+      minor_2 = game.minor_by_id('2')
+      minor_1.set_cash(3000, game.bank)
+      pass(minor_1) # skip track
+
+      %w[2 2+2].each { |train| game.depot.export_all!(train) }
+      game.depot.upcoming.select { |train| train.name == '3' }.take(2).each do |train|
+        game.buy_train(minor_2, train, :free)
+      end
+      %w[3 3+3].each { |train| game.depot.export_all!(train) }
+
+      train = game.depot.depot_trains.first
+      game.process_action(Engine::Action::BuyTrain.new(minor_1, train: train, price: train.price))
+
+      expect(game.active_step).to be_a(Engine::Step::DiscardTrain)
+      expect(game.current_entity).to eq(minor_2)
+
+      game.process_action(Engine::Action::DiscardTrain.new(minor_2, train: minor_2.trains.last)).maybe_raise!
+
+      expect(game.active_step).to be_a(Engine::Game::G1835::Step::MinorExchange)
+      expect(game.current_entity).to eq(minor_2)
+      game.process_action(Engine::Action::Choose.new(minor_2, choice: 'form')).maybe_raise!
+      expect(game.corporation_by_id('PR').trains.map(&:name)).to eq(['3'])
+    end
+
+    def bring_game_to_start_of_or_after_pr_conversion_became_possible
+      bring_game_to_pr_conversion
+
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline'))
+      5.times do
+        pass(game.current_entity) # pass track
+        pass(game.current_entity) # pass train buy
+      end
+      pass(game.current_entity) # pass track for BY
+      pass(game.current_entity) # pass token for BY
+      train = game.depot.depot_trains.first
+      game.process_action(Engine::Action::BuyTrain.new(game.current_entity, train: train, price: train.price))
+      pass(game.current_entity) # pass more trains for BY
+
+      # do not form the Preußen at the beginning of the SR
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline')).maybe_raise!
+      3.times do
+        pass(game.current_entity) # pass stock round
+      end
+      expect(game.round).to be_a(Engine::Round::Operating)
+      expect(game.round.active_step).to be_a(Engine::Game::G1835::Step::MinorExchange)
+    end
+
     it 'should continue with minor 2 in the OR after 1 triggered the PR conversion and 2 declines' do
       bring_game_to_pr_conversion
 
@@ -567,6 +623,61 @@ describe Engine::Game::G1835::Game do
       expect(player_3.percent_of(pr)).to be 15
       expect(pr.owner).to eq(player_3)
     end
+
+    it 'should pay out PR privates if PR is elected to not float yet' do
+      bring_game_to_start_of_or_after_pr_conversion_became_possible
+      player_2_cash = player_2.cash
+      player_3_cash = player_3.cash
+
+      expect(game.current_entity.owner).to eq(player_2)
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline')).maybe_raise!
+
+      expect(game.current_entity).to eq(game.minor_by_id('1'))
+      # player 2 (BB -> 25) and player 3 (HB -> 30, LD -> 20) still have their privates, so they need to pay out
+      expect(player_2.cash).to eq(player_2_cash + 25)
+      expect(player_3.cash).to eq(player_3_cash + 30 + 20)
+    end
+
+    it 'should pay out PR privates if they are not folded in' do
+      bring_game_to_start_of_or_after_pr_conversion_became_possible
+      player_2_cash = player_2.cash
+      player_3_cash = player_3.cash
+
+      # Form Preußen, but don't fold anything in
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'form'))
+      7.times do
+        game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline'))
+      end
+
+      expect(game.current_entity).to eq(game.minor_by_id('1'))
+      # player 2 (BB -> 25) and player 3 (HB -> 30, LD -> 20) still have their privates, so they need to pay out
+      expect(player_2.cash).to eq(player_2_cash + 25)
+      expect(player_3.cash).to eq(player_3_cash + 30 + 20)
+    end
+
+    it 'should not pay out PR privates that have been folded in' do
+      bring_game_to_start_of_or_after_pr_conversion_became_possible
+      player_2_cash = player_2.cash
+      player_3_cash = player_3.cash
+
+      # Form Preußen, but don't fold anything in
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'form'))
+
+      # do not fold in anything but Player 3's HB
+      5.times do
+        game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline'))
+      end
+      expect(game.current_entity).to eq(game.company_by_id('HB'))
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'fold_in'))
+
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline'))
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline'))
+
+      expect(game.current_entity).to eq(game.minor_by_id('1'))
+      # player 2 (BB -> 25) and player 3 (LD -> 20) still have their privates, so they need to pay out
+      expect(player_2.cash).to eq(player_2_cash + 25)
+      expect(player_3.cash).to eq(player_3_cash + 20)
+    end
   end
 
   describe 'nationalization' do
@@ -595,6 +706,46 @@ describe Engine::Game::G1835::Game do
       expect(player_2.percent_of(by)).to be 0
       expect(player_1.cash).to be(player_1_cash_before - nationalization_price)
       expect(player_2.cash).to be(player_2_cash_before + nationalization_price)
+    end
+  end
+
+  describe 'offer_fold_into_prussian_in_SR_and_have_swap_choice_in_OR' do
+    it 'marks only the owner of the converting entity as active' do
+      game = fixture_at_action(345)
+      step = game.round.active_step
+
+      expect(step).to be_a(Engine::Game::G1835::Step::MinorExchange)
+      expect(game.active_players).to eq([step.current_entity.player])
+    end
+  end
+
+  describe 'full_game' do
+    it 'lets the president sell shares to contribute to a train' do
+      game = fixture_at_action(505, clear_cache: true)
+      step = game.round.active_step
+      corporation = step.current_entity
+      player = corporation.owner
+      bundle = game.bundles_for_corporation(player, game.corporation_by_id('BY')).find do |candidate|
+        step.can_sell?(player, candidate)
+      end
+
+      expect(step).to be_a(Engine::Game::G1835::Step::BuyTrain)
+      expect(bundle).not_to be_nil
+      expect(step.actions(player)).to include('sell_shares')
+
+      game.process_action(Engine::Action::SellShares.new(player, shares: bundle.shares)).maybe_raise!
+    end
+  end
+
+  describe 'player_value' do
+    let(:players) { %w[a b c] }
+
+    it 'does not count private company values' do
+      buy(player_1, 'NF')
+
+      expect(player_1.companies).to include(game.company_by_id('NF'))
+      expect(player_1.shares).not_to be_empty
+      expect(game.player_value(player_1)).to eq(player_1.cash + player_1.shares.sum(&:price))
     end
   end
 
