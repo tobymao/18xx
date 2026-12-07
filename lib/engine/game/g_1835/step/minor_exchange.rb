@@ -19,6 +19,10 @@ module Engine
             []
           end
 
+          def setup
+            @round.prussian_exchange_pending = active?
+          end
+
           def blocking?
             @game.pr_can_form || @game.prussian.floated?
           end
@@ -96,6 +100,7 @@ module Engine
             else
               process_choice_decline(entity)
             end
+            @round.prussian_exchange_pending = active?
 
             # in an OR after the choice was made for the last minor/private...
             process_after_last_choice! if active_entities.empty? && @round.operating?
@@ -135,6 +140,7 @@ module Engine
             {
               declined: [],
               converted: [],
+              prussian_exchange_pending: false,
             }
           end
 
