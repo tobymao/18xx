@@ -81,7 +81,7 @@ module Engine
       remove_train(train)
     end
 
-    def delete_from_upcoming(train, exported:)
+    def delete_from_upcoming(train, exported: false)
       index = @upcoming.index(train)
       @upcoming.delete(train)
       return unless replace_unlimited?(train, index, exported)
