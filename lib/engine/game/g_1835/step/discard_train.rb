@@ -6,13 +6,10 @@ module Engine
       module Step
         class DiscardTrain < Engine::Step::DiscardTrain
           def crowded_corps
-            return super unless prussian_exchange_open?
+            corps = super
+            corps = corps.reject { |entity| entity == @game.prussian } if @round.prussian_exchange_pending
 
-            super.reject { |entity| entity == @game.prussian }
-          end
-
-          def prussian_exchange_open?
-            @round.steps.any? { |step| step.is_a?(MinorExchange) && step.active? }
+            corps
           end
         end
       end
