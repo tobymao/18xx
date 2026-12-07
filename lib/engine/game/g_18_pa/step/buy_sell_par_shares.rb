@@ -8,7 +8,7 @@ module Engine
       module Step
         class BuySellParShares < Engine::Step::BuySellParShares
           def can_buy_company?(player, company)
-            !bought? && @game.num_certs(player) < @game.cert_limit(player) && super
+            super && @game.num_certs(player) < @game.cert_limit(player)
           end
 
           def process_buy_company(action)

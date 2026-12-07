@@ -48,7 +48,7 @@ module Engine
       expect(game.current_entity).to eq(second)
     end
 
-    it 'lets each player buy at most one unsold private per stock turn at face value' do
+    it 'ends the stock turn after a player buys an unsold private at face value' do
       first, second, = players
       3.times { act(Action::Pass) }
       expect(game.round).to be_stock
@@ -57,8 +57,22 @@ module Engine
 
       expect { act(Action::BuyCompany, company: company, price: 110) }.to change(first, :cash).by(-110)
       expect(game.minor_for(company).owner).to eq(first)
-      act(Action::Pass) if game.current_entity == first
       expect(game.current_entity).to eq(second)
+    end
+
+    it 'requires a certificate slot to buy a private in the stock round' do
+      first, second, = players
+      allow(game).to receive(:cert_limit).and_return(1)
+      act(Action::Bid, price: 0)
+      2.times { act(Action::Pass) }
+      act(Action::Choose, choice: 'P1')
+      3.times { act(Action::Pass) }
+
+      company = game.company_by_id('P9')
+      step = game.round.active_step
+      expect(game.num_certs(first)).to eq(1)
+      expect(step.buyable_bank_owned_companies(first)).not_to include(company)
+      expect(step.buyable_bank_owned_companies(second)).to include(company)
     end
   end
 end
