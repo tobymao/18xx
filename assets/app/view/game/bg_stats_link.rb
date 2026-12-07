@@ -15,7 +15,9 @@ module View
 
         gdata = @game_data.merge('result' => @game.result.transform_keys(&:to_s),
                                  'finished_at' => @game_data['finished_at'] || Time.now.to_i)
-        h('a.button_link', { attrs: { href: Lib::BgStats.url(gdata, @game.meta), target: '_blank' } }, 'Log to BG Stats')
+        h('div.margined', [
+          h('a.button_link', { attrs: { href: Lib::BgStats.url(gdata, @game.meta), target: '_blank' } }, 'Log to BGStats'),
+        ])
       end
 
       def show?
