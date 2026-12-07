@@ -244,8 +244,8 @@ module Engine
           G1835::Round::Operating.new(self, [
             G1835::Step::SwapChoice,
             Engine::Step::Bankrupt,
+            G1835::Step::DiscardTrain,
             G1835::Step::MinorExchange,
-            Engine::Step::DiscardTrain,
             Engine::Step::HomeToken,
             G1835::Step::SpecialTrack,
             Engine::Step::SpecialToken,
