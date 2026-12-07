@@ -48,7 +48,8 @@ module Engine
         DH_HEX = 'A12'
         DH_PURCHASE_FEE = 40
         OGDENSBURG_COMPANY = 'P4'
-        OFFBOARD_TOKEN_COMPANIES = { OGDENSBURG_COMPANY => 'A6', DH_COMPANY => DH_HEX }.freeze
+        OGDENSBURG_HEX = 'A6'
+        OFFBOARD_TOKEN_COMPANIES = { OGDENSBURG_COMPANY => OGDENSBURG_HEX, DH_COMPANY => DH_HEX }.freeze
         OGDENSBURG_DOUBLING_PHASES = %w[I II III].freeze
         CONNECTION_BONUS_TIERS = { 'I' => :i_ii, 'II' => :i_ii, 'III' => :iii_iv, 'IV' => :iii_iv, 'V' => :v }.freeze
 
@@ -72,7 +73,6 @@ module Engine
             label: 'Ogdensburg and Boston direct bonus',
             groups: [['Ogdensburg RR'], %w[Boston]],
             values: { i_ii: 120, iii_iv: 180, v: 0 },
-            ogdensburg_owner: true,
           },
           {
             label: 'Montreal and Portland direct bonus',
@@ -651,24 +651,26 @@ module Engine
 
         # A12 is worth $0 unless the route goes to or through Montreal
         def revenue_for(route, stops)
-          revenue = super + connection_bonuses(route).sum(&:last)
+          revenue = super + direct_connection_bonuses(route).sum(&:last)
           return revenue if route.all_hexes.any? { |hex| hex.id == MONTREAL_HEX }
 
           revenue - stops.sum { |stop| stop.hex.id == DH_HEX ? stop.route_revenue(route.phase, route.train) : 0 }
         end
 
         def revenue_str(route)
-          bonuses = connection_bonuses(route).map { |label, value| "#{label} #{format_currency(value)}" }
+          bonuses = direct_connection_bonuses(route).map { |label, value| "#{label} #{format_currency(value)}" }
           bonuses.empty? ? super : "#{super} (#{bonuses.join(', ')})"
         end
 
-        def connection_bonuses(route)
-          direct_connection_bonuses(route, route.visited_stops)
+        def direct_connection_bonuses(route)
+          route.shared_cache[:direct_connection_bonuses] ||= find_direct_connection_bonuses(route)
         end
 
-        def direct_connection_bonuses(route, stops)
+        def find_direct_connection_bonuses(route)
+          locations = route.visited_stops.map { |stop| stop.tile.location_name }
+
           self.class::DIRECT_CONNECTION_BONUSES.filter_map do |bonus|
-            next unless bonus[:groups].all? { |group| stops.any? { |stop| stop_in_group?(stop, group) } }
+            next unless bonus[:groups].all? { |group| group.intersect?(locations) }
 
             value = bonus_value(bonus, route.corporation)
             [bonus[:label], value] if value.positive?
@@ -677,16 +679,17 @@ module Engine
 
         def bonus_value(bonus, corporation)
           value = bonus[:values][self.class::CONNECTION_BONUS_TIERS[phase.name]]
-          bonus[:ogdensburg_owner] && ogdensburg_doubling?(corporation) ? value * 2 : value
+          value *= 2 if ogdensburg_bonus?(bonus) && ogdensburg_doubling?(corporation)
+          value
+        end
+
+        def ogdensburg_bonus?(bonus)
+          bonus[:groups].flatten.include?(hex_by_id(self.class::OGDENSBURG_HEX).location_name)
         end
 
         def ogdensburg_doubling?(corporation)
           self.class::OGDENSBURG_DOUBLING_PHASES.include?(phase.name) &&
             company_by_id(self.class::OGDENSBURG_COMPANY).owner == corporation
-        end
-
-        def stop_in_group?(stop, group)
-          group.include?(stop.tile.location_name)
         end
 
         def lowell_merchants_company

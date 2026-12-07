@@ -62,6 +62,21 @@ describe 'G1833NE direct connection bonuses' do
     expect(route_through(train, 'A6', 'G22').revenue).to eq(40 + 240)
   end
 
+  it 'only doubles bonuses that include Ogdensburg' do
+    ogdensburg.owner = corporation
+    route = route_through(buy_train!(corporation, '2'), 'B3', 'G22')
+
+    expect(route.revenue).to eq(60 + 150)
+  end
+
+  it 'looks up the bonuses once per route' do
+    advance_phase!('II')
+    route = route_through(buy_train!(corporation, '3/5'), 'A20', 'G22', 'G20', 'G18', 'H17')
+
+    expect(game).to receive(:find_direct_connection_bonuses).once.and_call_original
+    route.revenue
+  end
+
   it 'stops doubling the Ogdensburg bonus after Phase III' do
     ogdensburg.owner = corporation
     advance_phase!('IV')
