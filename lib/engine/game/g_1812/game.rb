@@ -355,11 +355,9 @@ module Engine
         end
 
         def setup_corps
-          if @players.size == 4
-            @corporations.each { |c| c.tokens.pop if c.type == :major }
-            return
-          end
+          return if @players.size == 4
 
+          @corporations.each { |c| fix_token_count!(c) if c.type == :major }
           removed = @corporations.select { |c| c.type == :major }.min_by { rand }
           @corporations.delete(removed)
           @log << "#{removed.name} corporation is removed because there are fewer than 4 players"
@@ -377,7 +375,7 @@ module Engine
         def reset_corporation(corporation)
           corp = super
           corp.max_ownership_percent = corporation.max_ownership_percent
-          corp.tokens.pop if @players.size == 4
+          fix_token_count!(corp)
           corp
         end
 
