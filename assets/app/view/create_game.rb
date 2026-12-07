@@ -434,7 +434,7 @@ module View
         allowed = allowed_players_for(selected_game_or_variant)
         return store(:flash_opts, 'The selected options have no player count in common.') if allowed.empty?
 
-        unless allowed.include?(min_players) && allowed.include?(max_players) && min_players <= max_players
+        if min_players > max_players || !allowed.include?(min_players) || !allowed.include?(max_players)
           lo, hi = allowed.minmax
           return store(:flash_opts, "Player count must be #{lo == hi ? lo : "#{lo}-#{hi}"} for the selected options.")
         end
