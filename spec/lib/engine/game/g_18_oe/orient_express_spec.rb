@@ -109,8 +109,17 @@ describe 'G18OE Orient Express (§12)' do
       allow(route).to receive(:chains).and_return([{ paths: [] }])
       expect { game.check_other(route) }.to raise_error(Engine::GameError, /sea crossings/)
 
-      allow(route).to receive(:chains).and_return([{ paths: [] }, { paths: [double('path')] }])
+      land = double('path', color: nil, hex: game.hex_by_id('J79'))
+      allow(route).to receive(:chains).and_return([{ paths: [] }, { paths: [land] }])
       expect { game.check_other(route) }.not_to raise_error
+    end
+
+    it 'does not count ferry track or track in the end cities as land track (§12)' do
+      route = route_for(train_for(major, '5'), [city_at('M28'), city_at('AA82')])
+      ferry = double('path', color: '#0047AB', hex: game.hex_by_id('Y80'))
+      stub = double('path', color: nil, hex: game.hex_by_id('AA82'))
+      allow(route).to receive(:chains).and_return([{ paths: [] }, { paths: [ferry, stub] }])
+      expect { game.check_other(route) }.to raise_error(Engine::GameError, /sea crossings/)
     end
   end
 

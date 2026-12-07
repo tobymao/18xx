@@ -1917,7 +1917,7 @@ module Engine
           raise GameError, 'Route visits same city hex twice' if hexes.size != hexes.uniq.size
 
           check_sea_crossing_separation(route)
-          if orient_express_run?(route) && !route.chains.empty? && route.chains.all? { |chain| chain[:paths].empty? }
+          if orient_express_run?(route) && !route.chains.empty? && !orient_express_land_track?(route)
             raise GameError, 'An Orient Express run may not consist entirely of sea crossings'
           end
           return unless combined_train?(route.train)
@@ -1951,6 +1951,12 @@ module Engine
 
         def orient_express_destination_hexes
           @orient_express_destination_hexes ||= location_hexes(self.class::ORIENT_EXPRESS_DESTINATIONS)
+        end
+
+        # §12: some land track besides the end cities. Ferry track is coloured, a sea crossing has no paths.
+        def orient_express_land_track?(route)
+          end_cities = orient_express_origin_hexes + orient_express_destination_hexes
+          route.chains.any? { |chain| chain[:paths].any? { |path| !path.color && !end_cities.include?(path.hex) } }
         end
 
         def orient_express_reachable?(corporation)
