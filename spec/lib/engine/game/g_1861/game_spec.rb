@@ -119,7 +119,7 @@ describe Engine::Game::G1861::Game do
       end
     end
 
-    describe 'rsr_exports_train' do
+    describe 'rsr_exports_instead_of_operating' do
       def game_at_phase(name, *optional_rules)
         game = new_game(*optional_rules)
         move_to_operating_round(game, round_num: 2)
@@ -128,7 +128,7 @@ describe Engine::Game::G1861::Game do
       end
 
       it 'exports the next train at the end of the last OR of a set' do
-        game = game_at_phase('4', :rsr_exports_train)
+        game = game_at_phase('4', :rsr_exports_instead_of_operating)
         next_train = game.depot.upcoming.first
 
         game.or_round_finished
@@ -137,14 +137,14 @@ describe Engine::Game::G1861::Game do
       end
 
       it 'does not export after the first OR of a set' do
-        game = game_at_phase('4', :rsr_exports_train)
+        game = game_at_phase('4', :rsr_exports_instead_of_operating)
         move_to_operating_round(game, round_num: 1)
 
         expect { game.or_round_finished }.not_to(change { game.depot.upcoming.size })
       end
 
       it 'places the RSR home token at the end of the first OR in phase 4, not before' do
-        game = game_at_phase('3', :rsr_exports_train)
+        game = game_at_phase('3', :rsr_exports_instead_of_operating)
         move_to_operating_round(game, round_num: 1)
         expect { game.or_round_finished }.not_to(change { game.national.placed_tokens.size })
 
@@ -153,7 +153,7 @@ describe Engine::Game::G1861::Game do
       end
 
       it 'removes the RSR from the operating order' do
-        variant_game = new_game(:rsr_exports_train)
+        variant_game = new_game(:rsr_exports_instead_of_operating)
         standard_game = new_game
 
         expect(variant_game.operating_order).not_to include(variant_game.national)
@@ -161,7 +161,7 @@ describe Engine::Game::G1861::Game do
       end
 
       it 'sends the cash of a nationalized corporation to the bank instead of the RSR' do
-        game = new_game(:rsr_exports_train)
+        game = new_game(:rsr_exports_instead_of_operating)
         corporation = game.corporation_by_id('MKN')
         game.bank.spend(100, corporation)
 
@@ -172,7 +172,7 @@ describe Engine::Game::G1861::Game do
       end
 
       it 'does not export once the RSR stops operating' do
-        game = game_at_phase('8', :rsr_exports_train)
+        game = game_at_phase('8', :rsr_exports_instead_of_operating)
 
         expect { game.or_round_finished }.not_to(change { game.depot.upcoming.size })
       end

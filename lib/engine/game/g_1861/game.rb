@@ -185,29 +185,20 @@ module Engine
         BONUS_REVENUE = 'Q3'
         NATIONAL_RESERVATIONS = %w[E1 H8].freeze
 
-        def rsr_exports_train?
-          @optional_rules&.include?(:rsr_exports_train)
+        def rsr_exports_instead_of_operating?
+          @optional_rules&.include?(:rsr_exports_instead_of_operating)
         end
 
         def first_six_train_ends_game?
           @optional_rules&.include?(:first_six_train_ends_game)
         end
 
-        UPGRADE_TARGET_TRAINS = %w[8 2+2 5+5E].freeze
-        TRAIN_UPGRADE_DISCOUNT = {
-          '5' => 275,
-          '6' => 325,
-          '7' => 400,
-          '8' => 500,
-          '2+2' => 300,
-          '5+5E' => 750,
-        }.freeze
-
         def game_trains
           return super unless @optional_rules&.include?(:phase_8_train_upgrades)
 
           super.map do |train|
-            UPGRADE_TARGET_TRAINS.include?(train[:name]) ? train.merge(discount: TRAIN_UPGRADE_DISCOUNT) : train
+            discount = G1867::Game::TRAINS.find { |t| t[:name] == train[:name] }&.dig(:discount)
+            discount ? train.merge(discount: discount) : train
           end
         end
 
@@ -276,8 +267,8 @@ module Engine
           trains = transfer(:trains, corporation, @national).map(&:name)
           receiving << "trains (#{trains})" unless trains.empty?
           conjunction = receiving.empty? ? '' : 'and '
-          receiving << (conjunction + format_currency(corporation.cash)) unless rsr_exports_train?
-          corporation.spend(corporation.cash, rsr_exports_train? ? @bank : @national, check_positive: false)
+          receiving << (conjunction + format_currency(corporation.cash)) unless rsr_exports_instead_of_operating?
+          corporation.spend(corporation.cash, rsr_exports_instead_of_operating? ? @bank : @national, check_positive: false)
           @log << "#{@national.id} received #{receiving.join(', ')} from #{corporation.id}" unless receiving.empty?
         end
 
@@ -287,7 +278,7 @@ module Engine
 
         def operating_order
           minors, majors = @corporations.select(&:floated?).sort.partition { |c| c.type == :minor }
-          rsr_exports_train? ? minors + majors : minors + majors + [@national]
+          rsr_exports_instead_of_operating? ? minors + majors : minors + majors + [@national]
         end
 
         def operated_operators
@@ -330,7 +321,7 @@ module Engine
         end
 
         def or_round_finished
-          return unless rsr_exports_train?
+          return unless rsr_exports_instead_of_operating?
           return unless @phase.status.include?('national_operates')
 
           place_rsr_home_token
