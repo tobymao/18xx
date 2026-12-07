@@ -20,8 +20,8 @@ describe Engine::Game::G18CZ::Step::BuyTrain do
                                                                              current: current_phase))
   end
 
-  def owned_train(name, rusts_on: nil)
-    instance_double(Engine::Train, name: name, rusts_on: rusts_on)
+  def owned_train(name)
+    instance_double(Engine::Train, name: name)
   end
 
   describe '#pass_if_cannot_buy_train?' do
@@ -38,32 +38,36 @@ describe Engine::Game::G18CZ::Step::BuyTrain do
     end
   end
 
-  describe '#leaves_runnable_train?' do
-    it 'always allows buying a train the corporation can run' do
-      expect(step.leaves_runnable_train?(corporation, depot_train, medium_variant)).to be(true)
+  describe '#fills_train_limit_with_unrunnable_trains?' do
+    def fills_limit?(variant)
+      step.fills_train_limit_with_unrunnable_trains?(corporation, depot_train, variant)
+    end
+
+    it 'never blocks a train the corporation can run' do
+      expect(fills_limit?(medium_variant)).to be(false)
     end
 
     context 'when the corporation already owns a runnable train' do
-      let(:owned_trains) { [owned_train('3+3d'), owned_train('2a'), owned_train('2b')] }
+      let(:owned_trains) { [owned_train('3+3d'), owned_train('2a')] }
 
-      it 'allows buying a train it cannot run' do
-        expect(step.leaves_runnable_train?(corporation, depot_train, small_variant)).to be(true)
+      it 'allows a train it cannot run in the last slot' do
+        expect(fills_limit?(small_variant)).to be(false)
       end
     end
 
     context 'when two slots are free' do
       let(:owned_trains) { [owned_train('2a')] }
 
-      it 'allows buying a train it cannot run' do
-        expect(step.leaves_runnable_train?(corporation, depot_train, small_variant)).to be(true)
+      it 'allows a train it cannot run' do
+        expect(fills_limit?(small_variant)).to be(false)
       end
     end
 
     context 'when only one slot is free' do
       let(:owned_trains) { [owned_train('2a'), owned_train('2b')] }
 
-      it 'forbids buying a train it cannot run' do
-        expect(step.leaves_runnable_train?(corporation, depot_train, small_variant)).to be(false)
+      it 'blocks a train it cannot run' do
+        expect(fills_limit?(small_variant)).to be(true)
       end
     end
 
@@ -71,16 +75,8 @@ describe Engine::Game::G18CZ::Step::BuyTrain do
       let(:owned_trains) { [owned_train('2a')] }
       let(:upcoming_phase) { { on: '4e', train_limit: { medium: 2 } } }
 
-      it 'forbids buying a train it cannot run' do
-        expect(step.leaves_runnable_train?(corporation, depot_train, small_variant)).to be(false)
-      end
-    end
-
-    context 'when the purchase rusts the corporation\'s unrunnable trains' do
-      let(:owned_trains) { [owned_train('2a', rusts_on: %w[4e]), owned_train('2b', rusts_on: %w[4e])] }
-
-      it 'counts the freed slots' do
-        expect(step.leaves_runnable_train?(corporation, depot_train, small_variant)).to be(true)
+      it 'blocks a train it cannot run' do
+        expect(fills_limit?(small_variant)).to be(true)
       end
     end
   end

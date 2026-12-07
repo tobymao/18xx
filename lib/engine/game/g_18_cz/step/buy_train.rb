@@ -20,7 +20,7 @@ module Engine
               !@game.variant_is_rusted?(variant) &&
                 train_available?(entity, variant) &&
                 (runnable?(entity, variant) || can_afford?(entity, variant, train)) &&
-                leaves_runnable_train?(entity, train, variant)
+                !fills_train_limit_with_unrunnable_trains?(entity, train, variant)
             end
           end
 
@@ -32,13 +32,11 @@ module Engine
             @game.train_of_size?(train_or_variant, entity.type)
           end
 
-          def leaves_runnable_train?(entity, train, variant)
-            return true if runnable?(entity, variant)
+          def fills_train_limit_with_unrunnable_trains?(entity, train, variant)
+            return false if runnable?(entity, variant)
+            return false if entity.trains.any? { |owned| runnable?(entity, owned) }
 
-            kept_trains = entity.trains.reject { |owned| Array(owned.rusts_on).include?(variant[:name]) }
-            return true if kept_trains.any? { |owned| runnable?(entity, owned) }
-
-            kept_trains.size + 1 < train_limit_after_buying(entity, train)
+            entity.trains.size + 1 >= train_limit_after_buying(entity, train)
           end
 
           def train_limit_after_buying(entity, train)
