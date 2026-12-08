@@ -111,6 +111,8 @@ module Engine
           end
 
           paths = vp.keys
+          next if ends_on_bare_track?(paths)
+
           chains = []
           chain = []
           left = nil
@@ -177,11 +179,11 @@ module Engine
 
           next if connections[id]
 
-          connections[id] = chains.map do |c|
+          connection = chains.map do |c|
             { left: c[:nodes][0], right: c[:nodes][1], chain: c }
           end
+          connections[id] = connection
 
-          connection = connections[id]
           bitfield = bitfield_from_connection(connection, hexside_bits)
           stops = connection.flat_map { |conn| [conn[:left], conn[:right]] }.uniq.compact.flat_map(&:stops)
           city_stops = stops.count { |stop| !stop.town? }
@@ -354,6 +356,13 @@ module Engine
         add_count -= 1
       end
       bitfield[entry] |= mask
+    end
+
+    private
+
+    def ends_on_bare_track?(paths)
+      last = paths.last
+      last.path? && last.nodes.empty?
     end
 
     %x{
