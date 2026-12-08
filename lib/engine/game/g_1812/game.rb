@@ -83,6 +83,8 @@ module Engine
           },
         ].freeze
 
+        TRADE_IN_PHASE = '5'
+
         TRAINS = [
           {
             name: '2',
@@ -293,15 +295,23 @@ module Engine
 
         def game_trains
           trains = super
-          names = trains.map { |t| t[:name] }
-          phase_five = names.index(self.class::PHASES.find { |p| p[:name] == '5' }[:on])
-          in_service = trains.reject { |t| t[:rusts_on] && names.index(t[:rusts_on]) <= phase_five }
-          trade_in = in_service.flat_map { |t| [t, *t[:variants]] }.to_h { |t| [t[:name], (t[:price].to_f / 4).floor] }
-          trains.map do |t|
-            next t unless in_service.include?(t)
+          tradeable = trains_in_service_in_phase(self.class::TRADE_IN_PHASE, trains)
+          discount = trade_in_discount(tradeable)
+          trains.map { |train| tradeable.include?(train) ? with_discount(train, discount) : train }
+        end
 
-            t.merge(discount: trade_in, variants: t[:variants]&.map { |v| v.merge(discount: trade_in) })
-          end
+        def trains_in_service_in_phase(phase_name, trains)
+          names = trains.map { |train| train[:name] }
+          phase_start = names.index(self.class::PHASES.find { |phase| phase[:name] == phase_name }[:on])
+          trains.reject { |train| train[:rusts_on] && names.index(train[:rusts_on]) <= phase_start }
+        end
+
+        def trade_in_discount(trains)
+          trains.flat_map { |train| [train, *train[:variants]] }.to_h { |train| [train[:name], (train[:price].to_f / 4).floor] }
+        end
+
+        def with_discount(train, discount)
+          train.merge(discount: discount, variants: train[:variants].map { |variant| variant.merge(discount: discount) })
         end
 
         def init_train_handler
