@@ -229,6 +229,10 @@ module View
         store(:selected_route, nil, skip: true)
         store(:routes, [], skip: true)
         @autorouter&.running = false
+        @autorouter = nil
+        @autorouter_running = false
+        store(:autorouter, nil, skip: true)
+        store(:autorouter_running, false, skip: true)
       end
 
       def actions(render_halts)

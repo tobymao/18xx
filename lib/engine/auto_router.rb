@@ -8,7 +8,7 @@ require_relative 'route'
 module Engine
   class AutoRouter
     TIMEOUT_CHECK_INTERVAL = 256
-    PATH_SLICE_SECONDS = 0.03
+    FRAME_SLICE_SECONDS = 0.03
 
     attr_accessor :running
 
@@ -24,13 +24,7 @@ module Engine
       @route_timeout = opts[:route_timeout] || 10
       trains = @game.route_trains(corporation).sort_by(&:price)
       start_path_search(trains, corporation, **opts)
-      after_next_paint do
-        walk_path_between_frames do
-          train_routes, path_walk_timed_out = finish_path_search
-          @flash&.call('Auto route path walk failed to complete (PATH TIMEOUT)') if path_walk_timed_out
-          route(train_routes, opts[:callback])
-        end
-      end
+      after_next_paint { walk_path_between_frames(opts[:callback]) }
     end
 
     def route(trains_to_routes, callback)
@@ -52,7 +46,7 @@ module Engine
 
     def path(trains, corporation, **opts)
       start_path_search(trains, corporation, **opts)
-      walk_next_node until path_search_finished?
+      walk_path_slice { path_search_finished? }
       finish_path_search
     end
 
@@ -195,7 +189,7 @@ module Engine
 
       @path_walk_timed_out = false
       @walk_count = 0
-      @path_start = Time.now
+      @path_walk_seconds = 0
 
       @skip_paths = if @train_autoroute_group.nil?
                       @static.flat_map(&:paths).reject { |path| shared_track?(path) }.to_h { |path| [path, true] }
@@ -223,7 +217,18 @@ module Engine
     end
 
     def path_timed_out?
-      Time.now - @path_start > @path_timeout
+      path_walk_seconds > @path_timeout
+    end
+
+    def path_walk_seconds
+      @path_walk_seconds + (Time.now - @slice_start)
+    end
+
+    def walk_path_slice
+      @slice_start = Time.now
+      walk_next_node until yield
+    ensure
+      @path_walk_seconds = path_walk_seconds
     end
 
     def walk_next_node
@@ -375,7 +380,7 @@ module Engine
       # Check that there are no duplicate hexside bits (algorithm error)
       LOGGER.debug do
         "Evaluated #{@connections.size} paths, found #{@next_hexside_bit} unique hexsides, and found valid routes "\
-          "#{@train_routes.map { |k, v| k.name + ':' + v.size.to_s }.join(', ')} in: #{Time.now - @path_start}"
+          "#{@train_routes.map { |k, v| k.name + ':' + v.size.to_s }.join(', ')} in: #{@path_walk_seconds}"
       end
 
       @static.each do |route|
@@ -388,19 +393,37 @@ module Engine
         @train_routes[train] = routes.sort_by(&:revenue).reverse.take(@route_limit)
       end
 
-      [@train_routes, @path_walk_timed_out]
+      result = [@train_routes, @path_walk_timed_out]
+      clear_path_search
+      result
     end
 
-    def walk_path_between_frames(&on_finish)
-      return unless @running
+    def clear_path_search
+      @static = @connections = @graph = @nodes = @skip_paths = @trains = @train_routes = @hexside_bits = nil
+    end
 
-      slice_start = Time.now
+    def walk_path_between_frames(callback)
+      return clear_path_search unless @running
+
       without_stack_traces do
-        walk_next_node until path_search_finished? || Time.now - slice_start > PATH_SLICE_SECONDS
+        walk_path_slice { path_search_finished? || Time.now - @slice_start > FRAME_SLICE_SECONDS }
       end
-      return yield if path_search_finished?
+      return next_frame { walk_path_between_frames(callback) } unless path_search_finished?
 
-      next_frame { walk_path_between_frames(&on_finish) }
+      train_routes, path_walk_timed_out = finish_path_search
+      @flash&.call('Auto route path walk failed to complete (PATH TIMEOUT)') if path_walk_timed_out
+      route(train_routes, callback)
+    rescue StandardError => e
+      path_walk_failed(e, callback)
+    end
+
+    def path_walk_failed(error, callback)
+      static_routes = @static || []
+      clear_path_search
+      @running = false
+      @flash&.call("Auto route path walk failed to complete (#{error.message})")
+      LOGGER.error("path walk failed with: #{error.class}: #{error.message}")
+      callback&.call(static_routes)
     end
 
     def without_stack_traces
@@ -419,7 +442,7 @@ module Engine
     end
 
     def next_frame(&block)
-      `requestAnimationFrame(#{block})`
+      `next_frame(#{block})`
     end
 
     %x{
@@ -623,7 +646,7 @@ module Engine
 
         // This is a helper function to check if we should break out of the autorouter loop and update the UI.
         async check_if_we_should_break() {
-          if (performance.now() - this.start_of_execution_tick > 30) {
+          if (performance.now() - this.start_of_execution_tick > #{FRAME_SLICE_SECONDS * 1000}) {
             if (this.render) {
                 this.router.$real_revenue(this.best_routes)
                 this.update_callback(this.best_routes)
@@ -632,7 +655,7 @@ module Engine
             if (performance.now() - this.start_of_all > this.router.route_timeout * 1000) {
                 throw new Error('ROUTE_TIMEOUT');
             }
-            await next_frame();
+            await new Promise(next_frame);
             if (!this.router.running) {
               return true;
             }
@@ -662,9 +685,9 @@ module Engine
         return result;
       }
 
-      function next_frame() {
+      function next_frame(callback) {
         "use strict";
-        return new Promise(resolve => requestAnimationFrame(resolve));
+        requestAnimationFrame(callback);
       }
     }
   end
