@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
-# Developed with Claude (Anthropic) AI assistance — claude.ai/code
-
 require_relative 'meta'
 require_relative 'entities'
 require_relative 'map'
 require_relative '../base'
 require_relative 'step/buy_sell_par_shares'
+require_relative 'step/company_pending_par'
 require_relative 'step/dividend'
+require_relative 'step/repay_bond'
+require_relative 'step/stock_buyback'
 
 module Engine
   module Game
@@ -17,29 +18,12 @@ module Engine
         include Entities
         include Map
 
-        # ---------------------------------------------------------------------------
-        # Corporation groups — unlocked progressively.
-        # Group 1 available when ALL private companies have been sold.
-        # Group 2 unlocks when ALL Group 1 IPO shares have been sold.
-        # Group 3 unlocks when ALL Group 2 corporations have floated.
-        #
-        # Director share sizes by group (from rulebook):
-        #   Group 1 (NYH, NYC, CP):       30% Director + 7×10%
-        #   Group 2 (CPR, UP, ATS, SP):   20% Director + 8×10%
-        #   Group 3 (NP, CN, GMO):        20% Director + 8×10%
-        #   Group 3 (TP, ORN, WP):        30% Director + 7×10%
-        # ---------------------------------------------------------------------------
         CORP_GROUPS = {
           1 => %w[NYH NYC CP],
           2 => %w[CPR UP ATS SP],
           3 => %w[NP CN TP ORN WP GMO],
         }.freeze
 
-        # ---------------------------------------------------------------------------
-        # Bonus markers (Bonusplättchen) — pre-placed on cities.
-        # Activation: corporation's route passes through BOTH home hex AND bonus hex.
-        # Director chooses: take cash immediately OR keep as permanent +N revenue bonus.
-        # ---------------------------------------------------------------------------
         CORP_BONUSES = {
           'CP' => [
             { hexes: %w[E25],          cash: 100, route_bonus: 30,  name: 'Toronto'     },
@@ -67,20 +51,13 @@ module Engine
             { hexes: %w[B2 D2 G3 I5], cash: 100, route_bonus: 30, name: 'V/P/S/L' },
             { hexes: %w[B10], cash: 200, route_bonus: 60, name: 'Regina' },
           ],
-          # FIXME: TP El Paso bonus amount unconfirmed from rulebook — entry omitted until confirmed
         }.freeze
 
-        # ---------------------------------------------------------------------------
-        # SLC (Salt Lake City) transcontinental bonus.
-        # CPR and UP each earn a per-OR route bonus when route passes through SLC.
-        # When BOTH connect through SLC for the first time the "Golden Spike" fires.
-        # FIXME: GOLDEN_SPIKE_SHAREHOLDER_BONUS amount unconfirmed from rulebook.
-        # ---------------------------------------------------------------------------
         SLC_HEX                        = 'G9'.freeze
         SLC_CORPS                      = %w[CPR UP].freeze
         SLC_ROUTE_BONUS                = 30
         SLC_ROUTE_BONUS_SOC            = 15
-        GOLDEN_SPIKE_SHAREHOLDER_BONUS = 50 # FIXME: amount unconfirmed from rulebook
+        GOLDEN_SPIKE_SHAREHOLDER_BONUS = 50
 
         CLOSE_ON_FLOATED         = { 'CPR' => 'SOC', 'UP' => 'SOC', 'NYH' => 'NHSC' }.freeze
         CLOSE_ON_FIRST_DIVIDEND  = { 'WP' => 'PSC', 'NYC' => 'FNY' }.freeze
@@ -106,12 +83,8 @@ module Engine
         HOME_TOKEN_TIMING = :operate
 
         CAPITALIZATION = :full
+        SHOW_SHARE_PERCENT_OWNERSHIP = true
 
-        # ---------------------------------------------------------------------------
-        # Stock market — 2D ledge layout, Kurstabelle 1863.
-        # p = valid par/IPO cell
-        # e = end-game zone (stock price > 310 triggers game end after current OR set)
-        # ---------------------------------------------------------------------------
         MARKET = [
           ['', '', '85', '92', '100p', '110', '120', '132', '146', '162', '180', '200', '225', '250', '280', '310',
            '340e', '370e'],
@@ -137,11 +110,6 @@ module Engine
           endgame: :orange
         ).freeze
 
-        # ---------------------------------------------------------------------------
-        # Tile-lay budget — phase-gated.
-        # Phase 2:   1 yellow tile only.
-        # Phase 3+:  2 yellow tiles OR 1 upgrade (no mixing).
-        # ---------------------------------------------------------------------------
         YELLOW_TILE_LAY = [{ lay: true, upgrade: false }].freeze
         TWO_TILE_LAYS = [
           { lay: true, upgrade: true },
@@ -152,10 +120,6 @@ module Engine
           'two_tile_lays' => ['Two tile lays', 'Corporations may lay 2 yellow tiles OR 1 upgrade tile per OR']
         ).freeze
 
-        # ---------------------------------------------------------------------------
-        # Phases
-        # FIXME: verify exact operating_rounds count per phase from rulebook.
-        # ---------------------------------------------------------------------------
         PHASES = [
           {
             name: '2',
@@ -213,15 +177,6 @@ module Engine
           },
         ].freeze
 
-        # ---------------------------------------------------------------------------
-        # Trains — base types 2–8; each of 2–7 has an E-variant (express).
-        # E-trains pay N stops, visit unlimited nodes.
-        # Rusting (confirmed from rulebook summary card):
-        #   2/2E → first 4/4E purchase
-        #   3/3E → first 6/6E purchase
-        #   4/4E → first 8 purchase
-        #   5/5E, 6/6E, 7/7E, 8 → never rust
-        # ---------------------------------------------------------------------------
         TRAINS = [
           {
             name: '2',
@@ -285,14 +240,6 @@ module Engine
 
         GAME_END_CHECK = { bank: :full_or, stock_market: :full_or }.freeze
 
-        # ---------------------------------------------------------------------------
-        # Bonus state initialisation.
-        # @bonus_state: { [corp_sym, bonus_index] => :unactivated | :permanent | :cash }
-        # :unactivated — bonus not yet earned.
-        # :permanent   — director chose to keep as recurring per-OR revenue.
-        # :cash        — director chose the one-time cash payout (not yet implemented;
-        #                auto-selects :permanent for now — FIXME).
-        # ---------------------------------------------------------------------------
         def setup
           @bonus_state = {}
           CORP_BONUSES.each do |sym, bonuses|
@@ -300,15 +247,216 @@ module Engine
           end
           @slc_connected = {}
           @slc_bonus_paid = false
+          @corp_bonds = {}
+          @buyback_done = {}
+          setup_ipo_shares
         end
 
-        # ---------------------------------------------------------------------------
-        # Bonus markers (Bonusplättchen) — revenue and activation.
-        # A bonus activates when a corp's route passes through BOTH its home hex AND
-        # the bonus target hex in the same OR turn.
-        # ---------------------------------------------------------------------------
+        def setup_ipo_shares
+          @corporations.each do |corporation|
+            corporation.ipo_owner = @bank
+            @share_pool.transfer_shares(ShareBundle.new(corporation.shares_of(corporation)), @bank,
+                                        price: 0, allow_president_change: false)
+          end
+        end
 
-        # Pure calculation — called by routes_revenue and during route display.
+        def shares
+          super + @bank.shares
+        end
+
+        def new_auction_round
+          Engine::Round::Auction.new(self, [
+            G1862UsaCanada::Step::CompanyPendingPar,
+            Engine::Step::WaterfallAuction,
+          ])
+        end
+
+        def nhsc_par_locked?(corporation)
+          nhsc = company_by_id('NHSC')
+          corporation&.id == 'NYH' && nhsc && !nhsc.closed?
+        end
+
+        def nhsc_par_prices
+          @stock_market.par_prices.select { |p| p.price == 100 }
+        end
+
+        def bond?(corporation)
+          bond_amount(corporation).positive?
+        end
+
+        def bond_amount(corporation)
+          @corp_bonds[corporation.id] || 0
+        end
+
+        def buyback_done?(corporation)
+          @buyback_done.key?(corporation.id)
+        end
+
+        def buyback_half_price(corporation)
+          (corporation.share_price.price.to_f / 2).ceil
+        end
+
+        def buyback_bond_amount(corporation)
+          (buyback_half_price(corporation) * 10).ceil(-2)
+        end
+
+        def buyback_bond_options(corporation)
+          min_bond = [(buyback_half_price(corporation) * 10) - corporation.cash, 0].max.ceil(-2)
+          (min_bond..buyback_bond_amount(corporation)).step(100).to_a
+        end
+
+        def record_bond!(corporation, amount)
+          return if buyback_done?(corporation)
+          raise GameError, "Invalid bond amount #{amount}" unless buyback_bond_options(corporation).include?(amount)
+
+          director = corporation.owner
+          @bank.spend(amount, corporation) if amount.positive?
+          @corp_bonds[corporation.id]   = amount
+          @buyback_done[corporation.id] = director
+          @log << if amount.positive?
+                    "#{corporation.name} takes a #{format_currency(amount)} bond (Schuldschein) from the bank"
+                  else
+                    "#{corporation.name} takes no bond (Schuldschein)"
+                  end
+          @log << "#{director.name} takes the Aktienrückkauf marker for #{corporation.name} " \
+                  '(occupies 1 cert limit slot for the rest of the game)'
+        end
+
+        def execute_buyback_payout!(corporation)
+          half_price = buyback_half_price(corporation)
+          @log << "#{corporation.name} buys back half of every certificate at #{format_currency(half_price)} " \
+                  "per 10%, paying #{format_currency(half_price * 10)} from its treasury"
+          corporation.share_holders.each do |entity, percent|
+            next if entity == corporation
+            next if percent.zero?
+
+            payment = (percent / 10) * half_price
+            corporation.spend(payment, entity.player? ? entity : @bank)
+            @log << "#{corporation.name} pays #{format_currency(payment)} to #{buyback_payee_name(entity)} " \
+                    "(#{percent}% → #{percent / 2}%)"
+          end
+          halve_shares!(corporation)
+        end
+
+        def buyback_payee_name(entity)
+          return entity.name if entity.player?
+          return 'the Bank for market shares' if entity == @share_pool
+
+          'the Bank for IPO shares'
+        end
+
+        def repay_bond!(corporation)
+          owed = bond_amount(corporation)
+          return unless owed.positive?
+          return unless corporation.cash >= owed
+
+          corporation.spend(owed, @bank)
+          @corp_bonds[corporation.id] = 0
+          @log << "#{corporation.name} repays #{format_currency(owed)} bond"
+        end
+
+        def num_certs(entity)
+          super - paired_five_percent_certs(entity) + buyback_markers(entity).size
+        end
+
+        def paired_five_percent_certs(entity)
+          five_percent_certs = entity.shares.count do |share|
+            share.percent == 5 && share.counts_for_limit && share.corporation.counts_for_limit
+          end
+          (five_percent_certs.to_f / 2).floor
+        end
+
+        def buyback_markers(entity)
+          (@buyback_done || {}).select { |_, director| director == entity }.keys
+        end
+
+        def status_array(corporation)
+          status = []
+          if buyback_done?(corporation)
+            status << ['5% shares', 'bold']
+            status << ['Treasury: one 50% certificate (Aktienrückkauf)', 'bold']
+          end
+          status << ["Bond (Schuldschein) #{format_currency(bond_amount(corporation))}", 'bold'] if bond?(corporation)
+          status unless status.empty?
+        end
+
+        def player_card_rows(player)
+          markers = buyback_markers(player)
+          return if markers.empty?
+
+          ['Aktienrückkauf', markers.join(', ')]
+        end
+
+        def monopoly_threshold
+          60
+        end
+
+        def monopoly_fee(share)
+          par = share.corporation.par_price&.price || 0
+          (par * 0.2).ceil
+        end
+
+        def halve_shares!(corporation)
+          return if corporation.shares_of(corporation).any? { |s| s.percent == 50 && !s.buyable }
+
+          all_shares = @_shares.values.select { |s| s.corporation == corporation }
+          corporation.share_holders.clear
+
+          next_idx = all_shares.map(&:index).max + 1
+          split_certs = []
+
+          all_shares.each do |share|
+            if share.percent == 30
+              share.percent = 10
+              extra = Share.new(corporation, owner: share.owner, percent: 5, index: next_idx)
+              next_idx += 1
+              split_certs << extra
+            else
+              share.percent /= 2
+            end
+            corporation.share_holders[share.owner] += share.percent
+          end
+
+          split_certs.each do |cert|
+            cert.owner.shares_by_corporation[corporation] << cert
+            corporation.share_holders[cert.owner] += cert.percent
+            @_shares[cert.id] = cert
+          end
+
+          corporation.forced_share_percent = 5
+          corporation.instance_variable_set(:@price_multiplier, 0.5)
+
+          treasury_cert = Share.new(corporation, owner: corporation, percent: 50, index: next_idx)
+          treasury_cert.buyable = false
+          treasury_cert.counts_for_limit = false
+          corporation.share_holders[corporation] += 50
+          corporation.shares_by_corporation[corporation] << treasury_cert
+          @_shares[treasury_cert.id] = treasury_cert
+
+          update_cache(:shares)
+          @log << "#{corporation.name} now holds one 50% certificate in its treasury (cannot be sold); " \
+                  'all other certificates are halved and shares are 5% from now on'
+        end
+
+        def end_game!(reason = nil)
+          apply_bond_penalties!
+          super
+        end
+
+        def apply_bond_penalties!
+          @corp_bonds.each do |corp_id, amount|
+            next unless amount.positive?
+
+            director = @buyback_done[corp_id]
+            next unless director.respond_to?(:penalty)
+
+            director.penalty = (director.penalty || 0) + amount
+            corp = corporation_by_id(corp_id)
+            @log << "#{director.name} owes #{format_currency(amount)} bond on #{corp.name} " \
+                    '(deducted from final score)'
+          end
+        end
+
         def corp_bonus_revenue(corporation, routes)
           return 0 unless (bonuses = CORP_BONUSES[corporation.id])
 
@@ -325,8 +473,6 @@ module Engine
           end
         end
 
-        # Called from Step::Dividend before super — commits any newly earned bonuses.
-        # FIXME: should offer cash-vs-permanent choice; auto-selects :permanent for now.
         def activate_new_bonuses!(corporation, routes)
           return unless (bonuses = CORP_BONUSES[corporation.id])
 
@@ -348,14 +494,6 @@ module Engine
           super + corp_bonus_revenue(corp, routes) + slc_route_bonus(corp, routes)
         end
 
-        # ---------------------------------------------------------------------------
-        # SLC transcontinental bonus + Golden Spike event.
-        # CPR and UP each earn a per-OR bonus whenever their route passes through SLC.
-        # The first time both corps have connected through SLC the Golden Spike fires:
-        # a one-time shareholder bonus is paid from the bank and both stocks advance.
-        # ---------------------------------------------------------------------------
-
-        # Called from Step::Dividend before super each time a corporation runs routes.
         def check_golden_spike!(corporation, routes)
           return unless SLC_CORPS.include?(corporation.id)
           return if @slc_connected[corporation.id]
@@ -371,14 +509,6 @@ module Engine
           golden_spike_event!
         end
 
-        # ---------------------------------------------------------------------------
-        # Private company close triggers.
-        # SOC closes when CPR or UP floats.
-        # NHSC closes when NYH floats.
-        # PSC closes when WP pays its first dividend (via on_first_payout!).
-        # FNY closes when NYC pays its first dividend (via on_first_payout!).
-        # TOR closes automatically via closed_when_used_up on its tile_lay ability.
-        # ---------------------------------------------------------------------------
         def float_corporation(corporation)
           super
           on_corporation_floated!(corporation)
@@ -406,28 +536,15 @@ module Engine
           @log << "#{company.name} closes (#{reason})"
         end
 
-        # ---------------------------------------------------------------------------
-        # Tile-lay budget override.
-        # ---------------------------------------------------------------------------
         def tile_lays(_entity)
           @phase.status.include?('two_tile_lays') ? self.class::TWO_TILE_LAYS : self.class::YELLOW_TILE_LAY
         end
 
-        # ---------------------------------------------------------------------------
-        # Home token — placed automatically at start of corp's first OR turn.
-        # Base place_home_token calls city.place_token directly (bypasses step
-        # layer) so clear_graph_for_entity is never called. Override to flush the
-        # graph cache immediately, otherwise the corp sees zero connected hexes
-        # and cannot lay track on the same turn.
-        # ---------------------------------------------------------------------------
         def place_home_token(corporation)
           super
           clear_graph_for_entity(corporation)
         end
 
-        # ---------------------------------------------------------------------------
-        # Corporation group unlock logic.
-        # ---------------------------------------------------------------------------
         def corp_groups
           @corp_groups ||= CORP_GROUPS.transform_values { |syms| syms.map { |s| corporation_by_id(s) } }
         end
@@ -455,9 +572,12 @@ module Engine
           group_available?(corp_group(corporation))
         end
 
-        # ---------------------------------------------------------------------------
-        # Round definitions — engine defaults only; custom steps added in later PRs.
-        # ---------------------------------------------------------------------------
+        def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
+          effective_percent = bundle.percent - (swap&.percent || 0)
+          movement ||= effective_percent >= 10 ? :down_block : :none
+          super(bundle, allow_president_change: allow_president_change, swap: swap, movement: movement)
+        end
+
         def stock_round
           Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
@@ -479,6 +599,8 @@ module Engine
             G1862UsaCanada::Step::Dividend,
             Engine::Step::DiscardTrain,
             Engine::Step::BuyTrain,
+            G1862UsaCanada::Step::StockBuyback,
+            G1862UsaCanada::Step::RepayBond,
           ], round_num: round_num)
         end
 
