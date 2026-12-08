@@ -266,9 +266,13 @@ module Engine
 
           trains = transfer(:trains, corporation, @national).map(&:name)
           receiving << "trains (#{trains})" unless trains.empty?
-          conjunction = receiving.empty? ? '' : 'and '
-          receiving << (conjunction + format_currency(corporation.cash)) unless rsr_exports_instead_of_operating?
-          corporation.spend(corporation.cash, rsr_exports_instead_of_operating? ? @bank : @national, check_positive: false)
+          if rsr_exports_instead_of_operating?
+            corporation.spend(corporation.cash, @bank, check_positive: false)
+          else
+            conjunction = receiving.empty? ? '' : 'and '
+            receiving << (conjunction + format_currency(corporation.cash))
+            corporation.spend(corporation.cash, @national, check_positive: false)
+          end
           @log << "#{@national.id} received #{receiving.join(', ')} from #{corporation.id}" unless receiving.empty?
         end
 
@@ -278,7 +282,9 @@ module Engine
 
         def operating_order
           minors, majors = @corporations.select(&:floated?).sort.partition { |c| c.type == :minor }
-          rsr_exports_instead_of_operating? ? minors + majors : minors + majors + [@national]
+          order = minors + majors
+          order << @national unless rsr_exports_instead_of_operating?
+          order
         end
 
         def operated_operators
