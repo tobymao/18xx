@@ -31,7 +31,12 @@ describe 'G18OE Orient Express (§12)' do
     allow(route).to receive(:visited_stops).and_return(stops)
     allow(route).to receive(:stops).and_return(stops)
     allow(route).to receive(:hexes).and_return(stops.map(&:hex))
+    allow(route).to receive(:chains).and_return([{ paths: [path_on('N31', game: game)] }])
     route
+  end
+
+  def path_on(hex_id, game: self.game)
+    double('path', hex: game.hex_by_id(hex_id))
   end
 
   def route_set(*routes)
@@ -104,22 +109,22 @@ describe 'G18OE Orient Express (§12)' do
       expect(game.orient_express_run?(route)).to be(false)
     end
 
-    it 'rejects an Orient Express run made only of sea crossings (§12, row 15)' do
+    it 'does not count a run of sea crossings only (§12)' do
       route = route_for(train_for(major, '5'), [city_at('M28'), city_at('AA82')])
       allow(route).to receive(:chains).and_return([{ paths: [] }])
-      expect { game.check_other(route) }.to raise_error(Engine::GameError, /sea crossings/)
 
-      land = double('path', color: nil, hex: game.hex_by_id('J79'))
-      allow(route).to receive(:chains).and_return([{ paths: [] }, { paths: [land] }])
+      expect(game.orient_express_run?(route)).to be(false)
       expect { game.check_other(route) }.not_to raise_error
     end
 
-    it 'does not count ferry track or track in the end cities as land track (§12)' do
+    it 'does not count track on sea hexes or in the end cities as land track (§12)' do
       route = route_for(train_for(major, '5'), [city_at('M28'), city_at('AA82')])
-      ferry = double('path', color: '#0047AB', hex: game.hex_by_id('Y80'))
-      stub = double('path', color: nil, hex: game.hex_by_id('AA82'))
-      allow(route).to receive(:chains).and_return([{ paths: [] }, { paths: [ferry, stub] }])
-      expect { game.check_other(route) }.to raise_error(Engine::GameError, /sea crossings/)
+      ferry = path_on('Y80')
+      port = path_on('Z83')
+      end_city = path_on('AA82')
+      allow(route).to receive(:chains).and_return([{ paths: [] }, { paths: [ferry, port, end_city] }])
+
+      expect(game.orient_express_run?(route)).to be(false)
     end
   end
 
