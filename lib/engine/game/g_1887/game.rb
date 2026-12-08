@@ -277,9 +277,6 @@ module Engine
           super
         end
 
-        attr_accessor :upgrading_industry_home
-
-        # Industries have no tokens; their track connects from their home tile.
         def graph_for_entity(entity)
           return super unless industry?(entity)
 
@@ -297,14 +294,21 @@ module Engine
           @industry_graph&.clear
         end
 
-        # Only an industry may upgrade its own home tile, and it may jump
-        # straight to the current phase's color.
         def upgrades_to?(from, to, special = false, selected_company: nil)
           return super unless self.class::INDUSTRY_HOMES.include?(from.hex&.id)
-          return false unless @upgrading_industry_home
 
-          colors = %i[white yellow green brown gray]
-          to.label.to_s == from.label.to_s && colors.index(to.color).to_i > colors.index(from.color).to_i
+          industry = industry_at(@round&.current_entity, from.hex)
+          return false if !industry || !must_upgrade_industry_home?(industry)
+
+          to.color == industry_target_color && to.label.to_s == from.label.to_s
+        end
+
+        def upgrade_cost(tile, hex, entity, spender)
+          if (industry = industry_at(entity, hex))
+            return industry_home_upgrade_cost(industry, tile: tile)
+          end
+
+          super
         end
 
         def industry_home_tile(entity)
@@ -315,17 +319,16 @@ module Engine
           %i[brown green yellow].find { |c| @phase.tiles.include?(c) }
         end
 
-        # Colors the home tile must go through to reach the current phase
-        def industry_upgrade_colors(entity, target = industry_target_color)
+        def industry_upgrade_colors(entity, target = industry_target_color, tile: industry_home_tile(entity))
           colors = self.class::INDUSTRY_TILE_COLORS
-          current = colors.index(industry_home_tile(entity).color)
+          current = colors.index(tile.color)
           return [] unless current
 
           colors[(current + 1)..colors.index(target)] || []
         end
 
-        def industry_home_upgrade_cost(entity, target = industry_target_color)
-          industry_upgrade_colors(entity, target).sum { |c| self.class::INDUSTRY_UPGRADE_COST[c] }
+        def industry_home_upgrade_cost(entity, target = industry_target_color, tile: industry_home_tile(entity))
+          industry_upgrade_colors(entity, target, tile: tile).sum { |c| self.class::INDUSTRY_UPGRADE_COST[c] }
         end
 
         def industry_in_phase?(entity)
@@ -337,16 +340,6 @@ module Engine
           cost.positive? && entity.cash >= cost
         end
 
-        # The current phase's tile for the industry's home, if it is behind and
-        # the industry can afford it
-        def industry_home_tiles(industry)
-          return [] unless must_upgrade_industry_home?(industry)
-
-          label = industry_home_tile(industry).label.to_s
-          @tiles.select { |t| t.color == industry_target_color && t.label.to_s == label }.uniq(&:name)
-        end
-
-        # The industry whose home tile `hex` is, if `entity` may work on it
         def industry_at(entity, hex)
           return nil unless hex
 
