@@ -90,14 +90,14 @@ module Engine
           'J01' => {
             'count' => 2,
             'color' => 'yellow',
-            'code' => 'town=revenue:yellow_10|diesel_20,style:hidden,visit_cost:0;'\
+            'code' => 'town=revenue:yellow_10|diesel_20,style:hidden,visit_cost:0,loc:center;'\
                       'junction;path=a:0,b:_0;path=a:_0,b:2;label= ;'\
                       'icon=image:18_junta/farm,large:2;upgrade=cost:25,terrain:swamp',
           },
           'J02' => {
             'count' => 2,
             'color' => 'yellow',
-            'code' => 'town=revenue:yellow_10|diesel_20,style:hidden,visit_cost:0;'\
+            'code' => 'town=revenue:yellow_10|diesel_20,style:hidden,visit_cost:0,loc:center;'\
                       'junction;path=a:0,b:_0;path=a:1,b:_0;label= ;'\
                       'icon=image:18_junta/farm,large:2;upgrade=cost:25,terrain:swamp',
           },

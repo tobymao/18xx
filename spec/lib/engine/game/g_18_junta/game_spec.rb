@@ -496,6 +496,11 @@ module Engine
               expect(game.corruption_penalty_regime).to eq(:dictatorship)
             end
 
+            it 'takes the gray tiles out of the supply' do
+              expect(game.tiles.count { |tile| tile.color == :gray }).to eq(0)
+              expect(game.tiles.count { |tile| tile.color == :brown }).to be_positive
+            end
+
             it 'cancels Civilian and Military tokens one for one' do
               expect(game.corporation_alignment(civilian_corp)).to eq(civilian: 1, military: 0)
             end

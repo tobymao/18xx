@@ -898,6 +898,9 @@ module Engine
           end
           clear_graph
 
+          # Gray tiles never come into play: take them out of the supply, so the Tiles page shows none left.
+          @tiles.reject! { |tile| tile.color == :gray }
+
           @corporations.select(&:floated?).each do |corporation|
             tokens = @corporation_alignment[corporation][:military]
             next unless tokens.positive?
