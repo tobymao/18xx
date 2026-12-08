@@ -684,7 +684,11 @@ module Engine
         end
 
         def ogdensburg_bonus?(bonus)
-          bonus[:groups].flatten.include?(hex_by_id(self.class::OGDENSBURG_HEX).location_name)
+          [ogdensburg_hex.location_name].intersect?(bonus[:groups].flatten)
+        end
+
+        def ogdensburg_hex
+          @ogdensburg_hex ||= hex_by_id(self.class::OGDENSBURG_HEX)
         end
 
         def ogdensburg_doubling?(corporation)
