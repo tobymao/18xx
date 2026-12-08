@@ -212,7 +212,7 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
       destination = game.orient_express_destination_hexes.first.tile.cities.first
       allow(lnwr).to receive(:type).and_return(:major)
       pass_through!(cctc, lnwr, origin)
-      chains = [{ paths: [double('path', hex: game.hex_by_id('N31'))] }]
+      chains = [{ paths: [double('path', hex: game.hex_by_id('N31'), color: nil)] }]
       route = instance_double(Engine::Route, corporation: lnwr, visited_stops: [origin, destination], chains: chains)
 
       expect(game.orient_express_run?(route)).to be(true)

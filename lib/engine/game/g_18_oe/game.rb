@@ -1966,7 +1966,7 @@ module Engine
         def orient_express_land_track?(route)
           end_cities = orient_express_origin_hexes + orient_express_destination_hexes
           route.chains.any? do |chain|
-            chain[:paths].any? { |path| path.hex.tile.color != :blue && !end_cities.include?(path.hex) }
+            chain[:paths].any? { |path| !ferry_track?(path) && !end_cities.include?(path.hex) }
           end
         end
 
