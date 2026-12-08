@@ -203,8 +203,6 @@ module Engine
         FRANCE_HEX = nil
         MERTHYR_TYDFIL_PONTYPOOL_HEX = nil
         MINOR_14_ID = nil
-        # Every pending token in 1887 is a home token, which doesn't need a
-        # route connection.
         PENDING_HOME_TOKENERS = STARTING_CORPORATIONS
         UPGRADEABLE_S_HEX_NAME = nil
 
