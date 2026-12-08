@@ -3329,6 +3329,7 @@ module Engine
       end
 
       # Override this, and add elements (paragraphs of text) here to display it on Info page.
+      # An element can also be a list of segments, each a String or { text: 'x', bold: true }.
       def timeline
         []
       end

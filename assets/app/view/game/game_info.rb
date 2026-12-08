@@ -52,9 +52,21 @@ module View
 
         children = [h(:h3, 'Timeline')]
         children << progress_bar if @game.show_progress_bar?
-        @game.timeline.each { |line| children << h(:p, line) } unless @game.timeline.empty?
+        @game.timeline.each { |line| children << h(:p, timeline_line(line)) } unless @game.timeline.empty?
 
         children
+      end
+
+      # A timeline line is plain text, or a list of segments, where a segment is text
+      # or { text: 'x', bold: true } (metadata only; the engine never builds HTML).
+      def timeline_line(line)
+        return line if line.is_a?(String)
+
+        line.map do |segment|
+          next segment unless segment.is_a?(Hash)
+
+          h(segment[:bold] ? :strong : :span, segment[:text])
+        end
       end
 
       def phases
