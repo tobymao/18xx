@@ -751,4 +751,76 @@ describe 'Assets' do
       render_game('public/assets/tutorial.json', nil, 'Good luck and have fun!')
     end
   end
+
+  describe 'AutoRouter#compute' do
+    def autoroute_in_browser
+      data = File.read('public/fixtures/1889/962.json')
+      script = <<~RUBY
+        require_tree 'engine/game/g_1889'
+        `globalThis.pendingFrames = []`
+        `globalThis.requestAnimationFrame = function(callback) { pendingFrames.push(callback); return pendingFrames.length; }`
+        `globalThis.flushFrame = function() { var queued = pendingFrames; pendingFrames = []; queued.forEach(function(callback) { callback(0); }); return queued.length; }`
+
+        def flush_frames
+          count = 0
+          count += 1 while `flushFrame()`.positive?
+          count
+        end
+
+        game = Engine::Game.load(JSON.parse(#{data.inspect}), at_action: 374)
+        corp = game.round.active_step.current_entity
+        trains = game.route_trains(corp).sort_by(&:price)
+        summary = ->(train_routes) { train_routes.map { |train, routes| [train.id, routes.map(&:revenue)] } }
+        expected = summary.call(Engine::AutoRouter.new(game).path(trains, corp).first)
+
+        graph = game.graph_for_entity(corp)
+        walk_token = graph.method(:walk_token)
+        stack_traces_while_walking = []
+        graph.define_singleton_method(:walk_token) do |node, **opts, &block|
+          stack_traces_while_walking << `Opal.config.enable_stack_trace` if opts[:links]
+          walk_token.call(node, **opts, &block)
+        end
+        stack_trace_limit = `String(Error.stackTraceLimit)`
+
+        router = Engine::AutoRouter.new(game)
+        found = nil
+        router.define_singleton_method(:route) { |train_routes, _callback| found = train_routes }
+        router.compute(corp)
+        walks_before_paint = stack_traces_while_walking.size
+        `flushFrame()`
+        walks_after_paint = stack_traces_while_walking.size
+        flush_frames
+
+        stopped = Engine::AutoRouter.new(game)
+        stopped_routed = false
+        stopped.define_singleton_method(:route) { |*| stopped_routed = true }
+        stopped.compute(corp)
+        `flushFrame()`
+        stopped.running = false
+        walks_before_stop = stack_traces_while_walking.size
+        flush_frames
+
+        [walks_before_paint, walks_after_paint, walks_before_stop, graph.connected_nodes(corp).size,
+         stack_traces_while_walking.count(true), `String(Error.stackTraceLimit)` == stack_trace_limit,
+         `Opal.config.enable_stack_trace`, !found.nil? && summary.call(found) == expected,
+         stack_traces_while_walking.size - walks_before_stop, stopped_routed]
+      RUBY
+      subject.context(['1889']).eval(Opal.compile(script))
+    end
+
+    it 'walks start nodes between frames without stack traces, and stops between frames' do
+      walks_before_paint, walks_after_paint, walks, nodes, walks_with_stack_traces, limit_restored, traces_after,
+        same_candidates, walks_after_stop, stopped_routed = autoroute_in_browser
+
+      expect(walks_before_paint).to eq(0)
+      expect(walks_after_paint).to eq(0)
+      expect(walks).to eq(nodes)
+      expect(walks_with_stack_traces).to eq(0)
+      expect(limit_restored).to be(true)
+      expect(traces_after).to be(true)
+      expect(same_candidates).to be(true)
+      expect(walks_after_stop).to eq(0)
+      expect(stopped_routed).to be(false)
+    end
+  end
 end
