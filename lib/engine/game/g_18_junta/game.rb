@@ -196,7 +196,6 @@ module Engine
         ].freeze
 
         def setup
-          @random_in_last_action = false
           @or_round_number = 0
           @upgrade_licenses = {}
           @corruption_bag = CORRUPTION_BAG_INITIAL.flat_map { |color, count| [color] * count }.sort_by { rand }
@@ -489,24 +488,12 @@ module Engine
         # Rules summary 5.1: a player draws a corruption token from the bag. If the bag is empty, the
         # token is black, from the unlimited stock.
         def draw_corruption_token!(player, reason, corporation: nil)
-          @random_in_last_action = true unless @corruption_bag.empty?
           source = @corruption_bag.empty? ? ' (the bag is empty, so it comes from the stock)' : ''
           color = @corruption_bag.pop || :black
           color = redraw_with_private_k(player, corporation) if color == :black && source.empty? && corporation
           player.corruption_tokens[color] += 1
           @log << "#{player.name} draws a #{color} corruption token for #{reason}#{source}"
           color
-        end
-
-        # Revealing a random corruption token or Political Situation card cannot be undone: the player
-        # would otherwise learn hidden information and then change the action.
-        def process_single_action(action)
-          @random_in_last_action = false
-          super
-        end
-
-        def undo_possible
-          super && !@random_in_last_action
         end
 
         def total_corruption_tokens
@@ -572,7 +559,7 @@ module Engine
           end
 
           [
-            "POLITICAL TRACK: #{bold(track_scale_label(@political_track))}#{coup_resolved? ? ' (FINAL)' : ''}",
+            "POLITICAL TRACK: #{track_scale_label(@political_track)}#{coup_resolved? ? ' (FINAL)' : ''}",
             political_track_scale,
             *(coup_resolved? ? [] : ['>> / << : a company supporting the opposite side moves the marker 2 spaces']),
             coup_status_line,
@@ -587,20 +574,8 @@ module Engine
           ]
         end
 
-        # The Info page only shows plain text, so bold uses the Unicode "sans-serif bold" letters.
-        SANS_BOLD = {
-          'A' => 0x1D5D4, 'a' => 0x1D5EE, '0' => 0x1D7EC
-        }.flat_map do |first, code|
-          range = first == '0' ? 10 : 26
-          (0...range).map { |i| [(first.ord + i).chr, [code + i].pack('U')] }
-        end.to_h.freeze
-
-        def bold(text)
-          text.to_s.gsub(/[A-Za-z0-9]/, SANS_BOLD)
-        end
-
         def coup_status_line
-          return "COUP RESULT: #{bold(@coup_outcome.to_s.upcase)}" if coup_resolved?
+          return "COUP RESULT: #{@coup_outcome.to_s.upcase}" if coup_resolved?
 
           'COUP: Not yet'
         end
@@ -793,7 +768,6 @@ module Engine
         # Rules summary 1.5: each 5-train bought from the bank reveals the top card of the deck; the
         # Coup Attempt card resolves the coup at once.
         def reveal_political_situation_card!
-          @random_in_last_action = true
           card = @political_situation_deck.shift
           return @log << 'Political Situation card: Calm' if card == :calm
 

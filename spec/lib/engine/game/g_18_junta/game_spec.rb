@@ -746,7 +746,7 @@ module Engine
         describe 'info, cards and log' do
           it 'shows the political track scale, the corruption bag and the penalty table on the Info page' do
             lines = game.timeline
-            expect(lines[0]).to end_with(": #{game.bold('NEUTRAL')}")
+            expect(lines[0]).to end_with(': NEUTRAL')
             expect(lines[1]).to include("MIL 5 >> | MIL 4 >> | MIL 3 >> | MIL 2 | MIL 1 | \u25B6")
             expect(lines[1]).to end_with('CIV 2 | << CIV 3 | << CIV 4 | << CIV 5')
             expect(lines).to include("BAG:  28x\u26AA  7x\u26AB")
@@ -754,15 +754,11 @@ module Engine
             expect(lines.last).to eq('Current tokens held by players: 0')
           end
 
-          it 'writes bold text with Unicode letters, leaving other characters alone' do
-            expect(game.bold('CIV 3 (x)')).to eq("\u{1D5D6}\u{1D5DC}\u{1D5E9} \u{1D7EF} (\u{1D605})")
-          end
-
-          it 'shows the coup status in bold' do
+          it 'shows the coup status' do
             expect(game.timeline).to include('COUP: Not yet')
 
             game.resolve_coup!
-            expect(game.timeline).to include("COUP RESULT: #{game.bold(game.coup_outcome.to_s.upcase)}")
+            expect(game.timeline).to include("COUP RESULT: #{game.coup_outcome.to_s.upcase}")
           end
 
           it 'drops Neutral from the scale once the marker has left it' do
