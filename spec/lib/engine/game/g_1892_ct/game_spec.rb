@@ -603,4 +603,43 @@ describe Engine::Game::G1892CT::Game do
       expect(corporation.share_price.coordinates).to eq([2, 3])
     end
   end
+
+  describe 'corporation availability' do
+    def parrable_syms
+      game.corporations.select { |corporation| game.can_par?(corporation, game.players.first) }.map(&:id)
+    end
+
+    {
+      'A' => %w[ENR DHR JJR],
+      'B' => %w[ENR DHR JJR ER TSL],
+      'D' => %w[ENR DHR JJR ER TSL HJZ JVR],
+      'G' => %w[ENR DHR JJR ER TSL HJZ JVR PR],
+    }.each do |phase, syms|
+      it "makes #{syms.join(', ')} available to start in phase #{phase}" do
+        advance_to_phase(phase)
+
+        expect(parrable_syms).to match_array(syms)
+      end
+    end
+
+    it 'does not allow starting a corporation twice' do
+      pass_all
+      game.players.each { |p| game.bank.spend(500, p) }
+      corporation = game.corporation_by_id('ENR')
+      par_price = game.stock_market.par_prices.find { |price| price.price == 67 }
+      game.process_action(Engine::Action::Par.new(game.current_entity, corporation: corporation, share_price: par_price))
+
+      expect(parrable_syms).not_to include('ENR')
+    end
+
+    it 'rejects starting a corporation before its phase' do
+      pass_all
+      par_price = game.stock_market.par_prices.first
+      action = Engine::Action::Par.new(game.current_entity, corporation: game.corporation_by_id('ER'), share_price: par_price)
+
+      game.process_action(action)
+
+      expect(game.exception).to be_a(Engine::GameError)
+    end
+  end
 end

@@ -408,7 +408,19 @@ module Engine
         end
 
         def company_available?(company)
-          investor?(company) || @phase.tiles.include?(company.type)
+          investor?(company) || phase_color_available?(company.type)
+        end
+
+        def corporation_available?(corporation)
+          phase_color_available?(corporation.type)
+        end
+
+        def phase_color_available?(color)
+          @phase.tiles.include?(color)
+        end
+
+        def can_par?(corporation, parrer)
+          corporation_available?(corporation) && super
         end
 
         def buyable_bank_owned_companies
