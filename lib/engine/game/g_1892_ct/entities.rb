@@ -11,6 +11,7 @@ module Engine
             revenue: 10,
             desc: 'Owner receives 10 per train taking revenue from Alexandria.',
             sym: 'ATCo',
+            type: :yellow,
             color: nil,
           },
           {
@@ -19,6 +20,7 @@ module Engine
             revenue: 10,
             desc: 'Owner receives 10 per train taking revenue from Cairo.',
             sym: 'CTCo',
+            type: :yellow,
             color: nil,
           },
           {
@@ -28,6 +30,16 @@ module Engine
             desc: 'Closes in Black phase. Owning corporation\'s trains gain +10 revenue per port '\
                   '(Alexandria, Beirut, Jaffa, Haifa, Port Sayid).',
             sym: 'PhSN',
+            type: :yellow,
+            color: nil,
+          },
+          {
+            name: '2P Train',
+            value: 0,
+            revenue: 0,
+            desc: 'Description pending.',
+            sym: '2PT',
+            type: :yellow,
             color: nil,
           },
           {
@@ -36,6 +48,7 @@ module Engine
             revenue: 10,
             desc: 'Owner receives 10 per train taking revenue from Beirut.',
             sym: 'BTLC',
+            type: :green,
             color: nil,
           },
           {
@@ -44,6 +57,7 @@ module Engine
             revenue: 10,
             desc: 'No special power.',
             sym: 'SCMC',
+            type: :green,
             color: nil,
           },
           {
@@ -52,6 +66,7 @@ module Engine
             revenue: 15,
             desc: 'Owner receives 10 per train taking revenue from Damascus.',
             sym: 'DT&E',
+            type: :green,
             color: nil,
           },
           {
@@ -61,6 +76,7 @@ module Engine
             desc: 'Builds bridge over north Suez Canal (closes company). Owner does this for free. '\
                   'Other players can pay full price, half of which goes to owner.',
             sym: 'CdCS',
+            type: :green,
             color: nil,
           },
           {
@@ -70,6 +86,7 @@ module Engine
             desc: 'Owner builds over swamps for 10 instead of terrain cost. '\
                   'Other players can pay owner 20 for the service.',
             sym: 'SD&O',
+            type: :green,
             color: nil,
           },
           {
@@ -79,6 +96,7 @@ module Engine
             desc: 'Owner builds over mountains and rivers for 10 instead of terrain cost. '\
                   'Other players can pay owner 20 for the service.',
             sym: 'MB&S',
+            type: :green,
             color: nil,
           },
           {
@@ -88,6 +106,16 @@ module Engine
             desc: 'Closes in Black phase. Owning corporation\'s trains gain +10 revenue per port '\
                   '(Alexandria, Beirut, Jaffa, Haifa).',
             sym: 'DALi',
+            type: :green,
+            color: nil,
+          },
+          {
+            name: '3T/3+1 Train Reserve',
+            value: 0,
+            revenue: 0,
+            desc: 'Description pending.',
+            sym: '3TR',
+            type: :green,
             color: nil,
           },
           {
@@ -96,6 +124,7 @@ module Engine
             revenue: 0,
             desc: 'Builds bridge over south Suez Canal. Pays 50 to owner and closes company.',
             sym: 'DLEg',
+            type: :brown,
             color: nil,
           },
           {
@@ -104,6 +133,7 @@ module Engine
             revenue: 0,
             desc: 'Places green Oil Fields tile on Abu Rudeis when owner decides. Closes company.',
             sym: 'SSSC',
+            type: :brown,
             color: nil,
           },
           {
@@ -113,6 +143,7 @@ module Engine
             desc: 'Owning corporation\'s trains gain +10 revenue per port '\
                   '(Alexandria, Jaffa, Haifa, Port Sayid).',
             sym: 'ANCo',
+            type: :gray,
             color: nil,
           },
         ].freeze

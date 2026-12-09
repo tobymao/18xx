@@ -82,35 +82,35 @@ module Engine
             on: '2D+2',
             train_limit: 2,
             tiles: %i[yellow green brown],
-            operating_rounds: 3,
+            operating_rounds: 2,
           },
           {
             name: 'F',
             on: '4T',
             train_limit: 2,
             tiles: %i[yellow green brown black],
-            operating_rounds: 3,
+            operating_rounds: 2,
           },
           {
             name: 'G',
             on: '5T',
             train_limit: 2,
             tiles: %i[yellow green brown black gray],
-            operating_rounds: 3,
+            operating_rounds: 2,
           },
           {
             name: 'H',
             on: '4E',
             train_limit: 2,
             tiles: %i[yellow green brown black gray],
-            operating_rounds: 3,
+            operating_rounds: 2,
           },
           {
             name: 'I',
             on: '3D+3',
             train_limit: 2,
             tiles: %i[yellow green brown black gray],
-            operating_rounds: 3,
+            operating_rounds: 2,
           },
         ].freeze
 
@@ -189,8 +189,99 @@ module Engine
 
         GAME_END_CHECK = { stock_market: :current_or, bankrupt: :immediate }.freeze
 
+        INVESTOR_TYPE = :investor
+        INVESTOR_SYM_PREFIX = 'INV-'
+        INVESTOR_NAME_PREFIX = 'Investor: '
+
+        def setup_preround
+          setup_privates
+        end
+
+        def setup_privates
+          @companies.reject { |company| investor?(company) }.each { |company| company.owner = @bank }
+        end
+
+        def game_companies
+          super + investor_companies
+        end
+
+        def investor_companies
+          game_corporations.map do |corporation|
+            {
+              sym: "#{self.class::INVESTOR_SYM_PREFIX}#{corporation[:sym]}",
+              name: "#{self.class::INVESTOR_NAME_PREFIX}#{corporation[:name]}",
+              value: 0,
+              type: self.class::INVESTOR_TYPE,
+              meta: { corporation: corporation[:sym] },
+            }
+          end
+        end
+
+        def investor?(company)
+          company.type == self.class::INVESTOR_TYPE
+        end
+
+        def investor_corporation(company)
+          corporation_by_id(company.meta[:corporation])
+        end
+
+        def company_available?(company)
+          investor?(company) || @phase.tiles.include?(company.type)
+        end
+
+        def buyable_bank_owned_companies
+          super.select { |company| company_available?(company) }
+        end
+
+        def init_round
+          new_loan_round
+        end
+
+        def new_loan_round
+          @log << "-- #{round_description('Loan', 1)} --"
+          @round_counter += 1
+          loan_round
+        end
+
+        def loan_round
+          G1892CT::Round::Loan.new(self, [G1892CT::Step::TakeLoans])
+        end
+
+        def new_bank_round
+          @log << "-- #{round_description('Bank', 1)} --"
+          @round_counter += 1
+          bank_round
+        end
+
+        def bank_round
+          G1892CT::Round::Bank.new(self, [])
+        end
+
+        def next_round!
+          @round =
+            case @round
+            when G1892CT::Round::Loan
+              new_stock_round
+            when G1892CT::Round::Bank
+              @turn += 1
+              new_loan_round
+            when Engine::Round::Stock
+              @operating_rounds = @phase.operating_rounds
+              reorder_players
+              new_operating_round
+            when Engine::Round::Operating
+              or_round_finished
+              if @round.round_num < @operating_rounds
+                new_operating_round(@round.round_num + 1)
+              else
+                or_set_finished
+                new_bank_round
+              end
+            end
+        end
+
         def operating_round(round_num)
-          Round::Operating.new(self, [
+          Engine::Round::Operating.new(self, [
             Engine::Step::Bankrupt,
             Engine::Step::Track,
             Engine::Step::Token,
