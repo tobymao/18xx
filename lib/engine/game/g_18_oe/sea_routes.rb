@@ -40,6 +40,14 @@ module Engine
             .map { |ferry| [[ferry[:hex], ferry[:exit]], ferry[:distance]] }
         end
 
+        def land_or_ferry_neighbors(hex, exit)
+          ferries = ferry_links(hex.id, exit).map { |(hex_id, edge), _distance| [hex_by_id(hex_id), edge] }
+          neighbor = hex.neighbors[exit]
+          return ferries if !neighbor || sea_exit?(hex.id, exit)
+
+          ferries << [neighbor, Engine::Hex.invert(exit)]
+        end
+
         def port_marker_hex(hex_id, exit)
           ports = self.class::PORTS[hex_id]
           return unless ports
