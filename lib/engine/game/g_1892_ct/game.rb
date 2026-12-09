@@ -142,7 +142,7 @@ module Engine
           },
           {
             name: '2+2',
-            distance: [{ 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 },
+            distance: [{ 'nodes' => ['town'], 'pay' => 2, 'visit' => 2 },
                        { 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 }],
             price: 300,
             rusts_on: '2+2W',
@@ -150,23 +150,23 @@ module Engine
           },
           {
             name: '3+1',
-            distance: [{ 'nodes' => %w[city offboard town], 'pay' => 3, 'visit' => 3 },
-                       { 'nodes' => %w[city offboard town], 'pay' => 1, 'visit' => 1 }],
+            distance: [{ 'nodes' => ['town'], 'pay' => 1, 'visit' => 1 },
+                       { 'nodes' => %w[city offboard town], 'pay' => 3, 'visit' => 3 }],
             price: 500,
             rusts_on: '3D+3',
             num: 3,
           },
           {
             name: '2D+2',
-            distance: [{ 'nodes' => %w[city offboard], 'pay' => 2, 'visit' => 2, 'multiplier' => 2 },
-                       { 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 }],
+            distance: [{ 'nodes' => ['town'], 'pay' => 2, 'visit' => 2 },
+                       { 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2, 'multiplier' => 2 }],
             price: 500,
             rusts_on: '5T',
             num: 2,
           },
           {
             name: '2+2W',
-            distance: [{ 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 },
+            distance: [{ 'nodes' => ['town'], 'pay' => 2, 'visit' => 2 },
                        { 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 }],
             price: 450,
             rusts_on: '3D+3',
@@ -187,8 +187,8 @@ module Engine
           },
           {
             name: '3D+3',
-            distance: [{ 'nodes' => %w[city offboard], 'pay' => 3, 'visit' => 3, 'multiplier' => 2 },
-                       { 'nodes' => %w[city offboard town], 'pay' => 3, 'visit' => 3 }],
+            distance: [{ 'nodes' => ['town'], 'pay' => 3, 'visit' => 3 },
+                       { 'nodes' => %w[city offboard town], 'pay' => 3, 'visit' => 3, 'multiplier' => 2 }],
             price: 1000,
             num: 20,
           },
@@ -345,6 +345,23 @@ module Engine
           raise GameError, "#{train.name} train route must start and end in a city or offboard"
         end
 
+        def check_auto_router_routes(routes)
+          check_home_station(routes)
+        end
+
+        def check_home_station(routes)
+          return if routes.empty?
+
+          home = home_station(routes.first.corporation)
+          return if !home || routes.any? { |route| route.visited_stops.include?(home) }
+
+          raise GameError, 'At least one train must run to or through the home station'
+        end
+
+        def home_station(corporation)
+          corporation.tokens.first&.city
+        end
+
         def express_end_revenue(route)
           return 0 unless express_train?(route.train)
 
@@ -448,7 +465,7 @@ module Engine
             Engine::Step::DiscardTrain,
             Engine::Step::Track,
             Engine::Step::Token,
-            Engine::Step::Route,
+            G1892CT::Step::Route,
             Engine::Step::Dividend,
             Engine::Step::BuyTrain,
             [Engine::Step::BuyCompany, { blocks: true }],

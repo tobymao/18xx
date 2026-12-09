@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'engine/auto_router'
 
 describe Engine::Game::G1892CT::Game do
   let(:game) { described_class.new(%w[a b c], seed: 1) }
@@ -380,6 +381,96 @@ describe Engine::Game::G1892CT::Game do
       train = game.depot.trains.find { |t| t.name == '5T' }
 
       expect(game.express_end_revenue(route_through([city, offboard], train))).to eq(0)
+    end
+  end
+
+  describe 'n+m and nD+m trains' do
+    let(:cities) do
+      [game.hex_by_id('B21').tile.cities.first] +
+        %w[A22 B19 D31 P3].map { |id| game.hex_by_id(id).tile.offboards.first }
+    end
+    let(:towns) { Array.new(4) { Engine::Tile.for('3').towns.first } }
+
+    def train(name)
+      game.depot.trains.find { |t| t.name == name }
+    end
+
+    def check(name, stops)
+      game.check_distance(double(train: train(name)), stops, train(name))
+    end
+
+    it 'allows at most n cities or offboards' do
+      { '2+2' => 2, '2+2W' => 2, '3+1' => 3, '2D+2' => 2, '3D+3' => 3 }.each do |name, majors|
+        expect { check(name, cities.take(majors)) }.not_to raise_error
+        expect { check(name, cities.take(majors + 1)) }.to raise_error(Engine::GameError), name
+      end
+    end
+
+    it 'fills the remaining stops with towns, which may also use the city slots' do
+      expect { check('2+2', cities.take(2) + towns.take(2)) }.not_to raise_error
+      expect { check('2+2', cities.take(1) + towns.take(3)) }.not_to raise_error
+      expect { check('3+1', cities.take(3) + towns.take(1)) }.not_to raise_error
+      expect { check('2+2', cities.take(2) + towns.take(3)) }.to raise_error(Engine::GameError)
+    end
+
+    it 'doubles cities and offboards on nD+m trains, but not towns' do
+      %w[2D+2 3D+3].each do |name|
+        expect(cities.map { |stop| stop.revenue_multiplier(train(name)) }.uniq).to eq([2])
+        expect(towns.first.revenue_multiplier(train(name))).to eq(1)
+      end
+      expect(cities.first.revenue_multiplier(train('2+2'))).to eq(1)
+    end
+  end
+
+  describe 'home station' do
+    let(:corporation) { game.corporation_by_id('ENR') }
+    let(:home) { game.hex_by_id('B21').tile.cities.first }
+    let(:elsewhere) { game.hex_by_id('A22').tile.offboards.first }
+
+    def route_through(stops)
+      double(corporation: corporation, visited_stops: stops)
+    end
+
+    before { home.place_token(corporation, corporation.tokens.first, free: true) }
+
+    it 'requires at least one train to run to or through the home station' do
+      expect { game.check_home_station([route_through([elsewhere, home]), route_through([elsewhere])]) }
+        .not_to raise_error
+      expect { game.check_home_station([route_through([elsewhere])]) }
+        .to raise_error(Engine::GameError, /home station/)
+    end
+
+    it 'accepts having no routes' do
+      expect { game.check_home_station([]) }.not_to raise_error
+    end
+
+    it 'does not flag individual routes while they are being drafted' do
+      expect { game.check_route_combination([route_through([elsewhere])]) }.not_to raise_error
+    end
+
+    it 'does not flag the combined routes while they are being drafted' do
+      route = route_through([elsewhere])
+      allow(route).to receive(:revenue).and_return(20)
+
+      expect(game.routes_revenue([route])).to eq(20)
+    end
+
+    it 'makes the auto-router skip route combinations that miss the home station' do
+      router = Engine::AutoRouter.new(game)
+      routes = [route_through([elsewhere]), route_through([elsewhere, home])].map do |route|
+        allow(route).to receive_messages(clear_cache!: nil, 'routes=': nil, revenue: 20)
+        route
+      end
+
+      expect(router.real_revenue(routes.take(1))).to eq(-1)
+      expect(router.real_revenue(routes)).to eq(40)
+    end
+
+    it 'rejects submitted routes that miss the home station' do
+      step = Engine::Game::G1892CT::Step::Route.new(game, game.round)
+      action = double(routes: [route_through([elsewhere])])
+
+      expect { step.process_run_routes(action) }.to raise_error(Engine::GameError, /home station/)
     end
   end
 end
