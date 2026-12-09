@@ -17,7 +17,7 @@ module Engine
 
         CURRENCY_FORMAT_STR = '%s L'
 
-        BANK_CASH = 10_000
+        BANK_CASH = :unlimited
 
         CERT_LIMIT = { 3 => 19, 4 => 14, 5 => 12 }.freeze
 

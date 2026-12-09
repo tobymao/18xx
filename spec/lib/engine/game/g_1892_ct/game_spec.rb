@@ -524,6 +524,14 @@ describe Engine::Game::G1892CT::Game do
       expect(game.corporations.first.holding_ok?(game.players.first, 100)).to be(true)
     end
 
+    it 'has an unlimited bank' do
+      expect(game.unlimited_bank?).to be(true)
+      game.bank.spend(1_000_000, game.players.first)
+
+      expect(game.exception).to be_nil
+      expect(game.bank.broken?).to be(false)
+    end
+
     it 'requires selling before buying' do
       expect(described_class::SELL_BUY_ORDER).to eq(:sell_buy)
     end
