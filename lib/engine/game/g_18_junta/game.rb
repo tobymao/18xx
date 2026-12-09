@@ -173,8 +173,6 @@ module Engine
         POLITICAL_TRACK_LIMIT = 5
         RADICAL_THRESHOLD = 3
 
-        # Info page: the Political Track is a row of cells, from MIL 5 to CIV 5. The cell where the marker is
-        # (see timeline_step) is highlighted. >> and << mark the radical spaces.
         TIMELINE_TYPES = {
           MIL: { color: :green },
           NEUT: { color: :orange },
@@ -573,8 +571,6 @@ module Engine
           true
         end
 
-        # Neutral is skipped by the marker, so it only exists at the start: its cell disappears for good once
-        # the marker leaves it.
         def game_timeline
           @timelines ||= {}
           @timelines[neutral_on_timeline?] ||= Timeline.new(
@@ -588,7 +584,6 @@ module Engine
           @political_track.zero?
         end
 
-        # The marker position on the Political Track row (MIL 5 is step 0).
         def timeline_step
           step = @political_track + self.class::POLITICAL_TRACK_LIMIT
           neutral_on_timeline? || !@political_track.positive? ? step : step - 1
@@ -623,7 +618,6 @@ module Engine
           'COUP: Not yet'
         end
 
-        # Same token count used by pay_corruption_penalty! at game end.
         def corruption_rate_line
           "Current tokens held by players: #{total_corruption_tokens}"
         end
@@ -710,15 +704,12 @@ module Engine
                        end
         end
 
-        # Political status icon on A2, one file per track position (public/icons/18_junta).
-        # Unlike a location name, an icon is shown even when "Location Names" is turned off.
         def status_icon_file
           return 'status_neutral' if @political_track.zero?
 
           "status_#{@political_track.positive? ? 'civ' : 'mil'}#{@political_track.abs}"
         end
 
-        # The status icon is drawn without the white circle used by other large icons.
         def decorate_marker(icon)
           return { shape: :none } if icon.name == 'status'
 
@@ -918,7 +909,6 @@ module Engine
           end
           clear_graph
 
-          # Gray tiles never come into play: take them out of the supply, so the Tiles page shows none left.
           @tiles.reject! { |tile| tile.color == :gray }
 
           @corporations.select(&:floated?).each do |corporation|
