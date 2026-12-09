@@ -93,7 +93,7 @@ module Engine
           },
           {
             name: 'F',
-            on: '4T',
+            on: '2+2W',
             train_limit: 2,
             tiles: %i[yellow green brown black],
             operating_rounds: 2,
@@ -145,7 +145,7 @@ module Engine
             distance: [{ 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 },
                        { 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 }],
             price: 300,
-            rusts_on: '4T',
+            rusts_on: '2+2W',
             num: 3,
           },
           {
@@ -165,8 +165,9 @@ module Engine
             num: 2,
           },
           {
-            name: '4T',
-            distance: 4,
+            name: '2+2W',
+            distance: [{ 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 },
+                       { 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 }],
             price: 450,
             rusts_on: '3D+3',
             num: 2,

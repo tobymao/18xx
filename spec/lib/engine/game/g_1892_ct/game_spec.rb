@@ -81,6 +81,16 @@ describe Engine::Game::G1892CT::Game do
       expect(game.round).to be_a(Engine::Round::Stock)
     end
 
+    it 'starts phase F with a wartime 2+2 that rusts the earlier 2+2 and rusts on the 3D+3' do
+      trains = described_class::TRAINS.to_h { |train| [train[:name], train] }
+
+      expect(described_class::PHASES.find { |phase| phase[:name] == 'F' }[:on]).to eq('2+2W')
+      expect(trains['2+2W'][:distance]).to eq(trains['2+2'][:distance])
+      expect(trains['2+2W'].values_at(:price, :num, :rusts_on)).to eq([450, 2, '3D+3'])
+      expect(trains['2+2'][:rusts_on]).to eq('2+2W')
+      expect(trains).not_to include('4T')
+    end
+
     it 'runs two operating rounds in every phase' do
       expect(described_class::PHASES.map { |phase| phase[:operating_rounds] }.uniq).to eq([2])
     end
