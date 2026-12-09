@@ -83,7 +83,7 @@ module Engine
           },
         ].freeze
 
-        TRADE_IN_PHASE = '5'
+        TRADE_IN_TRAINS = %w[3+1 4 5 3D].freeze
 
         TRAINS = [
           {
@@ -295,22 +295,16 @@ module Engine
 
         def game_trains
           trains = super
-          tradeable = trains_in_service_in_phase(self.class::TRADE_IN_PHASE, trains)
-          discount = trade_in_discount(tradeable)
-          trains.map { |train| tradeable.include?(train) ? with_discount(train, discount) : train }
-        end
-
-        def trains_in_service_in_phase(phase_name, trains)
-          names = trains.map { |train| train[:name] }
-          phase_start = names.index(self.class::PHASES.find { |phase| phase[:name] == phase_name }[:on])
-          trains.reject { |train| train[:rusts_on] && names.index(train[:rusts_on]) <= phase_start }
+          tradeable = trains.select { |train| self.class::TRADE_IN_TRAINS.include?(train[:name]) }
+          trains.map { |train| tradeable.include?(train) ? with_discount(train, tradeable) : train }
         end
 
         def trade_in_discount(trains)
           trains.flat_map { |train| [train, *train[:variants]] }.to_h { |train| [train[:name], (train[:price].to_f / 4).floor] }
         end
 
-        def with_discount(train, discount)
+        def with_discount(train, tradeable)
+          discount = trade_in_discount(tradeable)
           train.merge(discount: discount, variants: train[:variants].map { |variant| variant.merge(discount: discount) })
         end
 
