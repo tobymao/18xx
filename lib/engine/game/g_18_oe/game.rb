@@ -68,7 +68,7 @@ module Engine
         }.freeze
 
         RESERVED_TRAIN = '2+2'
-        CERT_LIMIT = { 2 => 99, 3 => 48, 4 => 36, 5 => 29, 6 => 24, 7 => 20 }.freeze
+        CERT_LIMIT = { 2 => 72, 3 => 48, 4 => 36, 5 => 29, 6 => 24, 7 => 20 }.freeze
         # Standard game: £5,400 total / num_players, rounded up to nearest £5.
         # 2-player variant uses without-concessions formula (£5,200 / 2 = £2,600).
         STARTING_CASH = { 2 => 2600, 3 => 1800, 4 => 1350, 5 => 1080, 6 => 900, 7 => 775 }.freeze
@@ -168,7 +168,7 @@ module Engine
           {
             name: '6',
             on: '6',
-            train_limit: { major: 2, national: 3 },
+            train_limit: { minor: 1, regional: 1, major: 2, national: 3 },
             tiles: %i[yellow green brown],
             operating_rounds: 2,
             status: [],
@@ -176,7 +176,7 @@ module Engine
           {
             name: '7',
             on: '7+7',
-            train_limit: { major: 2, national: 3 },
+            train_limit: { minor: 1, regional: 1, major: 2, national: 3 },
             tiles: %i[yellow green brown gray],
             operating_rounds: 2,
             status: [],
@@ -184,7 +184,7 @@ module Engine
           {
             name: '8',
             on: '8+8',
-            train_limit: { major: 2, national: 3 },
+            train_limit: { minor: 1, regional: 1, major: 2, national: 3 },
             tiles: %i[yellow green brown gray],
             operating_rounds: 2,
             status: [],
