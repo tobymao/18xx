@@ -159,7 +159,8 @@ module Engine
 
         CORPORATIONS = [
           {
-            float_percent: 20,
+            float_percent: 50,
+            max_ownership_percent: 100,
             sym: 'ENR',
             name: 'Egyptian National Railways',
             logo: '1892CT/ENR',
@@ -169,7 +170,8 @@ module Engine
             color: '#d81e3e',
           },
           {
-            float_percent: 20,
+            float_percent: 50,
+            max_ownership_percent: 100,
             sym: 'DHR',
             name: 'Damascus-Hama Railway',
             logo: '1892CT/DHR',
@@ -179,7 +181,8 @@ module Engine
             color: '#0189d1',
           },
           {
-            float_percent: 20,
+            float_percent: 50,
+            max_ownership_percent: 100,
             sym: 'JJR',
             name: 'Jaffa-Jerusalem Railway',
             logo: '1892CT/JJR',
@@ -190,7 +193,8 @@ module Engine
             text_color: 'black',
           },
           {
-            float_percent: 20,
+            float_percent: 50,
+            max_ownership_percent: 100,
             sym: 'HJZ',
             name: 'Hejaz Railway',
             logo: '1892CT/HJZ',
@@ -200,7 +204,8 @@ module Engine
             color: '#00a993',
           },
           {
-            float_percent: 20,
+            float_percent: 50,
+            max_ownership_percent: 100,
             sym: 'JVR',
             name: 'Jezreel Valley Railway',
             logo: '1892CT/JVR',
@@ -210,7 +215,8 @@ module Engine
             color: '#f48221',
           },
           {
-            float_percent: 20,
+            float_percent: 50,
+            max_ownership_percent: 100,
             sym: 'ER',
             name: 'Eastern Railway',
             logo: '1892CT/ER',
@@ -220,7 +226,8 @@ module Engine
             color: '#6f533e',
           },
           {
-            float_percent: 20,
+            float_percent: 50,
+            max_ownership_percent: 100,
             sym: 'TSL',
             name: 'Tripoli-Saida Line',
             logo: '1892CT/TSL',
@@ -230,7 +237,8 @@ module Engine
             color: '#7b3ea3',
           },
           {
-            float_percent: 20,
+            float_percent: 50,
+            max_ownership_percent: 100,
             sym: 'PR',
             name: 'Palestine Railways',
             logo: '1892CT/PR',

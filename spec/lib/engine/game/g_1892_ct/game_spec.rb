@@ -263,12 +263,21 @@ describe Engine::Game::G1892CT::Game do
       expect(game.phase.name).to eq('B')
     end
 
+    def float_corporation
+      until corporation.floated?
+        share = corporation.shares_of(corporation).reject(&:president).first
+        game.process_action(Engine::Action::BuyShares.new(game.current_entity, shares: share, share_price: share.price))
+      end
+    end
+
     def operate_with_full_train_limit
       pass_all
       advance_to_phase('B')
       company = buy_in_stock_round('3TR')
+      game.players.each { |p| game.bank.spend(500, p) }
       par_price = game.stock_market.par_prices.find { |price| price.price == 67 }
       game.process_action(Engine::Action::Par.new(game.current_entity, corporation: corporation, share_price: par_price))
+      float_corporation
       game.process_action(Engine::Action::Pass.new(game.current_entity)) until game.round.is_a?(Engine::Round::Operating)
       4.times { game.buy_train(corporation, game.depot.upcoming.first, :free) }
       company
@@ -471,6 +480,127 @@ describe Engine::Game::G1892CT::Game do
       action = double(routes: [route_through([elsewhere])])
 
       expect { step.process_run_routes(action) }.to raise_error(Engine::GameError, /home station/)
+    end
+  end
+
+  describe 'stock market' do
+    let(:corporation) { double(share_price: double(price: 100)) }
+    let(:step) { Engine::Game::G1892CT::Step::Dividend.new(game, game.round) }
+
+    it 'moves left on no revenue or a withhold' do
+      expect(step.share_price_change(corporation, 0)).to eq(share_direction: :left, share_times: 1)
+    end
+
+    it 'does not move on dividends below the market value' do
+      expect(step.share_price_change(corporation, 99)).to eq({})
+    end
+
+    it 'moves right once on dividends of at least the market value and below twice it' do
+      [100, 199].each do |dividends|
+        expect(step.share_price_change(corporation, dividends)).to eq(share_direction: :right, share_times: 1)
+      end
+    end
+
+    it 'moves right twice on dividends of at least twice the market value' do
+      [200, 500].each do |dividends|
+        expect(step.share_price_change(corporation, dividends)).to eq(share_direction: :right, share_times: 2)
+      end
+    end
+
+    it 'uses the 1892CT dividend step in operating rounds' do
+      round = game.operating_round(1)
+
+      expect(round.steps.map(&:class)).to include(Engine::Game::G1892CT::Step::Dividend)
+      expect(round.steps.map(&:class)).not_to include(Engine::Step::Dividend)
+    end
+
+    it 'floats corporations at 50% with incremental capitalization' do
+      expect(game.corporations.map(&:float_percent).uniq).to eq([50])
+      expect(game.corporations.map(&:capitalization).uniq).to eq([:incremental])
+    end
+
+    it 'lets a player hold 100% of a corporation' do
+      expect(game.corporations.map(&:max_ownership_percent).uniq).to eq([100])
+      expect(game.corporations.first.holding_ok?(game.players.first, 100)).to be(true)
+    end
+
+    it 'requires selling before buying' do
+      expect(described_class::SELL_BUY_ORDER).to eq(:sell_buy)
+    end
+  end
+
+  describe 'multiple buy zone' do
+    let(:corporation) { game.corporation_by_id('ENR') }
+    let(:president) { game.current_entity }
+
+    def step
+      game.round.active_step
+    end
+
+    def next_share
+      corporation.shares_of(corporation).reject(&:president).first
+    end
+
+    def can_buy_next_share?(entity)
+      step.can_buy?(entity, next_share.to_bundle)
+    end
+
+    def buy_next_share
+      share = next_share
+      game.process_action(Engine::Action::BuyShares.new(game.current_entity, shares: share, share_price: share.price))
+    end
+
+    def pass
+      game.process_action(Engine::Action::Pass.new(game.current_entity))
+    end
+
+    before do
+      pass_all
+      game.players.each { |p| game.bank.spend(500, p) }
+      par_price = game.stock_market.par_prices.find { |price| price.price == 67 }
+      game.process_action(Engine::Action::Par.new(president, corporation: corporation, share_price: par_price))
+      game.stock_market.move(corporation, [6, 0], force: true)
+    end
+
+    def other_player_turns
+      game.players.size - 1
+    end
+
+    it 'uses the 1892CT buy/sell/par step in stock rounds' do
+      expect(step).to be_a(Engine::Game::G1892CT::Step::BuySellParShares)
+    end
+
+    it 'lets other players buy only one share per turn' do
+      other = game.current_entity
+      expect(other).not_to eq(president)
+      buy_next_share
+
+      expect(game.current_entity).not_to eq(other)
+    end
+
+    it 'lets the president buy two shares per turn' do
+      other_player_turns.times { pass }
+      expect(game.current_entity).to eq(president)
+
+      buy_next_share
+      expect(game.current_entity).to eq(president)
+      expect(can_buy_next_share?(president)).to be(true)
+
+      buy_next_share
+      expect(game.current_entity).not_to eq(president)
+    end
+
+    it 'moves up twice on sell out in the multiple buy zone' do
+      game.sold_out_stock_movement(corporation)
+
+      expect(corporation.share_price.coordinates).to eq([4, 0])
+    end
+
+    it 'moves up once on sell out outside the multiple buy zone' do
+      game.stock_market.move(corporation, [3, 3], force: true)
+      game.sold_out_stock_movement(corporation)
+
+      expect(corporation.share_price.coordinates).to eq([2, 3])
     end
   end
 end

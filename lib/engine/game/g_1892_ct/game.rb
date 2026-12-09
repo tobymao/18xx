@@ -205,6 +205,8 @@ module Engine
 
         SELL_AFTER = :first
 
+        SELL_BUY_ORDER = :sell_buy
+
         GAME_END_CHECK = { stock_market: :current_or, bankrupt: :immediate }.freeze
 
         INVESTOR_TYPE = :investor
@@ -217,6 +219,8 @@ module Engine
         RESERVABLE_TRAINS = %w[3T 3+1].freeze
         TRAIN_PRIVATES_PHASE_COLOR = :brown
         EXPRESS_TRAINS = %w[4E].freeze
+        MULTIPLE_BUY_PRESIDENT_SHARES = 2
+        MULTIPLE_BUY_SOLD_OUT_MOVES = 2
 
         def setup_preround
           setup_privates
@@ -411,6 +415,24 @@ module Engine
           super.select { |company| company_available?(company) }
         end
 
+        def multiple_buy_president_shares
+          self.class::MULTIPLE_BUY_PRESIDENT_SHARES
+        end
+
+        def sold_out_stock_movement(corporation)
+          moves = corporation.share_price.buy_multiple? ? self.class::MULTIPLE_BUY_SOLD_OUT_MOVES : 1
+          moves.times { @stock_market.move_up(corporation) }
+        end
+
+        def stock_round
+          Engine::Round::Stock.new(self, [
+            Engine::Step::DiscardTrain,
+            Engine::Step::Exchange,
+            Engine::Step::SpecialTrack,
+            G1892CT::Step::BuySellParShares,
+          ])
+        end
+
         def init_round
           new_loan_round
         end
@@ -466,7 +488,7 @@ module Engine
             Engine::Step::Track,
             Engine::Step::Token,
             G1892CT::Step::Route,
-            Engine::Step::Dividend,
+            G1892CT::Step::Dividend,
             Engine::Step::BuyTrain,
             [Engine::Step::BuyCompany, { blocks: true }],
           ], round_num: round_num)
