@@ -1953,9 +1953,6 @@ module Engine
           raise GameError, 'Route visits same city hex twice' if hexes.size != hexes.uniq.size
 
           check_sea_crossing_separation(route)
-          if orient_express_run?(route) && !route.chains.empty? && route.chains.all? { |chain| chain[:paths].empty? }
-            raise GameError, 'An Orient Express run may not consist entirely of sea crossings'
-          end
           return unless combined_train?(route.train)
 
           raise GameError, 'Combined trains may only run an Orient Express route' unless orient_express_run?(route)
@@ -1989,6 +1986,10 @@ module Engine
           @orient_express_destination_hexes ||= location_hexes(self.class::ORIENT_EXPRESS_DESTINATIONS)
         end
 
+        def orient_express_end_hexes
+          @orient_express_end_hexes ||= orient_express_origin_hexes + orient_express_destination_hexes
+        end
+
         def orient_express_reachable?(corporation)
           connected = graph_for_entity(corporation).connected_nodes(corporation).keys.map(&:hex)
           connected.intersect?(orient_express_origin_hexes) && connected.intersect?(orient_express_destination_hexes)
@@ -1998,7 +1999,15 @@ module Engine
           return false unless route.corporation&.type == :major
 
           visited = route.visited_stops.map(&:hex)
-          visited.intersect?(orient_express_destination_hexes) && visited.intersect?(orient_express_origin_hexes)
+          visited.intersect?(orient_express_destination_hexes) && visited.intersect?(orient_express_origin_hexes) &&
+            orient_express_run_includes_land_track?(route)
+        end
+
+        def orient_express_run_includes_land_track?(route)
+          end_hexes = orient_express_end_hexes
+          route.chains.any? do |chain|
+            chain[:paths].any? { |path| !ferry_track?(path) && !end_hexes.include?(path.hex) }
+          end
         end
 
         def orient_express_route(routes)
