@@ -173,6 +173,28 @@ module Engine
         POLITICAL_TRACK_LIMIT = 5
         RADICAL_THRESHOLD = 3
 
+        # Info page: the Political Track is a row of cells, from MIL 5 to CIV 5. The cell where the marker is
+        # (see timeline_step) is highlighted. >> and << mark the radical spaces.
+        TIMELINE_TYPES = {
+          MIL: { color: :green },
+          NEUT: { color: :orange },
+          CIV: { color: :blue },
+        }.freeze
+
+        TIMELINE = [
+          (-POLITICAL_TRACK_LIMIT..POLITICAL_TRACK_LIMIT).map do |position|
+            next { type: :NEUT, label: 'NEUT.' } if position.zero?
+
+            side = position.negative? ? 'MIL' : 'CIV'
+            cell = { type: side.to_sym, label: "#{side} #{position.abs}" }
+            if position.abs >= RADICAL_THRESHOLD
+              cell[:value] = position.negative? ? '>>' : '<<'
+              cell[:hover] = 'A company supporting the opposite side moves the marker 2 spaces'
+            end
+            cell
+          end,
+        ].freeze
+
         # Rules summary 6.5: under Dictatorship, each Military-aligned company receives $80 per token.
         MILITARY_BONUS_PER_TOKEN = 80
 
@@ -547,8 +569,17 @@ module Engine
           ['Corruption:', corruption_counts(tokens[:white], tokens[:black])]
         end
 
-        # Info page: the Political Track scale (Neutral only while the marker is still there), the corruption
-        # bag, the tokens held by each player and the end-game penalty table.
+        def show_progress_bar?
+          true
+        end
+
+        # The marker position on the Political Track row (MIL 5 is step 0).
+        def timeline_step
+          @political_track + self.class::POLITICAL_TRACK_LIMIT
+        end
+
+        # Info page, below the Political Track row: the coup status, the corruption bag, the tokens held by
+        # each player and the end-game penalty table.
         def timeline
           bag = @corruption_bag.tally
           held = @players.map do |player|
@@ -557,8 +588,6 @@ module Engine
           end
 
           [
-            "POLITICAL TRACK: #{track_scale_label(@political_track)}#{coup_resolved? ? ' (FINAL)' : ''}",
-            political_track_scale,
             *(coup_resolved? ? [] : ['>> / << : a company supporting the opposite side moves the marker 2 spaces']),
             coup_status_line,
             "\u00A0",
@@ -573,7 +602,7 @@ module Engine
         end
 
         def coup_status_line
-          return "COUP RESULT: #{@coup_outcome.to_s.upcase}" if coup_resolved?
+          return "COUP RESULT: #{@coup_outcome.to_s.upcase} (the Political Track is final)" if coup_resolved?
 
           'COUP: Not yet'
         end
@@ -581,23 +610,6 @@ module Engine
         # Same token count used by pay_corruption_penalty! at game end.
         def corruption_rate_line
           "Current tokens held by players: #{total_corruption_tokens}"
-        end
-
-        def political_track_scale
-          limit = self.class::POLITICAL_TRACK_LIMIT
-          (-limit..limit).filter_map do |position|
-            next if position.zero? && !@political_track.zero?
-
-            label = track_scale_label(position)
-            label = "\u25B6#{label}\u25C0" if position == @political_track
-            if position <= -self.class::RADICAL_THRESHOLD
-              "#{label} >>"
-            elsif position >= self.class::RADICAL_THRESHOLD
-              "<< #{label}"
-            else
-              label
-            end
-          end.join(' | ')
         end
 
         def corruption_counts(white, black)
@@ -701,12 +713,6 @@ module Engine
           return false if from.hex&.id == 'A2'
 
           super
-        end
-
-        def track_scale_label(position)
-          return 'NEUTRAL' if position.zero?
-
-          position.positive? ? "CIV #{position}" : "MIL #{position.abs}"
         end
 
         def political_track_label

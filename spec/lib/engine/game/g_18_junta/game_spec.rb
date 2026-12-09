@@ -749,26 +749,36 @@ module Engine
         end
 
         describe 'info, cards and log' do
-          it 'shows the political track scale, the corruption bag and the penalty table on the Info page' do
+          it 'shows the corruption bag and the penalty table on the Info page' do
             lines = game.timeline
-            expect(lines[0]).to end_with(': NEUTRAL')
-            expect(lines[1]).to include("MIL 5 >> | MIL 4 >> | MIL 3 >> | MIL 2 | MIL 1 | \u25B6")
-            expect(lines[1]).to end_with('CIV 2 | << CIV 3 | << CIV 4 | << CIV 5')
             expect(lines).to include("BAG:  28x\u26AA  7x\u26AB")
             expect(lines[-2]).to start_with('<=').and end_with('+: $44/$60')
             expect(lines.last).to eq('Current tokens held by players: 0')
+          end
+
+          it 'shows the Political Track as a row of cells from MIL 5 to CIV 5' do
+            expect(game.show_progress_bar?).to be(true)
+            cells = game.game_timeline.rows.first
+            expect(cells.map(&:label)).to eq(['MIL 5', 'MIL 4', 'MIL 3', 'MIL 2', 'MIL 1', 'NEUT.',
+                                              'CIV 1', 'CIV 2', 'CIV 3', 'CIV 4', 'CIV 5'])
+            expect(cells.map(&:color)).to eq(%i[green green green green green orange blue blue blue blue blue])
+            expect(cells.map(&:value)).to eq(['>>', '>>', '>>', nil, nil, nil, nil, nil, '<<', '<<', '<<'])
+          end
+
+          it 'highlights the cell where the marker is' do
+            expect(game.game_timeline.current_cell.label).to eq('NEUT.')
+
+            game.move_political_track!(:military)
+            expect(game.game_timeline.current_cell.label).to eq('MIL 1')
           end
 
           it 'shows the coup status' do
             expect(game.timeline).to include('COUP: Not yet')
 
             game.resolve_coup!
-            expect(game.timeline).to include("COUP RESULT: #{game.coup_outcome.to_s.upcase}")
-          end
-
-          it 'drops Neutral from the scale once the marker has left it' do
-            game.move_political_track!(:military)
-            expect(game.timeline[1]).not_to include('NEUTRAL')
+            expect(game.timeline).to include(
+              "COUP RESULT: #{game.coup_outcome.to_s.upcase} (the Political Track is final)"
+            )
           end
 
           it 'shows the marker on the A2 status tile' do
