@@ -9,6 +9,7 @@ module Engine
         include Game::Meta
 
         DEV_STAGE = :prealpha
+        PROTOTYPE = true
 
         GAME_DESIGNER = 'AA'
         GAME_LOCATION = 'Levant & Egypt'
