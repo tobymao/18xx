@@ -33,8 +33,8 @@ module Engine
           '147' => 13,
           '201' => 9,
           '202' => 18,
-          '205' => 17,
-          '206' => 17,
+          '205' => 18,
+          '206' => 18,
           '207' => 12,
           '208' => 9,
           '544' => 8,
@@ -239,7 +239,7 @@ module Engine
             },
           'OE33' =>
             {
-              'count' => 11,
+              'count' => 10,
               'color' => 'brown',
               'code' => 'city=revenue:60,slots:2;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
                         'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y',
@@ -309,7 +309,7 @@ module Engine
             },
           'OE44' =>
             {
-              'count' => 11,
+              'count' => 10,
               'color' => 'gray',
               'code' => 'city=revenue:80,slots:2;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
                         'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y',
