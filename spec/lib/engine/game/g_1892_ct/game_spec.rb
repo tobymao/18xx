@@ -329,4 +329,57 @@ describe Engine::Game::G1892CT::Game do
       expect(described_class::PHASES.map { |phase| phase[:status] }.uniq).to eq([%w[can_buy_companies]])
     end
   end
+
+  describe '4E express trains' do
+    let(:express) { game.depot.trains.find { |train| train.name == '4E' } }
+    let(:city) { game.hex_by_id('B21').tile.cities.first }
+    let(:offboard) { game.hex_by_id('A22').tile.offboards.first }
+    let(:other_offboard) { game.hex_by_id('B19').tile.offboards.first }
+    let(:town) { Engine::Tile.for('3').towns.first }
+
+    def route_through(stops, train = express)
+      double(train: train, phase: game.phase, visited_stops: stops)
+    end
+
+    it 'skips towns' do
+      stops = [city, town, offboard]
+
+      expect { game.check_distance(route_through(stops), stops, express) }.not_to raise_error
+    end
+
+    it 'counts at most 4 cities or offboards' do
+      stops = [city, offboard, other_offboard, game.hex_by_id('D31').tile.offboards.first,
+               game.hex_by_id('P3').tile.offboards.first]
+
+      expect { game.check_distance(route_through(stops), stops, express) }.to raise_error(Engine::GameError)
+    end
+
+    it 'must start and end in a city or offboard' do
+      [[city, town], [town, city, offboard]].each do |stops|
+        expect { game.check_distance(route_through(stops), stops, express) }
+          .to raise_error(Engine::GameError, /must start and end in a city or offboard/)
+      end
+    end
+
+    it 'does not restrict the ends of other trains' do
+      train = game.depot.trains.find { |t| t.name == '3T' }
+      stops = [city, town]
+
+      expect { game.check_distance(route_through(stops, train), stops, train) }.not_to raise_error
+    end
+
+    it 'doubles the first and last stops' do
+      stops = [city, town, offboard]
+      ends = city.route_revenue(game.phase, express) + offboard.route_revenue(game.phase, express)
+
+      expect(ends).to be_positive
+      expect(game.express_end_revenue(route_through(stops))).to eq(ends)
+    end
+
+    it 'does not double stops for other trains' do
+      train = game.depot.trains.find { |t| t.name == '5T' }
+
+      expect(game.express_end_revenue(route_through([city, offboard], train))).to eq(0)
+    end
+  end
 end

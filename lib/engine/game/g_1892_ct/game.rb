@@ -180,7 +180,8 @@ module Engine
           },
           {
             name: '4E',
-            distance: [{ 'nodes' => %w[city offboard], 'pay' => 4, 'visit' => 4 }],
+            distance: [{ 'nodes' => %w[city offboard], 'pay' => 4, 'visit' => 4 },
+                       { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
             price: 850,
             num: 2,
           },
@@ -215,6 +216,7 @@ module Engine
         TRAIN_RESERVE_COMPANY = '3TR'
         RESERVABLE_TRAINS = %w[3T 3+1].freeze
         TRAIN_PRIVATES_PHASE_COLOR = :brown
+        EXPRESS_TRAINS = %w[4E].freeze
 
         def setup_preround
           setup_privates
@@ -323,7 +325,33 @@ module Engine
         end
 
         def revenue_for(route, stops)
-          super + hex_bonus_revenue(route, stops)
+          super + hex_bonus_revenue(route, stops) + express_end_revenue(route)
+        end
+
+        def express_train?(train)
+          self.class::EXPRESS_TRAINS.include?(train.name)
+        end
+
+        def express_end?(stop)
+          stop.city? || stop.offboard?
+        end
+
+        def check_distance(route, visits, train = nil)
+          super
+          train ||= route.train
+          return if !express_train?(train) || visits.empty?
+          return if express_end?(visits.first) && express_end?(visits.last)
+
+          raise GameError, "#{train.name} train route must start and end in a city or offboard"
+        end
+
+        def express_end_revenue(route)
+          return 0 unless express_train?(route.train)
+
+          visits = route.visited_stops
+          return 0 if visits.size < 2
+
+          visits.first.route_revenue(route.phase, route.train) + visits.last.route_revenue(route.phase, route.train)
         end
 
         def hex_bonus_revenue(route, stops)
