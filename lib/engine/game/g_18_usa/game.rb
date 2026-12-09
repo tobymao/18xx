@@ -146,7 +146,7 @@ module Engine
           ],
         }.merge(G1817::Game::STATUS_TEXT)
 
-        TRAINS = [{ name: '2', distance: 2, price: 100, rusts_on: '4', num: 40 },
+        TRAINS = [{ name: '2', distance: 2, price: 100, rusts_on: '4', num: 'unlimited' },
                   { name: '2+', distance: 2, price: 100, obsolete_on: '4', num: 5 },
                   { name: '3', distance: 3, price: 250, rusts_on: '6', num: 12 },
                   { name: '3+', distance: 3, price: 250, obsolete_on: '6', num: 2 },
@@ -434,13 +434,19 @@ module Engine
         end
 
         def tile_resources(tile)
-          if tile.color == :white
-            icons = tile.icons.map(&:name)
-            return RESOURCE_ICONS.select { |_resource, icon| icons.include?(icon) }.keys
-          end
-          return [] unless (label = tile.label&.to_s)
+          @tile_resources ||= {}
+          cached = @tile_resources[tile]
+          return cached if cached
 
-          RESOURCE_LABELS.select { |_resource, text| label.include?(text) }.keys
+          @tile_resources[tile] =
+            if tile.color == :white
+              icons = tile.icons.map(&:name)
+              RESOURCE_ICONS.select { |_resource, icon| icons.include?(icon) }.keys
+            elsif (label = tile.label&.to_s)
+              RESOURCE_LABELS.select { |_resource, text| label.include?(text) }.keys
+            else
+              []
+            end
         end
 
         def resource_tile?(tile)
@@ -782,46 +788,139 @@ module Engine
         GNR_HALF_BONUS_HEXES = %w[B8 B14].freeze
 
         def revenue_for(route, stops)
-          duplicates = route.ordered_hexes.group_by(&:itself).select { |_, nodes| nodes.size > 1 }.keys
-          if duplicates.find { |hex| resource_tile?(hex.tile) }
-            raise GameError, 'Cannot pass through resource tiles more than once'
+          # reject repeated resource or rural hexes
+          duplicate_resource = false
+          duplicate_rural = false
+          seen_hexes = {}
+          ordered_hexes = route.ordered_hexes
+          hex_index = 0
+          while hex_index < ordered_hexes.size
+            hex = ordered_hexes[hex_index]
+            if seen_hexes[hex]
+              duplicate_resource = true if resource_tile?(hex.tile)
+              duplicate_rural = true if RURAL_TILES.include?(hex.tile.name)
+            else
+              seen_hexes[hex] = true
+            end
+            hex_index += 1
           end
-          if duplicates.find { |hex| RURAL_TILES.include?(hex.tile.name) }
-            raise GameError, 'Cannot pass through Rural Junction tiles more than once'
-          end
+          raise GameError, 'Cannot pass through resource tiles more than once' if duplicate_resource
+          raise GameError, 'Cannot pass through Rural Junction tiles more than once' if duplicate_rural
 
-          mexico_routes = route.routes.count do |r|
+          mexico_routes = 0
+          routes = route.routes
+          route_index = 0
+          while route_index < routes.size
+            r = routes[route_index]
             r_stops = r == route ? stops : r.stops
-            !(r_stops.map { |s| s.hex.id } & MEXICO_HEXES).empty?
+            stop_index = 0
+            mexico = false
+            while stop_index < r_stops.size
+              if MEXICO_HEXES.include?(r_stops[stop_index].hex.id)
+                mexico = true
+                break
+              end
+              stop_index += 1
+            end
+            mexico_routes += 1 if mexico
+            route_index += 1
           end
           raise GameError, 'No more than two trains can run to Mexico' if mexico_routes > 2
 
-          stop_hexes = stops.map(&:hex)
-          revenue = super
+          stop_hexes = []
+          stop_hex_set = {}
+          stop_index = 0
+          while stop_index < stops.size
+            hex = stops[stop_index].hex
+            stop_hexes << hex
+            stop_hex_set[hex] = true
+            stop_index += 1
+          end
 
+          revenue = super
           corporation = route.train.owner
-          company_tile = stop_hexes.find { |hex| COMPANY_TOWN_TILES.include?(hex.tile.name) }&.tile
+
+          company_tile = nil
+          hex_index = 0
+          while hex_index < stop_hexes.size
+            hex = stop_hexes[hex_index]
+            if COMPANY_TOWN_TILES.include?(hex.tile.name)
+              company_tile = hex.tile
+              break
+            end
+            hex_index += 1
+          end
           revenue -= 10 if company_tile && !company_tile.cities.first.tokened_by?(corporation)
 
-          track_hexes = route.all_hexes - stop_hexes
-          revenue += track_hexes.sum do |hex|
-            resource_revenue = 0
-            next resource_revenue if hex.tile.color == :white || (resources = tile_resources(hex.tile)).empty?
-
-            resource_revenue += 10 if resources.include?(:coal)
-            resource_revenue += ORE20_TILES.include?(hex.tile.name) ? 20 : 10 if resources.include?(:ore)
-            resource_revenue += phase_5_or_later? ? 20 : 10 if resources.include?(:oil)
-            resource_revenue
+          all_hexes = route.all_hexes
+          hex_index = 0
+          while hex_index < all_hexes.size
+            hex = all_hexes[hex_index]
+            unless stop_hex_set[hex]
+              tile = hex.tile
+              unless tile.color == :white
+                resources = tile_resources(tile)
+                unless resources.empty?
+                  resource_revenue = 0
+                  resource_revenue += 10 if resources.include?(:coal)
+                  resource_revenue += ORE20_TILES.include?(tile.name) ? 20 : 10 if resources.include?(:ore)
+                  resource_revenue += phase_5_or_later? ? 20 : 10 if resources.include?(:oil)
+                  revenue += resource_revenue
+                end
+              end
+            end
+            hex_index += 1
           end
 
-          pullman_assigned = @round.train_upgrade_assignments[route.train]&.any? { |upgrade| upgrade[:id] == 'P' }
-          revenue += 20 * stops.count { |s| !RURAL_TILES.include?(s.tile.name) } if pullman_assigned
-
-          revenue += 10 if stop_hexes.find { |hex| hex.tile.icons.find { |icon| icon.name == 'plus_ten' } }
-          if stop_hexes.find { |hex| hex.tile.icons.find { |icon| icon.name == 'plus_ten_twenty' } }
-            revenue += phase_5_or_later? ? 20 : 10
+          pullman_assigned = false
+          upgrades = @round.train_upgrade_assignments[route.train]
+          if upgrades
+            upgrade_index = 0
+            while upgrade_index < upgrades.size
+              if upgrades[upgrade_index][:id] == 'P'
+                pullman_assigned = true
+                break
+              end
+              upgrade_index += 1
+            end
           end
-          revenue += 10 if company_by_id('P8').owner == corporation && !(stop_hexes & @p8_hexes).empty?
+          if pullman_assigned
+            pullman_stops = 0
+            stop_index = 0
+            while stop_index < stops.size
+              pullman_stops += 1 unless RURAL_TILES.include?(stops[stop_index].tile.name)
+              stop_index += 1
+            end
+            revenue += 20 * pullman_stops
+          end
+
+          has_plus_ten = false
+          has_plus_ten_twenty = false
+          hex_index = 0
+          while hex_index < stop_hexes.size
+            icons = stop_hexes[hex_index].tile.icons
+            icon_index = 0
+            while icon_index < icons.size
+              name = icons[icon_index].name
+              has_plus_ten = true if name == 'plus_ten'
+              has_plus_ten_twenty = true if name == 'plus_ten_twenty'
+              icon_index += 1
+            end
+            hex_index += 1
+          end
+          revenue += 10 if has_plus_ten
+          revenue += phase_5_or_later? ? 20 : 10 if has_plus_ten_twenty
+
+          if company_by_id('P8').owner == corporation
+            hex_index = 0
+            while hex_index < stop_hexes.size
+              if @p8_hexes.include?(stop_hexes[hex_index])
+                revenue += 10
+                break
+              end
+              hex_index += 1
+            end
+          end
 
           revenue += gnr_revenue(stops) if gnr_route?(route, stops)
 

@@ -212,11 +212,13 @@ module Engine
           swaps = national_swaps_open? ? national_claimable_trains : []
           upgrades = national_upgrade_trains(national).uniq { |t| [t.owner, t.name] }
           owned.flat_map do |rusted|
+            flip_entries = (national_swaps_open? ? rusted.variants.keys - [rusted.name] : [])
+              .map { |variant_name| [rusted, rusted, variant_name, 0] }
             swap_entries = swaps.select { |train| train.level > rusted.level }.flat_map do |train|
               train.variants.keys.map { |variant_name| [rusted, train, variant_name, 0] }
             end
             upgrade_entries = upgrades.map { |train| [rusted, train, train.name, 0] }
-            swap_entries + upgrade_entries
+            flip_entries + swap_entries + upgrade_entries
           end
         end
 
@@ -231,6 +233,12 @@ module Engine
           train.variant = variant
           buy_train(national, train, :free)
           @log << "#{national.name} exchanges a rusted #{rusted.name} for a rusted #{train.name}"
+        end
+
+        def national_flip_train!(national, train, variant)
+          side = train.name
+          train.variant = variant
+          @log << "#{national.name} flips a rusted #{side} to #{train.name}"
         end
 
         def national_upgrade_train!(national, rusted, train)

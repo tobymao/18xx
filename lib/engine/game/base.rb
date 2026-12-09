@@ -29,6 +29,7 @@ require_relative '../publisher'
 require_relative '../share_pool'
 require_relative '../stock_market'
 require_relative '../tile'
+require_relative '../timeline'
 require_relative '../train'
 require_relative '../player_info'
 require_relative '../game_log'
@@ -306,6 +307,8 @@ module Engine
       # player's final score for taking a loan
       PLAYER_LOAN_ENDGAME_PENALTY = 0
 
+      PLAYER_VALUE_INCLUDES_COMPANIES = true
+
       # where should sold shares go to?
       # :bank - bank pool
       # :corporation - back to corporation/ipo
@@ -379,6 +382,16 @@ module Engine
       STATUS_TEXT = {
         'can_buy_companies' =>
           ['Can Buy Companies', 'All corporations can buy companies from players'],
+      }.freeze
+
+      TIMELINE = [].freeze
+
+      TIMELINE_TYPES = {
+        PRE: { color: :green },
+        SR: { color: :green },
+        End: { color: :blue },
+        Export: { color: :yellow, icon: 'train_export', label: '', step: false },
+        Info: { step: false },
       }.freeze
 
       MARKET_TEXT = {
@@ -1166,7 +1179,15 @@ module Engine
       def after_sell_company(_buyer, _company, _price, _seller); end
 
       def player_value(player)
-        player.value
+        player.cash + player_shares_value(player) + player_companies_value(player) - player.debt - player.penalty
+      end
+
+      def player_shares_value(player)
+        player.shares.select { |s| s.corporation.ipoed }.sum(&:price)
+      end
+
+      def player_companies_value(player)
+        self.class::PLAYER_VALUE_INCLUDES_COMPANIES ? player.companies.sum(&:value) : 0
       end
 
       def liquidity(player, emergency: false)
@@ -1507,35 +1528,59 @@ module Engine
       end
 
       def check_overlap(routes)
-        tracks = {}
-
-        check = lambda do |key|
-          raise GameError, "Route cannot reuse track on #{key[0].id}" if tracks[key]
-
-          tracks[key] = true
-        end
+        # track reuse separately for edges, town slots and intra-tile paths
+        edge_tracks = Hash.new { |h, k| h[k] = {} }
+        node_tracks = Hash.new { |h, k| h[k] = {} }
+        path_tracks = Hash.new { |h, k| h[k] = {} }
 
         routes.each do |route|
           route.paths.each do |path|
             next if shared_track?(path)
 
+            hex = path.hex
             a = path.a
             b = path.b
 
-            check.call([path.hex, a.num, path.lanes[0][1]]) if a.edge?
-            check.call([path.hex, b.num, path.lanes[1][1]]) if b.edge?
+            if a.edge?
+              key = (a.num << 8) | path.lanes[0][1]
+              tracks = edge_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
+            end
+            if b.edge?
+              key = (b.num << 8) | path.lanes[1][1]
+              tracks = edge_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
+            end
 
             # check track between edges and towns not in center
             # (essentially, that town needs to act like an edge for this purpose)
             if b.edge? && a.town? && (nedge = a.tile.preferred_city_town_edges[a]) && nedge != b.num
-              check.call([path.hex, a, path.lanes[0][1]])
+              key = (a.object_id << 8) | path.lanes[0][1]
+              tracks = node_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
             end
             if a.edge? && b.town? && (nedge = b.tile.preferred_city_town_edges[b]) && nedge != a.num
-              check.call([path.hex, b, path.lanes[1][1]])
+              key = (b.object_id << 8) | path.lanes[1][1]
+              tracks = node_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
             end
 
             # check intra-tile paths between nodes
-            check.call([path.hex, path]) if path.nodes.size > 1
+            next if path.nodes.size <= 1
+
+            key = path.object_id
+            tracks = path_tracks[hex]
+            raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+            tracks[key] = true
           end
         end
       end
@@ -1550,7 +1595,13 @@ module Engine
         train ||= route.train
         distance = route_train_distance(route, train)
         if distance.is_a?(Numeric)
-          route_distance = visits.sum(&:visit_cost)
+          # total the visit cost of all stops
+          route_distance = 0
+          visit_index = 0
+          while visit_index < visits.size
+            route_distance += visits[visit_index].visit_cost
+            visit_index += 1
+          end
           raise RouteTooLong, "#{route_distance} is too many stops for #{distance} train" if distance < route_distance
 
           return
@@ -1558,29 +1609,48 @@ module Engine
 
         type_info = Hash.new { |h, k| h[k] = [] }
 
-        distance.each do |h|
+        distance_index = 0
+        while distance_index < distance.size
+          h = distance[distance_index]
           pay = h['pay']
           visit = h['visit'] || pay
           info = { pay: pay, visit: visit }
-          h['nodes'].each { |type| type_info[type] << info }
+          type_index = 0
+          nodes = h['nodes']
+          while type_index < nodes.size
+            type_info[nodes[type_index]] << info
+            type_index += 1
+          end
+          distance_index += 1
         end
 
-        grouped = visits.group_by { |v| stop_type(v, train) }
+        # total visit cost by stop type
+        type_visit_costs = {}
+        visit_index = 0
+        while visit_index < visits.size
+          visit = visits[visit_index]
+          type = stop_type(visit, train)
+          type_visit_costs[type] = (type_visit_costs[type] || 0) + visit.visit_cost
+          visit_index += 1
+        end
 
-        grouped.sort_by { |t, _| type_info[t].size }.each do |type, group|
-          num = group.sum(&:visit_cost)
-
-          type_info[type].each do |info|
-            next unless info[:visit].positive?
-
-            if num <= info[:visit]
-              info[:visit] -= num
-              num = 0
-            else
-              num -= info[:visit]
-              info[:visit] = 0
+        type_visit_costs.keys.sort_by { |stop_type| type_info[stop_type].size }.each do |visit_type|
+          num = type_visit_costs[visit_type]
+          infos = type_info[visit_type]
+          info_index = 0
+          while info_index < infos.size
+            info = infos[info_index]
+            if info[:visit].positive?
+              if num <= info[:visit]
+                info[:visit] -= num
+                num = 0
+              else
+                num -= info[:visit]
+                info[:visit] = 0
+              end
+              break unless num.positive?
             end
-            break unless num.positive?
+            info_index += 1
           end
 
           raise RouteTooLong, 'Route has too many stops' if num.positive?
@@ -1629,40 +1699,161 @@ module Engine
         # in a city/town/offboard slot.
         distance = distance.sort_by { |h| h['nodes'].size }
 
-        max_num_stops = [distance.sum { |h| h['pay'].to_i }, visits.size].min
+        # precompute row capacities and stop metadata
+        row_count = distance.size
+        row_pay = Array.new(row_count) { |index| distance[index]['pay'].to_i }
+        corporation = route.corporation
+        requires_token = train.requires_token
 
-        max_num_stops.downto(1) do |num_stops|
-          # to_i to work around Opal bug
-          stops, revenue = visits.combination(num_stops.to_i).map do |stops|
-            # Make sure this set of stops is legal
-            # 1) At least one stop must have a token (if enabled)
-            next if train.requires_token && stops.none? { |stop| stop.tokened_by?(route.corporation) }
+        candidates = []
+        candidate_rows = []
+        candidate_tokened = [] if requires_token
 
-            # 2) We can't ask for more revenue centers of a type than are allowed
-            types_used = Array.new(distance.size, 0) # how many slots of each row are filled
+        # keep stops that fit at least one distance row
+        visit_index = 0
+        while visit_index < visits.size
+          stop = visits[visit_index]
+          type = stop_type(stop, train)
+          rows = []
+          row_index = 0
+          while row_index < row_count
+            rows << row_index if row_pay[row_index].positive? && distance[row_index]['nodes'].include?(type)
+            row_index += 1
+          end
 
-            next unless stops.all? do |stop|
-              row = distance.index.with_index do |h, i|
-                h['nodes'].include?(stop_type(stop, train)) && types_used[i] < h['pay']
-              end
+          unless rows.empty?
+            candidates << stop
+            candidate_rows << rows
+            candidate_tokened << stop.tokened_by?(corporation) if candidate_tokened
+          end
+          visit_index += 1
+        end
 
-              types_used[row] += 1 if row
-              row
+        return [] if candidates.empty?
+
+        if candidate_tokened
+          token_index = 0
+          tokened = false
+          while token_index < candidate_tokened.size
+            if candidate_tokened[token_index]
+              tokened = true
+              break
             end
+            token_index += 1
+          end
+          return [] unless tokened
+        end
 
-            [stops, revenue_for(route, stops)]
-          end.compact.max_by(&:last)
+        pay_total = 0
+        row_index = 0
+        while row_index < row_count
+          pay_total += row_pay[row_index]
+          row_index += 1
+        end
+        max_num_stops = [pay_total, candidates.size].min
 
-          revenue ||= 0
+        # try the largest stop sets first
+        num_stops = max_num_stops
+        while num_stops >= 1
+          stops = best_stop_set(route, candidates, candidate_rows, candidate_tokened, row_pay, num_stops.to_i)
+          return stops if stops
 
-          # We assume that no stop collection with m < n stops could be
-          # better than a stop collection with n stops, so if we found
-          # anything usable with this number of stops we return it
-          # immediately.
-          return stops if revenue.positive?
+          num_stops -= 1
         end
 
         []
+      end
+
+      def best_stop_set(route, visits, eligible_rows, tokened, row_pay, num_stops)
+        indices = Array.new(num_stops) { |index| index }
+        stops = Array.new(num_stops)
+        types_used = Array.new(row_pay.size, 0)
+        best = nil
+        best_revenue = 0
+        running = true
+
+        while running
+          stop_index = 0
+          while stop_index < num_stops
+            stops[stop_index] = visits[indices[stop_index]]
+            stop_index += 1
+          end
+
+          valid = true
+          if tokened
+            token_index = 0
+            has_token = false
+            while token_index < num_stops
+              if tokened[indices[token_index]]
+                has_token = true
+                break
+              end
+              token_index += 1
+            end
+            valid = has_token
+          end
+
+          if valid
+            row_index = 0
+            while row_index < row_pay.size
+              types_used[row_index] = 0
+              row_index += 1
+            end
+
+            # assign each stop to the first row with room
+            stop_index = 0
+            while stop_index < num_stops
+              rows = eligible_rows[indices[stop_index]]
+              row_index = 0
+              assigned_row = nil
+              while row_index < rows.size
+                row = rows[row_index]
+                if types_used[row] < row_pay[row]
+                  assigned_row = row
+                  break
+                end
+                row_index += 1
+              end
+
+              unless assigned_row
+                valid = false
+                break
+              end
+
+              types_used[assigned_row] += 1
+              stop_index += 1
+            end
+
+            if valid
+              revenue = revenue_for(route, stops)
+              if revenue > best_revenue
+                best = stops.dup
+                best_revenue = revenue
+              end
+            end
+          end
+
+          running = next_stop_combination!(indices, visits.size)
+        end
+
+        best
+      end
+
+      def next_stop_combination!(indices, size)
+        index = indices.size - 1
+        while index >= 0
+          if indices[index] < size - indices.size + index
+            indices[index] += 1
+            next_index = index + 1
+            while next_index < indices.size
+              indices[next_index] = indices[next_index - 1] + 1
+              next_index += 1
+            end
+            return true
+          end
+          index -= 1
+        end
+        false
       end
 
       def stop_type(stop, _train)
@@ -1670,7 +1861,36 @@ module Engine
       end
 
       def visited_stops(route)
-        route.connection_data.flat_map { |c| [c[:left], c[:right]] }.uniq.compact.flat_map(&:stops)
+        # collect stops from unique connection nodes
+        stops = []
+        seen = {}
+        connection_data = route.connection_data
+        connection_index = 0
+        while connection_index < connection_data.size
+          connection = connection_data[connection_index]
+          left = connection[:left]
+          if left && !seen[left]
+            seen[left] = true
+            stop_index = 0
+            left_stops = left.stops
+            while stop_index < left_stops.size
+              stops << left_stops[stop_index]
+              stop_index += 1
+            end
+          end
+          right = connection[:right]
+          if right && !seen[right]
+            seen[right] = true
+            stop_index = 0
+            right_stops = right.stops
+            while stop_index < right_stops.size
+              stops << right_stops[stop_index]
+              stop_index += 1
+            end
+          end
+          connection_index += 1
+        end
+        stops
       end
 
       def revenue_stops(route)
@@ -2277,9 +2497,9 @@ module Engine
         end
       end
 
-      def remove_train(train)
+      def remove_train(train, exported: false)
         return unless (owner = train.owner)
-        return @depot.remove_train(train) if train.from_depot?
+        return @depot.remove_train(train, exported: exported) if train.from_depot?
 
         owner.trains.delete(train)
         @crowded_corps = nil
@@ -2410,7 +2630,13 @@ module Engine
         false
       end
 
-      def progress_information; end
+      def game_timeline
+        @game_timeline ||= Timeline.new(self.class::TIMELINE, self.class::TIMELINE_TYPES, self)
+      end
+
+      def timeline_step
+        @round_counter
+      end
 
       def assignment_tokens(assignment, simple_logos = false)
         if assignment.is_a?(Engine::Corporation)
@@ -2748,8 +2974,9 @@ module Engine
 
       def init_train_handler
         trains = game_trains.flat_map do |train|
-          Array.new(num_trains(train)) do |index|
-            self.class::TRAIN_CLASS.new(**train, index: index)
+          unlimited = num_trains(train) == 'unlimited'
+          Array.new(train_rank_count(train)) do |index|
+            self.class::TRAIN_CLASS.new(**train, unlimited: unlimited, index: index)
           end
         end
 
@@ -2760,12 +2987,21 @@ module Engine
         self.class::TRAINS
       end
 
+      # The number of trains available of a train type.
+      # @param train [Hash] The train definition.
+      # @return [integer, String] The number of trains available, or 'unlimited'.
       def num_trains(train)
-        if train[:num] == 'unlimited'
-          (train[:events] || []).filter_map { |e| e['when'] }.max || 1
-        else
-          train[:num]
-        end
+        train[:num]
+      end
+
+      # The number of Train objects to create at the start of a game for a train type.
+      # @param train [Hash] The train definition.
+      # @return [integer] The number of train objects to be created.
+      def train_rank_count(train)
+        count = num_trains(train)
+        return count unless count == 'unlimited'
+
+        (train[:events] || []).filter_map { |e| e['when'] }.max || 1
       end
 
       def init_minors

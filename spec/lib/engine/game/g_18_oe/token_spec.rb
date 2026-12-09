@@ -144,7 +144,7 @@ describe 'G18OE place token (§11.2)' do
         expect { act!(round, place_token(token_index: index)) }.to raise_error(Engine::GameError, /station token/)
 
         expect(major.cash).to eq(110)
-        expect(major.tokens.map(&:price)).to eq([10, 20, 40, 60, 60, 80, 80, 80])
+        expect(major.tokens.map(&:price)).to eq([0, 20, 40, 60, 60, 80, 80, 80])
         expect(christiania.tokens).to all(be_nil)
       end
     end
@@ -211,6 +211,93 @@ describe 'G18OE place token (§11.2)' do
 
       expect(hex.tile.cities.first.tokened_by?(sb)).to be(true)
       expect(hex.tile.reservations).to be_empty
+    end
+  end
+
+  describe 'metropolis home station Right-of-Way (§11.1.9)' do
+    let(:player) { game.players.first }
+    let(:hex) { game.hex_by_id('R55') }
+
+    def oe4!
+      tile = game.tiles.find { |t| t.name == 'OE4' }
+      tile.rotate!(0)
+      game.update_tile_lists(tile, hex.tile)
+      hex.lay(tile)
+      tile
+    end
+
+    def block!(*hex_ids)
+      hex_ids.each do |id|
+        neighbor = game.hex_by_id(id)
+        facing = neighbor.neighbors.key(hex)
+        neighbor.lay(Engine::Tile.from_code(id, :yellow, "path=a:#{(facing + 1) % 6},b:#{(facing + 2) % 6}"))
+      end
+      game.graph.clear
+    end
+
+    def float_sb!(*blocked)
+      oe4!
+      block!(*blocked)
+      stock_round!(game)
+      start_regional!(game, 'SB', player)
+    end
+
+    def choose!(sb, index)
+      game.round.process_action(Engine::Action::PlaceToken.new(sb, city: hex.tile.cities[index], slot: 0))
+    end
+
+    def sb_in_operating_round!
+      sb = start_regional!(game, 'SB', player)
+      block!('S54')
+      round = enter_round!(game, game.operating_round(1))
+      tile = game.tiles.find { |t| t.name == 'OE4' }
+      act!(round, Engine::Action::LayTile.new(sb, tile: tile, hex: hex, rotation: 0))
+      sb
+    end
+
+    it 'rejects a home station that needs Right-of-Way (§11.1.9)' do
+      sb = sb_in_operating_round!
+
+      expect { choose!(sb, 0) }.to raise_error(Engine::GameError, /Right-of-Way/)
+      expect(hex.tile.cities[0].tokened_by?(sb)).to be(false)
+    end
+
+    it 'accepts a home station that connects without Right-of-Way' do
+      sb = sb_in_operating_round!
+      choose!(sb, 2)
+
+      expect(hex.tile.cities[2].tokened_by?(sb)).to be(true)
+    end
+
+    it 'restricts the home station chosen when SB floats' do
+      sb = float_sb!('S54')
+
+      expect { choose!(sb, 0) }.to raise_error(Engine::GameError, /Right-of-Way/)
+      choose!(sb, 1)
+      expect(hex.tile.cities[1].tokened_by?(sb)).to be(true)
+    end
+
+    it 'allows any home station when none connects' do
+      sb = float_sb!('S54', 'Q54', 'R57')
+      choose!(sb, 0)
+
+      expect(hex.tile.cities[0].tokened_by?(sb)).to be(true)
+    end
+
+    it 'allows any home station once green track is available' do
+      game.phase.next!
+      sb = float_sb!('S54')
+      choose!(sb, 0)
+
+      expect(hex.tile.cities[0].tokened_by?(sb)).to be(true)
+    end
+
+    it 'does not check the home station while loading' do
+      sb = float_sb!('S54')
+      game.instance_variable_set(:@loading, true)
+      choose!(sb, 0)
+
+      expect(hex.tile.cities[0].tokened_by?(sb)).to be(true)
     end
   end
 end

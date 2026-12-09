@@ -53,28 +53,26 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
   end
 
   describe 'home_connectable?' do
-    let(:step) { track_step! }
-
     it 'follows existing track to another town' do
       place_home!('B45', 4)
       lay!('B47', :yellow, 'path=a:1,b:4')
       lay!('B49', :yellow, 'town=revenue:10;path=a:_0,b:1')
 
-      expect(step.home_connectable?(entity, 0)).to be(true)
+      expect(game.home_connectable?(entity, 0)).to be(true)
     end
 
     it 'counts a route that is only the home station and a single adjacent town' do
       place_home!('B45', 4)
       lay!('B47', :yellow, 'town=revenue:10;path=a:_0,b:1')
 
-      expect(step.home_connectable?(entity, 0)).to be(true)
+      expect(game.home_connectable?(entity, 0)).to be(true)
     end
 
     it 'does not cross the sea' do
       place_home!('AC6', 1)
       lay!('AC4', :yellow, 'town=revenue:10;path=a:_0,b:4')
 
-      expect(step.home_connectable?(entity, 3)).to be(false)
+      expect(game.home_connectable?(entity, 3)).to be(false)
     end
 
     it 'follows a ferry link to a town' do
@@ -82,30 +80,30 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
       lay!('AA20', :yellow, 'path=a:4,b:5')
       lay!('AB27', :yellow, 'town=revenue:10;path=a:_0,b:1')
 
-      expect(step.home_connectable?(entity, 0)).to be(true)
+      expect(game.home_connectable?(entity, 0)).to be(true)
     end
 
     it 'lays yellow on an adjacent blank hex holding a town for one point' do
       place_home!('B45', 4)
       lay!('B47', :white, 'town=revenue:0')
 
-      expect(step.home_connectable?(entity, 0)).to be(false)
-      expect(step.home_connectable?(entity, 1)).to be(true)
+      expect(game.home_connectable?(entity, 0)).to be(false)
+      expect(game.home_connectable?(entity, 1)).to be(true)
     end
 
     it 'chains yellow lays across blank hexes' do
       place_home!('B45', 4)
       lay!('B49', :white, 'town=revenue:0')
 
-      expect(step.home_connectable?(entity, 1)).to be(false)
-      expect(step.home_connectable?(entity, 2)).to be(true)
+      expect(game.home_connectable?(entity, 1)).to be(false)
+      expect(game.home_connectable?(entity, 2)).to be(true)
     end
 
     it 'does not lay outside the track rights' do
       place_home!('B45', 4, region: 'UK')
       lay!('B47', :white, 'town=revenue:0')
 
-      expect(step.home_connectable?(entity, 3)).to be(false)
+      expect(game.home_connectable?(entity, 3)).to be(false)
     end
 
     it 'lays the home yellow tile when the home city is printed on a blank hex' do
@@ -113,8 +111,8 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
       place_token!(entity, lay!('B45', :white, 'city=revenue:0'))
       lay!('B47', :white, 'town=revenue:0')
 
-      expect(step.home_connectable?(entity, 1)).to be(false)
-      expect(step.home_connectable?(entity, 2)).to be(true)
+      expect(game.home_connectable?(entity, 1)).to be(false)
+      expect(game.home_connectable?(entity, 2)).to be(true)
     end
 
     it 'lays the home yellow tile when the blank home hex has a printed track stub' do
@@ -123,7 +121,7 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
       lay!('C44', :blue, '')
       lay!('B47', :white, 'town=revenue:0')
 
-      expect(step.home_connectable?(entity, 2)).to be(true)
+      expect(game.home_connectable?(entity, 2)).to be(true)
     end
 
     it 'lays yellow on a blank hex entered along a printed track stub' do
@@ -132,27 +130,37 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
       lay!('A46', :blue, '')
       lay!('C48', :white, 'town=revenue:0')
 
-      expect(step.home_connectable?(entity, 2)).to be(true)
+      expect(game.home_connectable?(entity, 2)).to be(true)
     end
 
-    it 'finds Barcelona a yellow route to the town next to it' do
+    it 'finds Barcelona a yellow route to the town next to it and to Palma' do
       barcelona = game.corporation_by_id('CHN')
       place_token!(barcelona, game.hex_by_id('Z27'))
 
-      expect(step.home_connectable?(barcelona, 1)).to be(false)
-      expect(step.home_connectable?(barcelona, 2)).to be(true)
+      expect(game.home_connectable?(barcelona, 1)).to be(true)
+      expect(game.home_connectable?(barcelona, 2)).to be(true)
     end
 
     it 'checks a tile that has not been laid yet' do
       place_home!('B45', 4)
       green = Engine::Tile.from_code('B47', :green, 'town=revenue:10;path=a:_0,b:1')
 
-      expect(step.home_connectable?(entity, 0)).to be(false)
-      expect(step.home_connectable?(entity, 0, game.hex_by_id('B47') => green)).to be(true)
+      expect(game.home_connectable?(entity, 0)).to be(false)
+      expect(game.home_connectable?(entity, 0, laid: { game.hex_by_id('B47') => green })).to be(true)
+    end
+
+    it 'checks a given home city' do
+      place_home!('B45', 4)
+      lay!('B47', :yellow, 'town=revenue:10;path=a:_0,b:1')
+      other = game.hex_by_id('AC6')
+      lay!('AC6', :yellow, 'city=revenue:10;path=a:_0,b:1')
+
+      expect(game.home_connectable?(entity, 0, home: other.tile.cities.first)).to be(false)
+      expect(game.home_connectable?(entity, 0)).to be(true)
     end
 
     it 'is false without a placed home token' do
-      expect(step.home_connectable?(entity, 3)).to be(false)
+      expect(game.home_connectable?(entity, 3)).to be(false)
     end
   end
 

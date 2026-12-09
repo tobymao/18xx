@@ -67,10 +67,15 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
       expect { route_through(buy_train!('5'), c2, j81, c3).revenue }.to raise_error(Engine::NoToken)
     end
 
-    it 'rejects a route of one station city and the pass-through city (needs two stops)' do
+    it 'rejects a one-stop route for every train, whatever its type (§11.3.1)' do
       pass_through!(cctc, corp, c2)
 
       expect { route_through(buy_train!('5'), c1, c2).revenue }.to raise_error(Engine::RouteTooShort)
+      expect { route_through(buy_train!('2+2'), c1, c2).revenue }.to raise_error(Engine::RouteTooShort)
+    end
+
+    it 'rejects a route that touches only one city (§11.3.1)' do
+      expect { route_through(buy_train!('5'), c1).revenue }.to raise_error(Engine::NoToken)
     end
 
     it 'accepts a station city, the pass-through city and a town' do
@@ -207,7 +212,8 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
       destination = game.orient_express_destination_hexes.first.tile.cities.first
       allow(lnwr).to receive(:type).and_return(:major)
       pass_through!(cctc, lnwr, origin)
-      route = instance_double(Engine::Route, corporation: lnwr, visited_stops: [origin, destination])
+      chains = [{ paths: [double('path', hex: game.hex_by_id('N31'), color: nil)] }]
+      route = instance_double(Engine::Route, corporation: lnwr, visited_stops: [origin, destination], chains: chains)
 
       expect(game.orient_express_run?(route)).to be(true)
     end

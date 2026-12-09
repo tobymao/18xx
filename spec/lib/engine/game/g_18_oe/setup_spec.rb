@@ -96,7 +96,7 @@ describe 'G18OE setup' do
   it 'uses the Info Board certificate limits (§4.1)' do
     limits = (2..7).to_h { |n| [n, new_game(Array.new(n) { |i| "p#{i}" }).cert_limit] }
 
-    expect(limits).to eq(2 => 99, 3 => 48, 4 => 36, 5 => 29, 6 => 24, 7 => 20)
+    expect(limits).to eq(2 => 72, 3 => 48, 4 => 36, 5 => 29, 6 => 24, 7 => 20)
   end
 
   it "reserves each regional's home city at setup (§3.1, PB 1.1)" do
@@ -176,13 +176,16 @@ describe 'G18OE setup' do
     expect(game.corporations.count { |c| c.type == :regional }).to eq(24)
   end
 
-  it 'prices each regional home token by zone, then a £20 token (Table 1, §9.2)' do
+  it 'prices track rights by zone (Table 1)' do
     costs = { 'UK' => 40, 'PHS' => 40, 'FR' => 20, 'AH' => 20, 'IT' => 10, 'SP' => 10, 'SC' => 10, 'RU' => 10 }
-    zones = Engine::Game::G18OE::Game::CORPORATIONS_TRACK_RIGHTS
 
-    game.corporations.select { |c| c.type == :regional }.each do |regional|
-      expect(regional.tokens.map(&:price)).to eq([costs[zones[regional.id]], 20])
-    end
+    expect(costs.keys.to_h { |zone| [zone, game.track_rights_cost(zone)] }).to eq(costs)
+  end
+
+  it 'gives each regional a free home token and a £20 token (§9.2)' do
+    prices = game.corporations.select { |c| c.type == :regional }.map { |regional| regional.tokens.map(&:price) }
+
+    expect(prices.uniq).to eq([[0, 20]])
   end
 
   it 'splits regionals into a 50% president share and two 25% shares (§1.3.1)' do
@@ -208,7 +211,7 @@ describe 'G18OE setup' do
     limits = game.phase.phases.to_h { |p| [p[:name], p[:train_limit]] }
     early = { minor: 2, regional: 2, major: 4 }
     middle = { minor: 1, regional: 1, major: 3, national: 4 }
-    late = { major: 2, national: 3 }
+    late = { minor: 1, regional: 1, major: 2, national: 3 }
 
     expect(limits).to eq('2' => early, '3' => early, '4' => middle, '5' => middle, '6' => late, '7' => late, '8' => late)
   end

@@ -88,7 +88,7 @@ describe Engine::Game::G1835::Game do
       expect(obb.closed?).to be true
     end
 
-    it 'is possible to lay one tile connected and OBB for free stays open' do
+    it 'is possible to lay one tile connected for free and OBB stays open' do
       sell_start_packet
       skip_operation_for_minors
 
@@ -101,7 +101,7 @@ describe Engine::Game::G1835::Game do
       expect(obb.closed?).to be false
     end
 
-    it 'is possible to lay two tiles connected and OBB for free stays closed' do
+    it 'is possible to lay two tiles connected for free and OBB stays closed' do
       sell_start_packet
       skip_operation_for_minors
 
@@ -112,6 +112,81 @@ describe Engine::Game::G1835::Game do
       game.process_action(Engine::Action::LayTile.new(obb, tile: tile('7-0'), hex: hex('M17'), rotation: 1)).maybe_raise!
 
       expect(by.cash).to be bayern_cash
+      expect(obb.closed?).to be true
+    end
+
+    it 'closes OBB when both tiles are laid without using OBBs ability' do
+      sell_start_packet
+      skip_operation_for_minors
+
+      # build towards M17
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('202-0'), hex: hex('O15'), rotation: 1)).maybe_raise!
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('9-0'), hex: hex('N16'), rotation: 0)).maybe_raise!
+
+      pass(by) # track
+      pass(by) # token
+      buy_single_train(by)
+
+      # skip SR (player 2 has no money, so only two passes)
+      pass(game.current_entity)
+      pass(game.current_entity)
+
+      skip_operation_for_minors
+
+      # First lay on an Ostbayern hex
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('7-0'), hex: hex('M17'), rotation: 0)).maybe_raise!
+      expect(obb.closed?).to be false
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('3-0'), hex: hex('M15'), rotation: 3)).maybe_raise!
+      expect(obb.closed?).to be true
+    end
+
+    it 'closes OBB when the second tile is laid without using OBBs ability' do
+      sell_start_packet
+      skip_operation_for_minors
+
+      # build towards M17
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('202-0'), hex: hex('O15'), rotation: 1)).maybe_raise!
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('9-0'), hex: hex('N16'), rotation: 0)).maybe_raise!
+
+      pass(by) # track
+      pass(by) # token
+      buy_single_train(by)
+
+      # skip SR (player 2 has no money, so only two passes)
+      pass(game.current_entity)
+      pass(game.current_entity)
+
+      skip_operation_for_minors
+
+      # First lay on an Ostbayern hex
+      game.process_action(Engine::Action::LayTile.new(obb, tile: tile('7-0'), hex: hex('M17'), rotation: 0)).maybe_raise!
+      expect(obb.closed?).to be false
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('3-0'), hex: hex('M15'), rotation: 3)).maybe_raise!
+      expect(obb.closed?).to be true
+    end
+
+    it 'closes OBB when the second is laid using OBBs ability when the first one was not' do
+      sell_start_packet
+      skip_operation_for_minors
+
+      # build towards M17
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('202-0'), hex: hex('O15'), rotation: 1)).maybe_raise!
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('9-0'), hex: hex('N16'), rotation: 0)).maybe_raise!
+
+      pass(by) # track
+      pass(by) # token
+      buy_single_train(by)
+
+      # skip SR (player 2 has no money, so only two passes)
+      pass(game.current_entity)
+      pass(game.current_entity)
+
+      skip_operation_for_minors
+
+      # First lay on an Ostbayern hex
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('7-0'), hex: hex('M17'), rotation: 0)).maybe_raise!
+      expect(obb.closed?).to be false
+      game.process_action(Engine::Action::LayTile.new(obb, tile: tile('58-0'), hex: hex('M15'), rotation: 4)).maybe_raise!
       expect(obb.closed?).to be true
     end
 
@@ -190,6 +265,19 @@ describe Engine::Game::G1835::Game do
 
       # Make sure NF used one of BY's tokens
       expect(by.tokens.count { |t| !t.used }).to be bayern_num_unused_tokens - 2
+    end
+
+    it 'should let the corporation place the extra token before the token step' do
+      sell_start_packet
+      skip_operation_for_minors
+
+      game.process_action(Engine::Action::LayTile.new(by, tile: tile('202-0'), hex: hex('O15'), rotation: 0)).maybe_raise!
+      expect(game.round.active_step).to be_a(Engine::Step::Track)
+
+      game.process_action(Engine::Action::PlaceToken.new(nf, city: hex('L14').tile.cities.first, tokener: by)).maybe_raise!
+
+      expect(nf.closed?).to be true
+      expect(game.round.active_step).to be_a(Engine::Step::Track)
     end
 
     it 'should let corporation place extra token in Nürnberg with connection' do

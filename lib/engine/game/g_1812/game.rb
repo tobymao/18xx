@@ -97,7 +97,7 @@ module Engine
                 distance: [{ 'nodes' => %w[city offboard town], 'pay' => 1, 'visit' => 1 },
                            { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
                 price: 90,
-                no_local: true, # runs port, city and mine, not a single-city local route
+                no_local: true,
               },
             ],
           },
@@ -192,7 +192,7 @@ module Engine
         def stock_round
           G1867::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
-            Engine::Step::HomeToken,
+            G1812::Step::HomeToken,
             G1867::Step::BuySellParShares,
           ])
         end
@@ -240,6 +240,15 @@ module Engine
           end
         end
 
+        def merger_round
+          G1867::Round::Merger.new(self, [
+            G1867::Step::ReduceTokens,
+            G1867::Step::PostMergerShares,
+            Engine::Step::DiscardTrain,
+            G1812::Step::Merge,
+          ], round_num: @round.round_num)
+        end
+
         def next_round!
           clear_interest_paid
           @round =
@@ -253,12 +262,7 @@ module Engine
               if phase.name.to_i == 2
                 new_or!
               else
-                @log << "-- #{round_description('Merger', @round.round_num)} --"
-                G1867::Round::Merger.new(self, [
-                G1867::Step::ReduceTokens,
-                Engine::Step::DiscardTrain,
-                G1867::Step::Merge,
-              ], round_num: @round.round_num)
+                new_merger_round
               end
             when G1867::Round::Merger
               new_or!
@@ -360,6 +364,11 @@ module Engine
           removed = @corporations.select { |c| c.type == :major }.min_by { rand }
           @corporations.delete(removed)
           @log << "#{removed.name} corporation is removed because there are fewer than 4 players"
+        end
+
+        def current_city_revenue(city)
+          @phase.tiles.reverse_each { |color| return city.revenue[color] if city.revenue[color] }
+          0
         end
 
         def major_token_count
@@ -478,9 +487,6 @@ module Engine
           { nodes: nodes, paths: paths, hexes: paths.map(&:hex), id: paths.map { |p| p.hex.id } }
         end
 
-        # Ports and mines never use up a train's count (rule 7.3.4); Durham and
-        # Doncaster's mine is still scored when their small city is skipped.
-        # Returns [free stops, small cities, large cities and off-boards].
         def counted_stops(route)
           free, counted = route.visited_stops.partition { |s| free_stop?(s) }
           [free, *counted.partition(&:town?)]
@@ -518,6 +524,7 @@ module Engine
           else
             raise GameError, 'Only goods trains can run to ports' if port
             raise GameError, 'Only goods trains can run to mines' unless mines.empty?
+            raise GameError, 'Non-G trains need two cities or off-boards' if route.visited_stops.count { |s| !s.town? } < 2
           end
         end
 
@@ -533,15 +540,26 @@ module Engine
         end
 
         def revenue_for(route, stops)
-          revenue = super
           train = route.train
-          revenue += @north_south_bonus.route_revenue(@phase, train) if north_south?(stops)
-          revenue += @port_mine_bonus.route_revenue(@phase, train) if g_train?(train) && route_mines(route).any?
+          revenue = super + private_bonus_extra(route, stops)
+          revenue += @north_south_bonus.route_revenue(@phase, train) if north_south?(route, stops)
+          revenue += @port_mine_bonus.route_revenue(@phase, train) if g_train?(train)
           revenue
         end
 
-        def north_south?(stops)
-          ids = stops.map { |s| s.hex.id }
+        def private_bonus_extra(route, stops)
+          bonuses = route.corporation.companies.flat_map { |c| Array(abilities(c, :hex_bonus)) }
+          stops.sum do |stop|
+            extra = stop.revenue_multiplier(route.train) - 1
+            bonuses.sum { |a| a.hexes.include?(stop.hex.id) ? a.amount * extra : 0 }
+          end
+        end
+
+        def north_south?(route, stops)
+          ends = route.visited_stops.values_at(0, -1)
+          return false unless (ends - stops).empty?
+
+          ids = ends.map { |s| s.hex.id }
           ids.intersect?(self.class::NORTH_HEXES) && ids.intersect?(self.class::SOUTH_HEXES)
         end
 

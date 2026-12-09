@@ -751,15 +751,24 @@ module Engine
         end
 
         def check_other(route)
-          if express_train?(route.train.name) && (route.stops.count { |s| s.type == :city } < 2)
-            raise GameError, 'Must include at least two cities'
+          stops = route.stops
+          # count cities and coal mines once
+          city_count = 0
+          mine_count = 0
+          stop_index = 0
+          while stop_index < stops.size
+            stop = stops[stop_index]
+            city_count += 1 if stop.type == :city
+            mine_count += 1 if stop.hex.assigned?(:coal)
+            stop_index += 1
           end
 
-          mine_stops = route.stops.count { |s| s.hex.assigned?(:coal) }
+          raise GameError, 'Must include at least two cities' if express_train?(route.train.name) && city_count < 2
+
           if goods_train?(route.train.name)
-            raise GameError, 'Must visit one mine' if mine_stops.zero?
-            raise GameError, 'Cannot visit more than one mine' if mine_stops > 1
-          elsif mine_stops.positive?
+            raise GameError, 'Must visit one mine' if mine_count.zero?
+            raise GameError, 'Cannot visit more than one mine' if mine_count > 1
+          elsif mine_count.positive?
             raise GameError, 'Only goods trains can visit a mine'
           end
         end
@@ -775,7 +784,15 @@ module Engine
         end
 
         def mine_revenue(route, stops)
-          stops.select { |s| s.hex.assigned?(:coal) }.sum { |s| s.route_revenue(route.phase, route.train) }
+          # sum revenue from coal-mine stops
+          revenue = 0
+          stop_index = 0
+          while stop_index < stops.size
+            stop = stops[stop_index]
+            revenue += stop.route_revenue(route.phase, route.train) if stop.hex.assigned?(:coal)
+            stop_index += 1
+          end
+          revenue
         end
 
         def subsidy_name
