@@ -25,6 +25,8 @@ module Engine
       trains = @game.route_trains(corporation).sort_by(&:price)
       start_path_search(trains, corporation, **opts)
       after_next_paint { walk_path_between_frames(opts[:callback]) }
+    rescue StandardError, JS::Error => e
+      path_walk_failed(e, opts[:routes] || [], opts[:callback])
     end
 
     def route(trains_to_routes, callback)
@@ -468,22 +470,26 @@ module Engine
     def walk_path_between_frames(callback)
       return clear_path_search unless @running
 
-      walk_path_slice { path_search_finished? || Time.now - @slice_start > FRAME_SLICE_SECONDS }
-      return next_frame { walk_path_between_frames(callback) } unless path_search_finished?
+      begin
+        walk_path_slice { path_search_finished? || Time.now - @slice_start > FRAME_SLICE_SECONDS }
+        return next_frame { walk_path_between_frames(callback) } unless path_search_finished?
 
-      train_routes, path_walk_timed_out = finish_path_search
+        train_routes, path_walk_timed_out = finish_path_search
+      rescue StandardError, JS::Error => e
+        return path_walk_failed(e, @static || [], callback)
+      end
+
       @flash&.call('Auto route path walk failed to complete (PATH TIMEOUT)') if path_walk_timed_out
       route(train_routes, callback)
-    rescue StandardError => e
-      path_walk_failed(e, callback)
     end
 
-    def path_walk_failed(error, callback)
-      static_routes = @static || []
+    def path_walk_failed(error, static_routes, callback)
+      LOGGER.error("path walk failed for #{@corporation&.name} in #{@game.class.title} "\
+                   "after #{@node_index} of #{@nodes&.size} start nodes: #{error.class}: #{error.message}\n"\
+                   "#{Array(error.backtrace).join("\n")}")
       clear_path_search
       @running = false
       @flash&.call("Auto route path walk failed to complete (#{error.message})")
-      LOGGER.error("path walk failed with: #{error.class}: #{error.message}")
       callback&.call(static_routes)
     end
 
