@@ -45,16 +45,23 @@ module Engine
     end
 
     def path(trains, corporation, **opts)
-      static = opts[:routes] || []
-      path_timeout = opts[:path_timeout] || 30
-      route_limit = opts[:route_limit] || 10_000
+      start_path_search(trains, corporation, **opts)
+      walk_next_node until path_search_finished?
+      finish_path_search
+    end
 
-      connections = {}
+    def start_path_search(trains, corporation, **opts)
+      @static = opts[:routes] || []
+      @path_timeout = opts[:path_timeout] || 30
+      @route_limit = opts[:route_limit] || 10_000
+
+      @connections = {}
 
       @shared_track = {}
       @max_route_stops = {}
-      graph = @game.graph_for_entity(corporation)
-      nodes = graph.connected_nodes(corporation).keys.sort_by do |node|
+      @corporation = corporation
+      @graph = @game.graph_for_entity(corporation)
+      @nodes = @graph.connected_nodes(corporation).keys.sort_by do |node|
         revenue = trains
           .map { |train| node.route_revenue(@game.phase, train) }
           .max
@@ -64,234 +71,264 @@ module Engine
           -revenue,
         ]
       end
+      @node_index = 0
 
-      path_walk_timed_out = false
-      walk_count = 0
-      start = Time.now
+      @path_walk_timed_out = false
+      @walk_count = 0
+      @path_start = Time.now
 
-      skip_paths = if @train_autoroute_group.nil?
-                     static.flat_map(&:paths).reject { |path| shared_track?(path) }.to_h { |path| [path, true] }
-                   elsif @train_autoroute_group == :each_train_separate
-                     # all trains have their own autoroute group so it's not possible to fill skip_paths
-                     {}
-                   else # rubocop:disable Lint/DuplicateBranch
-                     # NOTE: there is room for an optimization here. In the case of TRAIN_AUTOROUTE_GROUP being an array,
-                     # we need to compare the train types that are prefilled and the train types that will be searched and
-                     # if there is overlap and all the trains that are being searched can't visit the path it can be in skip_path
-                     {}
-                   end
+      @skip_paths = if @train_autoroute_group.nil?
+                      @static.flat_map(&:paths).reject { |path| shared_track?(path) }.to_h { |path| [path, true] }
+                    elsif @train_autoroute_group == :each_train_separate
+                      # all trains have their own autoroute group so it's not possible to fill skip_paths
+                      {}
+                    else # rubocop:disable Lint/DuplicateBranch
+                      # NOTE: there is room for an optimization here. In the case of TRAIN_AUTOROUTE_GROUP being an array,
+                      # we need to compare the train types that are prefilled and the train types that will be searched and
+                      # if there is overlap and all the trains that are being searched can't visit the path it can be in skip_path
+                      {}
+                    end
 
       # if only routing for subset of trains, omit the trains we won't assemble routes for
-      skip_trains = static.flat_map(&:train).to_a
-      trains -= skip_trains
+      skip_trains = @static.flat_map(&:train).to_a
+      @trains = trains - skip_trains
 
-      train_routes = Hash.new { |h, k| h[k] = [] }    # map of train to route list
-      hexside_bits = Hash.new { |h, k| h[k] = 0 }     # map of hexside_id to bit number
+      @train_routes = Hash.new { |h, k| h[k] = [] }    # map of train to route list
+      @hexside_bits = Hash.new { |h, k| h[k] = 0 }     # map of hexside_id to bit number
       @next_hexside_bit = 0
+    end
 
-      nodes.each do |node|
-        if Time.now - start > path_timeout
-          LOGGER.debug('Path timeout reached')
-          path_walk_timed_out = true
-          break
-        else
-          LOGGER.debug { "Path search: #{nodes.index(node)} / #{nodes.size} - paths starting from #{node.hex.name}" }
-        end
+    def path_search_finished?
+      @path_walk_timed_out || @node_index >= @nodes.size
+    end
 
-        walk_corporation = graph.no_blocking? ? nil : corporation
-        graph.walk_token(node, corporation: walk_corporation, skip_paths: skip_paths, links: true,
-                               revisit: true) do |_, vp|
-          next :abort if path_walk_timed_out
+    def path_timed_out?
+      Time.now - @path_start > @path_timeout
+    end
 
-          walk_count += 1
-          if (walk_count % TIMEOUT_CHECK_INTERVAL).zero? && Time.now - start > path_timeout
-            LOGGER.debug('Path timeout reached during a node walk')
-            path_walk_timed_out = true
-            next :abort
-          end
-
-          paths = vp.keys
-          next if ends_on_bare_track?(paths)
-
-          chains = []
-          chain = []
-          left = nil
-          right = nil
-          last_left = nil
-          last_right = nil
-
-          paths.each do |path|
-            if path.path?
-              chain << path
-              a, b = path.nodes
-              if a || b
-                if a && b
-                  if a == last_left || b == last_right
-                    left = b
-                    right = a
-                  else
-                    left = a
-                    right = b
-                  end
-                  chains << { nodes: [left, right], paths: chain }
-                  last_left = left
-                  last_right = right
-                  left = nil
-                  right = nil
-                  chain = []
-                elsif !left
-                  left = a || b
-                elsif !right
-                  right = a || b
-                  chains << { nodes: [left, right], paths: chain }
-                  last_left = left
-                  last_right = right
-                  left = nil
-                  right = nil
-                  chain = []
-                end
-              end
-            else
-              chain = []
-              left = nil
-              right = nil
-              chains << path.chain
-              last_left, last_right = path.nodes
-            end
-          end
-
-          # a 1-city Local train will have no chains but will have a left; route.revenue will reject if not valid for game
-          if chains.empty?
-            next unless left
-
-            chains << { nodes: [left, nil], paths: [] }
-
-            # use the Local train's 1 city instead of any paths as their key;
-            # only 1 train can visit each city, but we want Locals to be able to
-            # visit multiple different cities if a corporation has more than one
-            # of them
-            id = [left]
-          else
-            # collect path ids for the connection signature
-            path_ids = []
-            chain_ids = []
-            chain_index = 0
-            while chain_index < chains.size
-              chain = chains[chain_index]
-              chain_paths = chain[:paths]
-              path_index = 0
-              while path_index < chain_paths.size
-                path_ids << chain_paths[path_index].object_id
-                path_index += 1
-              end
-              chain_ids << chain[:id] if chain_paths.empty?
-              chain_index += 1
-            end
-            path_ids.sort!
-            id = [path_ids, chain_ids]
-          end
-
-          next if connections[id]
-
-          connection = chains.map do |c|
-            { left: c[:nodes][0], right: c[:nodes][1], chain: c }
-          end
-          connections[id] = connection
-
-          bitfield = bitfield_from_connection(connection, hexside_bits)
-          # count unique city and town stops
-          city_stops = 0
-          town_stops = 0
-          seen_stop_nodes = {}
-          connection_index = 0
-          while connection_index < connection.size
-            conn = connection[connection_index]
-            left = conn[:left]
-            right = conn[:right]
-            if left && !seen_stop_nodes[left]
-              seen_stop_nodes[left] = true
-              stop_index = 0
-              stops = left.stops
-              while stop_index < stops.size
-                if stops[stop_index].town?
-                  town_stops += 1
-                else
-                  city_stops += 1
-                end
-                stop_index += 1
-              end
-            end
-            if right && !seen_stop_nodes[right]
-              seen_stop_nodes[right] = true
-              stop_index = 0
-              stops = right.stops
-              while stop_index < stops.size
-                if stops[stop_index].town?
-                  town_stops += 1
-                else
-                  city_stops += 1
-                end
-                stop_index += 1
-              end
-            end
-            connection_index += 1
-          end
-          connection_cost = stop_limited?(trains) ? @game.auto_router_connection_cost(connection, corporation) : nil
-
-          # each train has opportunity to vote to abort a branch of this node's path-walk tree
-          path_abort = trains.dup
-
-          # build a test route for each train, use route.revenue to check for errors, keep the good ones
-          trains.each  do |train|
-            if too_many_stops?(city_stops, town_stops, train, connection_cost || 0)
-              path_abort.delete(train)
-              next
-            end
-
-            route = Engine::Route.new(
-              @game,
-              @game.phase,
-              train,
-              # we have to clone to prevent multiple routes having the same connection array.
-              # If we don't clone, then later route.touch_node calls will affect all routes with
-              # the same connection array
-              connection_data: connection.clone,
-              bitfield: bitfield,
-              router_cost: connection_cost,
-            )
-            route.routes = [route]
-            # defer route combination checks until we have the full combination of routes to check
-            route.revenue(suppress_check_route_combination: true)
-            train_routes[train] << route
-          rescue RouteTooLong
-            # ignore for this train, and abort walking this path if ignored for all trains
-            path_abort.delete(train)
-          rescue ReusesCity
-            path_abort.clear
-          rescue NoToken, RouteTooShort, GameError # rubocop:disable Lint/SuppressedException
-          end
-
-          next :abort if path_abort.empty?
-        end
+    def walk_next_node
+      if path_timed_out?
+        LOGGER.debug('Path timeout reached')
+        @path_walk_timed_out = true
+        return
       end
 
+      node = @nodes[@node_index]
+      LOGGER.debug { "Path search: #{@node_index} / #{@nodes.size} - paths starting from #{node.hex.name}" }
+      @node_index += 1
+
+      graph = @graph
+      corporation = @corporation
+      trains = @trains
+      skip_paths = @skip_paths
+      connections = @connections
+      train_routes = @train_routes
+      hexside_bits = @hexside_bits
+      walk_count = @walk_count
+
+      walk_corporation = graph.no_blocking? ? nil : corporation
+      graph.walk_token(node, corporation: walk_corporation, skip_paths: skip_paths, links: true,
+                             revisit: true) do |_, vp|
+        next :abort if @path_walk_timed_out
+
+        walk_count += 1
+        if (walk_count % TIMEOUT_CHECK_INTERVAL).zero? && path_timed_out?
+          LOGGER.debug('Path timeout reached during a node walk')
+          @path_walk_timed_out = true
+          next :abort
+        end
+
+        paths = vp.keys
+        next if ends_on_bare_track?(paths)
+
+        chains = []
+        chain = []
+        left = nil
+        right = nil
+        last_left = nil
+        last_right = nil
+
+        paths.each do |path|
+          if path.path?
+            chain << path
+            a, b = path.nodes
+            if a || b
+              if a && b
+                if a == last_left || b == last_right
+                  left = b
+                  right = a
+                else
+                  left = a
+                  right = b
+                end
+                chains << { nodes: [left, right], paths: chain }
+                last_left = left
+                last_right = right
+                left = nil
+                right = nil
+                chain = []
+              elsif !left
+                left = a || b
+              elsif !right
+                right = a || b
+                chains << { nodes: [left, right], paths: chain }
+                last_left = left
+                last_right = right
+                left = nil
+                right = nil
+                chain = []
+              end
+            end
+          else
+            chain = []
+            left = nil
+            right = nil
+            chains << path.chain
+            last_left, last_right = path.nodes
+          end
+        end
+
+        # a 1-city Local train will have no chains but will have a left; route.revenue will reject if not valid for game
+        if chains.empty?
+          next unless left
+
+          chains << { nodes: [left, nil], paths: [] }
+
+          # use the Local train's 1 city instead of any paths as their key;
+          # only 1 train can visit each city, but we want Locals to be able to
+          # visit multiple different cities if a corporation has more than one
+          # of them
+          id = [left]
+        else
+          # collect path ids for the connection signature
+          path_ids = []
+          chain_ids = []
+          chain_index = 0
+          while chain_index < chains.size
+            chain = chains[chain_index]
+            chain_paths = chain[:paths]
+            path_index = 0
+            while path_index < chain_paths.size
+              path_ids << chain_paths[path_index].object_id
+              path_index += 1
+            end
+            chain_ids << chain[:id] if chain_paths.empty?
+            chain_index += 1
+          end
+          path_ids.sort!
+          id = [path_ids, chain_ids]
+        end
+
+        next if connections[id]
+
+        connection = chains.map do |c|
+          { left: c[:nodes][0], right: c[:nodes][1], chain: c }
+        end
+        connections[id] = connection
+
+        bitfield = bitfield_from_connection(connection, hexside_bits)
+        # count unique city and town stops
+        city_stops = 0
+        town_stops = 0
+        seen_stop_nodes = {}
+        connection_index = 0
+        while connection_index < connection.size
+          conn = connection[connection_index]
+          left = conn[:left]
+          right = conn[:right]
+          if left && !seen_stop_nodes[left]
+            seen_stop_nodes[left] = true
+            stop_index = 0
+            stops = left.stops
+            while stop_index < stops.size
+              if stops[stop_index].town?
+                town_stops += 1
+              else
+                city_stops += 1
+              end
+              stop_index += 1
+            end
+          end
+          if right && !seen_stop_nodes[right]
+            seen_stop_nodes[right] = true
+            stop_index = 0
+            stops = right.stops
+            while stop_index < stops.size
+              if stops[stop_index].town?
+                town_stops += 1
+              else
+                city_stops += 1
+              end
+              stop_index += 1
+            end
+          end
+          connection_index += 1
+        end
+        connection_cost = stop_limited?(trains) ? @game.auto_router_connection_cost(connection, corporation) : nil
+
+        # each train has opportunity to vote to abort a branch of this node's path-walk tree
+        path_abort = trains.dup
+
+        # build a test route for each train, use route.revenue to check for errors, keep the good ones
+        trains.each do |train|
+          if too_many_stops?(city_stops, town_stops, train, connection_cost || 0)
+            path_abort.delete(train)
+            next
+          end
+
+          route = Engine::Route.new(
+            @game,
+            @game.phase,
+            train,
+            # we have to clone to prevent multiple routes having the same connection array.
+            # If we don't clone, then later route.touch_node calls will affect all routes with
+            # the same connection array
+            connection_data: connection.clone,
+            bitfield: bitfield,
+            router_cost: connection_cost,
+          )
+          route.routes = [route]
+          # defer route combination checks until we have the full combination of routes to check
+          route.revenue(suppress_check_route_combination: true)
+          train_routes[train] << route
+        rescue RouteTooLong
+          # ignore for this train, and abort walking this path if ignored for all trains
+          path_abort.delete(train)
+        rescue ReusesCity
+          path_abort.clear
+        rescue NoToken, RouteTooShort, GameError # rubocop:disable Lint/SuppressedException
+        end
+
+        next :abort if path_abort.empty?
+      end
+
+      @walk_count = walk_count
+    end
+
+    def finish_path_search
       # Check that there are no duplicate hexside bits (algorithm error)
       LOGGER.debug do
-        "Evaluated #{connections.size} paths, found #{@next_hexside_bit} unique hexsides, and found valid routes "\
-          "#{train_routes.map { |k, v| k.name + ':' + v.size.to_s }.join(', ')} in: #{Time.now - start}"
+        "Evaluated #{@connections.size} paths, found #{@next_hexside_bit} unique hexsides, and found valid routes "\
+          "#{@train_routes.map { |k, v| k.name + ':' + v.size.to_s }.join(', ')} in: #{Time.now - @path_start}"
       end
 
-      static.each do |route|
+      @static.each do |route|
         # recompute bitfields of passed-in routes since the bits may have changed across auto-router runs
-        route.bitfield = bitfield_from_connection(route.connection_data, hexside_bits)
-        train_routes[route.train] = [route] # force this train's route to be the passed-in one
+        route.bitfield = bitfield_from_connection(route.connection_data, @hexside_bits)
+        @train_routes[route.train] = [route] # force this train's route to be the passed-in one
       end
 
-      train_routes.each do |train, routes|
-        train_routes[train] = routes.sort_by(&:revenue).reverse.take(route_limit)
+      @train_routes.each do |train, routes|
+        @train_routes[train] = routes.sort_by(&:revenue).reverse.take(@route_limit)
       end
 
-      [train_routes, path_walk_timed_out]
+      result = [@train_routes, @path_walk_timed_out]
+      clear_path_search
+      result
+    end
+
+    def clear_path_search
+      @static = @connections = @graph = @nodes = @skip_paths = @trains = @train_routes = @hexside_bits = nil
     end
 
     def too_many_stops?(city_stops, town_stops, train, connection_cost = 0)
