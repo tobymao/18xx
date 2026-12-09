@@ -361,7 +361,7 @@ module Engine
         def setup_corps
           return if @players.size == 4
 
-          @corporations.each { |c| fix_token_count!(c) if c.type == :major }
+          @corporations.each { |c| fix_token_count!(c) }
           removed = @corporations.select { |c| c.type == :major }.min_by { rand }
           @corporations.delete(removed)
           @log << "#{removed.name} corporation is removed because there are fewer than 4 players"
@@ -393,6 +393,8 @@ module Engine
         end
 
         def fix_token_count!(corporation)
+          return unless corporation.type == :major
+
           corporation.tokens << Engine::Token.new(corporation, price: 40) while corporation.tokens.size < major_token_count
         end
 
