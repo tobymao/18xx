@@ -1016,6 +1016,42 @@ module Engine
              OE18 OE26 OE27 OE28 OE29 OE30 OE37 OE38 OE39 OE40 OE41].include?(tile.name.to_s)
         end
 
+        def right_of_way_open?(entity, points)
+          !aggressive_game? && !phase.tiles.include?(:green) && !entity.operated? && points.positive?
+        end
+
+        def home_connectable?(entity, points, laid: {}, home: entity.tokens.first&.city)
+          return false unless home
+
+          cheapest = {}
+          queue = home.exits.map { |exit| [home.hex, exit, 0] } +
+                  affordable_yellow_lay_exits(entity, home.hex, home.tile, 0, points)
+          until queue.empty?
+            hex, exit, cost = queue.shift
+            next if cheapest[[hex.id, exit]] && cheapest[[hex.id, exit]] <= cost
+
+            cheapest[[hex.id, exit]] = cost
+            land_or_ferry_neighbors(hex, exit).each do |neighbor, edge|
+              tile = laid[neighbor] || neighbor.tile
+              paths = tile.paths.select { |path| path.exits.include?(edge) }.flat_map { |path| path.junction&.paths || [path] }
+              return true if paths.any? { |path| path.nodes.any? { |node| node != home } }
+
+              lay_exits = affordable_yellow_lay_exits(entity, neighbor, tile, cost, points)
+              return true if !lay_exits.empty? && !tile.city_towns.empty?
+
+              queue.concat(paths.flat_map(&:exits).map { |track_exit| [neighbor, track_exit, cost] }, lay_exits)
+            end
+          end
+          false
+        end
+
+        def right_of_way_home_cities(corporation, cities, points)
+          return cities unless right_of_way_open?(corporation, points)
+
+          connecting = cities.select { |city| home_connectable?(corporation, points, home: city) }
+          connecting.empty? ? cities : connecting
+        end
+
         def tile_point_budget(entity)
           budget = self.class::TILE_POINT_BUDGET[entity.type] || 0
           return budget if national?(entity)
@@ -1869,7 +1905,7 @@ module Engine
             Engine::Step::Exchange,
             G18OE::Step::FormNational,
             Engine::Step::DiscardTrain,
-            Engine::Step::HomeToken,
+            G18OE::Step::HomeToken,
             G18OE::Step::Assign,
             G18OE::Step::SpecialTrack,
             G18OE::Step::Track,
@@ -2425,6 +2461,16 @@ module Engine
         end
 
         private
+
+        def affordable_yellow_lay_exits(entity, hex, tile, cost, points)
+          return [] if tile.color != :white || !hex_within_national_region?(entity, hex)
+
+          cost += tile_point_cost(entity, old_tile: tile)
+          return [] if cost > points
+          return [] unless tiles.any? { |yellow| yellow.color == :yellow && upgrades_to?(tile, yellow) }
+
+          (0..5).map { |exit| [hex, exit, cost] }
+        end
 
         def location_hexes(names)
           self.class::LOCATION_NAMES.filter_map { |id, name| hex_by_id(id) if names.include?(name) }
