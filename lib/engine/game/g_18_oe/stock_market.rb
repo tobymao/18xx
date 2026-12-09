@@ -8,7 +8,7 @@ module Engine
       class StockMarket < Engine::StockMarket
         def up(corporation, coordinates)
           r, c = coordinates
-          return super unless r.zero?
+          return super if r.positive? && share_price([r - 1, c])
 
           share_price([r, c + 1]) ? [r, c + 1] : coordinates
         end
