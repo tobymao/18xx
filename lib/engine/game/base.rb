@@ -1707,7 +1707,10 @@ module Engine
 
         candidates = []
         candidate_rows = []
+        row_candidate_counts = Array.new(row_count, 0)
         candidate_tokened = [] if requires_token
+        stop_revenues = route_stop_revenues(route, visits)
+        candidate_revenues = [] if stop_revenues
 
         # keep stops that fit at least one distance row
         visit_index = 0
@@ -1725,6 +1728,12 @@ module Engine
             candidates << stop
             candidate_rows << rows
             candidate_tokened << stop.tokened_by?(corporation) if candidate_tokened
+            candidate_revenues << stop_revenues[visit_index] if candidate_revenues
+            row_index = 0
+            while row_index < rows.size
+              row_candidate_counts[rows[row_index]] += 1
+              row_index += 1
+            end
           end
           visit_index += 1
         end
@@ -1744,116 +1753,283 @@ module Engine
           return [] unless tokened
         end
 
-        pay_total = 0
+        free_stops = nil
+        free_flags = nil
+        free_revenue = 0
+        free_tokened = false
+        if candidate_revenues
+          # Stops that always fit their first distance row can be added to
+          # every set, so search only the stops that compete for row space.
+          free_flags = Array.new(candidates.size, false)
+          has_free = false
+          free_index = 0
+          while free_index < candidates.size
+            first_row = candidate_rows[free_index][0]
+            if candidate_revenues[free_index] >= 0 && row_pay[first_row] >= row_candidate_counts[first_row]
+              free_flags[free_index] = true
+              has_free = true
+              free_revenue += candidate_revenues[free_index]
+              free_tokened = true if candidate_tokened && candidate_tokened[free_index]
+            end
+            free_index += 1
+          end
+
+          if has_free
+            original_candidates = candidates
+            free_stops = []
+            remaining_candidates = []
+            remaining_rows = []
+            remaining_revenues = []
+            remaining_tokened = [] if candidate_tokened
+            row_candidate_counts = Array.new(row_count, 0)
+            free_index = 0
+            while free_index < candidates.size
+              if free_flags[free_index]
+                free_stops << candidates[free_index]
+              else
+                remaining_candidates << candidates[free_index]
+                rows = candidate_rows[free_index]
+                remaining_rows << rows
+                remaining_revenues << candidate_revenues[free_index]
+                remaining_tokened << candidate_tokened[free_index] if remaining_tokened
+                row_index = 0
+                while row_index < rows.size
+                  row_candidate_counts[rows[row_index]] += 1
+                  row_index += 1
+                end
+              end
+              free_index += 1
+            end
+
+            candidates = remaining_candidates
+            candidate_rows = remaining_rows
+            candidate_revenues = remaining_revenues
+            candidate_tokened = remaining_tokened if candidate_tokened
+            candidate_tokened = nil if free_tokened && requires_token
+          else
+            free_flags = nil
+          end
+        end
+
+        # bound the stop count by the rows the candidates can fill
+        max_num_stops = 0
         row_index = 0
         while row_index < row_count
-          pay_total += row_pay[row_index]
+          count = row_candidate_counts[row_index]
+          max_num_stops += row_pay[row_index] < count ? row_pay[row_index] : count
           row_index += 1
         end
-        max_num_stops = [pay_total, candidates.size].min
+        max_num_stops = candidates.size if max_num_stops > candidates.size
 
         # try the largest stop sets first
         num_stops = max_num_stops
         while num_stops >= 1
-          stops = best_stop_set(route, candidates, candidate_rows, candidate_tokened, row_pay, num_stops.to_i)
-          return stops if stops
+          stops = best_stop_set(route, candidates, candidate_rows, candidate_tokened, row_pay, num_stops.to_i,
+                                candidate_revenues, -free_revenue)
+          return merge_stop_set(original_candidates, free_flags, stops) if stops
 
           num_stops -= 1
         end
 
+        return free_stops if free_stops && free_revenue.positive? && (!requires_token || free_tokened)
+
         []
       end
 
-      def best_stop_set(route, visits, eligible_rows, tokened, row_pay, num_stops)
-        indices = Array.new(num_stops) { |index| index }
-        stops = Array.new(num_stops)
-        types_used = Array.new(row_pay.size, 0)
-        best = nil
-        best_revenue = 0
-        running = true
-
-        while running
-          stop_index = 0
-          while stop_index < num_stops
-            stops[stop_index] = visits[indices[stop_index]]
-            stop_index += 1
-          end
-
-          valid = true
-          if tokened
-            token_index = 0
-            has_token = false
-            while token_index < num_stops
-              if tokened[indices[token_index]]
-                has_token = true
-                break
-              end
-              token_index += 1
-            end
-            valid = has_token
-          end
-
-          if valid
-            row_index = 0
-            while row_index < row_pay.size
-              types_used[row_index] = 0
-              row_index += 1
-            end
-
-            # assign each stop to the first row with room
-            stop_index = 0
-            while stop_index < num_stops
-              rows = eligible_rows[indices[stop_index]]
-              row_index = 0
-              assigned_row = nil
-              while row_index < rows.size
-                row = rows[row_index]
-                if types_used[row] < row_pay[row]
-                  assigned_row = row
-                  break
-                end
-                row_index += 1
-              end
-
-              unless assigned_row
-                valid = false
-                break
-              end
-
-              types_used[assigned_row] += 1
-              stop_index += 1
-            end
-
-            if valid
-              revenue = revenue_for(route, stops)
-              if revenue > best_revenue
-                best = stops.dup
-                best_revenue = revenue
-              end
-            end
-          end
-
-          running = next_stop_combination!(indices, visits.size)
-        end
-
-        best
+      # Revenue that each stop adds to a route, or nil (the default) when
+      # revenue_for is not a sum of per-stop revenue. Returning an array lets
+      # the auto-router skip stop sets that cannot beat the best one found;
+      # the values must sum to revenue_for(route, stops).
+      def route_stop_revenues(_route, _stops)
+        nil
       end
 
-      def next_stop_combination!(indices, size)
-        index = indices.size - 1
-        while index >= 0
-          if indices[index] < size - indices.size + index
-            indices[index] += 1
-            next_index = index + 1
-            while next_index < indices.size
-              indices[next_index] = indices[next_index - 1] + 1
-              next_index += 1
-            end
-            return true
+      def best_stop_set(route, visits, eligible_rows, tokened, row_pay, num_stops, stop_revenues = nil,
+                        initial_revenue = 0)
+        next_token = nil
+        if tokened
+          next_token = Array.new(visits.size + 1)
+          token_index = nil
+          index = visits.size - 1
+          while index >= 0
+            token_index = index if tokened[index]
+            next_token[index] = token_index
+            index -= 1
           end
-          index -= 1
+          next_token[visits.size] = nil
         end
-        false
+
+        bound = nil
+        if stop_revenues
+          # best_remaining[index][count] is the most revenue a set of count
+          # stops from index onward can add, ignoring distance rows.
+          best_remaining = Array.new(visits.size + 1) { Array.new(num_stops + 1, 0) }
+          index = visits.size - 1
+          while index >= 0
+            current = best_remaining[index]
+            later = best_remaining[index + 1]
+            revenue = stop_revenues[index]
+            count = 1
+            while count <= num_stops
+              with_stop = later[count - 1] + revenue
+              current[count] = later[count] > with_stop ? later[count] : with_stop
+              count += 1
+            end
+            index -= 1
+          end
+
+          # bound carries the simple revenue bound and, for two-row distances,
+          # the revenue order and row masks used for the capacity bound.
+          bound = [best_remaining, stop_revenues]
+          if row_pay.size == 2
+            order = Array.new(visits.size) { |visit_index| visit_index }
+            order.sort_by! { |visit_index| -stop_revenues[visit_index] }
+            masks = Array.new(visits.size, 0)
+            index = 0
+            while index < visits.size
+              rows = eligible_rows[index]
+              row_index = 0
+              mask = 0
+              while row_index < rows.size
+                mask |= 1 << rows[row_index]
+                row_index += 1
+              end
+              masks[index] = mask
+              index += 1
+            end
+            bound << order << masks
+          end
+        end
+
+        state = [nil, initial_revenue]
+        search_stop_sets(route, visits, eligible_rows, row_pay, num_stops, 0, 0, false, next_token,
+                         Array.new(num_stops), Array.new(row_pay.size, 0), state, bound, 0)
+        state[0]
+      end
+
+      def stop_set_bound(bound, start, remaining, types_used, row_pay)
+        order = bound[2]
+        masks = bound[3]
+        stop_revenues = bound[1]
+        row0 = row_pay[0] - types_used[0]
+        row1 = row_pay[1] - types_used[1]
+        total_capacity = row0 + row1
+        only0 = 0
+        only1 = 0
+        either = 0
+        taken = 0
+        total = 0
+        order_index = 0
+        while order_index < order.size && taken < remaining
+          index = order[order_index]
+          if index >= start
+            mask = masks[index]
+            if mask == 1
+              if only0 < row0
+                only0 += 1
+                total += stop_revenues[index]
+                taken += 1
+              end
+            elsif mask == 2
+              if only1 < row1
+                only1 += 1
+                total += stop_revenues[index]
+                taken += 1
+              end
+            elsif only0 + only1 + either < total_capacity
+              either += 1
+              total += stop_revenues[index]
+              taken += 1
+            end
+          end
+          order_index += 1
+        end
+        total
+      end
+
+      def merge_stop_set(original_candidates, free_flags, stops)
+        return stops unless free_flags
+
+        selected = {}
+        stop_index = 0
+        while stop_index < stops.size
+          id = stops[stop_index].object_id
+          selected[id] = (selected[id] || 0) + 1
+          stop_index += 1
+        end
+
+        merged = []
+        index = 0
+        while index < original_candidates.size
+          candidate = original_candidates[index]
+          if free_flags[index]
+            merged << candidate
+          else
+            id = candidate.object_id
+            count = selected[id]
+            if count
+              merged << candidate
+              selected[id] = count - 1
+            end
+          end
+          index += 1
+        end
+        merged
+      end
+
+      def search_stop_sets(route, visits, eligible_rows, row_pay, num_stops, depth, start, has_token, next_token,
+                           stops, types_used, state, bound = nil, revenue_so_far = 0)
+        if depth == num_stops
+          return if !has_token && next_token
+
+          revenue = bound ? revenue_so_far : revenue_for(route, stops)
+          if revenue > state[1]
+            state[0] = stops.dup
+            state[1] = revenue
+          end
+          return
+        end
+
+        # no tokened stop left in this branch
+        return if next_token && !has_token && next_token[start].nil?
+
+        remaining = num_stops - depth
+        if bound
+          best_remaining = bound[0]
+          return if revenue_so_far + best_remaining[start][remaining] <= state[1]
+
+          if bound[2]
+            capacity_bound = stop_set_bound(bound, start, remaining, types_used, row_pay)
+            return if revenue_so_far + capacity_bound <= state[1]
+          end
+        end
+
+        last = visits.size - remaining
+        index = start
+        while index <= last
+          rows = eligible_rows[index]
+          row_index = 0
+          assigned_row = nil
+          while row_index < rows.size
+            row = rows[row_index]
+            if types_used[row] < row_pay[row]
+              assigned_row = row
+              break
+            end
+            row_index += 1
+          end
+
+          if assigned_row
+            types_used[assigned_row] += 1
+            stops[depth] = visits[index]
+            search_stop_sets(route, visits, eligible_rows, row_pay, num_stops, depth + 1, index + 1,
+                             has_token || (next_token && next_token[index] == index), next_token,
+                             stops, types_used, state, bound,
+                             bound ? revenue_so_far + bound[1][index] : revenue_so_far)
+            types_used[assigned_row] -= 1
+          end
+          index += 1
+        end
       end
 
       def stop_type(stop, _train)

@@ -747,7 +747,27 @@ module Engine
         end
 
         def revenue_for(route, stops)
-          super - mine_revenue(route, stops)
+          revenues = route_stop_revenues(route, stops)
+          revenue = 0
+          index = 0
+          while index < revenues.size
+            revenue += revenues[index]
+            index += 1
+          end
+          revenue
+        end
+
+        def route_stop_revenues(route, stops)
+          revenues = Array.new(stops.size, 0)
+          phase = route.phase
+          train = route.train
+          stop_index = 0
+          while stop_index < stops.size
+            stop = stops[stop_index]
+            revenues[stop_index] = stop.route_revenue(phase, train) unless stop.hex.assigned?(:coal)
+            stop_index += 1
+          end
+          revenues
         end
 
         def check_other(route)
