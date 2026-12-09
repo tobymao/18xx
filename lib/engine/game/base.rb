@@ -1517,35 +1517,58 @@ module Engine
       end
 
       def check_overlap(routes)
-        tracks = {}
-
-        check = lambda do |key|
-          raise GameError, "Route cannot reuse track on #{key[0].id}" if tracks[key]
-
-          tracks[key] = true
-        end
+        edge_tracks = Hash.new { |h, k| h[k] = {} }
+        node_tracks = Hash.new { |h, k| h[k] = {} }
+        path_tracks = Hash.new { |h, k| h[k] = {} }
 
         routes.each do |route|
           route.paths.each do |path|
             next if shared_track?(path)
 
+            hex = path.hex
             a = path.a
             b = path.b
 
-            check.call([path.hex, a.num, path.lanes[0][1]]) if a.edge?
-            check.call([path.hex, b.num, path.lanes[1][1]]) if b.edge?
+            if a.edge?
+              key = (a.num << 8) | path.lanes[0][1]
+              tracks = edge_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
+            end
+            if b.edge?
+              key = (b.num << 8) | path.lanes[1][1]
+              tracks = edge_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
+            end
 
             # check track between edges and towns not in center
             # (essentially, that town needs to act like an edge for this purpose)
             if b.edge? && a.town? && (nedge = a.tile.preferred_city_town_edges[a]) && nedge != b.num
-              check.call([path.hex, a, path.lanes[0][1]])
+              key = (a.object_id << 8) | path.lanes[0][1]
+              tracks = node_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
             end
             if a.edge? && b.town? && (nedge = b.tile.preferred_city_town_edges[b]) && nedge != a.num
-              check.call([path.hex, b, path.lanes[1][1]])
+              key = (b.object_id << 8) | path.lanes[1][1]
+              tracks = node_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
             end
 
             # check intra-tile paths between nodes
-            check.call([path.hex, path]) if path.nodes.size > 1
+            next if path.nodes.size <= 1
+
+            key = path.object_id
+            tracks = path_tracks[hex]
+            raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+            tracks[key] = true
           end
         end
       end
@@ -1560,7 +1583,12 @@ module Engine
         train ||= route.train
         distance = route_train_distance(route, train)
         if distance.is_a?(Numeric)
-          route_distance = visits.sum(&:visit_cost)
+          route_distance = 0
+          visit_index = 0
+          while visit_index < visits.size
+            route_distance += visits[visit_index].visit_cost
+            visit_index += 1
+          end
           raise RouteTooLong, "#{route_distance} is too many stops for #{distance} train" if distance < route_distance
 
           return
@@ -1568,19 +1596,33 @@ module Engine
 
         type_info = Hash.new { |h, k| h[k] = [] }
 
-        distance.each do |h|
+        distance_index = 0
+        while distance_index < distance.size
+          h = distance[distance_index]
           pay = h['pay']
           visit = h['visit'] || pay
           info = { pay: pay, visit: visit }
-          h['nodes'].each { |type| type_info[type] << info }
+          type_index = 0
+          nodes = h['nodes']
+          while type_index < nodes.size
+            type_info[nodes[type_index]] << info
+            type_index += 1
+          end
+          distance_index += 1
         end
 
-        grouped = visits.group_by { |v| stop_type(v, train) }
+        type_visit_costs = {}
+        visit_index = 0
+        while visit_index < visits.size
+          visit = visits[visit_index]
+          type = stop_type(visit, train)
+          type_visit_costs[type] = (type_visit_costs[type] || 0) + visit.visit_cost
+          visit_index += 1
+        end
 
-        grouped.sort_by { |t, _| type_info[t].size }.each do |type, group|
-          num = group.sum(&:visit_cost)
-
-          infos = type_info[type]
+        type_visit_costs.keys.sort_by { |stop_type| type_info[stop_type].size }.each do |visit_type|
+          num = type_visit_costs[visit_type]
+          infos = type_info[visit_type]
           info_index = 0
           while info_index < infos.size
             info = infos[info_index]
@@ -1643,11 +1685,60 @@ module Engine
         # in a city/town/offboard slot.
         distance = distance.sort_by { |h| h['nodes'].size }
 
-        max_num_stops = [distance.sum { |h| h['pay'].to_i }, visits.size].min
+        row_count = distance.size
+        row_pay = Array.new(row_count) { |index| distance[index]['pay'].to_i }
+        corporation = route.corporation
+        requires_token = train.requires_token
+
+        candidates = []
+        candidate_rows = []
+        candidate_tokened = [] if requires_token
+
+        visit_index = 0
+        while visit_index < visits.size
+          stop = visits[visit_index]
+          type = stop_type(stop, train)
+          rows = []
+          row_index = 0
+          while row_index < row_count
+            rows << row_index if row_pay[row_index].positive? && distance[row_index]['nodes'].include?(type)
+            row_index += 1
+          end
+
+          unless rows.empty?
+            candidates << stop
+            candidate_rows << rows
+            candidate_tokened << stop.tokened_by?(corporation) if candidate_tokened
+          end
+          visit_index += 1
+        end
+
+        return [] if candidates.empty?
+
+        if candidate_tokened
+          token_index = 0
+          tokened = false
+          while token_index < candidate_tokened.size
+            if candidate_tokened[token_index]
+              tokened = true
+              break
+            end
+            token_index += 1
+          end
+          return [] unless tokened
+        end
+
+        pay_total = 0
+        row_index = 0
+        while row_index < row_count
+          pay_total += row_pay[row_index]
+          row_index += 1
+        end
+        max_num_stops = [pay_total, candidates.size].min
 
         num_stops = max_num_stops
         while num_stops >= 1
-          stops = best_stop_set(route, train, visits, distance, num_stops.to_i)
+          stops = best_stop_set(route, candidates, candidate_rows, candidate_tokened, row_pay, num_stops.to_i)
           return stops if stops
 
           num_stops -= 1
@@ -1656,59 +1747,69 @@ module Engine
         []
       end
 
-      def best_stop_set(route, train, visits, distance, num_stops)
+      def best_stop_set(route, visits, eligible_rows, tokened, row_pay, num_stops)
         indices = Array.new(num_stops) { |index| index }
-        corporation = route.corporation
+        stops = Array.new(num_stops)
+        types_used = Array.new(row_pay.size, 0)
         best = nil
         best_revenue = 0
         running = true
 
         while running
-          stops = Array.new(num_stops) { |index| visits[indices[index]] }
+          stop_index = 0
+          while stop_index < num_stops
+            stops[stop_index] = visits[indices[stop_index]]
+            stop_index += 1
+          end
 
           valid = true
-          if train.requires_token
+          if tokened
             token_index = 0
-            tokened = false
-            while token_index < stops.size
-              if stops[token_index].tokened_by?(corporation)
-                tokened = true
+            has_token = false
+            while token_index < num_stops
+              if tokened[indices[token_index]]
+                has_token = true
                 break
               end
               token_index += 1
             end
-            valid = tokened
+            valid = has_token
           end
 
           if valid
-            types_used = Array.new(distance.size, 0)
+            row_index = 0
+            while row_index < row_pay.size
+              types_used[row_index] = 0
+              row_index += 1
+            end
+
             stop_index = 0
-            while stop_index < stops.size
-              type = stop_type(stops[stop_index], train)
+            while stop_index < num_stops
+              rows = eligible_rows[indices[stop_index]]
               row_index = 0
-              row = nil
-              while row_index < distance.size
-                info = distance[row_index]
-                if info['nodes'].include?(type) && types_used[row_index] < info['pay']
-                  row = row_index
+              assigned_row = nil
+              while row_index < rows.size
+                row = rows[row_index]
+                if types_used[row] < row_pay[row]
+                  assigned_row = row
                   break
                 end
                 row_index += 1
               end
 
-              unless row
+              unless assigned_row
                 valid = false
                 break
               end
 
-              types_used[row] += 1
+              types_used[assigned_row] += 1
               stop_index += 1
             end
 
             if valid
               revenue = revenue_for(route, stops)
               if revenue > best_revenue
-                best = stops
+                best = stops.dup
                 best_revenue = revenue
               end
             end
@@ -1742,7 +1843,35 @@ module Engine
       end
 
       def visited_stops(route)
-        route.connection_data.flat_map { |c| [c[:left], c[:right]] }.uniq.compact.flat_map(&:stops)
+        stops = []
+        seen = {}
+        connection_data = route.connection_data
+        connection_index = 0
+        while connection_index < connection_data.size
+          connection = connection_data[connection_index]
+          left = connection[:left]
+          if left && !seen[left]
+            seen[left] = true
+            stop_index = 0
+            left_stops = left.stops
+            while stop_index < left_stops.size
+              stops << left_stops[stop_index]
+              stop_index += 1
+            end
+          end
+          right = connection[:right]
+          if right && !seen[right]
+            seen[right] = true
+            stop_index = 0
+            right_stops = right.stops
+            while stop_index < right_stops.size
+              stops << right_stops[stop_index]
+              stop_index += 1
+            end
+          end
+          connection_index += 1
+        end
+        stops
       end
 
       def revenue_stops(route)
