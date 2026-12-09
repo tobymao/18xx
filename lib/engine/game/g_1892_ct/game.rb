@@ -13,6 +13,8 @@ module Engine
         include Entities
         include Map
 
+        attr_reader :reserved_train
+
         CURRENCY_FORMAT_STR = '%s L'
 
         BANK_CASH = 10_000
@@ -55,6 +57,7 @@ module Engine
             train_limit: 4,
             tiles: [:yellow],
             operating_rounds: 2,
+            status: %w[can_buy_companies],
           },
           {
             name: 'B',
@@ -62,6 +65,7 @@ module Engine
             train_limit: 4,
             tiles: %i[yellow green],
             operating_rounds: 2,
+            status: %w[can_buy_companies],
           },
           {
             name: 'C',
@@ -69,6 +73,7 @@ module Engine
             train_limit: 4,
             tiles: %i[yellow green],
             operating_rounds: 2,
+            status: %w[can_buy_companies],
           },
           {
             name: 'D',
@@ -76,6 +81,7 @@ module Engine
             train_limit: 3,
             tiles: %i[yellow green brown],
             operating_rounds: 2,
+            status: %w[can_buy_companies],
           },
           {
             name: 'E',
@@ -83,6 +89,7 @@ module Engine
             train_limit: 2,
             tiles: %i[yellow green brown],
             operating_rounds: 2,
+            status: %w[can_buy_companies],
           },
           {
             name: 'F',
@@ -90,6 +97,7 @@ module Engine
             train_limit: 2,
             tiles: %i[yellow green brown black],
             operating_rounds: 2,
+            status: %w[can_buy_companies],
           },
           {
             name: 'G',
@@ -97,6 +105,7 @@ module Engine
             train_limit: 2,
             tiles: %i[yellow green brown black gray],
             operating_rounds: 2,
+            status: %w[can_buy_companies],
           },
           {
             name: 'H',
@@ -104,6 +113,7 @@ module Engine
             train_limit: 2,
             tiles: %i[yellow green brown black gray],
             operating_rounds: 2,
+            status: %w[can_buy_companies],
           },
           {
             name: 'I',
@@ -111,6 +121,7 @@ module Engine
             train_limit: 2,
             tiles: %i[yellow green brown black gray],
             operating_rounds: 2,
+            status: %w[can_buy_companies],
           },
         ].freeze
 
@@ -132,7 +143,7 @@ module Engine
           {
             name: '2+2',
             distance: [{ 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 },
-                        { 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 }],
+                       { 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 }],
             price: 300,
             rusts_on: '4T',
             num: 3,
@@ -140,16 +151,15 @@ module Engine
           {
             name: '3+1',
             distance: [{ 'nodes' => %w[city offboard town], 'pay' => 3, 'visit' => 3 },
-                        { 'nodes' => %w[city offboard town], 'pay' => 1, 'visit' => 1 }],
+                       { 'nodes' => %w[city offboard town], 'pay' => 1, 'visit' => 1 }],
             price: 500,
             rusts_on: '3D+3',
             num: 3,
           },
           {
             name: '2D+2',
-            distance: [{ 'nodes' => %w[city offboard], 'pay' => 2, 'visit' => 2,
-                          'multiplier' => 2 },
-                        { 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 }],
+            distance: [{ 'nodes' => %w[city offboard], 'pay' => 2, 'visit' => 2, 'multiplier' => 2 },
+                       { 'nodes' => %w[city offboard town], 'pay' => 2, 'visit' => 2 }],
             price: 500,
             rusts_on: '5T',
             num: 2,
@@ -175,11 +185,17 @@ module Engine
           },
           {
             name: '3D+3',
-            distance: [{ 'nodes' => %w[city offboard], 'pay' => 3, 'visit' => 3,
-                          'multiplier' => 2 },
-                        { 'nodes' => %w[city offboard town], 'pay' => 3, 'visit' => 3 }],
+            distance: [{ 'nodes' => %w[city offboard], 'pay' => 3, 'visit' => 3, 'multiplier' => 2 },
+                       { 'nodes' => %w[city offboard town], 'pay' => 3, 'visit' => 3 }],
             price: 1000,
             num: 20,
+          },
+          {
+            name: '2P',
+            distance: 2,
+            price: 0,
+            num: 1,
+            extra: true,
           },
         ].freeze
 
@@ -193,12 +209,128 @@ module Engine
         INVESTOR_SYM_PREFIX = 'INV-'
         INVESTOR_NAME_PREFIX = 'Investor: '
 
+        PERMANENT_TRAIN_COMPANY = '2PT'
+        PERMANENT_TRAIN = '2P'
+        TRAIN_RESERVE_COMPANY = '3TR'
+        RESERVABLE_TRAINS = %w[3T 3+1].freeze
+        TRAIN_PRIVATES_PHASE_COLOR = :brown
+
         def setup_preround
           setup_privates
         end
 
         def setup_privates
           @companies.reject { |company| investor?(company) }.each { |company| company.owner = @bank }
+        end
+
+        def setup
+          @depot.remove_train(permanent_train)
+          @reserved_train = nil
+        end
+
+        def permanent_train_company
+          @permanent_train_company ||= company_by_id(self.class::PERMANENT_TRAIN_COMPANY)
+        end
+
+        def permanent_train
+          @permanent_train ||= @depot.trains.find { |train| train.name == self.class::PERMANENT_TRAIN }
+        end
+
+        def train_reserve_company
+          @train_reserve_company ||= company_by_id(self.class::TRAIN_RESERVE_COMPANY)
+        end
+
+        def train_privates_phase?
+          @phase.tiles.include?(self.class::TRAIN_PRIVATES_PHASE_COLOR)
+        end
+
+        def after_buy_company(player, company, price)
+          super
+          reserve_train! if company == train_reserve_company
+        end
+
+        def after_sell_company(buyer, company, _price, _seller)
+          return unless buyer.corporation?
+
+          convert_permanent_train! if company == permanent_train_company && train_privates_phase?
+          return unless company == train_reserve_company
+
+          if reserved_train_available?
+            deliver_reserved_train!(buyer)
+          else
+            @log << "#{buyer.name} holds the reserved #{@reserved_train.name} train until its phase arrives"
+          end
+        end
+
+        def after_phase_change(_name)
+          return unless @phase
+
+          deliver_reserved_train!(train_reserve_company.owner) if reserved_train_due?
+          return unless train_privates_phase?
+
+          convert_permanent_train! if !permanent_train_company.closed? && permanent_train_company.owner&.corporation?
+          close_train_reserve! if !train_reserve_company.closed? && train_reserve_company.owner == @bank
+        end
+
+        def rust_trains!(train, entity)
+          super
+          close_train_reserve! if @reserved_train&.rusted
+        end
+
+        def reserve_train!
+          name = self.class::RESERVABLE_TRAINS.find { |n| @depot.upcoming.any? { |train| train.name == n } }
+          return unless name
+
+          @reserved_train = @depot.upcoming.find { |train| train.name == name }
+          @depot.remove_train(@reserved_train)
+          @log << "#{train_reserve_company.name} reserves a #{name} train"
+        end
+
+        def reserved_train_available?
+          return true unless @reserved_train
+
+          phase = @phase.phases.find { |p| p[:on] == @reserved_train.name }
+          !phase || @phase.available?(phase[:name])
+        end
+
+        def reserved_train_due?
+          !train_reserve_company.closed? && train_reserve_company.owner&.corporation? && reserved_train_available?
+        end
+
+        def deliver_reserved_train!(corporation)
+          train = @reserved_train
+          close_train_reserve!
+          return unless train
+
+          buy_train(corporation, train, :free)
+          @log << "#{corporation.name} receives the reserved #{train.name} train"
+        end
+
+        def close_train_reserve!
+          @reserved_train = nil
+          train_reserve_company.close!
+          @log << "#{train_reserve_company.name} closes"
+        end
+
+        def convert_permanent_train!
+          corporation = permanent_train_company.owner
+          permanent_train_company.close!
+          buy_train(corporation, permanent_train, :free)
+          permanent_train.buyable = false
+          @log << "#{permanent_train_company.name} becomes a permanent #{permanent_train.name} train "\
+                  "for #{corporation.name}"
+        end
+
+        def revenue_for(route, stops)
+          super + hex_bonus_revenue(route, stops)
+        end
+
+        def hex_bonus_revenue(route, stops)
+          hex_ids = stops.map { |stop| stop.hex.id }.uniq
+          route.corporation.companies.sum do |company|
+            ability = abilities(company, :hex_bonus)
+            ability ? hex_ids.count { |id| ability.hexes.include?(id) } * ability.amount : 0
+          end
         end
 
         def game_companies
@@ -283,12 +415,14 @@ module Engine
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
             Engine::Step::Bankrupt,
+            Engine::Step::BuyCompany,
+            Engine::Step::DiscardTrain,
             Engine::Step::Track,
             Engine::Step::Token,
             Engine::Step::Route,
             Engine::Step::Dividend,
-            Engine::Step::DiscardTrain,
             Engine::Step::BuyTrain,
+            [Engine::Step::BuyCompany, { blocks: true }],
           ], round_num: round_num)
         end
       end

@@ -102,4 +102,221 @@ describe Engine::Game::G1892CT::Game do
       expect(game.current_entity.name).to eq('b')
     end
   end
+
+  describe 'train and port privates' do
+    let(:player) { game.players.first }
+    let(:corporation) { game.corporation_by_id('ENR') }
+
+    def transfer(company, entity)
+      company.owner.companies.delete(company) if company.owner.respond_to?(:companies)
+      company.owner = entity
+      entity.companies << company
+    end
+
+    def buy_in_stock_round(sym)
+      company = game.company_by_id(sym)
+      game.process_action(Engine::Action::BuyCompany.new(game.current_entity, company: company, price: company.value))
+      company
+    end
+
+    def sell_to_corporation(company)
+      seller = company.owner
+      transfer(company, corporation)
+      game.after_sell_company(corporation, company, company.value, seller)
+    end
+
+    def upcoming_count(name)
+      game.depot.upcoming.count { |train| train.name == name }
+    end
+
+    it 'gives 2PT a face value of 20 and 3TR a face value of 50, with no revenue' do
+      expect(%w[2PT 3TR].map { |sym| [game.company_by_id(sym).value, game.company_by_id(sym).revenue] })
+        .to eq([[20, 0], [50, 0]])
+    end
+
+    it 'raises ATCo revenue to 30 in Brown phase' do
+      company = game.company_by_id('ATCo')
+      expect(company.revenue).to eq(10)
+
+      advance_to_phase('D')
+      expect(company.revenue).to eq(30)
+    end
+
+    it 'closes DALi in Brown phase' do
+      advance_to_phase('C')
+      expect(game.company_by_id('DALi')).not_to be_closed
+
+      advance_to_phase('D')
+      expect(game.company_by_id('DALi')).to be_closed
+    end
+
+    it 'adds 10 per port visited to routes of the corporation owning DALi' do
+      route = double(corporation: corporation)
+      stops = %w[B21 D25 L15 L15 M12].map { |id| double(hex: game.hex_by_id(id)) }
+      expect(game.hex_bonus_revenue(route, stops)).to eq(0)
+
+      transfer(game.company_by_id('DALi'), corporation)
+      expect(game.hex_bonus_revenue(route, stops)).to eq(30)
+    end
+
+    it 'keeps the 2P train out of the depot' do
+      expect(game.depot.upcoming.map(&:name)).not_to include('2P')
+      expect(game.depot.depot_trains.map(&:name)).not_to include('2P')
+    end
+
+    it 'turns 2PT held by a corporation into a permanent extra 2P train in Brown phase' do
+      company = game.company_by_id('2PT')
+      transfer(company, corporation)
+      advance_to_phase('C')
+      expect(corporation.trains).to be_empty
+
+      advance_to_phase('D')
+      train = corporation.trains.first
+      expect(company).to be_closed
+      expect(train.name).to eq('2P')
+      expect(train.rusts_on).to be_nil
+      expect(train.extra).to be(true)
+      expect(train.buyable).to be(false)
+      expect(game.num_corp_trains(corporation)).to eq(0)
+    end
+
+    it 'turns 2PT bought by a corporation during Brown phase into the 2P train' do
+      advance_to_phase('D')
+      company = game.company_by_id('2PT')
+      transfer(company, player)
+      sell_to_corporation(company)
+
+      expect(company).to be_closed
+      expect(corporation.trains.map(&:name)).to eq(['2P'])
+    end
+
+    it 'leaves 2PT held by a player unchanged in Brown phase' do
+      transfer(game.company_by_id('2PT'), player)
+      advance_to_phase('D')
+
+      expect(game.company_by_id('2PT')).not_to be_closed
+    end
+
+    it 'reserves a 3T when a player buys 3TR and delivers it when sold to a corporation' do
+      pass_all
+      advance_to_phase('B')
+      company = buy_in_stock_round('3TR')
+
+      expect(game.reserved_train.name).to eq('3T')
+      expect(upcoming_count('3T')).to eq(3)
+
+      sell_to_corporation(company)
+      expect(company).to be_closed
+      expect(game.reserved_train).to be_nil
+      expect(corporation.trains.map(&:name)).to eq(['3T'])
+      expect(corporation.cash).to eq(0)
+    end
+
+    it 'reserves a 3+1 when no 3T is left' do
+      pass_all
+      advance_to_phase('B')
+      game.depot.upcoming.select { |train| train.name == '3T' }.each { |train| game.depot.remove_train(train) }
+      buy_in_stock_round('3TR')
+
+      expect(game.reserved_train.name).to eq('3+1')
+      expect(upcoming_count('3+1')).to eq(2)
+    end
+
+    it 'holds a reserved 3+1 for the corporation until its phase arrives, without changing phase' do
+      pass_all
+      advance_to_phase('B')
+      game.depot.upcoming.select { |train| train.name == '3T' }.each { |train| game.depot.remove_train(train) }
+      company = buy_in_stock_round('3TR')
+      reserved = game.reserved_train
+      sell_to_corporation(company)
+
+      expect(game.phase.name).to eq('B')
+      expect(company).not_to be_closed
+      expect(company.owner).to eq(corporation)
+      expect(corporation.trains).to be_empty
+
+      advance_to_phase('C')
+      expect(corporation.trains).to be_empty
+
+      advance_to_phase('D')
+      expect(company).to be_closed
+      expect(corporation.trains).to eq([reserved])
+    end
+
+    it 'does not change phase when the reserved train is delivered' do
+      pass_all
+      advance_to_phase('B')
+      company = buy_in_stock_round('3TR')
+      sell_to_corporation(company)
+
+      expect(game.phase.name).to eq('B')
+    end
+
+    def operate_with_full_train_limit
+      pass_all
+      advance_to_phase('B')
+      company = buy_in_stock_round('3TR')
+      par_price = game.stock_market.par_prices.find { |price| price.price == 67 }
+      game.process_action(Engine::Action::Par.new(game.current_entity, corporation: corporation, share_price: par_price))
+      game.process_action(Engine::Action::Pass.new(game.current_entity)) until game.round.is_a?(Engine::Round::Operating)
+      4.times { game.buy_train(corporation, game.depot.upcoming.first, :free) }
+      company
+    end
+
+    def expect_immediate_discard(company)
+      game.process_action(Engine::Action::BuyCompany.new(corporation, company: company, price: company.value))
+
+      expect(corporation.trains.size).to eq(5)
+      expect(game.round.active_step).to be_a(Engine::Step::DiscardTrain)
+      expect(game.round.active_step.actions(corporation)).to eq(%w[discard_train])
+    end
+
+    it 'makes a corporation pushed over its train limit by 3TR at the start of its turn discard immediately' do
+      company = operate_with_full_train_limit
+      expect(game.round.active_step).to be_a(Engine::Step::Track)
+
+      expect_immediate_discard(company)
+    end
+
+    it 'makes a corporation pushed over its train limit by 3TR at the end of its turn discard immediately' do
+      company = operate_with_full_train_limit
+      game.process_action(Engine::Action::Pass.new(corporation))
+      expect(game.round.active_step).to be_a(Engine::Step::BuyCompany)
+      expect(game.round.active_step).to eq(game.round.steps.last)
+
+      expect_immediate_discard(company)
+    end
+
+    it 'closes 3TR in Brown phase if no player bought it' do
+      advance_to_phase('D')
+
+      expect(game.company_by_id('3TR')).to be_closed
+    end
+
+    it 'keeps 3TR held by a player open in Brown phase' do
+      pass_all
+      advance_to_phase('B')
+      buy_in_stock_round('3TR')
+      advance_to_phase('D')
+
+      expect(game.company_by_id('3TR')).not_to be_closed
+    end
+
+    it 'closes 3TR when its reserved train rusts' do
+      pass_all
+      advance_to_phase('B')
+      company = buy_in_stock_round('3TR')
+      reserved = game.reserved_train
+      rusting = game.depot.trains.find { |train| train.name == '2D+2' }
+      game.rust_trains!(rusting, corporation)
+
+      expect(reserved.rusted).to be(true)
+      expect(company).to be_closed
+      expect(game.reserved_train).to be_nil
+    end
+
+    it 'lets corporations buy privates in operating rounds' do
+      expect(described_class::PHASES.map { |phase| phase[:status] }.uniq).to eq([%w[can_buy_companies]])
+    end
+  end
 end

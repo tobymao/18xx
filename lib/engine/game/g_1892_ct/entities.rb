@@ -9,10 +9,11 @@ module Engine
             name: 'Alexandria Tramway Company',
             value: 50,
             revenue: 10,
-            desc: 'Owner receives 10 per train taking revenue from Alexandria.',
+            desc: 'Revenue increases to 30 in Brown phase.',
             sym: 'ATCo',
             type: :yellow,
             color: nil,
+            abilities: [{ type: 'revenue_change', revenue: 30, on_phase: 'D' }],
           },
           {
             name: 'Cairo Tramway Company',
@@ -35,9 +36,10 @@ module Engine
           },
           {
             name: '2P Train',
-            value: 0,
+            value: 20,
             revenue: 0,
-            desc: 'Description pending.',
+            desc: 'When held by a corporation in Brown phase, becomes a permanent 2P train. '\
+                  'The 2P train does not count towards train limit or train requirement and cannot be sold.',
             sym: '2PT',
             type: :yellow,
             color: nil,
@@ -102,18 +104,25 @@ module Engine
           {
             name: 'Deutsche Atlas Linie',
             value: 20,
-            revenue: 15,
-            desc: 'Closes in Black phase. Owning corporation\'s trains gain +10 revenue per port '\
+            revenue: 10,
+            desc: 'Closes in Brown phase. Owning corporation\'s trains gain +10 revenue per port visited '\
                   '(Alexandria, Beirut, Jaffa, Haifa).',
             sym: 'DALi',
             type: :green,
             color: nil,
+            abilities: [
+              { type: 'close', on_phase: 'D' },
+              { type: 'hex_bonus', owner_type: 'corporation', hexes: %w[B21 M12 L17 L15], amount: 10 },
+            ],
           },
           {
             name: '3T/3+1 Train Reserve',
-            value: 0,
+            value: 50,
             revenue: 0,
-            desc: 'Description pending.',
+            desc: 'When bought by a player, reserves a 3T train (a 3+1 train if no 3T is available). '\
+                  'When sold to a corporation, it becomes the reserved train, once that train\'s phase has '\
+                  'arrived. Does not cause a phase change. Closes in Brown phase if unbought, '\
+                  'or when the reserved train would rust.',
             sym: '3TR',
             type: :green,
             color: nil,
