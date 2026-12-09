@@ -253,10 +253,14 @@ module Engine
     end
 
     def stop_limited?(trains)
-      trains.any? do |train|
-        limit = route_stop_limit(train)
-        limit[:city] || limit[:town]
+      index = 0
+      while index < trains.size
+        limit = route_stop_limit(trains[index])
+        return true if limit[:city] || limit[:town]
+
+        index += 1
       end
+      false
     end
 
     def route_stop_limit(train)

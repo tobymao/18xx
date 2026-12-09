@@ -1580,17 +1580,21 @@ module Engine
         grouped.sort_by { |t, _| type_info[t].size }.each do |type, group|
           num = group.sum(&:visit_cost)
 
-          type_info[type].each do |info|
-            next unless info[:visit].positive?
-
-            if num <= info[:visit]
-              info[:visit] -= num
-              num = 0
-            else
-              num -= info[:visit]
-              info[:visit] = 0
+          infos = type_info[type]
+          info_index = 0
+          while info_index < infos.size
+            info = infos[info_index]
+            if info[:visit].positive?
+              if num <= info[:visit]
+                info[:visit] -= num
+                num = 0
+              else
+                num -= info[:visit]
+                info[:visit] = 0
+              end
+              break unless num.positive?
             end
-            break unless num.positive?
+            info_index += 1
           end
 
           raise RouteTooLong, 'Route has too many stops' if num.positive?
@@ -1641,38 +1645,96 @@ module Engine
 
         max_num_stops = [distance.sum { |h| h['pay'].to_i }, visits.size].min
 
-        max_num_stops.downto(1) do |num_stops|
-          # to_i to work around Opal bug
-          stops, revenue = visits.combination(num_stops.to_i).map do |stops|
-            # Make sure this set of stops is legal
-            # 1) At least one stop must have a token (if enabled)
-            next if train.requires_token && stops.none? { |stop| stop.tokened_by?(route.corporation) }
+        num_stops = max_num_stops
+        while num_stops >= 1
+          stops = best_stop_set(route, train, visits, distance, num_stops.to_i)
+          return stops if stops
 
-            # 2) We can't ask for more revenue centers of a type than are allowed
-            types_used = Array.new(distance.size, 0) # how many slots of each row are filled
-
-            next unless stops.all? do |stop|
-              row = distance.index.with_index do |h, i|
-                h['nodes'].include?(stop_type(stop, train)) && types_used[i] < h['pay']
-              end
-
-              types_used[row] += 1 if row
-              row
-            end
-
-            [stops, revenue_for(route, stops)]
-          end.compact.max_by(&:last)
-
-          revenue ||= 0
-
-          # We assume that no stop collection with m < n stops could be
-          # better than a stop collection with n stops, so if we found
-          # anything usable with this number of stops we return it
-          # immediately.
-          return stops if revenue.positive?
+          num_stops -= 1
         end
 
         []
+      end
+
+      def best_stop_set(route, train, visits, distance, num_stops)
+        indices = Array.new(num_stops) { |index| index }
+        corporation = route.corporation
+        best = nil
+        best_revenue = 0
+        running = true
+
+        while running
+          stops = Array.new(num_stops) { |index| visits[indices[index]] }
+
+          valid = true
+          if train.requires_token
+            token_index = 0
+            tokened = false
+            while token_index < stops.size
+              if stops[token_index].tokened_by?(corporation)
+                tokened = true
+                break
+              end
+              token_index += 1
+            end
+            valid = tokened
+          end
+
+          if valid
+            types_used = Array.new(distance.size, 0)
+            stop_index = 0
+            while stop_index < stops.size
+              type = stop_type(stops[stop_index], train)
+              row_index = 0
+              row = nil
+              while row_index < distance.size
+                info = distance[row_index]
+                if info['nodes'].include?(type) && types_used[row_index] < info['pay']
+                  row = row_index
+                  break
+                end
+                row_index += 1
+              end
+
+              unless row
+                valid = false
+                break
+              end
+
+              types_used[row] += 1
+              stop_index += 1
+            end
+
+            if valid
+              revenue = revenue_for(route, stops)
+              if revenue > best_revenue
+                best = stops
+                best_revenue = revenue
+              end
+            end
+          end
+
+          running = next_stop_combination!(indices, visits.size)
+        end
+
+        best
+      end
+
+      def next_stop_combination!(indices, size)
+        index = indices.size - 1
+        while index >= 0
+          if indices[index] < size - indices.size + index
+            indices[index] += 1
+            next_index = index + 1
+            while next_index < indices.size
+              indices[next_index] = indices[next_index - 1] + 1
+              next_index += 1
+            end
+            return true
+          end
+          index -= 1
+        end
+        false
       end
 
       def stop_type(stop, _train)
