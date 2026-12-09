@@ -22,6 +22,29 @@ describe Engine::Game::G1892CT::Game do
     game.round.class.name.split('::').last
   end
 
+  def pass_turn
+    game.process_action(Engine::Action::Pass.new(game.current_entity))
+  end
+
+  def pass_until_round(klass)
+    pass_turn until game.round.is_a?(klass)
+  end
+
+  def place_company(sym, price: nil)
+    company = game.company_by_id(sym)
+    game.process_action(Engine::Action::Bid.new(game.current_entity, company: company, price: price || company.value))
+    company
+  end
+
+  def start_in_stock_round(corporation, par: 67)
+    share_price = game.stock_market.par_prices.find { |price| price.price == par }
+    price = game.round_up_to_bid_multiple(par * 2)
+    game.process_action(Engine::Action::Bid.new(game.current_entity, corporation: corporation, price: price))
+    game.close_auctions!
+    game.start_corporation!(game.pending_presidents_shares.first, share_price)
+    game.start_investor!(corporation, 0)
+  end
+
   describe 'investor privates' do
     it 'creates one investor private per corporation' do
       investors = game.companies.select { |company| game.investor?(company) }
@@ -50,8 +73,9 @@ describe Engine::Game::G1892CT::Game do
       pass_all
 
       expect(game.round).to be_a(Engine::Round::Stock)
-      expect(game.round.active_step.buyable_bank_owned_companies(game.current_entity).map(&:sym))
-        .to match_array(%w[ATCo CTCo PhSN 2PT])
+      step = game.round.active_step
+      placeable = game.companies.select { |company| step.can_bid_company?(game.current_entity, company) }
+      expect(placeable.map(&:sym)).to match_array(%w[ATCo CTCo PhSN 2PT])
     end
 
     it 'makes privates available by phase colour' do
@@ -94,14 +118,13 @@ describe Engine::Game::G1892CT::Game do
 
     it 'runs an auction round after the stock round and before the operating rounds' do
       pass_all
-      company = game.company_by_id('ATCo')
-      game.process_action(Engine::Action::BuyCompany.new(game.players.first, company: company, price: company.value))
-      pass_all
+      place_company('ATCo')
+      pass_until_round(Engine::Game::G1892CT::Round::Loan)
 
       messages = game.log.map(&:message)
       auction_round = messages.index('-- Auction Round 1 --')
       expect(messages[auction_round - 1]).to eq('b has priority deal')
-      expect(messages[auction_round + 1]).to eq('Auction Round passes')
+      expect(messages[auction_round + 1]).to eq('a wins Alexandria Tramway Company for 50 L')
       expect(messages[auction_round + 2]).to eq('-- Operating Round 1.1 (of 2) --')
     end
 
@@ -111,9 +134,8 @@ describe Engine::Game::G1892CT::Game do
 
     it 'runs a bank round after the operating rounds, then a loan round starting with the priority deal' do
       pass_all
-      company = game.company_by_id('ATCo')
-      game.process_action(Engine::Action::BuyCompany.new(game.players.first, company: company, price: company.value))
-      pass_all
+      place_company('ATCo')
+      pass_until_round(Engine::Game::G1892CT::Round::Loan)
 
       messages = game.log.map(&:message)
       bank_round = messages.index('-- Bank Round 1 --')
@@ -138,8 +160,8 @@ describe Engine::Game::G1892CT::Game do
     end
 
     def buy_in_stock_round(sym)
-      company = game.company_by_id(sym)
-      game.process_action(Engine::Action::BuyCompany.new(game.current_entity, company: company, price: company.value))
+      company = place_company(sym)
+      game.close_auctions!
       company
     end
 
@@ -288,8 +310,7 @@ describe Engine::Game::G1892CT::Game do
       advance_to_phase('B')
       company = buy_in_stock_round('3TR')
       game.players.each { |p| game.bank.spend(500, p) }
-      par_price = game.stock_market.par_prices.find { |price| price.price == 67 }
-      game.process_action(Engine::Action::Par.new(game.current_entity, corporation: corporation, share_price: par_price))
+      start_in_stock_round(corporation)
       float_corporation
       game.process_action(Engine::Action::Pass.new(game.current_entity)) until game.round.is_a?(Engine::Round::Operating)
       4.times { game.buy_train(corporation, game.depot.upcoming.first, :free) }
@@ -578,8 +599,8 @@ describe Engine::Game::G1892CT::Game do
     before do
       pass_all
       game.players.each { |p| game.bank.spend(500, p) }
-      par_price = game.stock_market.par_prices.find { |price| price.price == 67 }
-      game.process_action(Engine::Action::Par.new(president, corporation: corporation, share_price: par_price))
+      president
+      start_in_stock_round(corporation)
       game.stock_market.move(corporation, [6, 0], force: true)
     end
 
@@ -646,17 +667,14 @@ describe Engine::Game::G1892CT::Game do
     it 'does not allow starting a corporation twice' do
       pass_all
       game.players.each { |p| game.bank.spend(500, p) }
-      corporation = game.corporation_by_id('ENR')
-      par_price = game.stock_market.par_prices.find { |price| price.price == 67 }
-      game.process_action(Engine::Action::Par.new(game.current_entity, corporation: corporation, share_price: par_price))
+      start_in_stock_round(game.corporation_by_id('ENR'))
 
       expect(parrable_syms).not_to include('ENR')
     end
 
     it 'rejects starting a corporation before its phase' do
       pass_all
-      par_price = game.stock_market.par_prices.first
-      action = Engine::Action::Par.new(game.current_entity, corporation: game.corporation_by_id('ER'), share_price: par_price)
+      action = Engine::Action::Bid.new(game.current_entity, corporation: game.corporation_by_id('ER'), price: 200)
 
       game.process_action(action)
 
@@ -741,6 +759,234 @@ describe Engine::Game::G1892CT::Game do
         expect(step.passed?).to be(true)
         expect(game.share_pool.shares_of(corporation).size).to eq(1)
         expect(corporation.cash).to eq(133)
+      end
+    end
+  end
+
+  describe 'auctions' do
+    let(:enr) { game.corporation_by_id('ENR') }
+    let(:atco) { game.company_by_id('ATCo') }
+
+    def step
+      game.round.active_step
+    end
+
+    def bid(target, price)
+      key = target.company? ? :company : :corporation
+      game.process_action(Engine::Action::Bid.new(game.current_entity, key => target, :price => price))
+    end
+
+    before { pass_all }
+
+    it 'replaces par and private purchases in the stock round with auction placement' do
+      expect(step.actions(game.current_entity)).to eq(%w[bid pass])
+    end
+
+    it 'requires initial bids of at least face value, twice the lowest par and 150% of CMV rounded up' do
+      expect(game.min_auction_bid(atco)).to eq(50)
+      expect(game.min_auction_bid(enr)).to eq(135)
+
+      start_in_stock_round(enr)
+      expect(game.min_auction_bid(enr)).to eq(105)
+    end
+
+    it 'places an item in a slot with its initial bid, without transferring ownership' do
+      player = game.current_entity
+      bid(atco, 55)
+
+      expect(game.exception).to be_nil
+      expect(game.auction_items.map(&:name)).to eq([atco.name])
+      expect(game.auction_items.first.price).to eq(55)
+      expect(atco.owner).to eq(game.bank)
+      expect(player.cash).to eq(200)
+      expect(game.available_cash(player)).to eq(145)
+    end
+
+    it 'rejects an initial bid below the minimum' do
+      bid(enr, 130)
+
+      expect(game.exception).to be_a(Engine::GameError)
+    end
+
+    it 'rejects an initial bid that is not a multiple of 5' do
+      bid(enr, 137)
+
+      expect(game.exception).to be_a(Engine::GameError)
+      expect(game.auction_items).to be_empty
+    end
+
+    it 'rounds minimum bids up to a multiple of 5' do
+      expect(game.round_up_to_bid_multiple(100.5)).to eq(105)
+      expect(game.round_up_to_bid_multiple(135)).to eq(135)
+    end
+
+    it 'rejects an initial bid above the cash not already committed' do
+      game.bank.spend(100, game.players.first)
+      bid(enr, 250)
+      game.players.size.times { pass_turn }
+      bid(atco, 55)
+
+      expect(game.exception).to be_a(Engine::GameError)
+    end
+
+    it 'allows one placement per turn' do
+      player = game.current_entity
+      game.bank.spend(500, player)
+      bid(atco, 50)
+
+      expect(game.current_entity).not_to eq(player)
+    end
+
+    it 'has five auction slots, ending the stock round when they are full and nothing else can be done' do
+      game.players.each { |p| game.bank.spend(500, p) }
+      targets = [atco, game.company_by_id('CTCo'), game.company_by_id('PhSN'), enr, game.corporation_by_id('DHR')]
+      targets.first(4).each { |target| bid(target, game.min_auction_bid(target)) }
+
+      expect(game.auction_items.size).to eq(4)
+      expect(game.auction_slot_free?).to be(true)
+
+      bid(targets.last, game.min_auction_bid(targets.last))
+
+      expect(game.exception).to be_nil
+      expect(game.round).to be_a(Engine::Game::G1892CT::Round::Auction)
+      expect(game.log.map(&:message).grep(/ wins /).size).to eq(5)
+    end
+
+    it 'places an over-60% share of another player' do
+      start_in_stock_round(enr)
+      seller = enr.owner
+      enr.shares_of(enr).reject(&:president).first(5).each do |share|
+        game.share_pool.transfer_shares(share.to_bundle, seller)
+      end
+      buyer = game.players.find { |p| p != seller }
+      game.round.goto_entity!(buyer) while game.current_entity != buyer
+
+      expect(step.can_bid_share?(seller, enr)).to be(false)
+      bid(enr, 105)
+
+      item = game.auction_items.first
+      expect(item.name).to eq("ENR 10% Share from #{seller.name}")
+      expect(item.seller).to eq(seller)
+    end
+
+    describe 'auction round' do
+      it 'sells a private to the winner, paying the bank' do
+        player = game.current_entity
+        bid(atco, 55)
+        pass_until_round(Engine::Game::G1892CT::Round::Loan)
+
+        expect(atco.owner).to eq(player)
+        expect(player.cash).to eq(200 - 55 + (2 * atco.revenue))
+        expect(game.auction_items).to be_empty
+      end
+
+      it 'sells an over-60% share to the winner, paying the seller' do
+        start_in_stock_round(enr)
+        seller = enr.owner
+        enr.shares_of(enr).reject(&:president).first(5).each { |share| game.share_pool.transfer_shares(share.to_bundle, seller) }
+        buyer = game.players.find { |p| p != seller }
+        game.round.goto_entity!(buyer) while game.current_entity != buyer
+        bid(enr, 105)
+        seller_cash = seller.cash
+        game.close_auctions!
+
+        expect(buyer.percent_of(enr)).to eq(10)
+        expect(seller.percent_of(enr)).to eq(60)
+        expect(seller.cash).to eq(seller_cash + 105)
+        expect(buyer.cash).to eq(95)
+      end
+
+      it 'lets the winner of a President share par at no more than half the winning bid' do
+        player = game.current_entity
+        bid(enr, 170)
+        pass_until_round(Engine::Game::G1892CT::Round::Auction)
+
+        expect(step).to be_a(Engine::Game::G1892CT::Step::AuctionPar)
+        expect(step.current_entity).to eq(player)
+        expect(step.get_par_prices(player, enr).map(&:price)).to match_array([80, 67])
+      end
+
+      it 'rejects a par above half the winning bid' do
+        bid(enr, 170)
+        pass_until_round(Engine::Game::G1892CT::Round::Auction)
+        too_high = game.stock_market.par_prices.find { |price| price.price == 95 }
+        game.process_action(Engine::Action::Par.new(step.current_entity, corporation: enr, share_price: too_high))
+
+        expect(game.exception).to be_a(Engine::GameError)
+      end
+
+      def win_and_par(price: 170, par: 80)
+        player = game.current_entity
+        bid(enr, price)
+        pass_until_round(Engine::Game::G1892CT::Round::Auction)
+        share_price = game.stock_market.par_prices.find { |p| p.price == par }
+        game.process_action(Engine::Action::Par.new(player, corporation: enr, share_price: share_price))
+        player
+      end
+
+      def choose_investor(num_shares)
+        game.process_action(Engine::Action::Choose.new(game.current_entity, choice: num_shares.to_s))
+      end
+
+      let(:investor) { game.company_by_id('INV-ENR') }
+
+      it 'starts the corporation with the winning bid in its treasury' do
+        player = win_and_par
+
+        expect(game.exception).to be_nil
+        expect(enr.ipoed).to be(true)
+        expect(enr.owner).to eq(player)
+        expect(enr.share_price.price).to eq(80)
+        expect(enr.cash).to eq(170)
+        expect(player.cash).to eq(30)
+        expect(player.percent_of(enr)).to eq(20)
+      end
+
+      it 'asks the President for the Investor Private size after par' do
+        player = win_and_par
+
+        expect(step).to be_a(Engine::Game::G1892CT::Step::InvestorSize)
+        expect(step.current_entity).to eq(player)
+        expect(step.choices).to eq('0' => 'No Investor', '1' => '1 Share', '2' => '2 Shares', '3' => '3 Shares')
+      end
+
+      it 'continues without an Investor Private' do
+        win_and_par
+        choose_investor(0)
+
+        expect(game.exception).to be_nil
+        expect(investor.owner).to be_nil
+        expect(enr.cash).to eq(170)
+        expect(enr.percent_of(enr)).to eq(80)
+        expect(game.round).not_to be_a(Engine::Game::G1892CT::Round::Auction)
+      end
+
+      it 'starts the Investor Private in the Bank Pool with treasury shares, paying par per share' do
+        win_and_par
+        choose_investor(3)
+
+        expect(game.exception).to be_nil
+        expect(investor.owner).to eq(game.bank)
+        expect(investor.percent_of(enr)).to eq(30)
+        expect(investor.value).to eq(240)
+        expect(enr.percent_of(enr)).to eq(50)
+        expect(enr.cash).to eq(170 + 240)
+        expect(game.round).not_to be_a(Engine::Game::G1892CT::Round::Auction)
+      end
+
+      it 'does not offer the Investor Private for auction' do
+        win_and_par
+        choose_investor(2)
+        pass_until_round(Engine::Round::Stock)
+
+        expect(step.can_bid_company?(game.current_entity, investor)).to be(false)
+      end
+
+      it 'rejects an invalid Investor Private size' do
+        win_and_par
+        choose_investor(4)
+
+        expect(game.exception).to be_a(Engine::GameError)
       end
     end
   end

@@ -1,26 +1,19 @@
 # frozen_string_literal: true
 
-require_relative '../../../round/base'
+require_relative '../../../round/auction'
 
 module Engine
   module Game
     module G1892CT
       module Round
-        class Auction < Engine::Round::Base
+        class Auction < Engine::Round::Auction
           def self.short_name
             'AR'
           end
 
-          def name
-            'Auction Round'
-          end
-
-          def select_entities
-            []
-          end
-
           def setup
-            @log << "#{name} passes"
+            @game.close_auctions!
+            super
           end
         end
       end
