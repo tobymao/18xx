@@ -621,7 +621,7 @@ module Engine
           @minors.select { |m| m.owner == player }
         end
 
-        def stop_type(stop)
+        def stop_type(stop, _train = nil)
           return 'town' if stop.hex.tile.color == :blue
 
           super
