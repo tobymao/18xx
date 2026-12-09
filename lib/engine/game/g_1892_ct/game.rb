@@ -469,6 +469,16 @@ module Engine
           G1892CT::Round::Loan.new(self, [G1892CT::Step::TakeLoans])
         end
 
+        def new_auction_round
+          @log << "-- #{round_description('Auction', 1)} --"
+          @round_counter += 1
+          auction_round
+        end
+
+        def auction_round
+          G1892CT::Round::Auction.new(self, [])
+        end
+
         def new_bank_round
           @log << "-- #{round_description('Bank', 1)} --"
           @round_counter += 1
@@ -488,8 +498,10 @@ module Engine
               @turn += 1
               new_loan_round
             when Engine::Round::Stock
-              @operating_rounds = @phase.operating_rounds
               reorder_players
+              new_auction_round
+            when G1892CT::Round::Auction
+              @operating_rounds = @phase.operating_rounds
               new_operating_round
             when Engine::Round::Operating
               or_round_finished

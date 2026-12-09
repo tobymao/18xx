@@ -92,6 +92,19 @@ describe Engine::Game::G1892CT::Game do
       expect(trains).not_to include('4T')
     end
 
+    it 'runs an auction round after the stock round and before the operating rounds' do
+      pass_all
+      company = game.company_by_id('ATCo')
+      game.process_action(Engine::Action::BuyCompany.new(game.players.first, company: company, price: company.value))
+      pass_all
+
+      messages = game.log.map(&:message)
+      auction_round = messages.index('-- Auction Round 1 --')
+      expect(messages[auction_round - 1]).to eq('b has priority deal')
+      expect(messages[auction_round + 1]).to eq('Auction Round passes')
+      expect(messages[auction_round + 2]).to eq('-- Operating Round 1.1 (of 2) --')
+    end
+
     it 'runs two operating rounds in every phase' do
       expect(described_class::PHASES.map { |phase| phase[:operating_rounds] }.uniq).to eq([2])
     end
