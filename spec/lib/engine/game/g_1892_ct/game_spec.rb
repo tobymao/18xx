@@ -650,4 +650,85 @@ describe Engine::Game::G1892CT::Game do
       expect(game.exception).to be_a(Engine::GameError)
     end
   end
+
+  describe 'operating round' do
+    let(:corporation) { game.corporation_by_id('ENR') }
+    let(:first_build) { game.hex_by_id('B21') }
+
+    it 'runs track, routes, trains and then redeem in each corporation turn' do
+      steps = game.operating_round(1).steps.map(&:class)
+
+      expect(steps).to include(Engine::Game::G1892CT::Step::Track, Engine::Game::G1892CT::Step::RedeemShares)
+      expect(steps.index(Engine::Game::G1892CT::Step::RedeemShares)).to eq(steps.index(Engine::Step::BuyTrain) + 1)
+    end
+
+    it 'allows two builds, only one of which may be an upgrade' do
+      expect(game.tile_lays(corporation)).to eq([{ lay: true, upgrade: true }, { lay: true, upgrade: :not_if_upgraded }])
+    end
+
+    describe 'second build' do
+      let(:step) { Engine::Game::G1892CT::Step::Track.new(game, double(laid_hexes: [first_build])) }
+
+      it 'may be on the same hex as the first' do
+        expect(step.adjacent_to_first_build?(first_build)).to be(true)
+      end
+
+      it 'may be adjacent to the first' do
+        expect(step.adjacent_to_first_build?(first_build.all_neighbors.values.first)).to be(true)
+      end
+
+      it 'may not be away from the first' do
+        far = game.hexes.find { |hex| hex != first_build && !first_build.all_neighbors.value?(hex) }
+
+        expect(step.adjacent_to_first_build?(far)).to be(false)
+        expect(step.available_hex(corporation, far)).to be_nil
+      end
+
+      it 'is unrestricted for the first build' do
+        step = Engine::Game::G1892CT::Step::Track.new(game, double(laid_hexes: []))
+
+        expect(step.adjacent_to_first_build?(game.hexes.last)).to be(true)
+      end
+    end
+
+    describe 'redeem' do
+      before do
+        game.par_corporation(corporation, game.stock_market.par_prices.find { |price| price.price == 67 })
+        corporation.ipoed = true
+        2.times do
+          share = corporation.shares_of(corporation).reject(&:president).first
+          game.share_pool.transfer_shares(share.to_bundle, game.share_pool)
+        end
+      end
+
+      it 'offers a single share from the bank pool at CMV' do
+        game.bank.spend(200, corporation)
+        bundles = game.redeemable_shares(corporation)
+
+        expect(bundles.map(&:num_shares)).to eq([1])
+        expect(bundles.first.owner).to eq(game.share_pool)
+        expect(bundles.first.price).to eq(67)
+      end
+
+      it 'offers nothing the corporation cannot afford' do
+        game.bank.spend(66, corporation)
+
+        expect(game.redeemable_shares(corporation)).to be_empty
+      end
+
+      it 'ends the redeem step after one share' do
+        game.bank.spend(200, corporation)
+        step = Engine::Game::G1892CT::Step::RedeemShares.new(game, game.round)
+        allow(step).to receive(:current_entity).and_return(corporation)
+        expect(step.actions(corporation)).to include('buy_shares')
+
+        bundle = game.redeemable_shares(corporation).first
+        step.process_buy_shares(Engine::Action::BuyShares.new(corporation, shares: bundle.shares, share_price: bundle.price))
+
+        expect(step.passed?).to be(true)
+        expect(game.share_pool.shares_of(corporation).size).to eq(1)
+        expect(corporation.cash).to eq(133)
+      end
+    end
+  end
 end

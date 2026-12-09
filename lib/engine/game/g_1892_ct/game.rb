@@ -203,6 +203,8 @@ module Engine
 
         HOME_TOKEN_TIMING = :operating_round
 
+        TILE_LAYS = [{ lay: true, upgrade: true }, { lay: true, upgrade: :not_if_upgraded }].freeze
+
         SELL_AFTER = :first
 
         SELL_BUY_ORDER = :sell_buy
@@ -436,6 +438,14 @@ module Engine
           moves.times { @stock_market.move_up(corporation) }
         end
 
+        def redeemable_shares(entity)
+          return [] unless entity.corporation?
+
+          bundles_for_corporation(share_pool, entity).select do |bundle|
+            bundle.num_shares == 1 && entity.cash >= bundle.price
+          end
+        end
+
         def stock_round
           Engine::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
@@ -497,11 +507,12 @@ module Engine
             Engine::Step::Bankrupt,
             Engine::Step::BuyCompany,
             Engine::Step::DiscardTrain,
-            Engine::Step::Track,
+            G1892CT::Step::Track,
             Engine::Step::Token,
             G1892CT::Step::Route,
             G1892CT::Step::Dividend,
             Engine::Step::BuyTrain,
+            G1892CT::Step::RedeemShares,
             [Engine::Step::BuyCompany, { blocks: true }],
           ], round_num: round_num)
         end
