@@ -56,32 +56,32 @@ module Engine
         DIRECT_CONNECTION_BONUSES = [
           {
             label: 'Albany/Troy and Boston direct bonus',
-            groups: [%w[Albany Troy], %w[Boston]],
+            pair: [%w[Albany Troy], %w[Boston]],
             values: { i_ii: 100, iii_iv: 0, v: 0 },
           },
           {
             label: 'NYC and Boston direct bonus',
-            groups: [['New York'], %w[Boston]],
+            pair: [['New York'], %w[Boston]],
             values: { i_ii: 0, iii_iv: 60, v: 80 },
           },
           {
             label: 'Montreal and Boston direct bonus',
-            groups: [%w[Montreal], %w[Boston]],
+            pair: [%w[Montreal], %w[Boston]],
             values: { i_ii: 150, iii_iv: 200, v: 0 },
           },
           {
             label: 'Ogdensburg and Boston direct bonus',
-            groups: [['Ogdensburg RR'], %w[Boston]],
+            pair: [['Ogdensburg RR'], %w[Boston]],
             values: { i_ii: 120, iii_iv: 180, v: 0 },
           },
           {
             label: 'Montreal and Portland direct bonus',
-            groups: [%w[Montreal], %w[Portland]],
+            pair: [%w[Montreal], %w[Portland]],
             values: { i_ii: 60, iii_iv: 120, v: 80 },
           },
           {
             label: 'Montreal and New Haven/Norwich direct bonus',
-            groups: [%w[Montreal], ['New Haven', 'Norwich']],
+            pair: [%w[Montreal], ['New Haven', 'Norwich']],
             values: { i_ii: 0, iii_iv: 50, v: 80 },
           },
         ].map(&:freeze).freeze
@@ -669,22 +669,22 @@ module Engine
         def find_direct_connection_bonuses(route)
           locations = route.visited_stops.map { |stop| stop.tile.location_name }
 
-          self.class::DIRECT_CONNECTION_BONUSES.filter_map do |bonus|
-            next unless bonus[:groups].all? { |group| group.intersect?(locations) }
+          self.class::DIRECT_CONNECTION_BONUSES.filter_map do |connection|
+            next unless connection[:pair].all? { |place| place.intersect?(locations) }
 
-            value = bonus_value(bonus, route.corporation)
-            [bonus[:label], value] if value.positive?
+            value = bonus_value(connection, route.corporation)
+            [connection[:label], value] if value.positive?
           end
         end
 
-        def bonus_value(bonus, corporation)
-          value = bonus[:values][self.class::CONNECTION_BONUS_TIERS[phase.name]]
-          value *= 2 if ogdensburg_bonus?(bonus) && ogdensburg_doubling?(corporation)
+        def bonus_value(connection, corporation)
+          value = connection[:values][self.class::CONNECTION_BONUS_TIERS[phase.name]]
+          value *= 2 if ogdensburg_connection?(connection) && ogdensburg_doubling?(corporation)
           value
         end
 
-        def ogdensburg_bonus?(bonus)
-          [ogdensburg_hex.location_name].intersect?(bonus[:groups].flatten)
+        def ogdensburg_connection?(connection)
+          connection[:pair].any? { |place| place.include?(ogdensburg_hex.location_name) }
         end
 
         def ogdensburg_hex
