@@ -29,6 +29,7 @@ require_relative '../publisher'
 require_relative '../share_pool'
 require_relative '../stock_market'
 require_relative '../tile'
+require_relative '../timeline'
 require_relative '../train'
 require_relative '../player_info'
 require_relative '../game_log'
@@ -381,6 +382,16 @@ module Engine
       STATUS_TEXT = {
         'can_buy_companies' =>
           ['Can Buy Companies', 'All corporations can buy companies from players'],
+      }.freeze
+
+      TIMELINE = [].freeze
+
+      TIMELINE_TYPES = {
+        PRE: { color: :green },
+        SR: { color: :green },
+        End: { color: :blue },
+        Export: { color: :yellow, icon: 'train_export', label: '', step: false },
+        Info: { step: false },
       }.freeze
 
       MARKET_TEXT = {
@@ -2420,7 +2431,13 @@ module Engine
         false
       end
 
-      def progress_information; end
+      def game_timeline
+        @game_timeline ||= Timeline.new(self.class::TIMELINE, self.class::TIMELINE_TYPES, self)
+      end
+
+      def timeline_step
+        @round_counter
+      end
 
       def assignment_tokens(assignment, simple_logos = false)
         if assignment.is_a?(Engine::Corporation)
