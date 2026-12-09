@@ -1950,6 +1950,10 @@ module Engine
           @orient_express_destination_hexes ||= location_hexes(self.class::ORIENT_EXPRESS_DESTINATIONS)
         end
 
+        def orient_express_end_hexes
+          @orient_express_end_hexes ||= orient_express_origin_hexes + orient_express_destination_hexes
+        end
+
         def orient_express_reachable?(corporation)
           connected = graph_for_entity(corporation).connected_nodes(corporation).keys.map(&:hex)
           connected.intersect?(orient_express_origin_hexes) && connected.intersect?(orient_express_destination_hexes)
@@ -1960,13 +1964,13 @@ module Engine
 
           visited = route.visited_stops.map(&:hex)
           visited.intersect?(orient_express_destination_hexes) && visited.intersect?(orient_express_origin_hexes) &&
-            orient_express_land_track?(route)
+            orient_express_run_includes_land_track?(route)
         end
 
-        def orient_express_land_track?(route)
-          end_cities = orient_express_origin_hexes + orient_express_destination_hexes
+        def orient_express_run_includes_land_track?(route)
+          end_hexes = orient_express_end_hexes
           route.chains.any? do |chain|
-            chain[:paths].any? { |path| !ferry_track?(path) && !end_cities.include?(path.hex) }
+            chain[:paths].any? { |path| !ferry_track?(path) && !end_hexes.include?(path.hex) }
           end
         end
 
