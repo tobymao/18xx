@@ -630,6 +630,7 @@ module Engine
         def revenue_for(route, stops)
           revenue = super
           unless route.corporation.owner == ferry_company&.owner
+            # ferry penalty for each ferry hex used
             ferry_count = 0
             all_hexes = route.all_hexes
             hex_index = 0

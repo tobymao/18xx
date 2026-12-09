@@ -21,6 +21,7 @@ module Engine
         def sea_traffic?(path)
           return true if ferry_track?(path)
 
+          # ferry track or sea exit means sea traffic
           hex_id = path.hex.id
           exits = path.exits
           index = 0
@@ -385,6 +386,7 @@ module Engine
           crossings = chains.each_index.select { |index| chains[index][:crossing]&.kind == :crossing }
           crossings.each_cons(2) do |first, second|
             between = chains[(first + 1)...second]
+            # crossings need a land hex between them
             index = 0
             separated = false
             while index < between.size

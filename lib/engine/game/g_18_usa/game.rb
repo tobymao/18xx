@@ -788,6 +788,7 @@ module Engine
         GNR_HALF_BONUS_HEXES = %w[B8 B14].freeze
 
         def revenue_for(route, stops)
+          # reject repeated resource or rural hexes
           duplicate_resource = false
           duplicate_rural = false
           seen_hexes = {}

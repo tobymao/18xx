@@ -170,6 +170,7 @@ module Engine
             # of them
             id = [left]
           else
+            # collect path ids for the connection signature
             path_ids = []
             chain_ids = []
             chain_index = 0
@@ -196,6 +197,7 @@ module Engine
 
           connection = connections[id]
           bitfield = bitfield_from_connection(connection, hexside_bits)
+          # count unique city and town stops
           city_stops = 0
           town_stops = 0
           seen_stop_nodes = {}

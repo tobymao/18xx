@@ -117,6 +117,7 @@ module Engine
             if (neighbor = hex.neighbors[edge])
               np_edge = hex.invert(edge)
               if neighbor == other.hex
+                # look for a connecting edge
                 other_edges = other.edges
                 other_index = 0
                 while other_index < other_edges.size

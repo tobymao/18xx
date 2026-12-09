@@ -263,6 +263,7 @@ module Engine
 
     def all_hexes
       # All hexes, including those not considered stops (1817 mines)
+      # collect unique hexes in path order
       hexes = []
       seen = {}
       route_paths = paths
@@ -320,6 +321,7 @@ module Engine
       return if route_paths.size < 3
 
       ordered = ordered_paths
+      # terminals cannot be in the middle of the route
       index = 1
       last = ordered.size - 1
       while index < last
@@ -357,6 +359,7 @@ module Engine
 
           token = nil
           visited_index = 0
+          # find the first tokened stop
           while visited_index < visited.size
             stop = visited[visited_index]
             if @game.city_tokened_by?(stop, corporation)

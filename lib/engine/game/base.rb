@@ -1517,6 +1517,7 @@ module Engine
       end
 
       def check_overlap(routes)
+        # track reuse separately for edges, town slots and intra-tile paths
         edge_tracks = Hash.new { |h, k| h[k] = {} }
         node_tracks = Hash.new { |h, k| h[k] = {} }
         path_tracks = Hash.new { |h, k| h[k] = {} }
@@ -1583,6 +1584,7 @@ module Engine
         train ||= route.train
         distance = route_train_distance(route, train)
         if distance.is_a?(Numeric)
+          # total the visit cost of all stops
           route_distance = 0
           visit_index = 0
           while visit_index < visits.size
@@ -1611,6 +1613,7 @@ module Engine
           distance_index += 1
         end
 
+        # total visit cost by stop type
         type_visit_costs = {}
         visit_index = 0
         while visit_index < visits.size
@@ -1685,6 +1688,7 @@ module Engine
         # in a city/town/offboard slot.
         distance = distance.sort_by { |h| h['nodes'].size }
 
+        # precompute row capacities and stop metadata
         row_count = distance.size
         row_pay = Array.new(row_count) { |index| distance[index]['pay'].to_i }
         corporation = route.corporation
@@ -1694,6 +1698,7 @@ module Engine
         candidate_rows = []
         candidate_tokened = [] if requires_token
 
+        # keep stops that fit at least one distance row
         visit_index = 0
         while visit_index < visits.size
           stop = visits[visit_index]
@@ -1736,6 +1741,7 @@ module Engine
         end
         max_num_stops = [pay_total, candidates.size].min
 
+        # try the largest stop sets first
         num_stops = max_num_stops
         while num_stops >= 1
           stops = best_stop_set(route, candidates, candidate_rows, candidate_tokened, row_pay, num_stops.to_i)
@@ -1783,6 +1789,7 @@ module Engine
               row_index += 1
             end
 
+            # assign each stop to the first row with room
             stop_index = 0
             while stop_index < num_stops
               rows = eligible_rows[indices[stop_index]]
@@ -1843,6 +1850,7 @@ module Engine
       end
 
       def visited_stops(route)
+        # collect stops from unique connection nodes
         stops = []
         seen = {}
         connection_data = route.connection_data

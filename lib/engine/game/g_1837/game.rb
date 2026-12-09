@@ -752,6 +752,7 @@ module Engine
 
         def check_other(route)
           stops = route.stops
+          # count cities and coal mines once
           city_count = 0
           mine_count = 0
           stop_index = 0
@@ -783,6 +784,7 @@ module Engine
         end
 
         def mine_revenue(route, stops)
+          # sum revenue from coal-mine stops
           revenue = 0
           stop_index = 0
           while stop_index < stops.size
