@@ -335,7 +335,16 @@ module Engine
           visited = visited_stops
           raise RouteTooShort, 'Route must have at least 2 stops' if !connection_data.empty? && visited.size < 2 && !@train.local?
 
-          token = visited.find { |stop| @game.city_tokened_by?(stop, corporation) }
+          token = nil
+          visited_index = 0
+          while visited_index < visited.size
+            stop = visited[visited_index]
+            if @game.city_tokened_by?(stop, corporation)
+              token = stop
+              break
+            end
+            visited_index += 1
+          end
           @game.check_route_token(self, token) unless supress_route_token_check
 
           visited.flat_map(&:groups).flatten.group_by(&:itself).each do |key, group|

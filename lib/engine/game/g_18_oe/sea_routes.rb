@@ -313,13 +313,38 @@ module Engine
 
         def cheapest_sea_cost(route, legs)
           reduction = sea_reduction(route.phase) || 0
-          sea_leg_assignments(route, legs).map do |assignment, tokens|
-            legs.each_with_index.sum do |leg, index|
-              at_leg = tokens.each_index.select { |token_index| assignment[token_index] == index }.map { |i| tokens[i] }
-              zones = remaining_leg_zones(leg, at_leg, reduction)
-              zones.is_a?(Array) ? zones.size : zones
+          best = nil
+          sea_leg_assignments(route, legs).each do |assignment, tokens|
+            cost = 0
+            leg_index = 0
+            while leg_index < legs.size
+              cost += remaining_leg_zone_count(legs[leg_index], tokens, assignment, leg_index, reduction)
+              leg_index += 1
             end
-          end.min
+            best = cost if best.nil? || cost < best
+          end
+          best
+        end
+
+        def remaining_leg_zone_count(leg, tokens, assignment, leg_index, reduction)
+          count = 0
+          front = false
+          back = false
+          token_index = 0
+          while token_index < tokens.size
+            if assignment[token_index] == leg_index
+              count += 1
+              token = tokens[token_index]
+              front = true if token == leg.nodes[0]
+              back = true if token == leg.nodes[1]
+            end
+            token_index += 1
+          end
+
+          areas = leg.areas
+          return [leg.units - (reduction * count), 0].max unless areas
+
+          [areas.size - (front ? reduction : 0) - (back ? reduction : 0), 0].max
         end
 
         def assigned_sea_pool_need(route, legs, tokens, assignment, reduction, pool)
