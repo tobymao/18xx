@@ -1,32 +1,18 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require_relative 'helpers'
 
 module Engine
   module Game
     module G18Cuba
       # Method-level tests for the sugar transport mechanic (Sugar module mixed into Game).
       describe Game do
+        include G18CubaSpecHelpers
+
         let(:players) { %w[a b c] }
         let(:game) { Engine::Game::G18Cuba::Game.new(players) }
         let(:minor) { game.corporations.find { |c| c.type == :minor } }
-
-        # Finds a train by name in the depot (includes upcoming trains).
-        def depot_train(name)
-          game.depot.depot_trains.find { |t| t.name == name } ||
-            game.depot.upcoming.find { |t| t.name == name }
-        end
-
-        # Injects a train directly into a corporation, bypassing cash / buy-step validation.
-        def give_train(corp, name)
-          train = depot_train(name)
-          return nil unless train
-
-          game.depot.remove_train(train)
-          train.owner = corp
-          corp.trains << train
-          train
-        end
 
         describe '#sugar_production' do
           it 'maps revenue to sugar cubes at Table 10 boundaries' do
@@ -82,37 +68,55 @@ module Engine
           end
         end
 
-        describe '#pay_fc_for_unshipped_cubes' do
+        describe 'Isla de Tesoros harbor' do
+          let(:isla) { game.hex_by_id('E4').tile.offboards.first }
+          let(:harbor) { game.hex_by_id('E12').tile.offboards.first }
+
+          it 'pays 20 through phase 4 and 40 from phase 5' do
+            train = game.depot.depot_trains.find { |t| t.track_type == :broad && !game.wagon?(t) }
+
+            expect(game.phase.name).to eq('2')
+            expect(isla.route_revenue(game.phase, train)).to eq(20)
+            expect(harbor.route_revenue(game.phase, train)).to eq(10)
+
+            game.export_train_to_fc! until game.phase.name == '4'
+            expect(isla.route_revenue(game.phase, train)).to eq(20)
+
+            game.export_train_to_fc! until game.phase.name == '5'
+            expect(isla.route_revenue(game.phase, train)).to eq(40)
+            expect(harbor.route_revenue(game.phase, train)).to eq(10)
+          end
+
+          it 'zeroes the cheaper harbor when a wagon extends a route with harbors at both ends' do
+            wagon_train = give_train(minor, '4')
+            game.instance_variable_set(:@round, double(wagon_for_train: { wagon_train.id => depot_train('1w') }))
+            route = double(train: wagon_train, phase: game.phase)
+            fillers = %w[C4 D13 F21].map { |id| game.hex_by_id(id).tile.cities.first }
+            [[isla, *fillers, harbor], [harbor, *fillers, isla]].each do |stops|
+              expect(stops.sum(&:visit_cost)).to eq(wagon_train.distance + 1)
+              expect(game.send(:extended_harbor_revenue, route, stops)).to eq(10)
+            end
+          end
+        end
+
+        describe 'unshipped cubes' do
           let(:minor_a) { minor }
           let(:minor_b) { game.corporations.find { |c| c.type == :minor && c != minor_a } }
 
-          it 'pays the FC $10 per unshipped cube and returns the cubes to the supply' do
+          it 'values the unshipped cubes at $10 each and returns them to the supply' do
             game.sugar_production(minor_a, 80)
             game.sugar_production(minor_b, 30)
-            fc_cash = game.fc.cash
-            bank_cash = game.bank.cash
 
-            game.pay_fc_for_unshipped_cubes
+            expect(game.unshipped_cubes_revenue).to eq(30)
+            game.return_unshipped_cubes
 
-            expect(game.fc.cash).to eq(fc_cash + 30)
-            expect(game.bank.cash).to eq(bank_cash - 30)
             expect(game.sugar_cubes_for(minor_a)).to eq(0)
             expect(game.sugar_cubes_for(minor_b)).to eq(0)
           end
 
-          def act(klass, entity = game.current_entity, **args)
-            game.process_action(klass.new(entity, **args)).maybe_raise!
-          end
-
-          it 'ends the game after the set when the cube payment breaks the bank in its last OR' do
-            until game.round.is_a?(Engine::Round::Stock)
-              step = game.round.active_step
-              company = game.round.is_a?(Engine::Round::Auction) && step.companies.first
-              company && step.bids[company].empty? ? act(Action::Bid, company: company, price: 0) : act(Action::Pass)
-            end
+          it 'ends the game after the set when the FC revenue breaks the bank in its last OR' do
             ms = game.corporation_by_id('MS')
-            act(Action::Par, corporation: ms, share_price: game.stock_market.par_prices.first)
-            act(Action::BuyShares, shares: ms.ipo_shares.first, share_price: ms.share_price.price) until ms.floated?
+            float_major!(ms)
             act(Action::Pass) until game.round.is_a?(Engine::Round::Operating)
             act(Action::Pass) until game.round.active_step.is_a?(G18Cuba::Step::BuyTrain)
             train = game.round.active_step.buyable_trains(ms).find { |t| t.track_type == :broad && !game.wagon?(t) }
@@ -120,8 +124,13 @@ module Engine
 
             game.sugar_production(minor, 80)
             game.bank.spend(game.bank.cash - 5, game.players.first)
+            or_key = [game.turn, game.round.round_num]
+            fc_revenue = game.fc_city_revenue + 20
             act(Action::Pass) until game.finished || !game.round.is_a?(Engine::Round::Operating)
 
+            expect(game.fc.operating_history[or_key].revenue).to eq(fc_revenue)
+            expect(game.sugar_cubes_for(minor)).to eq(0)
+            expect(game.bank.broken?).to be(true)
             expect(game.finished).to be(true)
             expect(game.round).to be_a(Engine::Round::Operating)
           end

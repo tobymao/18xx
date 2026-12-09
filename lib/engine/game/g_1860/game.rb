@@ -262,7 +262,7 @@ module Engine
 
         TILE_LAYS = [{ lay: true, upgrade: true }, { lay: :not_if_upgraded_or_city, upgrade: false }].freeze
 
-        GAME_END_CHECK = { stock_market: :current_or, bank: :current_or, nationalization: :immediate }.freeze
+        GAME_END_CHECK = { stock_market: :current_or, bank: :current_or, nationalization: :current_or }.freeze
         GAME_END_REASONS_TEXT = Base::GAME_END_REASONS_TEXT.merge(
           nationalization: 'Nationalization complete'
         )
@@ -348,6 +348,20 @@ module Engine
             @tiles.reject! { |t| t.id == ot }
             @all_tiles.reject! { |t| t.id == ot }
           end
+        end
+
+        def price_movement_chart
+          [
+            ['Action', 'Share Price Change'],
+            ['Dividend 0 or withheld', '1 ←'],
+            ['Dividend < share price', 'none'],
+            ['Dividend ≥ share price', '1 →'],
+            ['Dividend ≥ 2x share price', '2 →'],
+            ['Dividend ≥ 3x share price', '3 →'],
+            ['Dividend ≥ 4x share price', '4 →'],
+            ['Per share sold', '1 ↙ or ↖ (zigzag movement)'],
+            ['Sold out at end of SR', 'none'],
+          ]
         end
 
         def setup

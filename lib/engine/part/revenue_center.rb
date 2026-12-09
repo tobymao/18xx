@@ -18,6 +18,16 @@ module Engine
         @loc = opts[:loc]
         @rows = (opts[:rows] || 1).to_i
         @route = (opts[:route] || :mandatory).to_sym
+        @routable = [true, '1', 'true'].include?(opts[:routable])
+        @revisitable = opts[:revisitable] || false
+      end
+
+      def routable?
+        @routable
+      end
+
+      def revisitable?
+        @revisitable
       end
 
       # number, or something like "yellow_30|green_40|brown_50|gray_70|diesel_90"
@@ -62,7 +72,15 @@ module Engine
       def route_base_revenue(phase, train)
         return (@revenue[:diesel]) if train.name.upcase == 'D' && @revenue[:diesel]
 
-        phase.tiles.reverse_each { |color| return (@revenue[color]) if @revenue[color] }
+        # use the latest phase with revenue
+        tiles = phase.tiles
+        index = tiles.size - 1
+        while index >= 0
+          revenue = @revenue[tiles[index]]
+          return revenue if revenue
+
+          index -= 1
+        end
         0
       end
 

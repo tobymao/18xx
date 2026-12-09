@@ -26,6 +26,8 @@ module Engine
         # bankrupt is allowed, player leaves game
         BANKRUPTCY_ALLOWED = true
 
+        PLAYER_VALUE_INCLUDES_COMPANIES = false
+
         BANK_CASH = 12_000
         PAR_PRICES = {
           'PR' => 154,
@@ -49,6 +51,7 @@ module Engine
         TOKEN_PLACEMENT_ON_TILE_LAY_ENTITY = :owner
 
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = false
+        EBUY_FROM_OTHERS = :always
 
         MUST_BUY_TRAIN = :always
 
@@ -140,6 +143,12 @@ module Engine
         SELL_AFTER = :operate
 
         HOME_TOKEN_TIMING = :float
+        STOCK_MARKET_TOKEN_TIMING = :float
+
+        MARKET_TEXT = Base::MARKET_TEXT.merge(par: "Par values (#{PAR_PRICES
+          .group_by { |_, price| price }
+          .map { |price, corporations| "#{price} → #{corporations.map(&:first).join(', ')}" }
+          .join('; ')})")
 
         CORPORATION_BLOCKS = [%w[BY SX], %w[BA WT HE PR], %w[MS OL]].freeze
 
@@ -160,7 +169,7 @@ module Engine
           @preussen_may_float = false
 
           @corporations.select { |corp| major?(corp) }.each do |corp|
-            par_corporation(corp, @stock_market.par_prices.find { |share_price| share_price.price == PAR_PRICES[corp.id] })
+            corp.par_price = @stock_market.par_prices.find { |share_price| share_price.price == PAR_PRICES[corp.id] }
           end
 
           corporation_by_id('BY').ipoed = true
@@ -172,6 +181,10 @@ module Engine
 
           # PR does not need a reservation, since its home token is put where 2's token was
           hex_by_id('E19').tile.remove_reservation!(prussian)
+
+          @minors.each do |minor|
+            hex_by_id(minor.coordinates).tile.cities[minor.city || 0].add_reservation!(minor)
+          end
         end
 
         def option_clemens?
@@ -189,10 +202,22 @@ module Engine
           G1835::SharePool.new(self)
         end
 
+        def price_movement_chart
+          [
+            ['Action', 'Share Price Change'],
+            ['Dividend 0 or withheld', '1 ←'],
+            ['Dividend paid', '1 →'],
+            ['Any number of shares sold', '1 ↓ per sell action'],
+            ['Corporation sold out at end of SR', '1 ↑'],
+          ]
+        end
+
         def init_round
           round_num = @draft_round_num || 1
-          G1835::Round::Draft.new(self,
-                                  [G1835::Step::Draft], round_num: round_num, reverse_order: round_num == 1 && option_clemens?)
+          G1835::Round::Draft.new(self, [
+            G1835::Step::SwapChoice, # we don't actually swap during Draft, but need the round state to be set
+            G1835::Step::Draft,
+            ], round_num: round_num, reverse_order: round_num == 1 && option_clemens?)
         end
 
         def new_draft_round
@@ -217,13 +242,14 @@ module Engine
 
         def operating_round(round_num)
           G1835::Round::Operating.new(self, [
+            G1835::Step::SwapChoice,
             Engine::Step::Bankrupt,
+            G1835::Step::DiscardTrain,
             G1835::Step::MinorExchange,
-            Engine::Step::DiscardTrain,
             Engine::Step::HomeToken,
-            Engine::Step::SpecialTrack,
-            Engine::Step::Track,
+            G1835::Step::SpecialTrack,
             Engine::Step::SpecialToken,
+            G1835::Step::Track,
             G1835::Step::Token,
             Engine::Step::Route,
             G1835::Step::Dividend,
@@ -235,6 +261,7 @@ module Engine
           G1835::Round::Stock.new(self, [
             Engine::Step::HomeToken,
             G1835::Step::MinorExchange,
+            G1835::Step::SwapChoice,
             G1835::Step::BuySellParShares,
           ])
         end
@@ -244,9 +271,48 @@ module Engine
         end
 
         def bundles_for_corporation(share_holder, corporation, shares: nil)
-          return super if share_holder.player? && major?(corporation)
+          return [] unless share_holder.player?
+          return [] unless corporation.ipoed
 
-          []
+          shares ||= share_holder.shares_of(corporation)
+          return [] if shares.empty?
+
+          regular_shares, other_shares = shares
+                                           .sort_by { |h| [h.president ? 1 : 0] }
+                                           .partition { |share| share.percent == corporation.share_percent }
+
+          bundles = []
+          prefixes(regular_shares).product(prefixes(other_shares)).each do |regular_bundle, other_bundle|
+            bundle_shares = regular_bundle + other_bundle
+            next if bundle_shares.empty?
+
+            bundles << Engine::ShareBundle.new(bundle_shares, bundle_shares.sum(&:percent))
+          end
+
+          # Put bundles with "other" shares further back in the array
+          bundles.sort_by { |b| [b.percent, b.shares.map { |s| s.percent != corporation.share_percent ? 1 : 0 }] }
+        end
+
+        def prefixes(array)
+          (0..array.size).map { |i| array.take(i) }
+        end
+
+        def shares_for_presidency_swap(shares, num_shares)
+          shares_taken = []
+          num_shares_taken = 0
+
+          shares.each do |share|
+            break if num_shares_taken >= num_shares
+
+            shares_taken << share
+            num_shares_taken += share.num_shares(ceil: false)
+          end
+
+          if num_shares_taken != num_shares
+            raise GameError, "Could not find exactly #{num_shares} while searching for shares to swap. Found #{num_shares_taken}."
+          end
+
+          shares_taken
         end
 
         def maybe_ipo_next_block(corporation)
@@ -263,6 +329,12 @@ module Engine
 
         def num_certs(entity)
           super + owned_minors(entity).size
+        end
+
+        def active_players
+          return super unless @round.active_step.is_a?(G1835::Step::MinorExchange)
+
+          [@round.active_step.current_entity.player].compact
         end
 
         def cert_limit(player = nil)
@@ -334,6 +406,24 @@ module Engine
           super
         end
 
+        def after_tile_lay
+          possibly_close_obb
+        end
+
+        def possibly_close_obb
+          return if obb.closed?
+
+          @obb_hexes ||= obb.abilities
+                   .find { |ability| ability.type == :tile_lay }
+                   .hexes.map { |hex_id| hex_by_id(hex_id) }
+          return unless @obb_hexes
+                           .map(&:tile)
+                           .none? { |hex| hex.color == :white }
+
+          @log << "#{obb.name} closes"
+          obb.close!
+        end
+
         def entity_can_use_company?(entity, _company)
           return false if entity.minor?
 
@@ -390,14 +480,15 @@ module Engine
         def payout_companies
           # omit paying out companies if any Prussian conversion could happen. Payout is then handled by MinorExchange
           # after all choices have been made
-          super unless any_conversion_choice_available?
+          super unless before_first_possible_conversion_choice?
         end
 
         def can_buy_train_from_others?
           @phase.status.include?('can_buy_trains')
         end
 
-        def any_conversion_choice_available?
+        def before_first_possible_conversion_choice?
+          return false unless (@round.declined + @round.converted).empty?
           # Owner of 2 has the choice to form the PR
           return true if @pr_can_form && !prussian.floated?
 
@@ -407,6 +498,10 @@ module Engine
 
         def major?(corporation)
           corporation.type == :major || corporation.type == :prussian
+        end
+
+        def obb
+          @obb ||= company_by_id('OBB')
         end
 
         def prussian
@@ -452,6 +547,7 @@ module Engine
           @log << "#{prussian.id} forms"
           prussian.floatable = true
           prussian.floated = true
+          float_corporation(prussian)
 
           merge_minor!(berlin_potsdamer_bahn)
         end
@@ -484,10 +580,14 @@ module Engine
           unless minor.id == '5'
             token = minor.tokens.first
 
-            # make sure the first token (= home token) gets used or other methods might behave unexpectedly later, e.g.
-            # "maybe_place_home_token" called when buying shares
-            new_token = minor.id == '2' ? prussian.tokens.first : Token.new(prussian)
-            prussian.tokens << new_token
+            # make sure the first token (= home token) gets used during formation or other methods might behave
+            # unexpectedly later, e.g. "maybe_place_home_token" called when buying shares
+            if minor == berlin_potsdamer_bahn
+              new_token = prussian.tokens.first
+            else
+              new_token = Token.new(prussian)
+              prussian.tokens << new_token
+            end
 
             token.swap!(new_token, check_tokenable: false)
 
@@ -520,7 +620,18 @@ module Engine
         end
 
         def share_flags(shares)
-          'h' * shares.count { |share| share.percent == 5 }
+          'h' * shares.map(&:percent).count(5)
+        end
+
+        def bundle_annotation(bundle)
+          shares = bundle.shares
+          annotation = ''
+          annotation += share_flags(shares)
+          annotation += ('d' * shares.count(&:double_cert))
+          annotation += '*' if bundle.presidents_share
+          return '' if annotation.empty?
+
+          "[#{annotation}]"
         end
 
         def player_card_minors(player)

@@ -7,6 +7,8 @@ require_relative 'route'
 
 module Engine
   class AutoRouter
+    TIMEOUT_CHECK_INTERVAL = 256
+
     attr_accessor :running
 
     def initialize(game, flash = nil)
@@ -49,6 +51,8 @@ module Engine
 
       connections = {}
 
+      @shared_track = {}
+      @max_route_stops = {}
       graph = @game.graph_for_entity(corporation)
       nodes = graph.connected_nodes(corporation).keys.sort_by do |node|
         revenue = trains
@@ -62,10 +66,11 @@ module Engine
       end
 
       path_walk_timed_out = false
-      now = Time.now
+      walk_count = 0
+      start = Time.now
 
       skip_paths = if @train_autoroute_group.nil?
-                     static.flat_map(&:paths).to_h { |path| [path, true] }
+                     static.flat_map(&:paths).reject { |path| shared_track?(path) }.to_h { |path| [path, true] }
                    elsif @train_autoroute_group == :each_train_separate
                      # all trains have their own autoroute group so it's not possible to fill skip_paths
                      {}
@@ -85,7 +90,7 @@ module Engine
       @next_hexside_bit = 0
 
       nodes.each do |node|
-        if Time.now - now > path_timeout
+        if Time.now - start > path_timeout
           LOGGER.debug('Path timeout reached')
           path_walk_timed_out = true
           break
@@ -94,8 +99,20 @@ module Engine
         end
 
         walk_corporation = graph.no_blocking? ? nil : corporation
-        graph.walk_token(node, corporation: walk_corporation, skip_paths: skip_paths) do |_, vp|
+        graph.walk_token(node, corporation: walk_corporation, skip_paths: skip_paths, links: true,
+                               revisit: true) do |_, vp|
+          next :abort if path_walk_timed_out
+
+          walk_count += 1
+          if (walk_count % TIMEOUT_CHECK_INTERVAL).zero? && Time.now - start > path_timeout
+            LOGGER.debug('Path timeout reached during a node walk')
+            path_walk_timed_out = true
+            next :abort
+          end
+
           paths = vp.keys
+          next if ends_on_bare_track?(paths)
+
           chains = []
           chain = []
           left = nil
@@ -103,37 +120,44 @@ module Engine
           last_left = nil
           last_right = nil
 
-          complete = lambda do
-            chains << { nodes: [left, right], paths: chain, hexes: chain.map(&:hex) }
-            last_left = left
-            last_right = right
-            left, right = nil
-            chain = []
-          end
-
-          assign = lambda do |a, b|
-            if a && b
-              if a == last_left || b == last_right
-                left = b
-                right = a
-              else
-                left = a
-                right = b
-              end
-              complete.call
-            elsif !left
-              left = a || b
-            elsif !right
-              right = a || b
-              complete.call
-            end
-          end
-
           paths.each do |path|
-            chain << path
-            a, b = path.nodes
-
-            assign.call(a, b) if a || b
+            if path.path?
+              chain << path
+              a, b = path.nodes
+              if a || b
+                if a && b
+                  if a == last_left || b == last_right
+                    left = b
+                    right = a
+                  else
+                    left = a
+                    right = b
+                  end
+                  chains << { nodes: [left, right], paths: chain }
+                  last_left = left
+                  last_right = right
+                  left = nil
+                  right = nil
+                  chain = []
+                elsif !left
+                  left = a || b
+                elsif !right
+                  right = a || b
+                  chains << { nodes: [left, right], paths: chain }
+                  last_left = left
+                  last_right = right
+                  left = nil
+                  right = nil
+                  chain = []
+                end
+              end
+            else
+              chain = []
+              left = nil
+              right = nil
+              chains << path.chain
+              last_left, last_right = path.nodes
+            end
           end
 
           # a 1-city Local train will have no chains but will have a left; route.revenue will reject if not valid for game
@@ -148,22 +172,82 @@ module Engine
             # of them
             id = [left]
           else
-            id = chains.flat_map { |c| c[:paths] }.sort!
+            # collect path ids for the connection signature
+            path_ids = []
+            chain_ids = []
+            chain_index = 0
+            while chain_index < chains.size
+              chain = chains[chain_index]
+              chain_paths = chain[:paths]
+              path_index = 0
+              while path_index < chain_paths.size
+                path_ids << chain_paths[path_index].object_id
+                path_index += 1
+              end
+              chain_ids << chain[:id] if chain_paths.empty?
+              chain_index += 1
+            end
+            path_ids.sort!
+            id = [path_ids, chain_ids]
           end
 
           next if connections[id]
 
-          connections[id] = chains.map do |c|
+          connection = chains.map do |c|
             { left: c[:nodes][0], right: c[:nodes][1], chain: c }
           end
+          connections[id] = connection
 
-          connection = connections[id]
+          bitfield = bitfield_from_connection(connection, hexside_bits)
+          # count unique city and town stops
+          city_stops = 0
+          town_stops = 0
+          seen_stop_nodes = {}
+          connection_index = 0
+          while connection_index < connection.size
+            conn = connection[connection_index]
+            left = conn[:left]
+            right = conn[:right]
+            if left && !seen_stop_nodes[left]
+              seen_stop_nodes[left] = true
+              stop_index = 0
+              stops = left.stops
+              while stop_index < stops.size
+                if stops[stop_index].town?
+                  town_stops += 1
+                else
+                  city_stops += 1
+                end
+                stop_index += 1
+              end
+            end
+            if right && !seen_stop_nodes[right]
+              seen_stop_nodes[right] = true
+              stop_index = 0
+              stops = right.stops
+              while stop_index < stops.size
+                if stops[stop_index].town?
+                  town_stops += 1
+                else
+                  city_stops += 1
+                end
+                stop_index += 1
+              end
+            end
+            connection_index += 1
+          end
+          connection_cost = stop_limited?(trains) ? @game.auto_router_connection_cost(connection, corporation) : nil
 
           # each train has opportunity to vote to abort a branch of this node's path-walk tree
-          path_abort = trains.to_h { |train| [train, true] }
+          path_abort = trains.dup
 
           # build a test route for each train, use route.revenue to check for errors, keep the good ones
           trains.each  do |train|
+            if too_many_stops?(city_stops, town_stops, train, connection_cost || 0)
+              path_abort.delete(train)
+              next
+            end
+
             route = Engine::Route.new(
               @game,
               @game.phase,
@@ -172,7 +256,8 @@ module Engine
               # If we don't clone, then later route.touch_node calls will affect all routes with
               # the same connection array
               connection_data: connection.clone,
-              bitfield: bitfield_from_connection(connection, hexside_bits),
+              bitfield: bitfield,
+              router_cost: connection_cost,
             )
             route.routes = [route]
             # defer route combination checks until we have the full combination of routes to check
@@ -193,7 +278,7 @@ module Engine
       # Check that there are no duplicate hexside bits (algorithm error)
       LOGGER.debug do
         "Evaluated #{connections.size} paths, found #{@next_hexside_bit} unique hexsides, and found valid routes "\
-          "#{train_routes.map { |k, v| k.name + ':' + v.size.to_s }.join(', ')} in: #{Time.now - now}"
+          "#{train_routes.map { |k, v| k.name + ':' + v.size.to_s }.join(', ')} in: #{Time.now - start}"
       end
 
       static.each do |route|
@@ -209,6 +294,40 @@ module Engine
       [train_routes, path_walk_timed_out]
     end
 
+    def too_many_stops?(city_stops, town_stops, train, connection_cost = 0)
+      limit = route_stop_limit(train)
+      return false unless limit
+
+      (limit[:city] ? city_stops + connection_cost > limit[:city] : false) ||
+        (limit[:town] ? town_stops > limit[:town] : false)
+    end
+
+    def stop_limited?(trains)
+      index = 0
+      while index < trains.size
+        limit = route_stop_limit(trains[index])
+        return true if limit[:city] || limit[:town]
+
+        index += 1
+      end
+      false
+    end
+
+    def route_stop_limit(train)
+      @max_route_stops ||= {}
+      return @max_route_stops[train] if @max_route_stops.key?(train)
+
+      @max_route_stops[train] = @game.max_route_stops(train)
+    end
+
+    def shared_track?(path)
+      return @shared_track[path] if @shared_track&.key?(path)
+
+      value = @game.shared_track?(path)
+      @shared_track[path] = value if @shared_track
+      value
+    end
+
     # inputs:
     #   connection is a route's connection_data
     #   hexside_bits is a map of hexside_id to bit number
@@ -219,8 +338,13 @@ module Engine
     def bitfield_from_connection(connection, hexside_bits)
       bitfield = [0]
       connection.each do |conn|
-        paths = conn[:chain][:paths]
-        if paths.size == 1 # special case for tiny intra-tile path like in 18NewEngland (issue #6890)
+        all_paths = conn[:chain][:paths]
+        paths = all_paths.reject { |path| shared_track?(path) }
+        next if paths.empty?
+
+        if paths.size == 1 && all_paths.size > 1
+          paths[0].edges.each { |edge| check_edge_and_set(bitfield, edge.id, hexside_bits) }
+        elsif paths.size == 1 # special case for tiny intra-tile path like in 18NewEngland (issue #6890)
           hexside_left = paths[0].nodes[0].id
           check_edge_and_set(bitfield, hexside_left, hexside_bits)
           if paths[0].nodes.size > 1 # local trains may not have a second node
@@ -286,6 +410,13 @@ module Engine
       bitfield[entry] |= mask
     end
 
+    private
+
+    def ends_on_bare_track?(paths)
+      last = paths.last
+      last.path? && last.nodes.empty?
+    end
+
     %x{
       class Autorouter {
         constructor(router, trains_to_routes_map, update_callback) {
@@ -316,10 +447,29 @@ module Engine
 
           // TODO: I wonder if it's always true that revenue is less than
           // or equal to the sum of the revenues of trains individually
+          // Bound the remaining trains by the best route for each one that
+          // does not overlap the routes already chosen for its train group.
+          // This is tighter than always using each train's single best route,
+          // and is still an upper bound on any completion of this prefix.
+          let remaining_revenue = 0;
+          for (let train_data = current_train_data; train_data; train_data = train_data.next_train_data) {
+            const group_bits = routes_metadata.bitfield[train_data.train_group];
+            let best = 0;
+            for (const route of train_data.routes) {
+              if (!route || route.estimate_revenue <= best) {
+                continue;
+              }
+              if (js_route_bitfield_conflicts(route.bitfield, group_bits)) {
+                continue;
+              }
+              best = route.estimate_revenue;
+            }
+            remaining_revenue += best;
+          }
+
           return (
-            routes_metadata.estimate_revenue +
-              current_train_data.max_possible_revenue_for_rest_of_trains >
-              this.best_revenue_so_far
+            routes_metadata.estimate_revenue + remaining_revenue >
+            this.best_revenue_so_far
           );
         }
 
@@ -380,10 +530,6 @@ module Engine
           let train_data = null;
           let number_train_groups = 0;
           trains_to_routes.forEach((routes) => {
-            let r = train_data
-              ? train_data.max_possible_revenue_for_rest_of_trains
-              : 0;
-            r += routes[0].estimate_revenue;
             let train_group = 0;
             const game_group_rules = this.router.train_autoroute_group;
             if (game_group_rules == "each_train_separate") {
@@ -399,7 +545,6 @@ module Engine
             train_data = {
               routes,
               train_group,
-              max_possible_revenue_for_rest_of_trains: r,
               next_train_data: train_data,
             };
           });

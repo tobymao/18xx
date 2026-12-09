@@ -10,6 +10,15 @@ describe 'G18OE setup' do
   let(:cards) { game.depot.upcoming.uniq(&:name).to_h { |t| [t.name, t] } }
   let(:market_cells) { game.stock_market.market.flatten.compact }
 
+  it 'makes Fast Start exclusive with Medium Start for 3–7 players (PB 5.1)' do
+    meta = Engine::Game::G18OE::Meta
+    rule = meta::OPTIONAL_RULES.find { |r| r[:sym] == :fast_start }
+
+    expect(meta::MUTEX_RULES).to include(%i[fast_start medium_start])
+    expect(rule[:players]).to eq([3, 4, 5, 6, 7])
+    expect(Engine::Game::G18OEUKFR::Meta::OPTIONAL_RULES.map { |r| r[:sym] }).not_to include(:fast_start)
+  end
+
   it 'splits £5,400 starting capital per player, rounded up to £5 (§3.3, PB 5.4)' do
     cash = (2..7).to_h { |n| [n, new_game(Array.new(n) { |i| "p#{i}" }).players.first.cash] }
 
@@ -48,12 +57,36 @@ describe 'G18OE setup' do
   it 'offers Medium Start only to three or more players (PB 5.4)' do
     rule = Engine::Game::G18OE::Meta::OPTIONAL_RULES.find { |r| r[:sym] == :medium_start }
 
-    expect(rule[:players]).to eq([3, 4, 5, 6, 7])
+    expect(rule[:players]).to eq([3, 4, 5, 6, 7, 8])
   end
 
-  it 'offers Medium Start in the base game but not UK-France' do
-    expect(Engine::Game::G18OE::Meta::OPTIONAL_RULES.map { |r| r[:sym] }).to eq([:medium_start])
-    expect(Engine::Game::G18OEUKFR::Meta::OPTIONAL_RULES).to eq([])
+  it 'offers the full-game variants and only Long Endgame in UK-France' do
+    expect(Engine::Game::G18OE::Meta::OPTIONAL_RULES.map { |r| r[:sym] })
+      .to eq(%i[fast_start medium_start long_endgame aggressive_game extended_full_game])
+    expect(Engine::Game::G18OEUKFR::Meta::OPTIONAL_RULES.map { |r| r[:sym] }).to eq([:long_endgame])
+  end
+
+  it 'offers Aggressive Game as an opt-in rule for three or more players (PB 5.5)' do
+    rule = Engine::Game::G18OE::Meta::OPTIONAL_RULES.find { |r| r[:sym] == :aggressive_game }
+
+    expect(rule).to include(short_name: 'Aggressive Game', players: [3, 4, 5, 6, 7, 8])
+    expect(rule[:default]).to be_falsey
+    expect(game.reserved_shares?).to be(true)
+  end
+
+  %i[fast_start medium_start long_endgame].each do |rule|
+    it "allows Aggressive Game with #{rule}" do
+      combined = new_game(optional_rules: [:aggressive_game, rule])
+
+      expect(combined.public_send("#{rule}?")).to be(true)
+      expect(combined.reserved_shares?).to be(false)
+    end
+  end
+
+  it 'includes concessions in a three-player Aggressive Game (PB 5.5)' do
+    aggressive = new_game(optional_rules: [:aggressive_game])
+
+    expect(aggressive.companies.count { |company| company.type == :concession }).to eq(10)
   end
 
   it "holds £54,000 between the bank and the players' starting capital (§3.1, §3.3)" do
@@ -63,7 +96,7 @@ describe 'G18OE setup' do
   it 'uses the Info Board certificate limits (§4.1)' do
     limits = (2..7).to_h { |n| [n, new_game(Array.new(n) { |i| "p#{i}" }).cert_limit] }
 
-    expect(limits).to eq(2 => 99, 3 => 48, 4 => 36, 5 => 29, 6 => 24, 7 => 20)
+    expect(limits).to eq(2 => 72, 3 => 48, 4 => 36, 5 => 29, 6 => 24, 7 => 20)
   end
 
   it "reserves each regional's home city at setup (§3.1, PB 1.1)" do
@@ -86,14 +119,14 @@ describe 'G18OE setup' do
 
   it 'stocks the Locomotive Works (§3.1)' do
     expect(game.depot.upcoming.map(&:name).tally)
-      .to eq('2+2' => 30, '3' => 20, '4' => 10, '5' => 8, '6' => 6, '7+7' => 14, '8+8' => 8)
+      .to eq('2+2' => 30, '3' => 20, '4' => 10, '5' => 8, '6' => 6, '7+7' => 14, '8+8' => 8, 'Pullman' => 10)
   end
 
   it 'pairs local and express sides on each card (§11.3.2)' do
     sides = cards.transform_values { |t| t.variants.keys }
 
     expect(sides).to eq('2+2' => ['2+2'], '3' => %w[3 3+3], '4' => %w[4 4+4], '5' => %w[5 5+5],
-                        '6' => %w[6 6+6], '7+7' => %w[7+7 4D], '8+8' => %w[8+8 5D])
+                        '6' => %w[6 6+6], '7+7' => %w[7+7 4D], '8+8' => %w[8+8 5D], 'Pullman' => ['Pullman'])
   end
 
   it 'prices the 3 at £200 and the 3+3 at £225 (§11.6.4)' do
@@ -118,7 +151,7 @@ describe 'G18OE setup' do
   end
 
   it 'has the ten privates at their face values and revenues (§14)' do
-    privates = game.companies.reject { |c| game.company_becomes_minor?(c) || game.concession?(c) }
+    privates = game.initial_auction_companies.reject { |c| game.company_becomes_minor?(c) || game.concession?(c) }
                     .to_h { |c| [c.sym, [c.value, c.revenue]] }
 
     expect(privates).to eq('RSC' => [20, 5], 'PeC' => [20, 5], 'WS' => [40, 10], 'BBBT' => [40, 10],
@@ -143,13 +176,16 @@ describe 'G18OE setup' do
     expect(game.corporations.count { |c| c.type == :regional }).to eq(24)
   end
 
-  it 'prices each regional home token by zone, then a £20 token (Table 1, §9.2)' do
+  it 'prices track rights by zone (Table 1)' do
     costs = { 'UK' => 40, 'PHS' => 40, 'FR' => 20, 'AH' => 20, 'IT' => 10, 'SP' => 10, 'SC' => 10, 'RU' => 10 }
-    zones = Engine::Game::G18OE::Game::CORPORATIONS_TRACK_RIGHTS
 
-    game.corporations.select { |c| c.type == :regional }.each do |regional|
-      expect(regional.tokens.map(&:price)).to eq([costs[zones[regional.id]], 20])
-    end
+    expect(costs.keys.to_h { |zone| [zone, game.track_rights_cost(zone)] }).to eq(costs)
+  end
+
+  it 'gives each regional a free home token and a £20 token (§9.2)' do
+    prices = game.corporations.select { |c| c.type == :regional }.map { |regional| regional.tokens.map(&:price) }
+
+    expect(prices.uniq).to eq([[0, 20]])
   end
 
   it 'splits regionals into a 50% president share and two 25% shares (§1.3.1)' do
@@ -175,7 +211,7 @@ describe 'G18OE setup' do
     limits = game.phase.phases.to_h { |p| [p[:name], p[:train_limit]] }
     early = { minor: 2, regional: 2, major: 4 }
     middle = { minor: 1, regional: 1, major: 3, national: 4 }
-    late = { major: 2, national: 3 }
+    late = { minor: 1, regional: 1, major: 2, national: 3 }
 
     expect(limits).to eq('2' => early, '3' => early, '4' => middle, '5' => middle, '6' => late, '7' => late, '8' => late)
   end
@@ -197,6 +233,6 @@ describe 'G18OE setup' do
     rusts = cards.transform_values { |t| t.variants.values.map { |v| v[:rusts_on] }.uniq }
 
     expect(rusts).to eq('2+2' => ['4'], '3' => ['6'], '4' => ['8+8'], '5' => [nil], '6' => [nil],
-                        '7+7' => [nil], '8+8' => [nil])
+                        '7+7' => [nil], '8+8' => [nil], 'Pullman' => [nil])
   end
 end

@@ -39,6 +39,45 @@ describe 'G18OE buy trains (§11.6)' do
     expect(game.fulfilled_train_obligation?(minor)).to be(true)
   end
 
+  context 'when a regional converts to a major' do
+    let(:regional) { start_regional!(game, 'LNWR', player) }
+    let(:conversion_step) { Engine::Game::G18OE::Step::BuySellParShares.new(game, []) }
+    let(:round) do
+      regional
+      enter_round!(game, game.operating_round(1))
+    end
+
+    it 'requires the reserved 2+2 after conversion before the first OR (§11.6.1)' do
+      conversion_step.float_major(regional)
+
+      expect(regional.type).to eq(:major)
+      expect(game.fulfilled_train_obligation?(regional)).to be(false)
+      expect(step.must_buy_train?(regional)).to be(true)
+      expect(step.buyable_trains(regional).map(&:name).uniq).to eq(['2+2'])
+      expect(step.buyable_trains(regional)).to all(be_from_depot)
+
+      fund!(game, regional, 100)
+      buy!(regional, card('2+2'), 100)
+
+      expect(game.fulfilled_train_obligation?(regional)).to be(true)
+      expect(step.must_buy_train?(regional)).to be(false)
+      expect(step.buyable_trains(regional)).to be_empty
+    end
+
+    it "preserves a regional's fulfilled obligation on conversion (§11.6.1)" do
+      fund!(game, regional, 100)
+      train = card('2+2')
+      buy!(regional, train, 100)
+      conversion_step.float_major(regional)
+
+      expect(regional.type).to eq(:major)
+      expect(game.fulfilled_train_obligation?(regional)).to be(true)
+      expect(regional.trains).to eq([train])
+      expect(step.must_buy_train?(regional)).to be(false)
+      expect(step.buyable_trains(regional)).to be_empty
+    end
+  end
+
   it 'sells no level 3 before the Major RR Phase (§8.2)' do
     game.fulfill_train_obligation!(minor)
     after_first_or!
@@ -72,6 +111,16 @@ describe 'G18OE buy trains (§11.6)' do
     expect(game.non_starter_trains_available?).to be(true)
   end
 
+  it 'makes level 3 buyable when the first OR ends without clearing the depot cache' do
+    allow(game).to receive(:major_phase?).and_return(true)
+    game.fulfill_train_obligation!(minor)
+    expect(step.buyable_trains(minor)).to eq([])
+
+    game.instance_variable_set(:@first_or_complete, true)
+
+    expect(step.buyable_trains(minor).map(&:name)).to include('3')
+  end
+
   it 'starts phase 3 with the first level 3 train (§5.2)' do
     allow(game).to receive(:major_phase?).and_return(true)
     game.fulfill_train_obligation!(minor)
@@ -82,6 +131,54 @@ describe 'G18OE buy trains (§11.6)' do
 
     expect(game.phase.name).to eq('3')
     expect(cash - minor.cash).to eq(200)
+  end
+
+  context 'when a reserved 2+2 is still in the depot after the first OR' do
+    def keep_one_reserved_2_2!
+      allow(game).to receive(:major_phase?).and_return(true)
+      game.fulfill_train_obligation!(minor)
+      game.instance_variable_set(:@first_or_complete, true)
+      game.depot.upcoming.select { |t| t.name == '2+2' }.drop(1).each { |t| game.depot.remove_train(t) }
+      game.depot.depot_trains(clear: true)
+    end
+
+    it 'sells level 3 trains beside it (§8.3, §11.6)' do
+      keep_one_reserved_2_2!
+      names = step.buyable_trains(minor).map(&:name)
+
+      expect(names).to include('3')
+      expect(names).not_to include('2+2')
+    end
+
+    it 'keeps the 2+2 for a railroad that still owes it (§11.6.1)' do
+      keep_one_reserved_2_2!
+      owing = start_regional!(game, 'LNWR', game.players.last)
+
+      expect(step.buyable_trains(owing).map(&:name).uniq).to eq(['2+2'])
+    end
+
+    it 'starts phase 3 with the first level 3 train bought beside it (§5.2)' do
+      keep_one_reserved_2_2!
+      fund!(game, minor, 300)
+      buy!(minor, card('3'), 200)
+
+      expect(game.phase.name).to eq('3')
+    end
+
+    it 'sells level 4 trains once every level 3 train is gone (§8.3)' do
+      keep_one_reserved_2_2!
+      fund!(game, minor, 2000)
+      buy!(minor, card('3'), 200)
+      game.depot.upcoming.select { |t| t.name == '3' }.each { |t| game.depot.remove_train(t) }
+      game.depot.depot_trains(clear: true)
+
+      expect(step.buyable_trains(minor).map(&:name)).to include('4')
+    end
+  end
+
+  it 'offers the next level in the depot before it may be bought (§11.6)' do
+    expect(game.depot.depot_trains.map(&:name)).to include('2+2', '3')
+    expect(step.buyable_trains(minor).map(&:name).uniq).to eq(['2+2'])
   end
 
   it 'sells the 3+3 side for £225 (§11.6.4)' do

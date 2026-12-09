@@ -265,10 +265,8 @@ module Engine
         end
 
         # Rules summary 9.1: private companies do not count in a bankrupt player's final score.
-        def player_value(player)
-          return super unless player.bankrupt
-
-          super - player.companies.sum(&:value)
+        def player_companies_value(player)
+          player.bankrupt ? 0 : super
         end
 
         # Rules summary 1.2: only a random set of the private companies is used in each game.
