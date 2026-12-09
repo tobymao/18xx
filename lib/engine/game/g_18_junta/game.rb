@@ -573,9 +573,25 @@ module Engine
           true
         end
 
+        # Neutral is skipped by the marker, so it only exists at the start: its cell disappears for good once
+        # the marker leaves it.
+        def game_timeline
+          @timelines ||= {}
+          @timelines[neutral_on_timeline?] ||= Timeline.new(
+            self.class::TIMELINE.map { |row| neutral_on_timeline? ? row : row.reject { |cell| cell[:type] == :NEUT } },
+            self.class::TIMELINE_TYPES,
+            self,
+          )
+        end
+
+        def neutral_on_timeline?
+          @political_track.zero?
+        end
+
         # The marker position on the Political Track row (MIL 5 is step 0).
         def timeline_step
-          @political_track + self.class::POLITICAL_TRACK_LIMIT
+          step = @political_track + self.class::POLITICAL_TRACK_LIMIT
+          neutral_on_timeline? || !@political_track.positive? ? step : step - 1
         end
 
         # Info page, below the Political Track row: the coup status, the corruption bag, the tokens held by

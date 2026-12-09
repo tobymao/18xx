@@ -765,6 +765,17 @@ module Engine
             expect(cells.map(&:value)).to eq(['>>', '>>', '>>', nil, nil, nil, nil, nil, '<<', '<<', '<<'])
           end
 
+          it 'drops the Neutral cell once the marker has left it' do
+            game.move_political_track!(:civilian)
+            cells = game.game_timeline.rows.first
+            expect(cells.map(&:label)).not_to include('NEUT.')
+            expect(cells.size).to eq(10)
+            expect(game.game_timeline.current_cell.label).to eq('CIV 1')
+
+            game.move_political_track!(:civilian)
+            expect(game.game_timeline.current_cell.label).to eq('CIV 2')
+          end
+
           it 'highlights the cell where the marker is' do
             expect(game.game_timeline.current_cell.label).to eq('NEUT.')
 
