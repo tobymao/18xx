@@ -536,10 +536,20 @@ module Engine
                   "with an initial bid of #{format_currency(bid.price)}"
         end
 
+        def start_auction_round!
+          @auctioned_items = !@auction_items.empty?
+        end
+
+        def overbid_auction_item!(item, bid)
+          outbid = item.high_bidder
+          item.add_bid(bid)
+          @log << "#{bid.entity.name} bids #{format_currency(bid.price)} on #{item.name} "\
+                  "in auction slot #{auction_slot_number(item)}, outbidding #{outbid.name}"
+        end
+
         def close_auctions!
           items = @auction_items
           @auction_items = []
-          @auctioned_items = !items.empty?
           items.each { |item| close_auction!(item) }
         end
 
@@ -662,7 +672,11 @@ module Engine
         end
 
         def auction_round
-          G1892CT::Round::Auction.new(self, [G1892CT::Step::InvestorSize, G1892CT::Step::AuctionPar])
+          G1892CT::Round::Auction.new(self, [
+            G1892CT::Step::AuctionBid,
+            G1892CT::Step::InvestorSize,
+            G1892CT::Step::AuctionPar,
+          ])
         end
 
         def new_bank_round

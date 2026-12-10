@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
 require 'lib/settings'
+require 'view/game/actionable'
 
 module View
   module Game
     class AuctionSlots < Snabberb::Component
+      include Actionable
       include Lib::Settings
 
-      needs :game
+      needs :step, default: nil
 
       def render
         props = { style: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' } }
@@ -37,7 +39,30 @@ module View
         [
           h(:div, { style: { fontWeight: 'bold' } }, item_label(item)),
           *item_details(item).map { |line| h(:div, line) },
-        ]
+          render_bid_input(item),
+        ].compact
+      end
+
+      def render_bid_input(item)
+        bidder = @step&.current_entity
+        return if !bidder || !@step.can_bid_item?(bidder, item)
+
+        input = h(:input, style: { width: '4rem', marginRight: '0.3rem' }, props: {
+                    value: @step.min_bid(item.target),
+                    step: @step.min_increment,
+                    min: @step.min_bid(item.target),
+                    max: @step.max_bid(bidder, item.target),
+                    type: 'number',
+                  })
+        bid = -> { create_bid(bidder, item, input) }
+
+        h(:div, { style: { marginTop: '0.3rem' } }, [input, h(:button, { on: { click: bid } }, 'Bid')])
+      end
+
+      def create_bid(bidder, item, input)
+        price = input.JS['elm'].JS['value'].to_i
+        target = item.company? ? { company: item.target } : { corporation: item.target }
+        process_action(Engine::Action::Bid.new(bidder, price: price, **target))
       end
 
       def item_label(item)

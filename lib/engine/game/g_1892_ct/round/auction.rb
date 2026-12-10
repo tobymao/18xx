@@ -12,7 +12,7 @@ module Engine
           end
 
           def setup
-            @game.close_auctions!
+            @game.start_auction_round!
             super
           end
         end

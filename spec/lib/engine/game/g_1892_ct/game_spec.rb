@@ -30,6 +30,10 @@ describe Engine::Game::G1892CT::Game do
     pass_turn until game.round.is_a?(klass)
   end
 
+  def pass_bidding
+    pass_turn while game.round.active_step.is_a?(Engine::Game::G1892CT::Step::AuctionBid)
+  end
+
   def place_company(sym, price: nil)
     company = game.company_by_id(sym)
     game.process_action(Engine::Action::Bid.new(game.current_entity, company: company, price: price || company.value))
@@ -124,10 +128,11 @@ describe Engine::Game::G1892CT::Game do
       messages = game.log.map(&:message)
       auction_round = messages.index('-- Auction Round 1 --')
       expect(messages[auction_round - 1]).to eq('b has priority deal')
-      expect(messages[auction_round + 1]).to eq('a wins Alexandria Tramway Company for 50 L')
-      expect(messages[auction_round + 2])
+      expect(messages[auction_round + 1, 3]).to eq(['b passes', 'c passes', 'a passes'])
+      expect(messages[auction_round + 4]).to eq('a wins Alexandria Tramway Company for 50 L')
+      expect(messages[auction_round + 5])
         .to eq('Items were auctioned in the Auction Round => Loan Round')
-      expect(messages[auction_round + 3]).to eq('-- Loan Round 1 --')
+      expect(messages[auction_round + 6]).to eq('-- Loan Round 1 --')
       expect(game.turn).to eq(1)
     end
 
@@ -886,6 +891,8 @@ describe Engine::Game::G1892CT::Game do
 
       expect(game.exception).to be_nil
       expect(game.round).to be_a(Engine::Game::G1892CT::Round::Auction)
+
+      pass_bidding
       expect(game.log.map(&:message).grep(/ wins /).size).to eq(4)
     end
 
@@ -933,10 +940,108 @@ describe Engine::Game::G1892CT::Game do
         expect(buyer.cash).to eq(95)
       end
 
+      describe 'bidding' do
+        let(:player_a) { game.player_by_id('a') }
+        let(:player_b) { game.player_by_id('b') }
+        let(:player_c) { game.player_by_id('c') }
+
+        def enter_auction_round
+          bid(atco, 50)
+          pass_until_round(Engine::Game::G1892CT::Round::Auction)
+        end
+
+        it 'starts with the priority deal, which the auction round does not change' do
+          enter_auction_round
+
+          expect(step).to be_a(Engine::Game::G1892CT::Step::AuctionBid)
+          expect(game.current_entity).to eq(player_b)
+          expect(game.players.first).to eq(player_b)
+
+          bid(atco, 55)
+          pass_bidding
+
+          expect(game.players.first).to eq(player_b)
+        end
+
+        it 'overbids an item, releasing the outbid player cash' do
+          enter_auction_round
+          expect(game.available_cash(player_a)).to eq(150)
+
+          bid(atco, 55)
+
+          expect(game.exception).to be_nil
+          expect(game.auction_items.first.high_bidder).to eq(player_b)
+          expect(game.available_cash(player_a)).to eq(200)
+          expect(game.available_cash(player_b)).to eq(145)
+          expect(game.log.map(&:message))
+            .to include('b bids 55 L on Alexandria Tramway Company in auction slot 1, outbidding a')
+          expect(game.current_entity).to eq(player_c)
+        end
+
+        it 'does not let the high bidder bid on the same item' do
+          enter_auction_round
+          2.times { pass_turn }
+
+          expect(game.current_entity).to eq(player_a)
+          expect(step.can_bid_item?(player_a, game.auction_items.first)).to be(false)
+
+          bid(atco, 55)
+          expect(game.exception).to be_a(Engine::GameError)
+        end
+
+        {
+          50 => 'Bid must be at least 55 L',
+          57 => 'Bids must be multiples of 5 L',
+          205 => 'b cannot commit 205 L',
+        }.each do |price, message|
+          it "rejects a bid of #{price}" do
+            enter_auction_round
+            bid(atco, price)
+
+            expect(game.exception).to be_a(Engine::GameError)
+            expect(game.exception.message).to include(message)
+          end
+        end
+
+        it 'resolves only after all players pass consecutively, letting passed players bid again' do
+          enter_auction_round
+          pass_turn
+          bid(atco, 55)
+          bid(atco, 60)
+          bid(atco, 65)
+          2.times { pass_turn }
+
+          expect(game.round).to be_a(Engine::Game::G1892CT::Round::Auction)
+          expect(game.auction_items.first.high_bidder).to eq(player_b)
+
+          pass_turn
+
+          expect(game.exception).to be_nil
+          expect(atco.owner).to eq(player_b)
+          expect(player_b.cash).to eq(200 - 65)
+          expect(player_a.cash).to eq(200)
+          expect(player_c.cash).to eq(200)
+        end
+
+        it 'does not let the seller of an over-60% share bid on it' do
+          start_in_stock_round(enr)
+          seller = enr.owner
+          enr.shares_of(enr).reject(&:president).first(5).each do |share|
+            game.share_pool.transfer_shares(share.to_bundle, seller)
+          end
+          game.round.goto_entity!(game.players.find { |p| p != seller }) while game.current_entity == seller
+          bid(enr, 105)
+          pass_until_round(Engine::Game::G1892CT::Round::Auction)
+
+          expect(step.can_bid_item?(seller, game.auction_items.first)).to be(false)
+        end
+      end
+
       it 'lets the winner of a President share par at no more than half the winning bid' do
         player = game.current_entity
         bid(enr, 170)
         pass_until_round(Engine::Game::G1892CT::Round::Auction)
+        pass_bidding
 
         expect(step).to be_a(Engine::Game::G1892CT::Step::AuctionPar)
         expect(step.current_entity).to eq(player)
@@ -947,6 +1052,7 @@ describe Engine::Game::G1892CT::Game do
         player = game.current_entity
         bid(enr, 170)
         pass_until_round(Engine::Game::G1892CT::Round::Auction)
+        pass_bidding
 
         expect(game.round.current_entity).to eq(player)
         expect(step.committed_cash(player)).to eq(170)
@@ -961,6 +1067,7 @@ describe Engine::Game::G1892CT::Game do
       it 'rejects a par above half the winning bid' do
         bid(enr, 170)
         pass_until_round(Engine::Game::G1892CT::Round::Auction)
+        pass_bidding
         too_high = game.stock_market.par_prices.find { |price| price.price == 95 }
         game.process_action(Engine::Action::Par.new(step.current_entity, corporation: enr, share_price: too_high))
 
@@ -971,6 +1078,7 @@ describe Engine::Game::G1892CT::Game do
         player = game.current_entity
         bid(enr, price)
         pass_until_round(Engine::Game::G1892CT::Round::Auction)
+        pass_bidding
         share_price = game.stock_market.par_prices.find { |p| p.price == par }
         game.process_action(Engine::Action::Par.new(player, corporation: enr, share_price: share_price))
         player
