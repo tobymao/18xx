@@ -202,8 +202,8 @@ module Engine
           G1867::Round::Operating.new(self, [
             Engine::Step::BuyCompany,
             G1867::Step::RedeemShares,
-            G1812::Step::SpecialTrack,
-            G1812::Step::Track,
+            Engine::Step::SpecialTrack,
+            G1867::Step::Track,
             G1867::Step::Token,
             Engine::Step::Route,
             G1867::Step::Dividend,
@@ -220,6 +220,12 @@ module Engine
           return false if selected_company && to.color != :yellow
 
           super
+        end
+
+        def ability_usable?(ability)
+          return super unless ability.type == :tile_lay
+
+          ability.hexes.any? { |hex_id| hex_by_id(hex_id).tile.color == :white }
         end
 
         EVENTS_TEXT = G1867::Game::EVENTS_TEXT.merge('three_trains_will_convert' => ['Unsold 3/2G will convert to 3+1/2G+1',
@@ -326,7 +332,6 @@ module Engine
 
         def setup_preround
           setup_companies
-          setup_tile_lay_abilities
           setup_minors if remove_some_minors?
           setup_corps
         end
@@ -339,23 +344,6 @@ module Engine
             @companies.delete(company)
           end
           @log << msg.sub(/, $/, '.')
-        end
-
-        def setup_tile_lay_abilities
-          @tile_lay_abilities = {}
-          @companies.each do |company|
-            company.all_abilities.each do |ability|
-              next unless ability.type == :tile_lay
-
-              ability.hexes.each { |hex_id| (@tile_lay_abilities[hex_id] ||= []) << ability }
-            end
-          end
-        end
-
-        def remove_used_tile_lay_abilities!(hex)
-          @tile_lay_abilities.delete(hex.id)&.each do |ability|
-            ability.owner.remove_ability(ability) if ability.hexes.none? { |hex_id| @tile_lay_abilities.key?(hex_id) }
-          end
         end
 
         def setup_minors
