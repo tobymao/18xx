@@ -84,6 +84,8 @@ module Engine
           },
         ].freeze
 
+        TRADE_IN_TRAINS = %w[3+1 4 5 3D].freeze
+
         TRAINS = [
           {
             name: '2',
@@ -91,7 +93,7 @@ module Engine
                        { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
             price: 100,
             rusts_on: '4',
-            num: 8,
+            num: 20,
             variants: [
               {
                 name: '1G',
@@ -155,7 +157,7 @@ module Engine
             distance: [{ 'nodes' => %w[city offboard town], 'pay' => 5, 'visit' => 5 },
                        { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
             price: 500,
-            num: 10,
+            num: 'unlimited',
             variants: [
               {
                 name: '4+2G',
@@ -171,7 +173,7 @@ module Engine
             distance: [{ 'nodes' => %w[city offboard], 'pay' => 3, 'visit' => 99, 'multiplier' => 2 },
                        { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
             price: 750,
-            num: 10,
+            num: 'unlimited',
             available_on: '5',
             variants: [
               {
@@ -294,6 +296,21 @@ module Engine
             @depot.insert_train(t3plus)
           end
           @convert_3s = false
+        end
+
+        def game_trains
+          trains = super
+          tradeable = trains.select { |train| self.class::TRADE_IN_TRAINS.include?(train[:name]) }
+          trains.map { |train| tradeable.include?(train) ? with_discount(train, tradeable) : train }
+        end
+
+        def trade_in_discount(trains)
+          trains.flat_map { |train| [train, *train[:variants]] }.to_h { |train| [train[:name], (train[:price].to_f / 4).floor] }
+        end
+
+        def with_discount(train, tradeable)
+          discount = trade_in_discount(tradeable)
+          train.merge(discount: discount, variants: train[:variants].map { |variant| variant.merge(discount: discount) })
         end
 
         def init_train_handler
@@ -419,7 +436,7 @@ module Engine
           when '4'
             num_players
           else
-            train[:num]
+            super
           end
         end
 
