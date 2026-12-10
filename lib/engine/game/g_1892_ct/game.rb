@@ -16,7 +16,8 @@ module Engine
         include Entities
         include Map
 
-        attr_reader :reserved_train, :auction_items, :pending_presidents_shares, :pending_investor_corporation
+        attr_reader :reserved_train, :auction_items, :pending_presidents_shares, :pending_investor_corporation,
+                    :loan_pool
 
         COMPANY_CLASS = G1892CT::Company
         PLAYER_CLASS = G1892CT::Player
@@ -34,7 +35,7 @@ module Engine
         MUST_SELL_IN_BLOCKS = true
 
         MARKET = [
-          %w[90 99 109 115 124 132 141 151 180 215 260 310 375 450e],
+          %w[90 99 109 115 124 132 141 151 180 215 260 310 375 450],
           %w[82 95p 100 106 113 121 130 139 165 200 240 285 345 415],
           %w[75 82 89 95 103 111 120 130 155 185 225 270 320],
           %w[69 75 81 87 93 100 108 116 140 170 200 235],
@@ -52,7 +53,6 @@ module Engine
         ).freeze
 
         MARKET_TEXT = Base::MARKET_TEXT.merge(
-          endgame: 'Game end trigger',
           multiple_buy: 'President can buy 2 shares, move up 2 on sell out',
         ).freeze
 
@@ -215,7 +215,7 @@ module Engine
 
         SELL_BUY_ORDER = :sell_buy
 
-        GAME_END_CHECK = { stock_market: :current_or, bankrupt: :immediate }.freeze
+        GAME_END_CHECK = { bankrupt: :immediate }.freeze
 
         INVESTOR_TYPE = :investor
         INVESTOR_SYM_PREFIX = 'INV-'
@@ -238,6 +238,8 @@ module Engine
         VOLUNTARY_LOAN_LIMITS = { yellow: 5, green: 7, brown: 8, black: 5, gray: 10 }.freeze
         MAX_LOANS_PER_TURN = 5
         LOAN_VALUE = 100
+        BOM = 'BoM'
+        BOM_STARTING_PRICE = 90
 
         def setup_preround
           setup_privates
@@ -254,6 +256,18 @@ module Engine
           @pending_presidents_shares = []
           @pending_investor_corporation = nil
           @auctioned_items = false
+          setup_bom
+        end
+
+        def setup_bom
+          @loan_pool = Array.new(bom_loan_count) { |id| Loan.new(id, loan_value) }
+          bom.ipoed = true
+          bom.capitalization = :full
+          par_corporation(bom, @stock_market.market.first.find { |sp| sp.price == self.class::BOM_STARTING_PRICE })
+        end
+
+        def bom
+          @bom ||= corporation_by_id(self.class::BOM)
         end
 
         def permanent_train_company
@@ -409,7 +423,7 @@ module Engine
         end
 
         def investor_companies
-          game_corporations.map do |corporation|
+          game_corporations.reject { |corporation| corporation[:sym] == self.class::BOM }.map do |corporation|
             {
               sym: "#{self.class::INVESTOR_SYM_PREFIX}#{corporation[:sym]}",
               name: "#{self.class::INVESTOR_NAME_PREFIX}#{corporation[:name]}",
@@ -487,7 +501,7 @@ module Engine
         end
 
         def auctionable_share?(corporation, bidder)
-          corporation.ipoed && !auction_item_for(corporation) && !!auction_share_seller(corporation, bidder)
+          corporation != bom && corporation.ipoed && !auction_item_for(corporation) && !!auction_share_seller(corporation, bidder)
         end
 
         def auction_share_seller(corporation, bidder)
@@ -663,38 +677,41 @@ module Engine
           self.class::LOAN_TABLE
         end
 
-        def init_loans
-          Array.new(loan_table.sum(&:last)) { |id| Loan.new(id, loan_value) }
+        def bom_loan_count
+          loan_table.sum(&:last)
+        end
+
+        def bom_loans_taken
+          bom_loan_count - @loan_pool.size
         end
 
         def loan_value(_entity = nil)
           self.class::LOAN_VALUE
         end
 
-        def interest_bucket_index
-          remaining = loans_taken
+        def prime_rate_index
+          remaining = bom_loans_taken
           loan_table.index { |bucket| (remaining -= bucket.last) <= 0 } || (loan_table.size - 1)
         end
 
-        def interest_rate
-          loan_table[interest_bucket_index].first
+        def prime_rate
+          loan_table[prime_rate_index].first
         end
 
-        def interest_change
-          index = interest_bucket_index
-          left_in_bucket = loan_table.first(index + 1).sum(&:last) - loans_taken
-          summary = []
+        def prime_rate_changes
+          index = prime_rate_index
+          changes = []
 
           if index.positive?
-            repaid = loans_taken - loan_table.first(index).sum(&:last)
-            summary << ["Interest if #{repaid} more loan#{repaid == 1 ? '' : 's'} repaid", loan_table[index - 1].first]
+            repaid = bom_loans_taken - loan_table.first(index).sum(&:last)
+            changes << [:repaid, repaid, loan_table[index - 1].first]
           end
           if index < loan_table.size - 1
-            taken = left_in_bucket + 1
-            summary << ["Interest if #{taken} more loan#{taken == 1 ? '' : 's'} taken", loan_table[index + 1].first]
+            taken = loan_table.first(index + 1).sum(&:last) - bom_loans_taken + 1
+            changes << [:taken, taken, loan_table[index + 1].first]
           end
 
-          [summary, loan_table_rows]
+          changes
         end
 
         def loan_table_rows
@@ -702,7 +719,7 @@ module Engine
           loan_table.map do |bucket|
             rate, size = bucket
             bucket_end += size
-            [rate, [[bucket_end - loans_taken, 0].max, size].min, size]
+            [rate, [[bucket_end - bom_loans_taken, 0].max, size].min, size]
           end
         end
 
@@ -711,19 +728,66 @@ module Engine
         end
 
         def max_loans_per_turn(player)
-          [[self.class::MAX_LOANS_PER_TURN, @loans.size, voluntary_loan_limit - player.loans.size].min, 0].max
+          [[self.class::MAX_LOANS_PER_TURN, @loan_pool.size, voluntary_loan_limit - player.loans.size].min, 0].max
         end
 
         def take_loans!(player, count)
-          taken = @loans.pop(count)
+          taken = @loan_pool.pop(count)
           player.loans.concat(taken)
           amount = taken.sum(&:amount)
           @bank.spend(amount, player)
-          @log << "#{player.name} takes #{count} loan#{count == 1 ? '' : 's'} and receives #{format_currency(amount)}"
+          @log << "#{player.name} takes #{count} loan#{count == 1 ? '' : 's'} from the #{bom.name} "\
+                  "and receives #{format_currency(amount)}"
         end
 
-        def corporation_show_loans?(_corporation)
-          false
+        def bom_price_change(revenue)
+          price = bom.share_price.price
+          return [:left, 1] if revenue < price / 2.0
+          return [:right, 2] if revenue >= price * 2
+          return [:right, 1] if revenue >= price
+
+          [nil, 0]
+        end
+
+        def move_bom!(revenue)
+          direction, times = bom_price_change(revenue)
+          old_price = bom.share_price
+          times.times { move_bom_on_top_row!(direction) }
+          bom.par_price = bom.share_price
+          log_share_price(bom, old_price)
+        end
+
+        def move_bom_on_top_row!(direction)
+          row, column = bom.share_price.coordinates
+          column += direction == :right ? 1 : -1
+          @stock_market.move(bom, [row, column]) unless column.negative?
+        end
+
+        def corporation_view(corporation)
+          'bank_of_money' if corporation == bom
+        end
+
+        def ipo_name(entity = nil)
+          entity == bom ? 'Treasury' : super
+        end
+
+        def market_share_limit(corporation = nil)
+          corporation == bom ? 100 : super
+        end
+
+        def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
+          return sell_shares_to_bom!(bundle) if bundle.corporation == bom
+
+          super
+        end
+
+        def sell_shares_to_bom!(bundle)
+          seller = bundle.owner
+          price = bundle.price
+          @log << "#{seller.name} sells #{bundle.percent}% of #{bom.name} to the #{ipo_name(bom)} "\
+                  "and receives #{format_currency(price)}"
+          @share_pool.transfer_shares(bundle, bom, spender: @bank, receiver: seller, price: price,
+                                                   allow_president_change: false)
         end
 
         def stock_round_corporations

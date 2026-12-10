@@ -41,6 +41,18 @@ module Engine
             super && !@game.sells_auctioned_share?(entity, bundle)
           end
 
+          def can_buy?(entity, bundle)
+            bundle&.corporation&.ipoed && super
+          end
+
+          def can_dump?(entity, bundle)
+            bundle.corporation == @game.bom || super
+          end
+
+          def allow_president_change?(corporation)
+            corporation != @game.bom && super
+          end
+
           def committed_cash(player, _show_hidden = false)
             @game.committed_cash(player)
           end

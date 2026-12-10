@@ -68,11 +68,11 @@ module View
 
             if @show_loan_table
               total = 0
-              interest_change.last.each do |price, available, size|
+              interest_change.last.each do |price, available|
                 total += available
                 trs << h(:tr, [
                   h(:td, @game.format_currency(price)),
-                  h('td.right', "#{available} (#{size || total})"),
+                  h('td.right', "#{available} (#{total})"),
                 ])
               end
             end

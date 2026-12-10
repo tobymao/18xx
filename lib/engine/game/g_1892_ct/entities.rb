@@ -255,6 +255,19 @@ module Engine
             coordinates: 'L15',
             color: '#37383a',
           },
+          {
+            sym: 'BoM',
+            type: :bank,
+            name: 'Bank of Money',
+            logo: '1892CT/BoM',
+            simple_logo: '1892CT/BoM',
+            tokens: [],
+            shares: [10, 10, 10, 10, 10, 10, 10, 10, 10, 10],
+            floatable: false,
+            max_ownership_percent: 100,
+            color: 'antiqueWhite',
+            text_color: 'black',
+          },
         ].freeze
       end
     end
