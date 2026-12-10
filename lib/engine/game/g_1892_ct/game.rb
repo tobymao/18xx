@@ -225,7 +225,7 @@ module Engine
         TRAIN_PRIVATES_PHASE_COLOR = :brown
         EXPRESS_TRAINS = %w[4E].freeze
         MULTIPLE_BUY_PRESIDENT_SHARES = 2
-        AUCTION_SLOTS = 5
+        AUCTION_SLOTS = 4
         BID_MULTIPLE = 5
         SHARE_AUCTION_MIN_PERCENT_OF_CMV = 150
         AUCTIONABLE_HOLDING_PERCENT = 60
@@ -246,6 +246,7 @@ module Engine
           @auction_items = []
           @pending_presidents_shares = []
           @pending_investor_corporation = nil
+          @auctioned_items = false
         end
 
         def permanent_train_company
@@ -538,6 +539,7 @@ module Engine
         def close_auctions!
           items = @auction_items
           @auction_items = []
+          @auctioned_items = !items.empty?
           items.each { |item| close_auction!(item) }
         end
 
@@ -685,8 +687,13 @@ module Engine
               reorder_players
               new_auction_round
             when G1892CT::Round::Auction
-              @operating_rounds = @phase.operating_rounds
-              new_operating_round
+              if @auctioned_items
+                @log << 'Items were auctioned in the Auction Round, so the game loops back to the Loan Round'
+                new_loan_round
+              else
+                @operating_rounds = @phase.operating_rounds
+                new_operating_round
+              end
             when Engine::Round::Operating
               or_round_finished
               if @round.round_num < @operating_rounds

@@ -10,6 +10,13 @@ module View
       needs :game
 
       def render
+        props = { style: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' } }
+        boxes = Array.new(@game.auction_slots) { |index| render_slot(@game.auction_items[index], index + 1) }
+
+        h('div#auction_slots', props, boxes)
+      end
+
+      def render_slot(item, slot)
         title_props = {
           style: {
             padding: '0.4rem',
@@ -18,38 +25,19 @@ module View
             fontStyle: 'italic',
           },
         }
-        body_props = {
-          style: {
-            margin: '0.3rem 0.5rem 0.4rem',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '0.5rem',
-          },
-        }
+        body_props = { style: { margin: '0.3rem 0.5rem 0.4rem' } }
 
-        items = @game.auction_items.each_with_index.map { |item, index| render_item(item, index + 1) }
-        items = [h(:div, { style: { fontStyle: 'italic' } }, 'No items')] if items.empty?
-
-        h('div#auction_slots.card', { style: { marginBottom: '1rem' } }, [
-          h('div.title', title_props, 'Auction'),
-          h(:div, body_props, items),
+        h('div.card', { style: { margin: '0', minWidth: '10rem' } }, [
+          h('div.title', title_props, "Auction Item #{slot}"),
+          h(:div, body_props, item ? render_item(item) : [h(:div, { style: { fontStyle: 'italic' } }, 'Empty')]),
         ])
       end
 
-      def render_item(item, slot)
-        props = {
-          style: {
-            border: "1px solid #{color_for(:font2)}",
-            borderRadius: '0.3rem',
-            padding: '0.3rem 0.5rem',
-            minWidth: '7rem',
-          },
-        }
-
-        h(:div, props, [
+      def render_item(item)
+        [
           h(:div, { style: { fontWeight: 'bold' } }, item_label(item)),
-          *item_details(item, slot).map { |line| h(:div, line) },
-        ])
+          *item_details(item).map { |line| h(:div, line) },
+        ]
       end
 
       def item_label(item)
@@ -59,9 +47,8 @@ module View
         "#{item.target.name} #{item.share.percent}% Share"
       end
 
-      def item_details(item, slot)
+      def item_details(item)
         lines = [
-          "Slot ##{slot}",
           "Bid: #{@game.format_currency(item.price)}",
           "Bidder: #{item.high_bidder.name}",
         ]

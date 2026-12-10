@@ -116,7 +116,7 @@ describe Engine::Game::G1892CT::Game do
       expect(trains).not_to include('4T')
     end
 
-    it 'runs an auction round after the stock round and before the operating rounds' do
+    it 'loops back to the loan round after an auction round in which items were auctioned' do
       pass_all
       place_company('ATCo')
       pass_until_round(Engine::Game::G1892CT::Round::Loan)
@@ -125,7 +125,22 @@ describe Engine::Game::G1892CT::Game do
       auction_round = messages.index('-- Auction Round 1 --')
       expect(messages[auction_round - 1]).to eq('b has priority deal')
       expect(messages[auction_round + 1]).to eq('a wins Alexandria Tramway Company for 50 L')
-      expect(messages[auction_round + 2]).to eq('-- Operating Round 1.1 (of 2) --')
+      expect(messages[auction_round + 2])
+        .to eq('Items were auctioned in the Auction Round, so the game loops back to the Loan Round')
+      expect(messages[auction_round + 3]).to eq('-- Loan Round 1 --')
+      expect(game.turn).to eq(1)
+    end
+
+    it 'runs the operating rounds after an auction round with no items' do
+      pass_all
+      place_company('ATCo')
+      pass_until_round(Engine::Game::G1892CT::Round::Loan)
+      pass_turn until game.turn == 2
+
+      messages = game.log.map(&:message)
+      auction_round = messages.rindex('-- Auction Round 1 --')
+      expect(messages.index('-- Auction Round 1 --')).to be < auction_round
+      expect(messages[auction_round + 1]).to eq('-- Operating Round 1.1 (of 2) --')
     end
 
     it 'runs two operating rounds in every phase' do
@@ -136,6 +151,7 @@ describe Engine::Game::G1892CT::Game do
       pass_all
       place_company('ATCo')
       pass_until_round(Engine::Game::G1892CT::Round::Loan)
+      pass_turn until game.turn == 2
 
       messages = game.log.map(&:message)
       bank_round = messages.index('-- Bank Round 1 --')
@@ -856,19 +872,19 @@ describe Engine::Game::G1892CT::Game do
       expect(game.current_entity).not_to eq(player)
     end
 
-    it 'has five auction slots, ending the stock round when they are full and nothing else can be done' do
+    it 'has four auction slots, ending the stock round when they are full and nothing else can be done' do
       game.players.each { |p| game.bank.spend(500, p) }
-      targets = [atco, game.company_by_id('CTCo'), game.company_by_id('PhSN'), enr, game.corporation_by_id('DHR')]
-      targets.first(4).each { |target| bid(target, game.min_auction_bid(target)) }
+      targets = [atco, game.company_by_id('CTCo'), game.company_by_id('PhSN'), enr]
+      targets.first(3).each { |target| bid(target, game.min_auction_bid(target)) }
 
-      expect(game.auction_items.size).to eq(4)
+      expect(game.auction_items.size).to eq(3)
       expect(game.auction_slot_free?).to be(true)
 
       bid(targets.last, game.min_auction_bid(targets.last))
 
       expect(game.exception).to be_nil
       expect(game.round).to be_a(Engine::Game::G1892CT::Round::Auction)
-      expect(game.log.map(&:message).grep(/ wins /).size).to eq(5)
+      expect(game.log.map(&:message).grep(/ wins /).size).to eq(4)
     end
 
     it 'places an over-60% share of another player' do
@@ -895,7 +911,7 @@ describe Engine::Game::G1892CT::Game do
         pass_until_round(Engine::Game::G1892CT::Round::Loan)
 
         expect(atco.owner).to eq(player)
-        expect(player.cash).to eq(200 - 55 + (2 * atco.revenue))
+        expect(player.cash).to eq(200 - 55)
         expect(game.auction_items).to be_empty
       end
 
