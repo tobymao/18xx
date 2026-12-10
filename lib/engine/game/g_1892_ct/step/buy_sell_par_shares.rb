@@ -37,6 +37,10 @@ module Engine
             @game.available_cash(entity)
           end
 
+          def committed_cash(player, _show_hidden = false)
+            @game.committed_cash(player)
+          end
+
           def can_ipo_any?(_entity)
             false
           end

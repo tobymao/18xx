@@ -452,6 +452,24 @@ module Engine
           @auction_items.find { |item| item.target == target }
         end
 
+        def auction_slot_number(item)
+          @auction_items.index(item) + 1
+        end
+
+        def auction_bid_str(target)
+          return unless (item = auction_item_for(target))
+
+          "Bid: #{format_currency(item.price)} ##{auction_slot_number(item)} (#{item.high_bidder.name})"
+        end
+
+        def status_str(corporation)
+          auction_bid_str(corporation)
+        end
+
+        def company_status_str(company)
+          auction_bid_str(company)
+        end
+
         def auctionable_company?(company)
           !investor?(company) && buyable_bank_owned_companies.include?(company) && !auction_item_for(company)
         end
@@ -494,7 +512,7 @@ module Engine
         end
 
         def committed_cash(player)
-          @auction_items.sum { |item| item.high_bidder == player ? item.price : 0 }
+          (@auction_items + @pending_presidents_shares).sum { |item| item.high_bidder == player ? item.price : 0 }
         end
 
         def available_cash(player)

@@ -802,6 +802,25 @@ describe Engine::Game::G1892CT::Game do
       expect(game.available_cash(player)).to eq(145)
     end
 
+    it 'shows the bid, slot and bidder on auctioned corporations and privates' do
+      first = game.current_entity
+      bid(enr, 170)
+      second = game.current_entity
+      bid(atco, 50)
+
+      expect(game.status_str(enr)).to eq("Bid: 170 L #1 (#{first.name})")
+      expect(game.company_status_str(atco)).to eq("Bid: 50 L #2 (#{second.name})")
+      expect(game.status_str(game.corporation_by_id('DHR'))).to be_nil
+    end
+
+    it 'reports committed cash to the player view' do
+      player = game.current_entity
+      bid(atco, 55)
+
+      expect(step.committed_cash(player, false)).to eq(55)
+      expect(step.committed_cash(game.current_entity)).to eq(0)
+    end
+
     it 'rejects an initial bid below the minimum' do
       bid(enr, 130)
 
@@ -904,6 +923,21 @@ describe Engine::Game::G1892CT::Game do
         expect(step).to be_a(Engine::Game::G1892CT::Step::AuctionPar)
         expect(step.current_entity).to eq(player)
         expect(step.get_par_prices(player, enr).map(&:price)).to match_array([80, 67])
+      end
+
+      it 'makes the winner the acting player while choosing par and Investor Private size' do
+        player = game.current_entity
+        bid(enr, 170)
+        pass_until_round(Engine::Game::G1892CT::Round::Auction)
+
+        expect(game.round.current_entity).to eq(player)
+        expect(step.committed_cash(player)).to eq(170)
+
+        par = game.stock_market.par_prices.find { |price| price.price == 80 }
+        game.process_action(Engine::Action::Par.new(player, corporation: enr, share_price: par))
+
+        expect(step).to be_a(Engine::Game::G1892CT::Step::InvestorSize)
+        expect(game.round.current_entity).to eq(player)
       end
 
       it 'rejects a par above half the winning bid' do

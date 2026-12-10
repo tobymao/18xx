@@ -599,6 +599,38 @@ describe 'Assets' do
       expect(late_html).not_to include('href="/icons/18_oe/plus_twenty.svg"')
     end
 
+    describe '1892CT' do
+      it 'renders auction slots in the stock round' do
+        game = Engine::Game::G1892CT::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1)
+        game.players.size.times { game.process_action(Engine::Action::Pass.new(game.current_entity)) }
+        first = game.current_entity
+        game.process_action(Engine::Action::Bid.new(first, corporation: game.corporation_by_id('ENR'), price: 170))
+        second = game.current_entity
+        game.process_action(Engine::Action::Bid.new(second, company: game.company_by_id('ATCo'), price: 50))
+        expect(game.round).to be_a(Engine::Round::Stock)
+
+        needs = {
+          game_data: {
+            id: 1,
+            user: { id: first.id, name: first.name },
+            players: game.players.map { |p| { id: p.id, name: p.name } },
+            title: '1892CT',
+            actions: game.actions.map(&:to_h),
+            loaded: true,
+          },
+          user: { id: first.id, name: first.name, settings: { consent: true } },
+        }
+
+        expect(render(app_route: '/game/1', **needs)).to include(
+          'Auction',
+          "ENR President&#39;s Share: 170 L (#{first.name})",
+          "Alexandria Tramway Company: 50 L (#{second.name})",
+          "Bid: 170 L #1 (#{first.name})",
+          "Bid: 50 L #2 (#{second.name})",
+        )
+      end
+    end
+
     describe 'Frost 1831' do
       def frost_game_until_float
         game = Engine::Game::GFrost1831::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1)
