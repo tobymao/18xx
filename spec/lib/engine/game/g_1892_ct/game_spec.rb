@@ -97,13 +97,114 @@ describe Engine::Game::G1892CT::Game do
     end
   end
 
+  describe 'loan round' do
+    def step
+      game.round.active_step
+    end
+
+    def take_loans(count)
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: count.to_s))
+    end
+
+    let(:players) { game.players.dup }
+
+    it 'starts with 70 loans of 100 L at 5% interest' do
+      expect(game.loans.size).to eq(70)
+      expect(game.loan_value).to eq(100)
+      expect(game.interest_rate).to eq(5)
+    end
+
+    it 'offers up to 5 loans, paid by the bank' do
+      expect(step.choices.keys).to eq(%w[1 2 3 4 5])
+
+      take_loans(3)
+
+      expect(players[0].loans.size).to eq(3)
+      expect(players[0].cash).to eq(500)
+      expect(game.loans.size).to eq(67)
+      expect(game.log.last.message).to eq('a takes 3 loans and receives 300 L')
+      expect(game.current_entity).to eq(players[1])
+    end
+
+    it 'limits the choices to the loans remaining in the table' do
+      game.loans.pop(67)
+
+      expect(step.choices.keys).to eq(%w[1 2 3])
+    end
+
+    it 'only allows passing when no loans remain' do
+      game.loans.clear
+
+      expect(step.actions(game.current_entity)).to eq(%w[pass])
+    end
+
+    it 'rejects more loans than offered' do
+      take_loans(6)
+
+      expect(game.exception).to be_a(Engine::GameError)
+    end
+
+    it 'raises the interest rate after every 5 loans' do
+      take_loans(5)
+      expect(game.interest_rate).to eq(5)
+
+      take_loans(1)
+      expect(game.interest_rate).to eq(10)
+    end
+
+    it 'warns the priority deal holder until they take a loan' do
+      expect(step.choice_explanation.first).to start_with('Warning: you hold the Priority Deal')
+
+      pass_turn
+      expect(step.choice_explanation).to be_nil
+    end
+
+    it 'keeps the priority deal while only other players take loans' do
+      pass_turn
+      take_loans(1)
+      take_loans(2)
+      expect(game.send(:priority_deal_player)).to eq(players[0])
+      expect(step.choice_explanation.first).to start_with('Warning')
+
+      pass_all
+
+      expect(game.round).to be_a(Engine::Round::Stock)
+      expect(game.players).to eq(players)
+    end
+
+    it 'moves the priority deal once its holder takes a loan' do
+      take_loans(1)
+      expect(game.send(:priority_deal_player)).to eq(players[1])
+
+      take_loans(1)
+      expect(game.send(:priority_deal_player)).to eq(players[2])
+
+      pass_all
+
+      expect(game.round).to be_a(Engine::Round::Stock)
+      expect(game.players).to eq([players[2], players[0], players[1]])
+      expect(game.current_entity).to eq(players[2])
+    end
+
+    it 'continues until all players pass in sequence' do
+      pass_turn
+      take_loans(1)
+      pass_turn
+      pass_turn
+      expect(game.round).to be_a(Engine::Game::G1892CT::Round::Loan)
+
+      pass_turn
+      expect(game.round).to be_a(Engine::Round::Stock)
+    end
+  end
+
   describe 'round sequence' do
-    it 'starts with a loan round in which players can only pass, in player order' do
+    it 'starts with a loan round in player order' do
       expect(game.round).to be_a(Engine::Game::G1892CT::Round::Loan)
 
       game.players.each do |player|
         expect(game.current_entity).to eq(player)
-        expect(game.round.active_step.actions(player)).to eq(%w[pass])
+        expect(game.round.active_step.actions(player)).to eq(%w[choose pass])
         game.process_action(Engine::Action::Pass.new(player))
       end
 

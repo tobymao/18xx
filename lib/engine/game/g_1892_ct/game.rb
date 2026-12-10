@@ -4,7 +4,9 @@ require_relative 'company'
 require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
+require_relative 'player'
 require_relative '../base'
+require_relative '../../loan'
 
 module Engine
   module Game
@@ -17,6 +19,7 @@ module Engine
         attr_reader :reserved_train, :auction_items, :pending_presidents_shares, :pending_investor_corporation
 
         COMPANY_CLASS = G1892CT::Company
+        PLAYER_CLASS = G1892CT::Player
 
         CURRENCY_FORMAT_STR = '%s L'
 
@@ -231,6 +234,12 @@ module Engine
         AUCTIONABLE_HOLDING_PERCENT = 60
         MULTIPLE_BUY_SOLD_OUT_MOVES = 2
         INVESTOR_SHARE_OPTIONS = [0, 1, 2, 3].freeze
+        MIN_LOAN = 5
+        MAX_LOAN = 70
+        LOANS_PER_INCREMENT = 5
+        LOAN_INTEREST_INCREMENTS = 5
+        MAX_LOANS_PER_TURN = 5
+        LOAN_VALUE = 100
 
         def setup_preround
           setup_privates
@@ -652,6 +661,83 @@ module Engine
           end
         end
 
+        def loans_per_increment(_increment)
+          self.class::LOANS_PER_INCREMENT
+        end
+
+        def loan_interest_increments
+          self.class::LOAN_INTEREST_INCREMENTS
+        end
+
+        def min_loan
+          self.class::MIN_LOAN
+        end
+
+        def max_loan
+          self.class::MAX_LOAN
+        end
+
+        def init_loans
+          total_loans = (min_loan..max_loan).step(loan_interest_increments).sum { |r| loans_per_increment(r) }
+          Array.new(total_loans) { |id| Loan.new(id, loan_value) }
+        end
+
+        def loan_value(_entity = nil)
+          self.class::LOAN_VALUE
+        end
+
+        def interest_rate
+          taken = loans_taken
+          interest = (min_loan..max_loan).step(loan_interest_increments).find do |r|
+            taken -= loans_per_increment(r)
+            taken <= 0
+          end || 0
+
+          [[min_loan, interest].max, max_loan].min
+        end
+
+        def interest_change
+          rate = interest_rate
+          summary = []
+
+          unless rate == min_loan
+            loans = loans_taken - (min_loan...rate).step(loan_interest_increments).sum { |r| loans_per_increment(r) }
+            s = loans == 1 ? '' : 's'
+            summary << ["Interest if #{loans} more loan#{s} repaid", rate - loan_interest_increments]
+          end
+          loan_table = []
+          if loans_taken.zero?
+            loan_table << [rate, loans_per_increment(rate)]
+            summary << ["Interest if #{loans_per_increment(rate) + 1} more loans taken", rate + loan_interest_increments]
+          elsif rate != max_loan
+            loans = (min_loan..rate).step(loan_interest_increments).sum { |r| loans_per_increment(r) } - loans_taken
+            loan_table << [rate, loans]
+            s = loans == 1 ? '' : 's'
+            summary << ["Interest if #{loans + 1} more loan#{s} taken", rate + loan_interest_increments]
+          end
+
+          (rate + loan_interest_increments..max_loan).step(loan_interest_increments) do |r|
+            loan_table << [r, loans_per_increment(r)]
+          end
+          [summary, loan_table]
+        end
+
+        def max_loans_per_turn
+          [self.class::MAX_LOANS_PER_TURN, @loans.size].min
+        end
+
+        def take_loans!(player, count)
+          taken = @loans.pop(count)
+          player.loans.concat(taken)
+          amount = taken.sum(&:amount)
+          @bank.spend(amount, player)
+          @log << "#{player.name} takes #{count} loan#{count == 1 ? '' : 's'} and receives #{format_currency(amount)}"
+        end
+
+        def player_card_rows(player)
+          ['Loans', player.loans.size.to_s]
+        end
+
         def stock_round
           Engine::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
@@ -703,6 +789,7 @@ module Engine
           @round =
             case @round
             when G1892CT::Round::Loan
+              reorder_players(:after_last_to_act) if @round.last_to_act
               new_stock_round
             when G1892CT::Round::Bank
               @turn += 1
