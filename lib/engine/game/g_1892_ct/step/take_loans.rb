@@ -42,18 +42,6 @@ module Engine
              'the last player to take a loan.']
           end
 
-          def visible_corporations
-            @game.stock_round_corporations
-          end
-
-          def visible_companies
-            @game.buyable_bank_owned_companies
-          end
-
-          def show_players_and_bank?
-            true
-          end
-
           def priority_deal_moving?
             !!@round.last_to_act
           end

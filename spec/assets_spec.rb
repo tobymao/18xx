@@ -600,6 +600,29 @@ describe 'Assets' do
     end
 
     describe '1892CT' do
+      it 'renders the loan round with the players, bank and stock round offerings' do
+        game = Engine::Game::G1892CT::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1)
+        player = game.current_entity
+        expect(game.round).to respond_to(:loan_round?)
+
+        needs = {
+          game_data: {
+            id: 1,
+            user: { id: player.id, name: player.name },
+            players: game.players.map { |p| { id: p.id, name: p.name } },
+            title: '1892CT',
+            actions: [],
+            loaded: true,
+          },
+          user: { id: player.id, name: player.name, settings: { consent: true } },
+        }
+
+        html = render(app_route: '/game/1', **needs)
+        expect(html).to include(
+          'Take loans', 'class="players"', 'Bank of Money', 'Prime Rate', 'The Bank', 'ENR', 'Alexandria Tramway Company',
+        )
+      end
+
       it 'renders auction slots in the stock round' do
         game = Engine::Game::G1892CT::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1)
         game.players.size.times { game.process_action(Engine::Action::Pass.new(game.current_entity)) }

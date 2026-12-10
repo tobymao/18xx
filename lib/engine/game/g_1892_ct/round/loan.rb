@@ -22,6 +22,10 @@ module Engine
           def show_in_history?
             true
           end
+
+          def loan_round?
+            true
+          end
         end
       end
     end

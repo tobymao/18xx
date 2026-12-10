@@ -442,6 +442,8 @@ module View
         return h(Game::CorporationPendingPar, corporation: step.corporation_pending_par)
       end
 
+      return h(Game::G1892CT::LoanRound, game: @game) if @round.respond_to?(:loan_round?)
+
       case @round
       when Engine::Round::Stock
         if !(%w[place_token lay_tile remove_token] & current_entity_actions).empty?

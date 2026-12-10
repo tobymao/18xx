@@ -259,19 +259,18 @@ describe Engine::Game::G1892CT::Game do
     end
 
     it 'shows the corporations and privates available in the upcoming stock round' do
-      expect(step.show_players_and_bank?).to be(true)
-      expect(step.visible_companies.map(&:sym)).to match_array(%w[ATCo CTCo PhSN 2PT])
-      expect(step.visible_corporations)
+      expect(game.round).to respond_to(:loan_round?)
+      expect(game.buyable_bank_owned_companies.map(&:sym)).to match_array(%w[ATCo CTCo PhSN 2PT])
+      expect(game.stock_round_corporations)
         .to match_array(game.corporations.select { |c| c.ipoed || game.corporation_available?(c) })
-      expect(step.visible_corporations).to include(game.bom)
-      expect(step.visible_corporations).not_to be_empty
+      expect(game.stock_round_corporations).to include(game.bom)
     end
 
     it 'shows ipoed corporations regardless of phase colour' do
       corporation = game.corporations.reject { |c| game.corporation_available?(c) }.first
       corporation.ipoed = true
 
-      expect(step.visible_corporations).to include(corporation)
+      expect(game.stock_round_corporations).to include(corporation)
     end
 
     it 'continues until all players pass in sequence' do
