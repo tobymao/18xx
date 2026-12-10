@@ -126,7 +126,7 @@ describe Engine::Game::G1892CT::Game do
       expect(messages[auction_round - 1]).to eq('b has priority deal')
       expect(messages[auction_round + 1]).to eq('a wins Alexandria Tramway Company for 50 L')
       expect(messages[auction_round + 2])
-        .to eq('Items were auctioned in the Auction Round, so the game loops back to the Loan Round')
+        .to eq('Items were auctioned in the Auction Round => Loan Round')
       expect(messages[auction_round + 3]).to eq('-- Loan Round 1 --')
       expect(game.turn).to eq(1)
     end
@@ -140,7 +140,9 @@ describe Engine::Game::G1892CT::Game do
       messages = game.log.map(&:message)
       auction_round = messages.rindex('-- Auction Round 1 --')
       expect(messages.index('-- Auction Round 1 --')).to be < auction_round
-      expect(messages[auction_round + 1]).to eq('-- Operating Round 1.1 (of 2) --')
+      expect(messages[auction_round + 1])
+        .to eq('No items were auctioned in the Auction Round => Operating Rounds')
+      expect(messages[auction_round + 2]).to eq('-- Operating Round 1.1 (of 2) --')
     end
 
     it 'runs two operating rounds in every phase' do

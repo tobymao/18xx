@@ -688,9 +688,10 @@ module Engine
               new_auction_round
             when G1892CT::Round::Auction
               if @auctioned_items
-                @log << 'Items were auctioned in the Auction Round, so the game loops back to the Loan Round'
+                @log << 'Items were auctioned in the Auction Round => Loan Round'
                 new_loan_round
               else
+                @log << 'No items were auctioned in the Auction Round => Operating Rounds'
                 @operating_rounds = @phase.operating_rounds
                 new_operating_round
               end
