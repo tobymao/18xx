@@ -1,0 +1,43 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+
+describe Engine::Game::G1871::Step::BuySellParSplitShares do
+  let(:game) { Engine::Game::G1871::Game.new(%w[a b c], seed: 1) }
+  let(:round) do
+    stock_round = game.stock_round
+    game.instance_variable_set(:@round, stock_round)
+    stock_round
+  end
+  let(:step) { round.steps.find { |s| s.is_a?(described_class) } }
+  let(:player) { round.current_entity }
+  let(:corporation) { game.corporations.find { |c| game.can_par?(c, player) } }
+
+  def auto_buy(until_condition:)
+    program = Engine::Action::ProgramBuyShares.new(player, corporation: corporation, until_condition: until_condition)
+    step.activate_program_buy_shares(player, program)
+  end
+
+  def give_exchange_private!
+    company = game.company_by_id('MC')
+    company.owner = player
+    player.companies << company
+  end
+
+  def par!
+    share_price = game.stock_market.par_prices.min_by(&:price)
+    round.process_action(Engine::Action::Par.new(player, corporation: corporation, share_price: share_price))
+  end
+
+  it 'disables the program for a corporation that has not been started' do
+    expect(auto_buy(until_condition: 'float').map(&:class)).to eq([Engine::Action::ProgramDisable])
+  end
+
+  it 'passes instead of disabling the program after the player has already bought this turn' do
+    give_exchange_private!
+    par!
+
+    expect(step.actions(player)).to include('buy_shares')
+    expect(auto_buy(until_condition: 4).map(&:class)).to eq([Engine::Action::Pass])
+  end
+end

@@ -202,15 +202,6 @@ module Engine
                                                  reason: "#{program.corporation.name} has not been started yet")]
             end
 
-            # If we've already bought this turn, we need to insert a pass, or super
-            # tries to buy an additional share, which disables the program
-            if bought?
-              available = actions(entity)
-              return [Action::Pass.new(entity)] if available.include?('pass')
-
-              return
-            end
-
             super
           end
         end
