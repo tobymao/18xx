@@ -4,16 +4,23 @@ require 'spec_helper'
 
 describe Engine::Game::G1871::Step::BuySellParSplitShares do
   let(:game) { Engine::Game::G1871::Game.new(%w[a b c], seed: 1) }
+  let(:mainline) { game.mainline }
   let(:round) do
+    start_mainline!
     stock_round = game.stock_round
     game.instance_variable_set(:@round, stock_round)
     stock_round
   end
   let(:step) { round.steps.find { |s| s.is_a?(described_class) } }
   let(:player) { round.current_entity }
-  let(:corporation) { game.corporations.find { |c| game.can_par?(c, player) } }
 
-  def auto_buy(until_condition:)
+  def start_mainline!
+    president = game.players.find { |p| p != game.union_bank }
+    game.par_corporation(mainline, game.stock_market.par_prices.min_by(&:price))
+    game.share_pool.buy_shares(president, game.share_by_id("#{mainline.name}_0"))
+  end
+
+  def auto_buy(corporation, until_condition:)
     program = Engine::Action::ProgramBuyShares.new(player, corporation: corporation, until_condition: until_condition)
     step.activate_program_buy_shares(player, program)
   end
@@ -24,20 +31,22 @@ describe Engine::Game::G1871::Step::BuySellParSplitShares do
     player.companies << company
   end
 
-  def par!
-    share_price = game.stock_market.par_prices.min_by(&:price)
-    round.process_action(Engine::Action::Par.new(player, corporation: corporation, share_price: share_price))
+  def buy_mainline_share!
+    share = game.share_pool.shares_of(mainline).reject(&:president).first
+    round.process_action(Engine::Action::BuyShares.new(player, shares: share, percent: share.percent))
   end
 
   it 'disables the program for a corporation that has not been started' do
-    expect(auto_buy(until_condition: 'float').map(&:class)).to eq([Engine::Action::ProgramDisable])
+    unstarted = game.corporations.find { |c| !c.ipoed && c != game.peir }
+
+    expect(auto_buy(unstarted, until_condition: 'float').map(&:class)).to eq([Engine::Action::ProgramDisable])
   end
 
   it 'passes instead of disabling the program after the player has already bought this turn' do
     give_exchange_private!
-    par!
+    buy_mainline_share!
 
     expect(step.actions(player)).to include('buy_shares')
-    expect(auto_buy(until_condition: 4).map(&:class)).to eq([Engine::Action::Pass])
+    expect(auto_buy(mainline, until_condition: 5).map(&:class)).to eq([Engine::Action::Pass])
   end
 end
