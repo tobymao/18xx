@@ -442,7 +442,7 @@ module View
         return h(Game::CorporationPendingPar, corporation: step.corporation_pending_par)
       end
 
-      return h(Game::G1892CT::LoanRound, game: @game) if @round.respond_to?(:loan_round?)
+      return h(Game::G1892CT::RoundView, game: @game) if @round.respond_to?(:g1892ct_view)
 
       case @round
       when Engine::Round::Stock

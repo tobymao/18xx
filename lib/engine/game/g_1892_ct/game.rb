@@ -447,7 +447,7 @@ module Engine
         end
 
         def corporation_available?(corporation)
-          phase_color_available?(corporation.type)
+          corporation == bom || phase_color_available?(corporation.type)
         end
 
         def phase_color_available?(color)
@@ -799,7 +799,7 @@ module Engine
         end
 
         def stock_round
-          Engine::Round::Stock.new(self, [
+          G1892CT::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
             Engine::Step::Exchange,
             Engine::Step::SpecialTrack,

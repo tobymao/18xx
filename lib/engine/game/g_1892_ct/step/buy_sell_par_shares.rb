@@ -41,6 +41,10 @@ module Engine
             super && !@game.sells_auctioned_share?(entity, bundle)
           end
 
+          def visible_corporations
+            @game.sorted_corporations.reject { |corporation| corporation.closed? || corporation == @game.bom }
+          end
+
           def can_buy?(entity, bundle)
             bundle&.corporation&.ipoed && super
           end

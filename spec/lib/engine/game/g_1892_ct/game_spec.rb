@@ -259,7 +259,7 @@ describe Engine::Game::G1892CT::Game do
     end
 
     it 'shows the corporations and privates available in the upcoming stock round' do
-      expect(game.round).to respond_to(:loan_round?)
+      expect(game.round.g1892ct_view).to eq(:loan_round)
       expect(game.buyable_bank_owned_companies.map(&:sym)).to match_array(%w[ATCo CTCo PhSN 2PT])
       expect(game.stock_round_corporations)
         .to match_array(game.corporations.select { |c| c.ipoed || game.corporation_available?(c) })
@@ -918,6 +918,17 @@ describe Engine::Game::G1892CT::Game do
     def advance_to_next_stock_round
       pass_until_round(Engine::Game::G1892CT::Round::Loan)
       pass_until_round(Engine::Round::Stock)
+    end
+
+    it 'is shown apart from the railways in the stock round, with its shares buyable' do
+      pass_until_round(Engine::Round::Stock)
+      step = game.round.active_step
+
+      expect(game.round.g1892ct_view).to eq(:stock_round)
+      expect(game.corporation_available?(bom)).to be(true)
+      expect(step.visible_corporations).not_to include(bom)
+      expect(step.visible_corporations).to include(game.corporation_by_id('ENR'))
+      expect(step.can_buy?(game.current_entity, bom.shares_of(bom).first.to_bundle)).to be(true)
     end
 
     before { pass_all }

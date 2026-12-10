@@ -603,7 +603,7 @@ describe 'Assets' do
       it 'renders the loan round with the players, bank and stock round offerings' do
         game = Engine::Game::G1892CT::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1)
         player = game.current_entity
-        expect(game.round).to respond_to(:loan_round?)
+        expect(game.round.g1892ct_view).to eq(:loan_round)
 
         needs = {
           game_data: {

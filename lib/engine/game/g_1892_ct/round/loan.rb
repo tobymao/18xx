@@ -23,8 +23,8 @@ module Engine
             true
           end
 
-          def loan_round?
-            true
+          def g1892ct_view
+            :loan_round
           end
         end
       end
