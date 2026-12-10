@@ -385,22 +385,24 @@ describe 'Assets' do
     it 'offers Extended Full Game for an eight-player 18OE hotseat game' do
       script = <<~RUBY
         standard = View::CreateGame.html(title: '18OE')
-        hotseat = { title: '18OE', mode: :hotseat, min_players: 2, max_players: 8 }
+        hotseat = { title: '18OE', mode: :hotseat }
         extended = View::CreateGame.html(**hotseat, optional_rules: [:extended_full_game])
-        without_rule = View::CreateGame.html(**hotseat)
-        two_players = View::CreateGame.html(**hotseat.merge(max_players: 2))
+        eight_without_rule = View::CreateGame.html(**hotseat, player_pref: { max_players: 8 })
+        two_players = View::CreateGame.html(**hotseat, player_pref: { max_players: 2 })
         scenario = View::CreateGame.html(title: '18OE UK-France Scenario')
-        [standard, extended, without_rule, two_players, scenario]
+        [standard, extended, eight_without_rule, two_players, scenario]
       RUBY
-      standard, extended, without_rule, two_players, scenario = subject.context([]).eval(Opal.compile(script))
+      standard, extended, eight_without_rule, two_players, scenario = subject.context([]).eval(Opal.compile(script))
 
       expect(standard).to include('Extended Full Game')
       expect(extended).to include('Player 8', 'Extended Full Game')
       expect(extended).to match(%r{<button[^>]*disabled="false"[^>]*>Create</button>})
-      expect(without_rule).to match(%r{<button[^>]*disabled="true"[^>]*>Create</button>})
+      expect(extended).to match(/<input[^>]*id="max_players"[^>]*value="8"[^>]*min="3"[^>]*max="8"/)
+      expect(eight_without_rule).to match(/<input[^>]*id="max_players"[^>]*value="7"[^>]*min="2"[^>]*max="7"/)
+      expect(eight_without_rule).to include('Player 7')
+      expect(eight_without_rule).not_to include('Player 8')
+      expect(two_players).to match(/<input[^>]*id="max_players"[^>]*value="2"/)
       expect(two_players).not_to match(/<input[^>]*id="extended_full_game"[^>]*disabled/)
-      expect(extended).to match(/<input[^>]*id="max_players"[^>]*min="3"[^>]*max="8"/)
-      expect(without_rule).to match(/<input[^>]*id="max_players"[^>]*min="2"[^>]*max="7"/)
       expect(scenario).not_to include('Extended Full Game')
     end
 

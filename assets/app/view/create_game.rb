@@ -13,6 +13,8 @@ module View
     include Lib::WhatsThis::AutoRoute
     include Lib::WhatsThis::EngineV2
 
+    NO_COMMON_PLAYER_COUNT = 'The selected options have no player count in common.'
+
     needs :mode, default: :multi, store: true
     needs :flash_opts, default: {}, store: true
     needs :user, default: nil, store: true
@@ -25,20 +27,10 @@ module View
     needs :is_async, default: nil, store: true
     needs :keywords, default: nil, store: true
 
-    # hashmap, game title to min/max player count
-    needs :min_p, default: {}, store: false
-    needs :max_p, default: {}, store: false
-
-    # int, min/max player count for the currently selected title
-    needs :min_players, default: nil, store: true
-    needs :max_players, default: nil, store: true
-
-    # player counts the user typed in, kept so ticking/unticking options can re-clamp from them
     needs :player_pref, default: nil, store: true
 
     def render_create_button(check_options: true)
-      error = check_options &&
-              selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)&.[](:error)
+      error = check_options && options_error
       (render_button('Create', { style: { margin: '0.5rem 1rem 1rem 0' }, attrs: { disabled: !!error } }) { submit })
     end
 
@@ -69,7 +61,7 @@ module View
         )
       else
         if selected_game_or_variant
-          update_player_range(selected_game_or_variant)
+          @min_players, @max_players, @lowest_players, @highest_players = player_range
           inputs << render_create_button
           inputs << h(:h2, selected_game_or_variant.meta.full_title)
           inputs << render_inputs
@@ -96,7 +88,7 @@ module View
             end
           when :hotseat
             inputs << h(:label, { style: @label_style }, 'Player Names')
-            (1..(@max_players || @max_p[selected_game_or_variant.title])).each do |n|
+            (1..@max_players).each do |n|
               inputs << render_input('', id: "player_#{n}", attrs: { value: "Player #{n}" })
             end
           end
@@ -126,26 +118,25 @@ module View
     end
 
     def render_inputs
-      min, max, lo, hi = player_range
-      bounds = { required: true, min: lo, max: hi }
+      bounds = { required: true, min: @lowest_players, max: @highest_players }
 
       inputs = [
         render_input('Description', id: :description, placeholder: 'Add a title', label_style: @label_style),
         render_input(
-          "Min Players (#{lo})",
+          "Min Players (#{@lowest_players})",
           id: :min_players,
           type: :number,
-          attrs: { value: min, **bounds },
+          attrs: { value: @min_players, **bounds },
           container_style: @mode == :hotseat ? { display: 'none' } : {},
           input_style: { width: '3.5rem' },
           label_style: @label_style,
           on: { change: -> { update_inputs } },
         ),
         render_input(
-          @mode == :hotseat ? 'Players' : "Max Players (#{hi})",
+          @mode == :hotseat ? 'Players' : "Max Players (#{@highest_players})",
           id: :max_players,
           type: :number,
-          attrs: { value: max, **bounds },
+          attrs: { value: @max_players, **bounds },
           input_style: { width: '3.5rem' },
           label_style: @label_style,
           on: { change: -> { update_inputs } },
@@ -240,8 +231,6 @@ module View
 
     def render_optional
       game_variants = @game_variants.map do |sym, variant|
-        update_player_range(variant[:meta])
-
         stage = variant[:meta]::DEV_STAGE
         next if stage == :prealpha && @production
 
@@ -304,26 +293,11 @@ module View
         h(:ul, ul_props, [*game_variants, *optional_rules]),
       ]
 
-      checked_options = selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)
-      if checked_options
-        if (info = checked_options[:info])
-          children.concat(
-            [
-              h(:h4, 'Option Info'),
-              h(:div, info),
-              h(:br),
-            ]
-          )
-        end
-        if (error = checked_options[:error])
-          children.concat(
-            [
-              h(:h4, 'Option Errors'),
-              h(:div, error),
-              h(:br),
-            ]
-          )
-        end
+      if (info = selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)&.[](:info))
+        children.concat([h(:h4, 'Option Info'), h(:div, info), h(:br)])
+      end
+      if (error = options_error)
+        children.concat([h(:h4, 'Option Errors'), h(:div, error), h(:br)])
       end
 
       h(:div, children)
@@ -420,25 +394,13 @@ module View
     def submit
       return if !selected_game_or_variant && @mode != :json
 
-      # Pick up a count typed but not yet committed (Create clicked while still in the box)
-      unless @mode == :json
+      if @mode != :json
         sync_player_pref
         apply_player_range
+        return store(:flash_opts, NO_COMMON_PLAYER_COUNT) if allowed_players.empty?
       end
+
       game_params = params
-
-      if @mode != :json
-        max_players = game_params[:max_players].to_i
-        min_players = game_params[:min_players].to_i
-
-        allowed = allowed_players_for(selected_game_or_variant)
-        return store(:flash_opts, 'The selected options have no player count in common.') if allowed.empty?
-
-        if min_players > max_players || !allowed.include?(min_players) || !allowed.include?(max_players)
-          lo, hi = allowed.minmax
-          return store(:flash_opts, "Player count must be #{lo == hi ? lo : "#{lo}-#{hi}"} for the selected options.")
-        end
-      end
 
       case @mode
       when :multi
@@ -464,14 +426,7 @@ module View
         end
       end
 
-      # Hotseat names follow the committed count; the name fields may not have re-rendered yet
-      names =
-        if @mode == :hotseat
-          (1..game_params[:max_players].to_i).map { |n| game_params["player_#{n}"] || "Player #{n}" }
-        else
-          game_params.select { |k, _| k.start_with?('player_') }.values
-        end
-      players = names.map { |name| name.gsub(/\s+/, ' ').strip }
+      players = @mode == :hotseat ? hotseat_player_names(game_params) : []
 
       return store(:flash_opts, 'Cannot have duplicate player names') if players.uniq.size != players.size
 
@@ -491,6 +446,12 @@ module View
         max_players: game_params[:max_players],
         **game_data,
       )
+    end
+
+    def hotseat_player_names(game_params)
+      (1..game_params[:max_players].to_i).map do |n|
+        (game_params["player_#{n}"] || "Player #{n}").gsub(/\s+/, ' ').strip
+      end
     end
 
     def params
@@ -535,12 +496,10 @@ module View
     def update_inputs(title_change: false)
       return unless (meta = selected_game_or_variant)
 
-      # drop rules left over from a previously selected game/variant
       @optional_rules = Array(@optional_rules) & meta::OPTIONAL_RULES.map { |r| r[:sym] }
 
       if title_change
         store(:player_pref, nil, skip: true)
-        update_player_range(meta)
       else
         sync_player_pref
       end
@@ -560,8 +519,6 @@ module View
 
     def select_game(meta)
       @selected_game = meta
-
-      update_player_range(meta)
 
       uncheck_game_variant
       @selected_variant = nil
@@ -688,27 +645,24 @@ module View
       !@game_variants.empty? || !selected_game_or_variant::OPTIONAL_RULES.empty?
     end
 
-    def update_player_range(meta)
-      title = meta.title
-      @min_p[title], @max_p[title] = meta::PLAYER_RANGE
+    def options_error
+      return NO_COMMON_PLAYER_COUNT if allowed_players.empty?
+
+      selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)&.[](:error)
     end
 
-    # Player counts allowed by the game (capped by its option-aware max_players) and every
-    # ticked option; empty if the options conflict
-    def allowed_players_for(meta)
-      base = (meta::PLAYER_RANGE[0]..meta.max_players(@optional_rules, nil)).to_a
-      meta::OPTIONAL_RULES.reduce(base) do |acc, rule|
-        rule[:players] && @optional_rules.include?(rule[:sym]) ? acc & rule[:players] : acc
-      end
+    def allowed_players
+      meta = selected_game_or_variant
+      all_players = (meta::PLAYER_RANGE.first..meta.max_players(@optional_rules, nil)).to_a
+      ticked_rules = meta::OPTIONAL_RULES.select { |rule| rule[:players] && @optional_rules.include?(rule[:sym]) }
+
+      ticked_rules.reduce(all_players) { |players, rule| players & rule[:players] }
     end
 
-    # [min, max, lowest allowed, highest allowed]: the user's typed counts (or the game defaults)
-    # clamped to what the ticked options allow. Hotseat has no min input, so min is the floor.
     def player_range
       meta = selected_game_or_variant
-      allowed = allowed_players_for(meta)
-      allowed = Range.new(*meta::PLAYER_RANGE).to_a if allowed.empty? # submit reports the conflict
-      lo, hi = allowed.minmax
+      allowed = allowed_players
+      lo, hi = allowed.empty? ? meta::PLAYER_RANGE : allowed.minmax
       pref = @player_pref || {}
 
       max = (pref[:max_players] || hi).clamp(lo, hi)
@@ -719,22 +673,19 @@ module View
     end
 
     def apply_player_range
-      min, max, = player_range
-      { min_players: min, max_players: max }.each do |key, value|
+      @min_players, @max_players, = player_range
+      { min_players: @min_players, max_players: @max_players }.each do |key, value|
         Native(@inputs[key])&.elm&.value = value
-        store(key, value, skip: true)
       end
     end
 
-    # Remember any box whose value differs from what was last applied, i.e. the user edited it;
-    # the other box keeps following the defaults. Blank/non-numeric (to_i => 0) clears the preference.
     def sync_player_pref
       pref = @player_pref || {}
-      { min_players: @min_players, max_players: @max_players }.each do |key, applied|
+      { min_players: @min_players, max_players: @max_players }.each do |key, rendered|
         next unless (elm = Native(@inputs[key])&.elm)
 
         value = elm.value.to_i
-        pref = pref.merge(key => value.positive? ? value : nil) if value != applied
+        pref = pref.merge(key => value.positive? ? value : nil) if value != rendered
       end
       store(:player_pref, pref, skip: true)
     end
