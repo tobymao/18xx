@@ -725,10 +725,6 @@ module Engine
           super
         end
 
-        def route_stop_revenues(_route, _stops)
-          nil
-        end
-
         def float_str(entity)
           return super unless entity.corporation
 

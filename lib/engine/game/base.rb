@@ -1709,7 +1709,7 @@ module Engine
         candidate_rows = []
         row_candidate_counts = Array.new(row_count, 0)
         candidate_tokened = [] if requires_token
-        stop_revenues = route_stop_revenues(route, visits)
+        stop_revenues = route_stop_revenues(route, visits) if per_stop_route_revenue?
         candidate_revenues = [] if stop_revenues
 
         # keep stops that fit at least one distance row
@@ -1764,6 +1764,7 @@ module Engine
           remaining_rows = []
           remaining_revenues = []
           remaining_tokened = [] if candidate_tokened
+          remaining_positions = []
           row_candidate_counts = Array.new(row_count, 0)
           index = 0
           while index < candidates.size
@@ -1773,6 +1774,7 @@ module Engine
               free_tokened = true if candidate_tokened && candidate_tokened[index]
             else
               remaining_candidates << candidates[index]
+              remaining_positions << index
               rows = candidate_rows[index]
               remaining_rows << rows
               remaining_revenues << candidate_revenues[index]
@@ -1817,9 +1819,13 @@ module Engine
         while num_stops >= 1
           best = [nil, -free_revenue]
           search_stop_sets(route, candidates, candidate_rows, row_pay, num_stops, 0, 0, false, next_token,
-                           Array.new(num_stops), types_used, best, candidate_revenues, best_revenue_from,
-                           revenue_order, row_masks, 0)
-          return merge_stop_set(original_candidates, free_flags, best[0]) if best[0]
+                           Array.new(num_stops), Array.new(num_stops), types_used, best, candidate_revenues,
+                           best_revenue_from, revenue_order, row_masks, 0)
+          if best[0]
+            return picked_stops(candidates, best[0]) unless free_flags
+
+            return merge_stop_set(original_candidates, free_flags, remaining_positions, best[0])
+          end
 
           num_stops -= 1
         end
@@ -1831,6 +1837,14 @@ module Engine
 
       def route_stop_revenues(_route, _stops)
         nil
+      end
+
+      def per_stop_route_revenue?
+        return @per_stop_route_revenue if defined?(@per_stop_route_revenue)
+
+        ancestors = singleton_class.ancestors
+        @per_stop_route_revenue = ancestors.index(method(:route_stop_revenues).owner) <=
+                                  ancestors.index(method(:revenue_for).owner)
       end
 
       def always_fitting_stops(candidate_rows, candidate_revenues, row_pay, row_candidate_counts)
@@ -1933,45 +1947,42 @@ module Engine
         total
       end
 
-      def merge_stop_set(original_candidates, free_flags, stops)
-        return stops unless free_flags
+      def picked_stops(candidates, picked)
+        stops = Array.new(picked.size)
+        index = 0
+        while index < picked.size
+          stops[index] = candidates[picked[index]]
+          index += 1
+        end
+        stops
+      end
 
-        selected = {}
-        stop_index = 0
-        while stop_index < stops.size
-          id = stops[stop_index].object_id
-          selected[id] = (selected[id] || 0) + 1
-          stop_index += 1
+      def merge_stop_set(original_candidates, free_flags, remaining_positions, picked)
+        selected = free_flags.dup
+        index = 0
+        while index < picked.size
+          selected[remaining_positions[picked[index]]] = true
+          index += 1
         end
 
         merged = []
         index = 0
         while index < original_candidates.size
-          candidate = original_candidates[index]
-          if free_flags[index]
-            merged << candidate
-          else
-            id = candidate.object_id
-            count = selected[id]
-            if count&.positive?
-              merged << candidate
-              selected[id] = count - 1
-            end
-          end
+          merged << original_candidates[index] if selected[index]
           index += 1
         end
         merged
       end
 
       def search_stop_sets(route, visits, eligible_rows, row_pay, num_stops, depth, start, has_token, next_token,
-                           stops, types_used, best, stop_revenues, best_revenue_from, revenue_order, row_masks,
+                           stops, picked, types_used, best, stop_revenues, best_revenue_from, revenue_order, row_masks,
                            revenue_so_far)
         if depth == num_stops
           return if !has_token && next_token
 
           revenue = stop_revenues ? revenue_so_far : revenue_for(route, stops)
           if revenue > best[1]
-            best[0] = stops.dup
+            best[0] = picked.dup
             best[1] = revenue
           end
           return
@@ -2009,9 +2020,11 @@ module Engine
           if assigned_row
             types_used[assigned_row] += 1
             stops[depth] = visits[index]
+            picked[depth] = index
             search_stop_sets(route, visits, eligible_rows, row_pay, num_stops, depth + 1, index + 1,
                              has_token || (next_token && next_token[index] == index), next_token,
-                             stops, types_used, best, stop_revenues, best_revenue_from, revenue_order, row_masks,
+                             stops, picked, types_used, best, stop_revenues, best_revenue_from, revenue_order,
+                             row_masks,
                              stop_revenues ? revenue_so_far + stop_revenues[index] : revenue_so_far)
             types_used[assigned_row] -= 1
           end
