@@ -577,8 +577,18 @@ module Engine
 
         def sell_auctioned_share!(item)
           winner = item.high_bidder
+          share = item.seller.shares_of(item.target).find { |s| !s.president && s.percent == item.share.percent }
           @log << "#{winner.name} wins #{item.name} for #{format_currency(item.price)}"
-          @share_pool.transfer_shares(item.share.to_bundle, winner, spender: winner, receiver: item.seller, price: item.price)
+          @share_pool.transfer_shares(share.to_bundle, winner, spender: winner, receiver: item.seller, price: item.price)
+        end
+
+        def sells_auctioned_share?(seller, bundle)
+          corporation = bundle.corporation
+          item = auction_item_for(corporation)
+          return false if !item || item.seller != seller
+
+          held = seller.shares_of(corporation).count { |share| !share.president }
+          held - bundle.shares.count { |share| !share.president } < 1
         end
 
         def auction_par_prices(corporation, price)

@@ -37,6 +37,10 @@ module Engine
             @game.available_cash(entity)
           end
 
+          def can_sell?(entity, bundle)
+            super && !@game.sells_auctioned_share?(entity, bundle)
+          end
+
           def committed_cash(player, _show_hidden = false)
             @game.committed_cash(player)
           end

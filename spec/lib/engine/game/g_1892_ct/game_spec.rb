@@ -1037,6 +1037,90 @@ describe Engine::Game::G1892CT::Game do
         end
       end
 
+      describe 'selling' do
+        def give_treasury_shares(corporation, holder, count)
+          corporation.shares_of(corporation).reject(&:president).first(count).each do |share|
+            game.share_pool.transfer_shares(share.to_bundle, holder)
+          end
+        end
+
+        def enter_auction_round(turn: 2)
+          game.instance_variable_set(:@turn, turn)
+          start_in_stock_round(enr, par: 80)
+          bid(atco, 50)
+          pass_until_round(Engine::Game::G1892CT::Round::Auction)
+          give_treasury_shares(enr, game.current_entity, 2)
+          game.current_entity
+        end
+
+        def sell_one(player, corporation)
+          bundle = game.sellable_bundles(player, corporation).find { |b| b.num_shares == 1 }
+          game.process_action(Engine::Action::SellShares.new(
+            player, shares: bundle.shares, share_price: bundle.price_per_share, percent: bundle.percent
+          ))
+        end
+
+        it 'lets a player sell shares and then bid in the same turn' do
+          player = enter_auction_round
+          cash = player.cash
+
+          expect(step.actions(player)).to eq(%w[bid sell_shares pass])
+
+          sell_one(player, enr)
+
+          expect(game.exception).to be_nil
+          expect(game.share_pool.percent_of(enr)).to eq(10)
+          expect(player.cash).to eq(cash + 80)
+          expect(enr.share_price.price).to eq(71)
+          expect(game.current_entity).to eq(player)
+
+          bid(atco, 55)
+
+          expect(game.exception).to be_nil
+          expect(game.current_entity).not_to eq(player)
+        end
+
+        it 'does not count a pass after a sale toward resolving the auction' do
+          sell_one(enter_auction_round, enr)
+          3.times { pass_turn }
+
+          expect(game.round).to be_a(Engine::Game::G1892CT::Round::Auction)
+          expect(game.auction_items).not_to be_empty
+
+          pass_turn
+
+          expect(game.auction_items).to be_empty
+        end
+
+        it 'does not allow sales in the first game round' do
+          player = enter_auction_round(turn: 1)
+
+          expect(step.actions(player)).to eq(%w[bid pass])
+        end
+
+        it 'does not allow sales beyond the bank pool limit' do
+          player = enter_auction_round
+          game.share_pool.transfer_shares(Engine::ShareBundle.new(enr.shares_of(enr).reject(&:president).first(5)),
+                                          game.share_pool)
+
+          expect(game.share_pool.percent_of(enr)).to eq(50)
+          expect(step.actions(player)).to eq(%w[bid pass])
+        end
+
+        it 'does not let the seller of an over-60% share sell the share up for auction' do
+          game.instance_variable_set(:@turn, 2)
+          start_in_stock_round(enr)
+          seller = enr.owner
+          give_treasury_shares(enr, seller, 5)
+          game.round.goto_entity!(game.players.find { |p| p != seller }) while game.current_entity == seller
+          bid(enr, 105)
+          pass_until_round(Engine::Game::G1892CT::Round::Auction)
+          pass_turn until game.current_entity == seller
+
+          expect(game.sellable_bundles(seller, enr).map(&:percent).max).to eq(40)
+        end
+      end
+
       it 'lets the winner of a President share par at no more than half the winning bid' do
         player = game.current_entity
         bid(enr, 170)
