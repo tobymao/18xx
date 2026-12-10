@@ -706,6 +706,22 @@ module Engine
           clear_graph_for_entity(corporation)
         end
 
+        def transfer_pass_through_tokens!(minor, major)
+          @pass_through_tokens.select { |_company, token| token.corporation == minor }.each do |company, token|
+            hex = token.city.hex
+            if hex.tile.cities.any? { |city| city.tokened_by?(major) }
+              token.remove!
+              @pass_through_tokens.delete(company)
+              @log << "#{major.name} declines the #{company.name} token on #{hex.name} (#{hex.location_name})"
+            else
+              token.corporation = major
+              @log << "#{major.name} takes the #{company.name} token on #{hex.name} (#{hex.location_name}) from #{minor.name}"
+            end
+          end
+          @pass_through_city_cache = nil
+          clear_graph_for_entity(major)
+        end
+
         def pass_through_token_lines(corporation)
           @pass_through_tokens.filter_map do |company, token|
             next unless token.corporation == corporation

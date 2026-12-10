@@ -482,6 +482,33 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     expect(taken.owner).to eq(major)
   end
 
+  describe 'pass-through token of the minor (§10.5, §14.5)' do
+    let(:shtc) { give_company!(player, game.company_by_id('SHTC')) }
+    let(:port_city) do
+      game.hexes.find { |hex| game.pass_through_hex?(shtc, hex) && hex.tile.cities.none? { |city| city.tokened_by?(major) } }
+        .tile.cities.first
+    end
+
+    before do
+      major
+      game.place_pass_through_token!(shtc, minor, port_city)
+    end
+
+    it 'gives the token to the major' do
+      merge!
+      expect(game.pass_through_cities(major)).to eq([port_city])
+      expect(game.pass_through_cities(minor)).to be_empty
+      expect(port_city.extra_tokens.map(&:corporation)).to eq([major])
+    end
+
+    it 'removes the token from a hex where the major already has a token' do
+      port_city.place_token(major, major.next_token, free: true, check_tokenable: false)
+      merge!
+      expect(game.pass_through_cities(major)).to be_empty
+      expect(port_city.extra_tokens).to be_empty
+    end
+  end
+
   describe 'minor A payment (§15.1)' do
     let(:minor) { start_minor!(game, 'A', player, 'SP') }
 
