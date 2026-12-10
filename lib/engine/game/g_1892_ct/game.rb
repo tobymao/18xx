@@ -734,6 +734,14 @@ module Engine
           @log << "#{player.name} takes #{count} loan#{count == 1 ? '' : 's'} and receives #{format_currency(amount)}"
         end
 
+        def corporation_show_loans?(_corporation)
+          false
+        end
+
+        def stock_round_corporations
+          sorted_corporations.reject(&:closed?).select { |c| c.ipoed || corporation_available?(c) }
+        end
+
         def player_card_rows(player)
           ['Loans', player.loans.size.to_s]
         end
