@@ -231,13 +231,12 @@ describe 'G18OE floating minors (§9.1)' do
       expect(player.cash).to eq(cash)
     end
 
-    it 'falls back to what minor and player together hold when that is below the cost' do
+    it 'rejects a zone that the minor and the player together cannot pay' do
       minor, city = float_poor!('IT', 5)
       player.set_cash(3, game.bank)
-      home!(minor, city)
 
-      expect(minor.cash).to eq(0)
-      expect(player.cash).to eq(0)
+      expect { home!(minor, city) }.to raise_error(Engine::GameError)
+      expect(game.minor_floated_regions[minor.id]).to be_nil
     end
   end
 end

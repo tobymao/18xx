@@ -16,7 +16,7 @@ module Engine
 
               raise GameError, "Region #{region} is not available" unless @game.region_available?(region)
 
-              token.price = @game.home_token_cost(action.entity, region)
+              token.price = @game.track_rights_cost(region)
               top_up_home_token!(action.entity, token.price)
               @game.claim_region!(action.entity, region)
             end
@@ -47,7 +47,6 @@ module Engine
             points - @round.tile_points_used
           end
 
-          # RB 9.1: the owning player pays what the minor's treasury lacks for its home token.
           def top_up_home_token!(minor, price)
             missing = price - minor.cash
             return unless missing.positive?
