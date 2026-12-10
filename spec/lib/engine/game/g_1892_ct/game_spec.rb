@@ -108,8 +108,8 @@ describe Engine::Game::G1892CT::Game do
 
     let(:players) { game.players.dup }
 
-    it 'starts with 70 loans of 100 L at 5% interest' do
-      expect(game.loans.size).to eq(70)
+    it 'starts with 50 loans of 100 L at 5% interest' do
+      expect(game.loans.size).to eq(50)
       expect(game.loan_value).to eq(100)
       expect(game.interest_rate).to eq(5)
     end
@@ -121,13 +121,13 @@ describe Engine::Game::G1892CT::Game do
 
       expect(players[0].loans.size).to eq(3)
       expect(players[0].cash).to eq(500)
-      expect(game.loans.size).to eq(67)
+      expect(game.loans.size).to eq(47)
       expect(game.log.last.message).to eq('a takes 3 loans and receives 300 L')
       expect(game.current_entity).to eq(players[1])
     end
 
     it 'limits the choices to the loans remaining in the table' do
-      game.loans.pop(67)
+      game.loans.pop(47)
 
       expect(step.choices.keys).to eq(%w[1 2 3])
     end
@@ -144,12 +144,75 @@ describe Engine::Game::G1892CT::Game do
       expect(game.exception).to be_a(Engine::GameError)
     end
 
-    it 'raises the interest rate after every 5 loans' do
-      take_loans(5)
+    it 'sets the interest rate from the bucket holding the last loan taken' do
+      take_loans(4)
       expect(game.interest_rate).to eq(5)
 
       take_loans(1)
       expect(game.interest_rate).to eq(10)
+
+      game.loans.pop(19)
+      expect(game.interest_rate).to eq(30)
+
+      game.loans.clear
+      expect(game.interest_rate).to eq(50)
+    end
+
+    it 'summarises the loan table for the bank' do
+      expect(game.interest_change).to eq([
+        [['Interest if 5 more loans taken', 10]],
+        [[5, 4, 4], [10, 4, 4], [15, 6, 6], [20, 6, 6], [30, 5, 5], [40, 5, 5], [50, 20, 20]],
+      ])
+
+      take_loans(5)
+
+      expect(game.interest_change).to eq([
+        [['Interest if 1 more loan repaid', 5], ['Interest if 4 more loans taken', 15]],
+        [[5, 0, 4], [10, 3, 4], [15, 6, 6], [20, 6, 6], [30, 5, 5], [40, 5, 5], [50, 20, 20]],
+      ])
+
+      game.loans.clear
+
+      expect(game.interest_change).to eq([
+        [['Interest if 20 more loans repaid', 40]],
+        [[5, 0, 4], [10, 0, 4], [15, 0, 6], [20, 0, 6], [30, 0, 5], [40, 0, 5], [50, 0, 20]],
+      ])
+    end
+
+    it 'caps the loans a player may hold by phase colour' do
+      expect(game.voluntary_loan_limit).to eq(5)
+      take_loans(3)
+      pass_turn
+      pass_turn
+      expect(step.choices.keys).to eq(%w[1 2])
+
+      take_loans(2)
+      expect(step.actions(players[0])).to eq([])
+      pass_turn
+      pass_turn
+      expect(step.actions(players[0])).to eq(%w[pass])
+    end
+
+    it 'raises and lowers the loan cap with the phase' do
+      { 'B' => 7, 'D' => 8, 'F' => 5, 'G' => 10 }.each do |phase, limit|
+        advance_to_phase(phase)
+        expect(game.voluntary_loan_limit).to eq(limit)
+      end
+    end
+
+    it 'keeps loans held above a lowered cap but offers no more' do
+      advance_to_phase('D')
+      take_loans(5)
+      pass_turn
+      pass_turn
+      take_loans(3)
+      advance_to_phase('F')
+
+      expect(players[0].loans.size).to eq(8)
+      expect(game.player_card_rows(players[0])).to eq(['Loans', '8/5'])
+      pass_turn
+      pass_turn
+      expect(step.actions(players[0])).to eq(%w[pass])
     end
 
     it 'warns the priority deal holder until they take a loan' do

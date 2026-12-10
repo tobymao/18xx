@@ -234,10 +234,8 @@ module Engine
         AUCTIONABLE_HOLDING_PERCENT = 60
         MULTIPLE_BUY_SOLD_OUT_MOVES = 2
         INVESTOR_SHARE_OPTIONS = [0, 1, 2, 3].freeze
-        MIN_LOAN = 5
-        MAX_LOAN = 70
-        LOANS_PER_INCREMENT = 5
-        LOAN_INTEREST_INCREMENTS = 5
+        LOAN_TABLE = [[5, 4], [10, 4], [15, 6], [20, 6], [30, 5], [40, 5], [50, 20]].freeze
+        VOLUNTARY_LOAN_LIMITS = { yellow: 5, green: 7, brown: 8, black: 5, gray: 10 }.freeze
         MAX_LOANS_PER_TURN = 5
         LOAN_VALUE = 100
 
@@ -661,69 +659,59 @@ module Engine
           end
         end
 
-        def loans_per_increment(_increment)
-          self.class::LOANS_PER_INCREMENT
-        end
-
-        def loan_interest_increments
-          self.class::LOAN_INTEREST_INCREMENTS
-        end
-
-        def min_loan
-          self.class::MIN_LOAN
-        end
-
-        def max_loan
-          self.class::MAX_LOAN
+        def loan_table
+          self.class::LOAN_TABLE
         end
 
         def init_loans
-          total_loans = (min_loan..max_loan).step(loan_interest_increments).sum { |r| loans_per_increment(r) }
-          Array.new(total_loans) { |id| Loan.new(id, loan_value) }
+          Array.new(loan_table.sum(&:last)) { |id| Loan.new(id, loan_value) }
         end
 
         def loan_value(_entity = nil)
           self.class::LOAN_VALUE
         end
 
-        def interest_rate
-          taken = loans_taken
-          interest = (min_loan..max_loan).step(loan_interest_increments).find do |r|
-            taken -= loans_per_increment(r)
-            taken <= 0
-          end || 0
+        def interest_bucket_index
+          remaining = loans_taken
+          loan_table.index { |bucket| (remaining -= bucket.last) <= 0 } || (loan_table.size - 1)
+        end
 
-          [[min_loan, interest].max, max_loan].min
+        def interest_rate
+          loan_table[interest_bucket_index].first
         end
 
         def interest_change
-          rate = interest_rate
+          index = interest_bucket_index
+          left_in_bucket = loan_table.first(index + 1).sum(&:last) - loans_taken
           summary = []
 
-          unless rate == min_loan
-            loans = loans_taken - (min_loan...rate).step(loan_interest_increments).sum { |r| loans_per_increment(r) }
-            s = loans == 1 ? '' : 's'
-            summary << ["Interest if #{loans} more loan#{s} repaid", rate - loan_interest_increments]
+          if index.positive?
+            repaid = loans_taken - loan_table.first(index).sum(&:last)
+            summary << ["Interest if #{repaid} more loan#{repaid == 1 ? '' : 's'} repaid", loan_table[index - 1].first]
           end
-          loan_table = []
-          if loans_taken.zero?
-            loan_table << [rate, loans_per_increment(rate)]
-            summary << ["Interest if #{loans_per_increment(rate) + 1} more loans taken", rate + loan_interest_increments]
-          elsif rate != max_loan
-            loans = (min_loan..rate).step(loan_interest_increments).sum { |r| loans_per_increment(r) } - loans_taken
-            loan_table << [rate, loans]
-            s = loans == 1 ? '' : 's'
-            summary << ["Interest if #{loans + 1} more loan#{s} taken", rate + loan_interest_increments]
+          if index < loan_table.size - 1
+            taken = left_in_bucket + 1
+            summary << ["Interest if #{taken} more loan#{taken == 1 ? '' : 's'} taken", loan_table[index + 1].first]
           end
 
-          (rate + loan_interest_increments..max_loan).step(loan_interest_increments) do |r|
-            loan_table << [r, loans_per_increment(r)]
-          end
-          [summary, loan_table]
+          [summary, loan_table_rows]
         end
 
-        def max_loans_per_turn
-          [self.class::MAX_LOANS_PER_TURN, @loans.size].min
+        def loan_table_rows
+          bucket_end = 0
+          loan_table.map do |bucket|
+            rate, size = bucket
+            bucket_end += size
+            [rate, [[bucket_end - loans_taken, 0].max, size].min, size]
+          end
+        end
+
+        def voluntary_loan_limit
+          self.class::VOLUNTARY_LOAN_LIMITS[@phase.tiles.last]
+        end
+
+        def max_loans_per_turn(player)
+          [[self.class::MAX_LOANS_PER_TURN, @loans.size, voluntary_loan_limit - player.loans.size].min, 0].max
         end
 
         def take_loans!(player, count)
@@ -743,7 +731,7 @@ module Engine
         end
 
         def player_card_rows(player)
-          ['Loans', player.loans.size.to_s]
+          ['Loans', "#{player.loans.size}/#{voluntary_loan_limit}"]
         end
 
         def stock_round

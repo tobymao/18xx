@@ -21,7 +21,7 @@ module Engine
 
           def actions(entity)
             return [] unless entity == current_entity
-            return %w[pass] unless @game.max_loans_per_turn.positive?
+            return %w[pass] unless @game.max_loans_per_turn(entity).positive?
 
             %w[choose pass]
           end
@@ -31,7 +31,8 @@ module Engine
           end
 
           def choices
-            (1..@game.max_loans_per_turn).to_a.to_h { |count| [count.to_s, "#{count} Loan#{count == 1 ? '' : 's'}"] }
+            counts = (1..@game.max_loans_per_turn(current_entity)).to_a
+            counts.to_h { |count| [count.to_s, "#{count} Loan#{count == 1 ? '' : 's'}"] }
           end
 
           def choice_explanation

@@ -32,7 +32,7 @@ module View
           context = render_context
           return choices if context.empty?
 
-          h(:div, [choices, *context])
+          h(:div, { style: { marginTop: '1rem' } }, [choices, *context])
         end
 
         def render_context

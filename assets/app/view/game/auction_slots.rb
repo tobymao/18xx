@@ -12,7 +12,7 @@ module View
       needs :step, default: nil
 
       def render
-        props = { style: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' } }
+        props = { style: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem', margin: '1rem 0' } }
         boxes = Array.new(@game.auction_slots) { |index| render_slot(@game.auction_items[index], index + 1) }
 
         h('div#auction_slots', props, boxes)
