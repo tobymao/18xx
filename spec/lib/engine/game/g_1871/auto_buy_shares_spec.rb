@@ -5,7 +5,7 @@ require 'spec_helper'
 describe Engine::Game::G1871::Step::BuySellParSplitShares do
   let(:game) { Engine::Game::G1871::Game.new(%w[a b c], seed: 1) }
   let(:mainline) { game.mainline }
-  let(:round) do
+  let!(:round) do
     start_mainline!
     stock_round = game.stock_round
     game.instance_variable_set(:@round, stock_round)
