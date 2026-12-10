@@ -218,7 +218,7 @@ describe Engine::Game::G1892CT::Game do
       advance_to_phase('F')
 
       expect(players[0].loans.size).to eq(8)
-      expect(game.player_card_rows(players[0])).to eq(['Loans', '8/5'])
+      expect(game.player_card_rows(players[0])).to eq(['Loans 8/5', '10%+7%=17%'])
       pass_turn
       pass_turn
       expect(step.actions(players[0])).to eq(%w[pass])
@@ -264,6 +264,24 @@ describe Engine::Game::G1892CT::Game do
       expect(game.stock_round_corporations)
         .to match_array(game.corporations.select { |c| c.ipoed || game.corporation_available?(c) })
       expect(game.stock_round_corporations).to include(game.bom)
+    end
+
+    it 'sets the margin from the number of loans a player holds' do
+      margins = (0..12).map { |count| game.loan_margin(count) }
+
+      expect(margins).to eq([0, 0, 0, 2, 2, 4, 4, 4, 7, 7, 7, 10, 10])
+      expect(game.loan_margin_rows).to eq([[1, 2, 0], [3, 4, 2], [5, 7, 4], [8, 10, 7], [11, nil, 10]])
+      expect(game.player_loan_limit).to eq(10)
+    end
+
+    it 'charges every loan of a player the prime rate plus their margin' do
+      expect(game.player_card_rows(players[0])).to eq(['Loans 0/5', '5%+0%=5%'])
+
+      take_loans(3)
+
+      expect(game.prime_rate).to eq(5)
+      expect(game.player_interest_rate(players[0])).to eq(7)
+      expect(game.player_card_rows(players[0])).to eq(['Loans 3/5', '5%+2%=7%'])
     end
 
     it 'shows ipoed corporations regardless of phase colour' do

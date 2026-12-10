@@ -644,7 +644,25 @@ module View
             h(:thead, [h(:tr, [h(:th, 'Rate'), h(:th, 'Available (Size)')])]),
             h(:tbody, bucket_rows),
           ]),
+          h('table.center', table_props, [
+            h(:thead, [h(:tr, [h(:th, 'Player Loans'), h(:th, 'Margin')])]),
+            h(:tbody, render_bank_of_money_margin_rows),
+          ]),
         ])
+      end
+
+      def render_bank_of_money_margin_rows
+        @game.loan_margin_rows.map do |margin_row|
+          min, max, margin = margin_row
+          loans = if !max
+                    "#{min}+"
+                  elsif max == min
+                    min.to_s
+                  else
+                    "#{min}–#{max}"
+                  end
+          h(:tr, [h('td.right', loans), h('td.right', "+#{margin}%")])
+        end
       end
     end
   end

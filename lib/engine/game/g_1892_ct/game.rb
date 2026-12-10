@@ -236,6 +236,8 @@ module Engine
         INVESTOR_SHARE_OPTIONS = [0, 1, 2, 3].freeze
         LOAN_TABLE = [[5, 4], [10, 4], [15, 6], [20, 6], [30, 5], [40, 5], [50, 20]].freeze
         VOLUNTARY_LOAN_LIMITS = { yellow: 5, green: 7, brown: 8, black: 5, gray: 10 }.freeze
+        PLAYER_LOAN_LIMIT = 10
+        LOAN_MARGINS = [[1, 0], [3, 2], [5, 4], [8, 7], [11, 10]].freeze
         MAX_LOANS_PER_TURN = 5
         LOAN_VALUE = 100
         BOM = 'BoM'
@@ -724,7 +726,35 @@ module Engine
         end
 
         def voluntary_loan_limit
-          self.class::VOLUNTARY_LOAN_LIMITS[@phase.tiles.last]
+          [self.class::VOLUNTARY_LOAN_LIMITS[@phase.tiles.last], player_loan_limit].min
+        end
+
+        def player_loan_limit
+          self.class::PLAYER_LOAN_LIMIT
+        end
+
+        def loan_margins
+          self.class::LOAN_MARGINS
+        end
+
+        def loan_margin(loan_count)
+          tier = loan_margins.reverse.find { |margin_tier| loan_count >= margin_tier.first }
+          tier ? tier.last : 0
+        end
+
+        def player_loan_margin(player)
+          loan_margin(player.loans.size)
+        end
+
+        def player_interest_rate(player)
+          prime_rate + player_loan_margin(player)
+        end
+
+        def loan_margin_rows
+          loan_margins.map.with_index do |tier, index|
+            next_tier = loan_margins[index + 1]
+            [tier.first, next_tier && (next_tier.first - 1), tier.last]
+          end
         end
 
         def max_loans_per_turn(player)
@@ -795,7 +825,8 @@ module Engine
         end
 
         def player_card_rows(player)
-          ['Loans', "#{player.loans.size}/#{voluntary_loan_limit}"]
+          ["Loans #{player.loans.size}/#{voluntary_loan_limit}",
+           "#{prime_rate}%+#{player_loan_margin(player)}%=#{player_interest_rate(player)}%"]
         end
 
         def stock_round
