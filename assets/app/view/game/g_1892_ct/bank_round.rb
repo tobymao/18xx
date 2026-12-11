@@ -11,28 +11,33 @@ module View
         include Actionable
         include EmergencyMoney
 
+        EMERGENCY_ACTIONS = %w[sell_shares bankrupt].freeze
+
         def render
           step = @game.round.active_step
           player = step&.current_entity
           actions = (player && @game.round.actions_for(player)) || []
 
           children = []
-          children << h('div.margined', status(step, player)) if player
+          children << h('div.margined', status(step, player, actions)) if player
           children << h(Choose) if actions.include?('choose')
-          children.concat(render_emergency_money_raising(player)) if actions.include?('sell_shares')
+          children.concat(render_emergency_money_raising(player)) if actions.intersect?(EMERGENCY_ACTIONS)
           children << h(Players, game: @game)
           children << render_banks
 
           h(:div, { style: { marginTop: '1rem' } }, children)
         end
 
-        def status(step, player)
+        def status(step, player, actions)
           loans = "#{player.name} holds #{player.loans.size} loan#{player.loans.size == 1 ? '' : 's'} "\
                   "and has #{@game.format_currency(player.cash)}"
           return loans unless step.respond_to?(:interest_owed)
 
-          "#{player.name} owes #{@game.format_currency(step.interest_owed)} interest, has "\
-            "#{@game.format_currency(player.cash)}, and must sell shares or take loans to pay it."
+          owes = "#{player.name} owes #{@game.format_currency(step.interest_owed)} interest and has "\
+                 "#{@game.format_currency(player.cash)}"
+          return "#{owes}, but cannot sell shares or take loans to pay it." if actions.include?('bankrupt')
+
+          "#{owes}, and must sell shares or take loans to pay it."
         end
       end
     end

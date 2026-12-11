@@ -373,7 +373,8 @@ describe Engine::Game::G1892CT::Game do
       bank_round = messages.index('-- Bank Round 1 --')
       expect(messages.index('-- Operating Round 1.2 (of 2) --')).to be < bank_round
       expect(messages[bank_round + 1]).to eq('BoM collected 0 L interest and pays a dividend of 0 L (0 L per share)')
-      expect(messages[bank_round + 2]).to eq('-- Loan Round 2 --')
+      expect(messages[bank_round + 2]).to eq("BoM's share price moves down from 90 L to 82 L")
+      expect(messages[bank_round + 3]).to eq('-- Loan Round 2 --')
       expect(game.players.first.history.map(&:round_name)).to include('BR')
       expect(round_name).to eq('Loan')
       expect(game.turn).to eq(2)
@@ -985,21 +986,24 @@ describe Engine::Game::G1892CT::Game do
       expect(game.auctionable_share?(bom, game.players.last)).to be(false)
     end
 
-    it 'takes sold shares back into its treasury at CMV, beyond the pool limit, staying on the top row' do
+    it 'takes sold shares back into its treasury at CMV, beyond the pool limit, without moving its CMV' do
       give_bom_shares(7)
       advance_to_next_stock_round
       pass_turn until game.current_entity == player
       cash = player.cash
+      share_price = bom.share_price
+      proceeds = share_price.price * 7
 
       sell_bom_shares(7)
 
       expect(game.exception).to be_nil
-      expect(player.cash).to eq(cash + 630)
+      expect(player.cash).to eq(cash + proceeds)
       expect(bom.num_treasury_shares).to eq(10)
       expect(game.share_pool.percent_of(bom)).to eq(0)
-      expect(bom.share_price.coordinates).to eq([0, 0])
+      expect(bom.share_price).to eq(share_price)
       expect(bom.owner).to be_nil
-      expect(game.log.last.message).to eq("#{player.name} sells 70% of BoM to the Treasury and receives 630 L")
+      expect(game.log.last.message)
+        .to eq("#{player.name} sells 70% of BoM to the Treasury and receives #{game.format_currency(proceeds)}")
     end
 
     it 'moves right once or twice on revenue, and left on revenue below half its CMV' do
@@ -1017,12 +1021,69 @@ describe Engine::Game::G1892CT::Game do
       expect(bom.par_price.price).to eq(109)
     end
 
-    it 'never moves past the edges of the top row' do
+    it 'moves around the market like a regular corporation' do
       game.move_bom!(0)
-      expect(bom.share_price.coordinates).to eq([0, 0])
+      expect(bom.share_price.coordinates).to eq([1, 0])
 
-      20.times { game.move_bom!(10_000) }
+      game.stock_market.move(bom, [1, 13])
+      game.move_bom!(10_000)
       expect(bom.share_price.coordinates).to eq([0, 13])
+
+      game.move_bom!(10_000)
+      expect(bom.share_price.coordinates).to eq([0, 13])
+    end
+
+    it 'moves along a row in the middle of the market' do
+      game.stock_market.move(bom, [3, 5])
+      game.move_bom!(100)
+      expect(bom.share_price.coordinates).to eq([3, 6])
+      expect(bom.par_price.price).to eq(108)
+
+      game.stock_market.move(bom, [3, 5])
+      game.move_bom!(200)
+      expect(bom.share_price.coordinates).to eq([3, 7])
+
+      game.stock_market.move(bom, [3, 5])
+      game.move_bom!(50)
+      expect(bom.share_price.coordinates).to eq([3, 5])
+
+      game.move_bom!(49)
+      expect(bom.share_price.coordinates).to eq([3, 4])
+      expect(game.log.last.message).to eq("BoM's share price moves left from 100 L to 93 L")
+    end
+
+    it 'moves down from the left edge of a row in the middle of the market' do
+      game.stock_market.move(bom, [5, 0])
+      game.move_bom!(0)
+
+      expect(bom.share_price.coordinates).to eq([6, 0])
+    end
+
+    it 'moves left along the bottom row and stays in its bottom-left corner' do
+      game.stock_market.move(bom, [10, 2])
+      game.move_bom!(0)
+      expect(bom.share_price.coordinates).to eq([10, 1])
+
+      game.move_bom!(0)
+      expect(bom.share_price.coordinates).to eq([10, 0])
+
+      game.move_bom!(0)
+      expect(bom.share_price.coordinates).to eq([10, 0])
+    end
+
+    it 'moves up from the right end of the bottom row' do
+      game.stock_market.move(bom, [10, 4])
+      game.move_bom!(50)
+      expect(bom.share_price.coordinates).to eq([9, 4])
+
+      game.stock_market.move(bom, [10, 3])
+      game.move_bom!(80)
+      expect(bom.share_price.coordinates).to eq([9, 4])
+    end
+
+    it 'does not rise when sold out' do
+      expect(game.sold_out_increase?(bom)).to be(false)
+      expect(game.sold_out_increase?(game.corporation_by_id('ENR'))).to be(true)
     end
 
     it 'does not end the game at the right edge of the market' do
@@ -1047,7 +1108,7 @@ describe Engine::Game::G1892CT::Game do
       steps = game.operating_round(1).steps.map(&:class)
 
       expect(steps).to include(Engine::Game::G1892CT::Step::Track, Engine::Game::G1892CT::Step::RedeemShares)
-      expect(steps.index(Engine::Game::G1892CT::Step::RedeemShares)).to eq(steps.index(Engine::Step::BuyTrain) + 1)
+      expect(steps.index(Engine::Game::G1892CT::Step::RedeemShares)).to eq(steps.index(Engine::Game::G1892CT::Step::BuyTrain) + 1)
     end
 
     it 'allows two builds, only one of which may be an upgrade' do
@@ -1116,6 +1177,99 @@ describe Engine::Game::G1892CT::Game do
         expect(step.passed?).to be(true)
         expect(game.share_pool.shares_of(corporation).size).to eq(1)
         expect(corporation.cash).to eq(133)
+      end
+    end
+
+    describe 'emergency train purchase' do
+      let(:president) { corporation.owner }
+
+      def step
+        game.round.active_step
+      end
+
+      def float_and_reach_buy_train
+        pass_all
+        advance_to_phase('B')
+        game.players.each { |p| game.bank.spend(500, p) }
+        start_in_stock_round(corporation)
+        until corporation.floated?
+          share = corporation.shares_of(corporation).reject(&:president).first
+          game.process_action(Engine::Action::BuyShares.new(game.current_entity, shares: share, share_price: share.price))
+        end
+        pass_turn until step.is_a?(Engine::Game::G1892CT::Step::BuyTrain)
+        allow(game).to receive(:must_buy_train?).and_return(true)
+        corporation.spend(corporation.cash, game.bank)
+        president.spend(president.cash, game.bank)
+      end
+
+      def take_emergency_loan
+        game.process_action(Engine::Action::Choose.new(corporation, choice: 'loan'))
+        raise game.exception if game.exception
+      end
+
+      def max_out_loans
+        game.take_loans!(president, game.player_loan_limit - president.loans.size)
+        president.spend(president.cash, game.bank)
+      end
+
+      def give_away_shares
+        bundle = Engine::ShareBundle.new(president.shares_of(corporation).reject(&:president))
+        game.share_pool.transfer_shares(bundle, game.share_pool)
+      end
+
+      before { float_and_reach_buy_train }
+
+      it 'offers the president a loan alongside selling shares' do
+        expect(step.actions(corporation)).to eq(%w[sell_shares buy_train choose])
+        expect(step.choices).to eq('loan' => 'Take a loan (100 L)')
+        expect(step.must_take_player_loan?(corporation)).to be(true)
+      end
+
+      it 'takes one loan per choice and lets the corporation buy the train' do
+        take_emergency_loan
+
+        expect(president.loans.size).to eq(1)
+        expect(president.cash).to eq(100)
+        expect(step.actions(corporation)).to eq(%w[sell_shares buy_train])
+
+        train = game.depot.min_depot_train
+        game.process_action(Engine::Action::BuyTrain.new(corporation, train: train, price: train.price))
+        raise game.exception if game.exception
+
+        expect(corporation.trains.map(&:name)).to eq(['2T'])
+        expect(president.cash).to eq(20)
+      end
+
+      it 'does not offer a loan to a president at the loan limit' do
+        max_out_loans
+
+        expect(step.actions(corporation)).to eq(%w[sell_shares buy_train])
+      end
+
+      it 'does not offer a loan once the president can cover the cheapest train' do
+        game.bank.spend(game.depot.min_depot_price, president)
+
+        expect(step.actions(corporation)).not_to include('choose')
+      end
+
+      it 'rejects bankruptcy while a loan is available' do
+        give_away_shares
+
+        expect(game.can_go_bankrupt?(president, corporation)).to be(false)
+        game.process_action(Engine::Action::Bankrupt.new(corporation))
+        expect(game.exception).to be_a(Engine::GameError)
+      end
+
+      it 'allows bankruptcy only without sellable shares or loans, and ends the game' do
+        give_away_shares
+        max_out_loans
+
+        expect(game.can_go_bankrupt?(president, corporation)).to be(true)
+        game.process_action(Engine::Action::Bankrupt.new(corporation))
+        raise game.exception if game.exception
+
+        expect(president.bankrupt).to be(true)
+        expect(game.finished).to be(true)
       end
     end
   end
@@ -1628,31 +1782,37 @@ describe Engine::Game::G1892CT::Game do
                                              'a receives 1 L',
                                              'BoM returns 25 L to The Bank')
       expect(bom.cash).to eq(0)
-      expect(bom.share_price.price).to eq(90)
+      expect(bom.share_price.price).to eq(82)
       expect(game.round.active_step).to be_a(Engine::Game::G1892CT::Step::RepayLoans)
     end
 
-    it 'moves the BoM CMV right once for a dividend of at least CMV and twice for at least twice CMV' do
-      game.bank.spend(200, bom)
+    it 'moves the BoM CMV by the interest collected, not the dividend' do
+      game.bank.spend(90, bom)
       game.pay_bom_dividend!
       expect(bom.share_price.price).to eq(99)
 
-      game.bank.spend(400, bom)
+      game.bank.spend(198, bom)
       game.pay_bom_dividend!
       expect(bom.share_price.price).to eq(115)
 
+      game.bank.spend(57, bom)
+      game.pay_bom_dividend!
+      expect(bom.share_price.price).to eq(109)
+
+      game.bank.spend(55, bom)
       game.pay_bom_dividend!
       expect(bom.share_price.price).to eq(109)
     end
 
-    it 'keeps the BoM CMV on the top row at its edges' do
+    it 'moves the BoM CMV down at the left edge and up at the right end of a row' do
       game.pay_bom_dividend!
-      expect(bom.share_price.coordinates).to eq([0, 0])
+      expect(bom.share_price.coordinates).to eq([1, 0])
+      expect(game.log.last.message).to eq("BoM's share price moves down from 90 L to 82 L")
 
-      game.stock_market.move(bom, [0, 13])
-      game.bank.spend(2000, bom)
+      game.stock_market.move(bom, [2, 12])
+      game.bank.spend(400, bom)
       game.pay_bom_dividend!
-      expect(bom.share_price.coordinates).to eq([0, 13])
+      expect(bom.share_price.coordinates).to eq([1, 12])
     end
 
     it 'lets a player who cannot pay raise money by selling shares or taking a loan' do
@@ -1693,17 +1853,40 @@ describe Engine::Game::G1892CT::Game do
       expect(game.round.active_step).to be_a(Engine::Game::G1892CT::Step::RepayLoans)
     end
 
-    it 'bankrupts a player who cannot raise the interest and ends the game after the dividend' do
+    it 'leaves a player who cannot raise the interest only the choice to declare bankruptcy' do
       take_loans_in_first_loan_round('b' => 3)
       set_cash(player('b'), 5)
       allow(game).to receive(:can_take_emergency_loan?).and_return(false)
       pass_until_round(Engine::Game::G1892CT::Round::Bank)
 
+      expect(game.current_entity).to eq(player('b'))
+      expect(game.round.active_step.actions(player('b'))).to eq(%w[bankrupt])
+      expect(game.can_go_bankrupt?(player('b'), nil)).to be(true)
+      expect(player('b').bankrupt).to be_falsy
+      expect(game.finished).to be(false)
+
+      game.process_action(Engine::Action::Bankrupt.new(player('b')))
+
+      expect(game.exception).to be_nil
       expect(player('b').bankrupt).to be(true)
       expect(bank_round_messages).to include('b cannot pay 21 L interest, pays 5 L to the BoM and is bankrupt',
                                              'BoM collected 5 L interest and pays a dividend of 0 L (0 L per share)')
       expect(game.finished).to be(true)
       expect(game.game_end_reason).to eq(:bankrupt)
+    end
+
+    it 'rejects bankruptcy while a player can still sell shares or take a loan' do
+      take_loans_in_first_loan_round('b' => 3)
+      set_cash(player('b'), 5)
+      pass_until_round(Engine::Game::G1892CT::Round::Bank)
+
+      expect(game.round.actions_for(player('b'))).not_to include('bankrupt')
+      expect(game.can_go_bankrupt?(player('b'), nil)).to be(false)
+
+      game.process_action(Engine::Action::Bankrupt.new(player('b')))
+
+      expect(game.exception).to be_a(Engine::GameError)
+      expect(player('b').bankrupt).to be_falsy
     end
 
     it 'scores players as cash plus certificate values minus 100 per loan' do

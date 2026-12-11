@@ -34,7 +34,12 @@ module Engine
             actions = []
             actions << 'sell_shares' if can_sell_any?(entity)
             actions << 'choose' if @game.can_take_emergency_loan?(entity)
+            actions << 'bankrupt' if actions.empty?
             actions
+          end
+
+          def can_go_bankrupt?(player)
+            !emergency_options?(player)
           end
 
           def needed_cash(_entity)
@@ -70,6 +75,15 @@ module Engine
             collect_interest!
           end
 
+          def process_bankrupt(action)
+            player = action.entity
+            raise GameError, "#{player.name} can still sell shares or take a loan" unless can_go_bankrupt?(player)
+
+            @game.bankrupt_on_interest!(player, @owed)
+            next_debtor!
+            collect_interest!
+          end
+
           def sellable_bundle?(bundle)
             return super unless bundle.corporation == @game.bom
 
@@ -86,16 +100,11 @@ module Engine
             until @debtors.empty?
               player = @debtors.first
               @owed ||= start_collection(player)
-              @waiting = player.cash < @owed && emergency_options?(player)
+              @waiting = player.cash < @owed
               return if @waiting
 
-              if player.cash >= @owed
-                @game.pay_interest!(player, @owed)
-              else
-                @game.bankrupt_on_interest!(player, @owed)
-              end
-              @debtors.shift
-              @owed = nil
+              @game.pay_interest!(player, @owed)
+              next_debtor!
             end
 
             @round.interest_collected = true
@@ -104,6 +113,12 @@ module Engine
           end
 
           private
+
+          def next_debtor!
+            @debtors.shift
+            @owed = nil
+            @waiting = false
+          end
 
           def start_collection(player)
             owed = @game.player_interest_owed(player)

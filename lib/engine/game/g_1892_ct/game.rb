@@ -792,9 +792,16 @@ module Engine
         def bankrupt_on_interest!(player, owed)
           paid = player.cash
           player.spend(paid, bom) if paid.positive?
-          player.bankrupt = true
+          declare_bankrupt(player)
           @log << "#{player.name} cannot pay #{format_currency(owed)} interest, pays #{format_currency(paid)} "\
                   "to the #{bom.name} and is bankrupt"
+        end
+
+        def can_go_bankrupt?(player, corporation)
+          step = @round.active_step
+          return step.can_go_bankrupt?(player) if step.is_a?(G1892CT::Step::CollectInterest)
+
+          super && !can_take_emergency_loan?(player)
         end
 
         def bom_dividend
@@ -817,7 +824,7 @@ module Engine
             @log << "#{bom.name} returns #{format_currency(bom.cash)} to #{@bank.name}"
             bom.spend(bom.cash, @bank)
           end
-          move_bom!(dividend)
+          move_bom!(collected)
           end_game!(:bankrupt) if @players.any?(&:bankrupt)
         end
 
@@ -842,27 +849,25 @@ module Engine
           @round.is_a?(G1892CT::Round::Bank) || super
         end
 
-        def bom_price_change(revenue)
+        def bom_price_change(interest)
           price = bom.share_price.price
-          return [:left, 1] if revenue < price / 2.0
-          return [:right, 2] if revenue >= price * 2
-          return [:right, 1] if revenue >= price
+          return [:left, 1] if interest < price / 2.0
+          return [:right, 2] if interest >= price * 2
+          return [:right, 1] if interest >= price
 
           [nil, 0]
         end
 
-        def move_bom!(revenue)
-          direction, times = bom_price_change(revenue)
+        def move_bom!(interest)
+          direction, times = bom_price_change(interest)
           old_price = bom.share_price
-          times.times { move_bom_on_top_row!(direction) }
+          times.times { direction == :right ? @stock_market.move_right(bom) : @stock_market.move_left(bom) }
           bom.par_price = bom.share_price
           log_share_price(bom, old_price)
         end
 
-        def move_bom_on_top_row!(direction)
-          row, column = bom.share_price.coordinates
-          column += direction == :right ? 1 : -1
-          @stock_market.move(bom, [row, column]) unless column.negative?
+        def sold_out_increase?(corporation)
+          corporation != bom && super
         end
 
         def corporation_view(corporation)
@@ -982,14 +987,14 @@ module Engine
 
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
-            Engine::Step::Bankrupt,
+            G1892CT::Step::Bankrupt,
             Engine::Step::BuyCompany,
             Engine::Step::DiscardTrain,
             G1892CT::Step::Track,
             Engine::Step::Token,
             G1892CT::Step::Route,
             G1892CT::Step::Dividend,
-            Engine::Step::BuyTrain,
+            G1892CT::Step::BuyTrain,
             G1892CT::Step::RedeemShares,
             [Engine::Step::BuyCompany, { blocks: true }],
           ], round_num: round_num)
