@@ -69,6 +69,8 @@ module Engine
 
         SELL_MOVEMENT = :left_per_10_if_pres_else_left_one
 
+        PHASE_2_TRAIN = '2D'
+
         PHASES = [
           {
             name: '1',
@@ -80,7 +82,7 @@ module Engine
           },
           {
             name: '2',
-            on: '2D',
+            on: %w[2D 3D],
             train_limit: { minor: 2, major: 4 },
             tiles: [:yellow],
             status: %w[can_convert_concessions minor_float_phase2],
