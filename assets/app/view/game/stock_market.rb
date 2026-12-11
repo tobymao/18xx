@@ -421,7 +421,7 @@ module View
 
               directions =
                 if price.arrow
-                  price.arrow.split('+')
+                  price.arrow.split('|')
                 # first cell on left, not on bottom row, has price in cell below
                 elsif first_price && !next_row.empty? && next_row[col_i]
                   ['down']
