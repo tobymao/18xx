@@ -1838,6 +1838,64 @@ describe Engine::Game::G1892CT::Game do
                                                    "BoM's share price moves down from 90 L to 82 L")
       end
 
+      def auction_atco_then_pass_until_round(klass)
+        pass_all
+        place_company('ATCo')
+        pass_until_round(Engine::Game::G1892CT::Round::Auction)
+        yield
+        pass_until_round(klass)
+      end
+
+      it 'skips a Loan Round that starts in the Black phase' do
+        auction_atco_then_pass_until_round(Engine::Round::Stock) { advance_to_phase('F') }
+
+        messages = game.log.map(&:message)
+        auctioned = messages.rindex('Items were auctioned in the Auction Round => Loan Round')
+        expect(messages[auctioned + 1]).to eq('WWI: no Loan Round during the Black phase')
+        expect(messages.count { |message| message.start_with?('-- Loan Round') }).to eq(1)
+      end
+
+      it 'runs the Loan Round again in the Grey phase' do
+        auction_atco_then_pass_until_round(Engine::Game::G1892CT::Round::Loan) { advance_to_phase('G') }
+
+        expect(game.log.map(&:message)).not_to include('WWI: no Loan Round during the Black phase')
+      end
+
+      it 'opens the black 100 Corp Start space in the Black and Grey phases' do
+        wwi_space = game.stock_market.market[3][5]
+        expect([wwi_space.price, wwi_space.type]).to eq([100, :par_1])
+        expect(game.available_par_prices.map(&:price)).to eq([95, 80, 67])
+
+        advance_to_phase('F')
+        expect(game.available_par_prices.map(&:price)).to eq([100, 95, 80, 67])
+
+        advance_to_phase('I')
+        expect(game.available_par_prices).to include(wwi_space)
+      end
+
+      it 'offers the WWI Corp Start space in auction par only when the bid covers it' do
+        corporation = game.corporation_by_id('ENR')
+        advance_to_phase('F')
+
+        expect(game.auction_par_prices(corporation, 200).map(&:price)).to eq([100, 95, 80, 67])
+        expect(game.auction_par_prices(corporation, 199).map(&:price)).to eq([95, 80, 67])
+      end
+
+      it 'colors the par spaces yellow, the WWI Corp Start space black and the multiple buy spaces gray' do
+        expect(described_class::STOCKMARKET_COLORS.values_at(:par, :par_1, :multiple_buy)).to eq(%i[yellow black gray])
+        expect(described_class::MARKET_TEXT[:par_1]).to eq('WWI Corp Start (Black and Grey phases)')
+      end
+
+      it 'does not count certs of corporations in the multiple buy spaces towards the cert limit' do
+        share_price = game.stock_market.market.flatten.compact.find { |sp| sp.type == :multiple_buy }
+        corporation = game.corporations.first
+        corporation.share_price = share_price
+
+        expect(corporation.counts_for_limit).to be(false)
+        expect(described_class::MARKET_TEXT[:multiple_buy])
+          .to eq('Certs not counted towards cert limit; President can buy 2 shares; move up 2 on sell out')
+      end
+
       it 'is not declared again by later phases' do
         advance_to_phase('F')
         game.end_wwi!
@@ -1859,7 +1917,7 @@ describe Engine::Game::G1892CT::Game do
         expect(bank_round_messages).not_to include("BoM's share price moves down from 90 L to 82 L")
         expect(game.wwi_status).to eq('WWI: interest is charged at 10% (Prime one step up from 5%).')
 
-        pass_until_round(Engine::Game::G1892CT::Round::Loan)
+        pass_until_round(Engine::Game::G1892CT::Round::Stock)
 
         expect(game.wwi?).to be(false)
         expect(game.log.map(&:message)).to include('WWI: war is over, interest rate reverted to the 5% Prime')

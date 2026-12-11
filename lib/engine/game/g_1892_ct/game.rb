@@ -38,7 +38,7 @@ module Engine
           %w[90 99 109 115 124 132 141 151 180 215 260 310 375 450],
           %w[82 95p 100 106 113 121 130 139 165 200 240 285 345 415],
           %w[75 82 89 95 103 111 120 130 155 185 225 270 320],
-          %w[69 75 81 87 93 100 108 116 140 170 200 235],
+          %w[69 75 81 87 93 100x 108 116 140 170 200 235],
           %w[64 69 74 80p 85 91 97 111 130 155 185],
           %w[59b 64 68 71 76 81 90 101 120 140],
           %w[50b 56b 62 66 70 75 83 93],
@@ -49,11 +49,14 @@ module Engine
         ].freeze
 
         STOCKMARKET_COLORS = Base::STOCKMARKET_COLORS.merge(
-          multiple_buy: :orange,
+          par: :yellow,
+          par_1: :black,
+          multiple_buy: :gray,
         ).freeze
 
         MARKET_TEXT = Base::MARKET_TEXT.merge(
-          multiple_buy: 'President can buy 2 shares, move up 2 on sell out',
+          par_1: 'WWI Corp Start (Black and Grey phases)',
+          multiple_buy: 'Certs not counted towards cert limit; President can buy 2 shares; move up 2 on sell out',
         ).freeze
 
         PHASES = [
@@ -230,6 +233,7 @@ module Engine
         RESERVABLE_TRAINS = %w[3T 3+1].freeze
         TRAIN_PRIVATES_PHASE_COLOR = :brown
         WWI_PHASE_COLOR = :black
+        WWI_PAR_TYPE = :par_1
         EXPRESS_TRAINS = %w[4E].freeze
         MULTIPLE_BUY_PRESIDENT_SHARES = 2
         AUCTION_SLOTS = 4
@@ -314,7 +318,7 @@ module Engine
         def after_phase_change(_name)
           return unless @phase
 
-          declare_wwi! if @phase.tiles.last == self.class::WWI_PHASE_COLOR
+          declare_wwi! if wwi_phase?
           deliver_reserved_train!(train_reserve_company.owner) if reserved_train_due?
           return unless train_privates_phase?
 
@@ -526,7 +530,7 @@ module Engine
         end
 
         def min_presidents_share_bid(corporation)
-          round_up_to_bid_multiple(@stock_market.par_prices.map(&:price).min * corporation.presidents_share.num_shares)
+          round_up_to_bid_multiple(available_par_prices.map(&:price).min * corporation.presidents_share.num_shares)
         end
 
         def bid_multiple
@@ -622,7 +626,7 @@ module Engine
 
         def auction_par_prices(corporation, price)
           num_shares = corporation.presidents_share.num_shares
-          @stock_market.par_prices.select { |share_price| share_price.price * num_shares <= price }
+          available_par_prices.select { |share_price| share_price.price * num_shares <= price }
         end
 
         def start_corporation!(item, share_price)
@@ -714,6 +718,20 @@ module Engine
 
         def wwi?
           @wwi
+        end
+
+        def wwi_phase?
+          @phase.tiles.last == self.class::WWI_PHASE_COLOR
+        end
+
+        def wwi_par_available?
+          @phase.tiles.include?(self.class::WWI_PHASE_COLOR)
+        end
+
+        def available_par_prices
+          @stock_market.par_prices.reject do |share_price|
+            share_price.type == self.class::WWI_PAR_TYPE && !wwi_par_available?
+          end
         end
 
         def declare_wwi!
@@ -967,6 +985,11 @@ module Engine
         end
 
         def new_loan_round
+          if wwi_phase?
+            @log << 'WWI: no Loan Round during the Black phase'
+            return new_stock_round
+          end
+
           @log << "-- #{round_description('Loan', 1)} --"
           @round_counter += 1
           loan_round
