@@ -47,7 +47,54 @@ module Engine
         DH_COMPANY = 'P6'
         DH_HEX = 'A12'
         DH_PURCHASE_FEE = 40
-        OFFBOARD_TOKEN_COMPANIES = { 'P4' => 'A6', DH_COMPANY => DH_HEX }.freeze
+        OGDENSBURG_COMPANY = 'P4'
+        OGDENSBURG_HEX = 'A6'
+        OFFBOARD_TOKEN_COMPANIES = { OGDENSBURG_COMPANY => OGDENSBURG_HEX, DH_COMPANY => DH_HEX }.freeze
+        OGDENSBURG_DOUBLING_PHASES = %w[I II III].freeze
+        CONNECTION_BONUS_TIERS = { 'I' => :i_ii, 'II' => :i_ii, 'III' => :iii_iv, 'IV' => :iii_iv, 'V' => :v }.freeze
+
+        DIRECT_CONNECTION_BONUSES = [
+          {
+            label: 'Albany/Troy and Boston direct bonus',
+            pair: %w[Albany Boston],
+            values: { i_ii: 100, iii_iv: 0, v: 0 },
+          },
+          {
+            label: 'Albany/Troy and Boston direct bonus',
+            pair: %w[Troy Boston],
+            values: { i_ii: 100, iii_iv: 0, v: 0 },
+          },
+          {
+            label: 'NYC and Boston direct bonus',
+            pair: ['New York', 'Boston'],
+            values: { i_ii: 0, iii_iv: 60, v: 80 },
+          },
+          {
+            label: 'Montreal and Boston direct bonus',
+            pair: %w[Montreal Boston],
+            values: { i_ii: 150, iii_iv: 200, v: 0 },
+          },
+          {
+            label: 'Ogdensburg and Boston direct bonus',
+            pair: ['Ogdensburg RR', 'Boston'],
+            values: { i_ii: 120, iii_iv: 180, v: 0 },
+          },
+          {
+            label: 'Montreal and Portland direct bonus',
+            pair: %w[Montreal Portland],
+            values: { i_ii: 60, iii_iv: 120, v: 80 },
+          },
+          {
+            label: 'Montreal and New Haven/Norwich direct bonus',
+            pair: ['Montreal', 'New Haven'],
+            values: { i_ii: 0, iii_iv: 50, v: 80 },
+          },
+          {
+            label: 'Montreal and New Haven/Norwich direct bonus',
+            pair: %w[Montreal Norwich],
+            values: { i_ii: 0, iii_iv: 50, v: 80 },
+          },
+        ].map(&:freeze).freeze
 
         BANKRUPTCY_ENDS_GAME_AFTER = :all_but_one
         GAME_END_CHECK = {
@@ -599,7 +646,7 @@ module Engine
 
         # P4 closing removes A6 as a token for its owner
         def event_close_companies!
-          owner = company_by_id('P4').owner
+          owner = ogdensburg_company.owner
           super
           @graph.clear_graph_for(owner) if owner&.corporation?
         end
@@ -614,10 +661,57 @@ module Engine
 
         # A12 is worth $0 unless the route goes to or through Montreal
         def revenue_for(route, stops)
-          revenue = super
+          revenue = super + direct_connection_bonuses(route).sum(&:last)
           return revenue if route.all_hexes.any? { |hex| hex.id == MONTREAL_HEX }
 
           revenue - stops.sum { |stop| stop.hex.id == DH_HEX ? stop.route_revenue(route.phase, route.train) : 0 }
+        end
+
+        def revenue_str(route)
+          bonuses = direct_connection_bonuses(route).map { |label, value| "#{label} #{format_currency(value)}" }
+          bonuses.empty? ? super : "#{super} (#{bonuses.join(', ')})"
+        end
+
+        def direct_connection_bonuses(route)
+          route.shared_cache[:direct_connection_bonuses] ||= find_direct_connection_bonuses(route)
+        end
+
+        def find_direct_connection_bonuses(route)
+          locations = route.visited_stops.map { |stop| stop.tile.location_name }
+
+          connections = self.class::DIRECT_CONNECTION_BONUSES.select do |connection|
+            connection[:pair].all? { |location| locations.include?(location) }
+          end
+
+          connections.uniq { |connection| connection[:label] }.filter_map do |connection|
+            value = bonus_value(connection, route)
+            [connection[:label], value] if value.positive?
+          end
+        end
+
+        def bonus_value(connection, route)
+          value = connection[:values][self.class::CONNECTION_BONUS_TIERS[route.phase.name]]
+          return value unless ogdensburg_connection?(connection)
+          return value unless ogdensburg_doubling?(route)
+
+          value * 2
+        end
+
+        def ogdensburg_connection?(connection)
+          connection[:pair].include?(ogdensburg_hex.location_name)
+        end
+
+        def ogdensburg_hex
+          @ogdensburg_hex ||= hex_by_id(self.class::OGDENSBURG_HEX)
+        end
+
+        def ogdensburg_doubling?(route)
+          self.class::OGDENSBURG_DOUBLING_PHASES.include?(route.phase.name) &&
+            ogdensburg_company.owner == route.corporation
+        end
+
+        def ogdensburg_company
+          @ogdensburg_company ||= company_by_id(self.class::OGDENSBURG_COMPANY)
         end
 
         def lowell_merchants_company
