@@ -42,11 +42,27 @@ describe Engine::Game::G1871::Step::BuySellParSplitShares do
     expect(auto_buy(unstarted, until_condition: 'float').map(&:class)).to eq([Engine::Action::ProgramDisable])
   end
 
+  it 'keeps an exchange private owner on turn with pass instead of buy_shares after buying' do
+    give_exchange_private!
+    buy_mainline_share!
+
+    expect(step.actions(player)).not_to include('buy_shares')
+    expect(step.actions(player)).to include('pass')
+  end
+
   it 'passes instead of disabling the program after the player has already bought this turn' do
     give_exchange_private!
     buy_mainline_share!
 
-    expect(step.actions(player)).to include('buy_shares')
     expect(auto_buy(mainline, until_condition: 5).map(&:class)).to eq([Engine::Action::Pass])
+  end
+
+  it 'disables the program when the purchase this turn met the end condition' do
+    give_exchange_private!
+    buy_mainline_share!
+
+    shares_owned = player.num_shares_of(mainline, ceil: false)
+
+    expect(auto_buy(mainline, until_condition: shares_owned).first).to be_a(Engine::Action::ProgramDisable)
   end
 end

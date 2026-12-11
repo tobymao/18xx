@@ -491,8 +491,6 @@ module Engine
                               end.select { |share| can_buy?(entity, share.to_bundle) }.group_by(&:percent)
 
           if shares_by_percent.empty?
-            return [Action::Pass.new(entity)] if bought?
-
             return [Action::ProgramDisable.new(entity,
                                                reason: "Cannot buy #{corporation.name} from #{source}")]
           end

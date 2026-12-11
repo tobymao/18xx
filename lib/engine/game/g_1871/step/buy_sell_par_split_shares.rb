@@ -12,12 +12,12 @@ module Engine
             return ['sell_shares'] if must_sell?(entity)
 
             actions = []
-            actions << 'buy_shares' if can_buy_any?(entity) || can_exchange_any?(entity)
+            actions << 'buy_shares' if can_buy_any?(entity)
             actions << 'par' if can_ipo_any?(entity)
             actions << 'split' if can_split_any?(entity)
             actions << 'sell_shares' if can_sell_any?(entity)
 
-            actions << 'pass' unless actions.empty?
+            actions << 'pass' if !actions.empty? || can_exchange_any?(entity)
             actions
           end
 
@@ -196,13 +196,10 @@ module Engine
           # handle auto-floating, since we can only buy from market
           def activate_program_buy_shares(entity, program)
             program.from_market = true
+            corporation = program.corporation
+            return super if corporation.ipoed
 
-            unless program.corporation.ipoed
-              return [Action::ProgramDisable.new(entity,
-                                                 reason: "#{program.corporation.name} has not been started yet")]
-            end
-
-            super
+            [Action::ProgramDisable.new(entity, reason: "#{corporation.name} has not been started yet")]
           end
         end
       end
