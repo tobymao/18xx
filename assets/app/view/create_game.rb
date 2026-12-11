@@ -13,10 +13,11 @@ module View
     include Lib::WhatsThis::AutoRoute
     include Lib::WhatsThis::EngineV2
 
+    NO_COMMON_PLAYER_COUNT = 'The selected options have no player count in common.'
+
     needs :mode, default: :multi, store: true
     needs :flash_opts, default: {}, store: true
     needs :user, default: nil, store: true
-    needs :visible_optional_rules, default: nil, store: true
     needs :selected_game, default: nil, store: true
     needs :game_variants, default: nil, store: true
     needs :selected_variant, default: nil, store: true
@@ -26,17 +27,10 @@ module View
     needs :is_async, default: nil, store: true
     needs :keywords, default: nil, store: true
 
-    # hashmap, game title to min/max player count
-    needs :min_p, default: {}, store: false
-    needs :max_p, default: {}, store: false
-
-    # int, min/max player count for the currently selected title
-    needs :min_players, default: nil, store: true
-    needs :max_players, default: nil, store: true
+    needs :player_pref, default: nil, store: true
 
     def render_create_button(check_options: true)
-      error = check_options &&
-              selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)&.[](:error)
+      error = check_options && options_error
       (render_button('Create', { style: { margin: '0.5rem 1rem 1rem 0' }, attrs: { disabled: !!error } }) { submit })
     end
 
@@ -67,7 +61,7 @@ module View
         )
       else
         if selected_game_or_variant
-          update_player_range(selected_game_or_variant)
+          @min_players, @max_players, @lowest_players, @highest_players = player_range
           inputs << render_create_button
           inputs << h(:h2, selected_game_or_variant.meta.full_title)
           inputs << render_inputs
@@ -94,7 +88,7 @@ module View
             end
           when :hotseat
             inputs << h(:label, { style: @label_style }, 'Player Names')
-            (1..(@max_players || @max_p[selected_game_or_variant.title])).each do |n|
+            (1..@max_players).each do |n|
               inputs << render_input('', id: "player_#{n}", attrs: { value: "Player #{n}" })
             end
           end
@@ -124,37 +118,28 @@ module View
     end
 
     def render_inputs
-      title = selected_game_or_variant.title
-
-      game_max_players = @max_p[title]
-      game_min_players = selected_game_or_variant.min_players(@optional_rules, game_max_players)
+      bounds = { required: true, min: @lowest_players, max: @highest_players }
 
       inputs = [
         render_input('Description', id: :description, placeholder: 'Add a title', label_style: @label_style),
         render_input(
-          "Min Players (#{game_min_players})",
+          "Min Players (#{@lowest_players})",
           id: :min_players,
           type: :number,
-          attrs: {
-            value: @min_players || @min_p[title],
-            required: true,
-          },
+          attrs: { value: @min_players, **bounds },
           container_style: @mode == :hotseat ? { display: 'none' } : {},
           input_style: { width: '3.5rem' },
           label_style: @label_style,
-          on: { input: -> { update_inputs } },
+          on: { change: -> { update_inputs } },
         ),
         render_input(
-          @mode == :hotseat ? 'Players' : "Max Players (#{game_max_players})",
+          @mode == :hotseat ? 'Players' : "Max Players (#{@highest_players})",
           id: :max_players,
           type: :number,
-          attrs: {
-            value: @max_players || @max_p[title],
-            required: true,
-          },
+          attrs: { value: @max_players, **bounds },
           input_style: { width: '3.5rem' },
           label_style: @label_style,
-          on: { input: -> { update_inputs } },
+          on: { change: -> { update_inputs } },
         ),
       ]
 
@@ -171,11 +156,7 @@ module View
     end
 
     def preselect_optional_rules(game)
-      @visible_optional_rules = []
-      game::OPTIONAL_RULES.map do |o_r|
-        @optional_rules << o_r[:sym] if o_r[:default]
-      end
-      store(:optional_rules, @optional_rules, skip: true)
+      @optional_rules = game::OPTIONAL_RULES.select { |o_r| o_r[:default] }.map { |o_r| o_r[:sym] }
     end
 
     def uncheck_game_variant
@@ -214,6 +195,7 @@ module View
           else
             selected_game.game_variants[sym]
           end
+
         update_inputs(title_change: true)
       end
     end
@@ -242,14 +224,13 @@ module View
           @optional_rules << sym
           uncheck_mutex(sym)
         end
-        store(:optional_rules, @optional_rules)
+
+        update_inputs
       end
     end
 
     def render_optional
       game_variants = @game_variants.map do |sym, variant|
-        update_player_range(variant[:meta])
-
         stage = variant[:meta]::DEV_STAGE
         next if stage == :prealpha && @production
 
@@ -258,13 +239,15 @@ module View
         desc_text = variant[:desc] ? ": #{variant[:desc]}" : ''
         label_text = "#{stage_str}#{variant[:name]}#{desc_text}"
 
-        h(:li, [render_input(
-          label_text,
-          type: 'checkbox',
-          id: sym,
-          attrs: { value: sym, checked: @selected_variant == variant },
-          on: { input: toggle_game_variant(sym) },
-        )])
+        h(:li, { key: "#{selected_game.title}-variant-#{sym}" }, [
+          render_input(
+            label_text,
+            type: 'checkbox',
+            id: sym,
+            attrs: { value: sym, checked: @selected_variant == variant },
+            on: { input: toggle_game_variant(sym) },
+          ),
+        ])
       end.compact
 
       optional_rules = selected_game_or_variant::OPTIONAL_RULES.map do |o_r|
@@ -286,17 +269,15 @@ module View
         desc_text += " (#{parenthetical})" if parenthetical != ''
 
         label_text = "#{o_r[:short_name]}#{desc_text}"
-        h(:li, [render_input(
-          label_text,
-          type: 'checkbox',
-          id: o_r[:sym],
-          attrs: {
-            value: o_r[:sym],
-            checked: @optional_rules.include?(o_r[:sym]),
-            disabled: !@visible_optional_rules.find { |vo_r| vo_r[:sym] == o_r[:sym] },
-          },
-          on: { input: toggle_optional_rule(o_r[:sym]) },
-        )])
+        h(:li, { key: "#{selected_game_or_variant.title}-#{o_r[:sym]}" }, [
+          render_input(
+            label_text,
+            type: 'checkbox',
+            id: o_r[:sym],
+            attrs: { value: o_r[:sym], checked: @optional_rules.include?(o_r[:sym]) },
+            on: { input: toggle_optional_rule(o_r[:sym]) },
+          ),
+        ])
       end.compact
 
       ul_props = {
@@ -312,26 +293,11 @@ module View
         h(:ul, ul_props, [*game_variants, *optional_rules]),
       ]
 
-      checked_options = selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)
-      if checked_options
-        if (info = checked_options[:info])
-          children.concat(
-            [
-              h(:h4, 'Option Info'),
-              h(:div, info),
-              h(:br),
-            ]
-          )
-        end
-        if (error = checked_options[:error])
-          children.concat(
-            [
-              h(:h4, 'Option Errors'),
-              h(:div, error),
-              h(:br),
-            ]
-          )
-        end
+      if (info = selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)&.[](:info))
+        children.concat([h(:h4, 'Option Info'), h(:div, info), h(:br)])
+      end
+      if (error = options_error)
+        children.concat([h(:h4, 'Option Errors'), h(:div, error), h(:br)])
       end
 
       h(:div, children)
@@ -428,20 +394,13 @@ module View
     def submit
       return if !selected_game_or_variant && @mode != :json
 
-      game_params = params
-
       if @mode != :json
-        title = selected_game_or_variant.title
-
-        max_players = game_params[:max_players].to_i
-        min_players = game_params[:min_players].to_i
-
-        if min_players < @min_p[title] || max_players > @max_p[title] || min_players > max_players
-          min = @min_p[title] == @max_p[title] ? '' : "within #{@min_p[title]}-"
-          player_s = "player#{@max_p[title] == 1 ? '' : 's'}"
-          return store(:flash_opts, "Invalid player count. Must be #{min}#{@max_p[title]} #{player_s}.")
-        end
+        sync_player_pref
+        apply_player_range
+        return store(:flash_opts, NO_COMMON_PLAYER_COUNT) if allowed_players.empty?
       end
+
+      game_params = params
 
       case @mode
       when :multi
@@ -467,9 +426,7 @@ module View
         end
       end
 
-      players = game_params
-      .select { |k, _| k.start_with?('player_') }
-      .map { |_, name| name.gsub(/\s+/, ' ').strip }
+      players = @mode == :hotseat ? hotseat_player_names(game_params) : []
 
       return store(:flash_opts, 'Cannot have duplicate player names') if players.uniq.size != players.size
 
@@ -489,6 +446,12 @@ module View
         max_players: game_params[:max_players],
         **game_data,
       )
+    end
+
+    def hotseat_player_names(game_params)
+      (1..game_params[:max_players].to_i).map do |n|
+        (game_params["player_#{n}"] || "Player #{n}").gsub(/\s+/, ' ').strip
+      end
     end
 
     def params
@@ -530,65 +493,38 @@ module View
       @selected_variant ? @selected_variant[:meta] : selected_game
     end
 
-    def filtered_rule?(rule)
-      rule[:hidden] ||
-        (rule[:players] &&
-        !((@mode == :hotseat || rule[:players].include?(@min_players)) && rule[:players].include?(@max_players)))
-    end
-
     def update_inputs(title_change: false)
-      return unless selected_game_or_variant
+      return unless (meta = selected_game_or_variant)
 
-      title = selected_game_or_variant.title
-      max_players_elm = Native(@inputs[:max_players])&.elm
-      min_players_elm = Native(@inputs[:min_players])&.elm
+      @optional_rules = Array(@optional_rules) & meta::OPTIONAL_RULES.map { |r| r[:sym] }
 
       if title_change
-        update_player_range(selected_game_or_variant)
-        game_max_players = @max_p[title]
-        game_min_players = selected_game_or_variant.min_players(@optional_rules, @max_players || game_max_players)
-        max_players_elm&.value = game_max_players
-        min_players_elm&.value = game_min_players
+        store(:player_pref, nil, skip: true)
+      else
+        sync_player_pref
       end
 
-      # NOTE: Letters resolve to 0 when converted to integers
-      max_players = max_players_elm&.value&.to_i
-      min_players = min_players_elm&.value&.to_i
+      apply_player_range
 
-      store(:max_players, max_players, skip: true)
-      store(:min_players, min_players, skip: true)
       store(:selected_game, selected_game, skip: true)
       store(:selected_variant, @selected_variant, skip: true)
       store(:game_variants, selected_game.game_variants, skip: true)
 
-      `window.history.replaceState(window.history.state, null, '?title=' + encodeURIComponent(#{title}))`
+      `window.history.replaceState(window.history.state, null, '?title=' + encodeURIComponent(#{meta.title}))`
       root.store_app_route
 
-      visible_rules = []
-      selected_game::OPTIONAL_RULES.each do |rule|
-        if filtered_rule?(rule)
-          @optional_rules.delete(rule[:sym])
-        else
-          visible_rules << rule
-        end
-      end
       sync_rules
-
-      store(:optional_rules, @optional_rules, skip: true)
-      store(:visible_optional_rules, visible_rules)
+      store(:optional_rules, @optional_rules)
     end
 
     def select_game(meta)
       @selected_game = meta
-
-      update_player_range(meta)
 
       uncheck_game_variant
       @selected_variant = nil
       @game_variants = {}
 
       uncheck_optional_rules
-      @optional_rules = []
 
       preselect_variant(@selected_game)
       preselect_optional_rules(@selected_game)
@@ -706,13 +642,52 @@ module View
       return false unless selected_game_or_variant
 
       @game_variants = selected_game.game_variants
-      @visible_optional_rules = selected_game_or_variant::OPTIONAL_RULES.reject { |rule| filtered_rule?(rule) }
       !@game_variants.empty? || !selected_game_or_variant::OPTIONAL_RULES.empty?
     end
 
-    def update_player_range(meta)
-      title = meta.title
-      @min_p[title], @max_p[title] = meta::PLAYER_RANGE
+    def options_error
+      return NO_COMMON_PLAYER_COUNT if allowed_players.empty?
+
+      selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)&.[](:error)
+    end
+
+    def allowed_players
+      meta = selected_game_or_variant
+      all_players = (meta::PLAYER_RANGE.first..meta.max_players(@optional_rules, nil)).to_a
+      ticked_rules = meta::OPTIONAL_RULES.select { |rule| rule[:players] && @optional_rules.include?(rule[:sym]) }
+
+      ticked_rules.reduce(all_players) { |players, rule| players & rule[:players] }
+    end
+
+    def player_range
+      meta = selected_game_or_variant
+      allowed = allowed_players
+      lo, hi = allowed.empty? ? meta::PLAYER_RANGE : allowed.minmax
+      pref = @player_pref || {}
+
+      max = (pref[:max_players] || hi).clamp(lo, hi)
+      return [lo, max, lo, hi] if @mode == :hotseat
+
+      min = (pref[:min_players] || meta.min_players(@optional_rules, max) || lo).clamp(lo, max)
+      [min, max, lo, hi]
+    end
+
+    def apply_player_range
+      @min_players, @max_players, = player_range
+      { min_players: @min_players, max_players: @max_players }.each do |key, value|
+        Native(@inputs[key])&.elm&.value = value
+      end
+    end
+
+    def sync_player_pref
+      pref = @player_pref || {}
+      { min_players: @min_players, max_players: @max_players }.each do |key, rendered|
+        next unless (elm = Native(@inputs[key])&.elm)
+
+        value = elm.value.to_i
+        pref = pref.merge(key => value.positive? ? value : nil) if value != rendered
+      end
+      store(:player_pref, pref, skip: true)
     end
 
     def render_engine_v2
