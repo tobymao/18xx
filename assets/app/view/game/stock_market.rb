@@ -31,11 +31,12 @@ module View
         peach: '#ffe5b4',
       }.freeze
 
+      ARROW_STYLE = { color: '#00000060', position: 'absolute', 'font-size': '170%' }.freeze
       ARROWS = {
-        'down' => { align: { left: 0, bottom: 0 }, glyph: '⭣' },
-        'up' => { align: { right: 0, top: 0 }, glyph: '⭡' },
-        'left' => { align: { left: 0, bottom: 0 }, glyph: '⭠' },
-        'right' => { align: { right: 0, top: 0 }, glyph: '⭢' },
+        'down' => { style: { left: 0, bottom: 0 }, glyph: '⭣' },
+        'up' => { style: { right: 0, top: 0 }, glyph: '⭡' },
+        'left' => { style: { left: 0, bottom: 0 }, glyph: '⭠' },
+        'right' => { style: { right: '2px', top: '1px', 'font-size': '110%' }, glyph: '→' },
       }.freeze
 
       # All markets
@@ -433,8 +434,7 @@ module View
               arrows = directions.map do |direction|
                 next unless (arrow = ARROWS[direction])
 
-                h(:div, { style: { color: '#00000060', position: 'absolute', 'font-size': '170%' }.merge(arrow[:align]) },
-                  arrow[:glyph])
+                h(:div, { style: ARROW_STYLE.merge(arrow[:style]) }, arrow[:glyph])
               end.compact
 
               first_price = false
