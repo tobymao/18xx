@@ -47,6 +47,13 @@ describe 'G1833NE direct connection bonuses' do
     expect(route.revenue).to eq(60 + 200)
   end
 
+  it 'pays a bonus shared by Albany and Troy once when the route reaches both' do
+    route = route_through(buy_train!(corporation, '2'), 'A20', 'G22')
+    allow(route).to receive(:visited_stops).and_return([stop('A20'), stop('B17'), stop('G22')])
+
+    expect(game.direct_connection_bonuses(route)).to eq([['Albany/Troy and Boston direct bonus', 100]])
+  end
+
   it 'pays no bonus for a route that reaches only one end' do
     route = route_through(buy_train!(corporation, '2'), 'G22', 'G20')
 

@@ -8,7 +8,11 @@ module G1833NESpecHelpers
   end
 
   def hex(id) = game.hex_by_id(id)
-  def stop(hex_id) = (hex(hex_id).tile.cities + hex(hex_id).tile.offboards + hex(hex_id).tile.towns).first
+
+  def stop(hex_id)
+    tile = hex(hex_id).tile
+    (tile.cities + tile.offboards + tile.towns).first
+  end
 
   def hex_line(from, to)
     previous = { hex(from) => nil }
