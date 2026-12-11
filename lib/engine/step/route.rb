@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative 'base'
+require_relative '../route'
+require_relative '../action/run_routes'
 
 module Engine
   module Step
@@ -48,6 +50,46 @@ module Engine
         pass!
 
         abilities.uniq.each { |type| @game.abilities(action.entity, type, time: 'route')&.use! }
+      end
+
+      def run_and_pay_actions(entity, program)
+        return unless actions(entity).include?('run_routes')
+
+        routes = rebuild_last_run(entity)
+        return [disable_run_and_pay(program, 'the previous run is no longer valid')] unless valid_routes?(routes)
+
+        [Action::RunRoutes.new(
+          entity,
+          routes: routes,
+          extra_revenue: @game.extra_revenue(entity, routes),
+          subsidy: @game.routes_subsidy(routes),
+        )]
+      end
+
+      def rebuild_last_run(entity)
+        operating_info = entity.last_operating_info
+        routes = []
+        entity.last_run_trains.each do |train|
+          routes << Engine::Route.new(
+            @game,
+            @game.phase,
+            train,
+            connection_hexes: operating_info.routes[train],
+            routes: routes,
+            halts: operating_info.halts[train],
+            nodes: operating_info.nodes[train],
+          )
+        end
+        routes
+      end
+
+      def valid_routes?(routes)
+        return false if routes.any? { |route| route.connection_data.empty? }
+
+        routes.each(&:revenue)
+        true
+      rescue GameError
+        false
       end
 
       def log_extra_revenue(entity, extra_revenue)
