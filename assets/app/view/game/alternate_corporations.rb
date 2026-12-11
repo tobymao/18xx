@@ -610,8 +610,11 @@ module View
           },
         }
 
+        notice = @game.bank_of_money_notice
+        name = notice ? "#{@corporation.name} [#{notice}]" : @corporation.name
+
         h('div.corp__holdings', holdings_row_props, [
-          h(:div, sym_props, @corporation.name),
+          h(:div, sym_props, name),
           h(:div, holdings_props, [
             render_header_segment(@game.format_currency(@corporation.share_price.price), 'CMV'),
             render_cash,

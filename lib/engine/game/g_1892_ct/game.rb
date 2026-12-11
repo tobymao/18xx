@@ -226,6 +226,7 @@ module Engine
         TRAIN_RESERVE_COMPANY = '3TR'
         RESERVABLE_TRAINS = %w[3T 3+1].freeze
         TRAIN_PRIVATES_PHASE_COLOR = :brown
+        WWI_PHASE_COLOR = :black
         EXPRESS_TRAINS = %w[4E].freeze
         MULTIPLE_BUY_PRESIDENT_SHARES = 2
         AUCTION_SLOTS = 4
@@ -258,6 +259,7 @@ module Engine
           @pending_presidents_shares = []
           @pending_investor_corporation = nil
           @auctioned_items = false
+          @wwi = false
           setup_bom
         end
 
@@ -309,6 +311,7 @@ module Engine
         def after_phase_change(_name)
           return unless @phase
 
+          declare_wwi! if @phase.tiles.last == self.class::WWI_PHASE_COLOR
           deliver_reserved_train!(train_reserve_company.owner) if reserved_train_due?
           return unless train_privates_phase?
 
@@ -700,6 +703,44 @@ module Engine
           loan_table[prime_rate_index].first
         end
 
+        def interest_prime_rate
+          return prime_rate unless wwi?
+
+          loan_table[[prime_rate_index + 1, loan_table.size - 1].min].first
+        end
+
+        def wwi?
+          @wwi
+        end
+
+        def declare_wwi!
+          @wwi = true
+          @log << '-- WWI: the BoM CMV moves one step left, and interest in the next Bank Round '\
+                  'is charged at Prime one step up --'
+          move_bom_price!(:left, 1)
+        end
+
+        def start_wwi_bank_round!
+          @log << "WWI: interest is charged at #{interest_prime_rate}% instead of the #{prime_rate}% Prime"
+        end
+
+        def end_wwi!
+          return unless wwi?
+
+          @wwi = false
+          @log << "WWI: war is over, interest rate reverted to the #{prime_rate}% Prime"
+        end
+
+        def wwi_status
+          return unless wwi?
+
+          "WWI: interest is charged at #{interest_prime_rate}% (Prime one step up from #{prime_rate}%)."
+        end
+
+        def bank_of_money_notice
+          'WWI' if wwi?
+        end
+
         def prime_rate_changes
           index = prime_rate_index
           changes = []
@@ -747,7 +788,7 @@ module Engine
         end
 
         def player_interest_rate(player)
-          prime_rate + player_loan_margin(player)
+          interest_prime_rate + player_loan_margin(player)
         end
 
         def loan_margin_rows
@@ -781,7 +822,7 @@ module Engine
 
         def interest_description(player)
           count = player.loans.size
-          "#{count} loan#{count == 1 ? '' : 's'} at #{prime_rate}%+#{player_loan_margin(player)}%"
+          "#{count} loan#{count == 1 ? '' : 's'} at #{interest_prime_rate}%+#{player_loan_margin(player)}%"
         end
 
         def pay_interest!(player, amount)
@@ -859,7 +900,10 @@ module Engine
         end
 
         def move_bom!(interest)
-          direction, times = bom_price_change(interest)
+          move_bom_price!(*bom_price_change(interest))
+        end
+
+        def move_bom_price!(direction, times)
           old_price = bom.share_price
           times.times { direction == :right ? @stock_market.move_right(bom) : @stock_market.move_left(bom) }
           bom.par_price = bom.share_price
@@ -903,7 +947,7 @@ module Engine
 
         def player_card_rows(player)
           ["Loans #{player.loans.size}/#{voluntary_loan_limit}",
-           "#{prime_rate}%+#{player_loan_margin(player)}%=#{player_interest_rate(player)}%"]
+           "#{interest_prime_rate}%+#{player_loan_margin(player)}%=#{player_interest_rate(player)}%"]
         end
 
         def stock_round
@@ -946,6 +990,7 @@ module Engine
         def new_bank_round
           @log << "-- #{round_description('Bank', 1)} --"
           @round_counter += 1
+          start_wwi_bank_round! if wwi?
           bank_round
         end
 
@@ -960,6 +1005,7 @@ module Engine
               reorder_players(:after_last_to_act) if @round.last_to_act
               new_stock_round
             when G1892CT::Round::Bank
+              end_wwi!
               @turn += 1
               new_loan_round
             when Engine::Round::Stock

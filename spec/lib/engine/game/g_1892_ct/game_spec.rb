@@ -221,7 +221,7 @@ describe Engine::Game::G1892CT::Game do
       advance_to_phase('F')
 
       expect(players[0].loans.size).to eq(8)
-      expect(game.player_card_rows(players[0])).to eq(['Loans 8/5', '10%+7%=17%'])
+      expect(game.player_card_rows(players[0])).to eq(['Loans 8/5', '15%+7%=22%'])
       pass_turn
       pass_turn
       expect(step.actions(players[0])).to eq(%w[pass])
@@ -1784,6 +1784,51 @@ describe Engine::Game::G1892CT::Game do
       expect(bom.cash).to eq(0)
       expect(bom.share_price.price).to eq(82)
       expect(game.round.active_step).to be_a(Engine::Game::G1892CT::Step::RepayLoans)
+    end
+
+    describe 'WWI' do
+      it 'is declared when the Black phase starts and moves the BoM CMV one step left immediately' do
+        expect(game.wwi?).to be(false)
+        expect(game.bank_of_money_notice).to be_nil
+        advance_to_phase('F')
+
+        expect(game.wwi?).to be(true)
+        expect(game.bank_of_money_notice).to eq('WWI')
+        expect(bom.share_price.price).to eq(82)
+        expect(game.log.map(&:message)).to include('-- WWI: the BoM CMV moves one step left, and interest in the next '\
+                                                   'Bank Round is charged at Prime one step up --',
+                                                   "BoM's share price moves down from 90 L to 82 L")
+      end
+
+      it 'is not declared again by later phases' do
+        advance_to_phase('F')
+        game.end_wwi!
+        advance_to_phase('G')
+
+        expect(game.wwi?).to be(false)
+        expect(bom.share_price.price).to eq(82)
+      end
+
+      it 'charges interest at Prime one step up in the next Bank Round only' do
+        take_loans_in_first_loan_round('b' => 3, 'c' => 1)
+        advance_to_phase('F')
+        expect(game.player_card_rows(player('b'))).to eq(['Loans 3/5', '10%+2%=12%'])
+        pass_until_round(Engine::Game::G1892CT::Round::Bank)
+
+        expect(bank_round_messages).to include('WWI: interest is charged at 10% instead of the 5% Prime',
+                                               'b owes 36 L interest (3 loans at 10%+2%)',
+                                               'c owes 10 L interest (1 loan at 10%+0%)')
+        expect(bank_round_messages).not_to include("BoM's share price moves down from 90 L to 82 L")
+        expect(game.wwi_status).to eq('WWI: interest is charged at 10% (Prime one step up from 5%).')
+
+        pass_until_round(Engine::Game::G1892CT::Round::Loan)
+
+        expect(game.wwi?).to be(false)
+        expect(game.log.map(&:message)).to include('WWI: war is over, interest rate reverted to the 5% Prime')
+        expect(game.wwi_status).to be_nil
+        expect(game.bank_of_money_notice).to be_nil
+        expect(game.player_interest_rate(player('b'))).to eq(7)
+      end
     end
 
     it 'moves the BoM CMV by the interest collected, not the dividend' do

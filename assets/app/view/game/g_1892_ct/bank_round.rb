@@ -19,6 +19,7 @@ module View
           actions = (player && @game.round.actions_for(player)) || []
 
           children = []
+          children << h('div.margined', { style: { fontWeight: 'bold' } }, @game.wwi_status) if @game.wwi?
           children << h('div.margined', status(step, player, actions)) if player
           children << h(Choose) if actions.include?('choose')
           children.concat(render_emergency_money_raising(player)) if actions.intersect?(EMERGENCY_ACTIONS)
