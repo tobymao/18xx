@@ -35,7 +35,7 @@ module View
         'down' => { align: { left: 0, bottom: 0 }, glyph: '⭣' },
         'up' => { align: { right: 0, top: 0 }, glyph: '⭡' },
         'left' => { align: { left: 0, bottom: 0 }, glyph: '⭠' },
-        'right' => { align: { right: 0, bottom: 0 }, glyph: '⭢' },
+        'right' => { align: { right: 0, top: 0 }, glyph: '⭢' },
       }.freeze
 
       # All markets
