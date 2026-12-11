@@ -31,12 +31,12 @@ module View
         peach: '#ffe5b4',
       }.freeze
 
-      ARROW_STYLE = { color: '#00000060', position: 'absolute', 'font-size': '170%' }.freeze
+      ARROW_STYLE = { color: '#00000060', position: 'absolute', 'font-size': '110%' }.freeze
       ARROWS = {
-        'down' => { style: { left: 0, bottom: 0 }, glyph: '⭣' },
-        'up' => { style: { right: 0, top: 0 }, glyph: '⭡' },
-        'left' => { style: { left: 0, bottom: 0 }, glyph: '⭠' },
-        'right' => { style: { right: '2px', top: '1px', 'font-size': '110%' }, glyph: '→' },
+        'down' => { style: { left: '2px', bottom: '1px' }, glyph: '↓' },
+        'up' => { style: { right: '2px', top: '1px' }, glyph: '↑' },
+        'left' => { style: { left: '2px', bottom: '1px' }, glyph: '←' },
+        'right' => { style: { right: '2px', top: '1px' }, glyph: '→' },
       }.freeze
 
       # All markets
