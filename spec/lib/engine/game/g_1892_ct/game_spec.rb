@@ -380,6 +380,44 @@ describe Engine::Game::G1892CT::Game do
       expect(game.turn).to eq(2)
       expect(game.current_entity.name).to eq('b')
     end
+
+    describe 'end of game' do
+      def reach_second_loan_round
+        pass_all
+        place_company('ATCo')
+        pass_until_round(Engine::Game::G1892CT::Round::Loan)
+        pass_turn until game.turn == 2
+      end
+
+      it 'is not triggered before the I phase' do
+        reach_second_loan_round
+        advance_to_phase('H')
+        pass_turn
+
+        expect(game.game_ending_description).to be_nil
+      end
+
+      it 'ends after the Bank Round of the Game Round following the first I train' do
+        reach_second_loan_round
+        advance_to_phase('I')
+        pass_turn
+
+        expect(game.game_ending_description).to eq('First I train was purchased : Game ends after BR 3')
+
+        until game.finished
+          pass_turn
+          raise game.exception if game.exception
+        end
+
+        messages = game.log.map(&:message)
+        expect(messages).to include('-- Bank Round 2 --', '-- Loan Round 3 --', '-- Bank Round 3 --')
+        expect(messages).not_to include('-- Loan Round 4 --')
+        expect(messages.rindex('-- Bank Round 3 --')).to be > messages.rindex('-- Operating Round 3.2 (of 2) --')
+        expect(game.turn).to eq(3)
+        expect(game.game_end_reason).to eq(:final_phase)
+        expect(game.game_ending_description).to eq('First I train was purchased')
+      end
+    end
   end
 
   describe 'train and port privates' do
@@ -1918,6 +1956,25 @@ describe Engine::Game::G1892CT::Game do
                                              'BoM collected 5 L interest and pays a dividend of 0 L (0 L per share)')
       expect(game.finished).to be(true)
       expect(game.game_end_reason).to eq(:bankrupt)
+    end
+
+    it 'describes the end of the game after this Bank Round while other debtors still pay' do
+      take_loans_in_first_loan_round('b' => 3, 'c' => 3)
+      set_cash(player('b'), 5)
+      set_cash(player('c'), 5)
+      allow(game).to receive(:can_take_emergency_loan?).and_return(false)
+      pass_until_round(Engine::Game::G1892CT::Round::Bank)
+      expect(game.game_ending_description).to be_nil
+
+      game.process_action(Engine::Action::Bankrupt.new(game.current_entity))
+
+      expect(game.finished).to be(false)
+      expect(game.game_ending_description).to eq("Bankruptcy : Game ends after this BR's dividend")
+
+      game.process_action(Engine::Action::Bankrupt.new(game.current_entity))
+
+      expect(game.finished).to be(true)
+      expect(game.game_ending_description).to eq('Bankruptcy')
     end
 
     it 'rejects bankruptcy while a player can still sell shares or take a loan' do

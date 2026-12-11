@@ -215,7 +215,10 @@ module Engine
 
         SELL_BUY_ORDER = :sell_buy
 
-        GAME_END_CHECK = {}.freeze
+        GAME_END_CHECK = { final_phase: :one_more_full_or_set }.freeze
+        GAME_END_DESCRIPTION_REASON_MAP_TEXT = Base::GAME_END_DESCRIPTION_REASON_MAP_TEXT.merge(
+          final_phase: 'First I train was purchased',
+        ).freeze
 
         INVESTOR_TYPE = :investor
         INVESTOR_SYM_PREFIX = 'INV-'
@@ -992,6 +995,37 @@ module Engine
           @round_counter += 1
           start_wwi_bank_round! if wwi?
           bank_round
+        end
+
+        def round_end
+          G1892CT::Round::Bank
+        end
+
+        def final_or_in_set?(round)
+          round.is_a?(G1892CT::Round::Bank)
+        end
+
+        def game_ending_description
+          reason = game_ending_reason
+          return unless reason
+
+          text = self.class::GAME_END_DESCRIPTION_REASON_MAP_TEXT[reason]
+          return text if @finished
+
+          "#{text} : #{game_ending_after_text(reason)}"
+        end
+
+        def game_ending_reason
+          return @game_end_reason if @finished
+          return :bankrupt if @players.any?(&:bankrupt)
+
+          game_end_check&.first
+        end
+
+        def game_ending_after_text(reason)
+          return "Game ends after this BR's dividend" if reason == :bankrupt
+
+          "Game ends after BR #{@final_turn}"
         end
 
         def bank_round
