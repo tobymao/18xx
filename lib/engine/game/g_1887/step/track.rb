@@ -9,9 +9,9 @@ module Engine
         class Track < G1822::Step::Track
           def can_lay_tile?(entity)
             return super unless @game.industry?(entity)
+            return false unless (action = get_tile_lay(entity))
 
-            action = get_tile_lay(entity)
-            !!action && buying_power(entity) >= action[:cost] && (action[:lay] || action[:upgrade])
+            buying_power(entity) >= action[:cost] && (action[:lay] || action[:upgrade])
           end
 
           def check_track_restrictions!(entity, old_tile, new_tile)
