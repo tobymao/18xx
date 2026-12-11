@@ -1653,6 +1653,13 @@ describe Engine::Game::G1892CT::Game do
         end
       end
 
+      it 'is shown in the title auction round view' do
+        bid(enr, 170)
+        pass_until_round(Engine::Game::G1892CT::Round::Auction)
+
+        expect(game.round.g1892ct_view).to eq(:auction_round)
+      end
+
       it 'lets the winner of a President share par at no more than half the winning bid' do
         player = game.current_entity
         bid(enr, 170)

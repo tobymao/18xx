@@ -10,7 +10,6 @@ require 'view/game/par_chart'
 require 'view/game/players'
 require 'view/game/sell_shares'
 require 'view/game/stock_market'
-require 'view/game/auction_slots'
 require 'view/game/tranches'
 require 'view/game/bid'
 require 'view/game/buy_value_input'
@@ -92,7 +91,6 @@ module View
           children.concat(render_failed_merge) if @current_actions.include?('failed_merge')
           children.concat(render_bank_companies) if @bank_first
           children.concat(render_choice_companies) if @current_actions.include?('choose') && @step.respond_to?(:choice_companies)
-          children << h(AuctionSlots, game: @game) if @game.respond_to?(:auction_items)
           children.concat(render_corporations) unless @hide_corporations
           children.concat(render_mergeable_entities) if @current_actions.include?('merge')
           children.concat(render_player_companies) if @current_actions.include?('sell_company')

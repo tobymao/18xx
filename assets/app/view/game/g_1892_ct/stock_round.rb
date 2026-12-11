@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'view/game/g_1892_ct/auction_slots'
 require 'view/game/round/stock'
 
 module View
@@ -8,6 +9,10 @@ module View
       class StockRound < View::Game::Round::Stock
         def render_bank
           h(:div, [super, render_bom])
+        end
+
+        def render_corporations
+          [h(AuctionSlots), *super]
         end
 
         def render_bom

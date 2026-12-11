@@ -15,6 +15,10 @@ module Engine
             @game.start_auction_round!
             super
           end
+
+          def g1892ct_view
+            :auction_round
+          end
         end
       end
     end

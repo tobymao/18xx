@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'view/game/g_1892_ct/auction_round'
 require 'view/game/g_1892_ct/bank_round'
 require 'view/game/g_1892_ct/loan_round'
 require 'view/game/g_1892_ct/stock_round'
@@ -19,6 +20,8 @@ module View
             h(LoanRound, game: @game)
           when :bank_round
             h(BankRound, game: @game)
+          when :auction_round
+            h(AuctionRound, game: @game)
           when :stock_round
             map_action? ? h(Map, game: @game) : h(StockRound, game: @game)
           end

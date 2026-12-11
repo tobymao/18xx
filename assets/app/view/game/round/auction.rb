@@ -1,13 +1,10 @@
 # frozen_string_literal: true
 
 require 'view/game/actionable'
-require 'view/game/auction_slots'
 require 'view/game/company'
-require 'view/game/corporation'
 require 'view/game/par'
 require 'view/game/par_chart'
 require 'view/game/players'
-require 'view/game/sell_shares'
 require 'view/game/stock_market'
 require 'view/game/blind_bid'
 
@@ -43,8 +40,6 @@ module View
             h(Choose)
           else
             h(:div, [
-              render_auction_slots,
-              *render_sell_corporations,
               render_turn_bid,
               render_show_button,
               render_confirm_selections,
@@ -56,24 +51,6 @@ module View
               render_players,
               render_map,
               render_stock_market,
-            ].compact)
-          end
-        end
-
-        def render_auction_slots
-          return unless @step.respond_to?(:can_bid_item?)
-
-          h(AuctionSlots, step: @step)
-        end
-
-        def render_sell_corporations
-          return [] if !@step.respond_to?(:can_bid_item?) || !@current_entity&.player?
-
-          props = { style: { display: 'inline-block', verticalAlign: 'top' } }
-          @game.corporations.select { |c| c.ipoed && !@current_entity.shares_of(c).empty? }.map do |corporation|
-            h(:div, props, [
-              h(Corporation, corporation: corporation),
-              h(SellShares, player: @current_entity, corporation: corporation),
             ].compact)
           end
         end
