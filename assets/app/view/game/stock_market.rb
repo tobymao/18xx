@@ -55,13 +55,9 @@ module View
       # 2D markets
       HEIGHT_TOTAL = 50
       TOKEN_PAD = 3                               # left/right padding of tokens within box
-      BOX_WIDTH = WIDTH_TOTAL - (2 * BORDER)
-      LEFT_MARGIN = TOKEN_PAD                     # left edge of leftmost token
-      RIGHT_MARGIN = BOX_WIDTH - TOKEN_PAD        # right edge of rightmost token
-      LEFT_TOKEN_POS = LEFT_MARGIN
-      RIGHT_TOKEN_POS = RIGHT_MARGIN - TOKEN_SIZE # left edge of rightmost token
-      MID_TOKEN_POS = (LEFT_TOKEN_POS + RIGHT_TOKEN_POS) / 2
+      LEFT_TOKEN_POS = TOKEN_PAD                  # left edge of leftmost token
       TOKEN_BORDER_WIDTH = 2
+      LARGE_CELL_SCALE = 1.5
 
       # Hex markets
       HEX_WIDTH_TOTAL = 20
@@ -131,7 +127,7 @@ module View
         unless (types & BORDER_TYPES).empty?
           style[:borderRightWidth] = "#{BORDER * 4}px"
           style[:borderRightColor] = @game.class::STOCKMARKET_COLORS[(types & BORDER_TYPES).first]
-          style[:width] = "#{WIDTH_TOTAL - (2 * PAD) - (2 * BORDER) - 3}px"
+          style[:width] = "#{@cell_width - (2 * PAD) - (2 * BORDER) - 3}px"
         end
         if color == :black
           style[:color] = 'gainsboro'
@@ -172,7 +168,7 @@ module View
           props[:attrs][:width] = "#{TOKEN_SIZE}px"
           props[:style] = {
             position: 'absolute',
-            left: num > 1 ? "#{LEFT_TOKEN_POS + ((num - index - 1) * spacing)}px" : "#{MID_TOKEN_POS}px",
+            left: num > 1 ? "#{LEFT_TOKEN_POS + ((num - index - 1) * spacing)}px" : "#{@mid_token_pos}px",
             zIndex: num - index,
           }
         end
@@ -416,7 +412,7 @@ module View
             if price
               corporations = price.corporations
               num = corporations.size
-              spacing = num > 1 ? (RIGHT_TOKEN_POS - LEFT_TOKEN_POS) / (num - 1) : 0
+              spacing = num > 1 ? (@right_token_pos - LEFT_TOKEN_POS) / (num - 1) : 0
               tokens = corporations.map.with_index { |corp, index| h(:img, token_props(corp, index, num, spacing)) }
 
               directions =
@@ -458,14 +454,42 @@ module View
         setting_for(:simple_logos, @game) ? entity.simple_logo : entity.logo
       end
 
+      def market_2d?
+        !@game.stock_market.hex_market? && !@game.stock_market.one_d?
+      end
+
+      def large_cells?
+        market_2d? && setting_for(:large_market_cells, @game)
+      end
+
+      def setup_cell_size
+        scale = large_cells? ? LARGE_CELL_SCALE : 1
+        @cell_width = (WIDTH_TOTAL * scale).to_i
+        @cell_height = (HEIGHT_TOTAL * scale).to_i
+        @right_token_pos = @cell_width - (2 * BORDER) - TOKEN_PAD - TOKEN_SIZE
+        @mid_token_pos = ((LEFT_TOKEN_POS + @right_token_pos).to_f / 2).floor
+      end
+
+      def render_large_cells_toggle
+        on_click = lambda do
+          toggle_setting(:large_market_cells, @game)
+          update
+        end
+
+        h('button.small', { style: { marginBottom: '0.5rem' }, on: { click: on_click } },
+          "Large Cells #{large_cells? ? '✅' : '❌'}")
+      end
+
       def render
+        setup_cell_size
+
         # For locations in the grid with no cells
         @space_style_2d = {
           position: 'relative',
           display: 'inline-block',
           padding: "#{PAD}px",
-          width: "#{WIDTH_TOTAL - (2 * PAD) - (2 * BORDER)}px",
-          height: "#{HEIGHT_TOTAL - (2 * PAD) - (2 * BORDER)}px",
+          width: "#{@cell_width - (2 * PAD) - (2 * BORDER)}px",
+          height: "#{@cell_height - (2 * PAD) - (2 * BORDER)}px",
           border: "solid #{BORDER}px rgba(0,0,0,0)",
           margin: '0',
           verticalAlign: 'top',
@@ -505,6 +529,7 @@ module View
           },
         }
         children << h(:div, grid_props, grid)
+        children << render_large_cells_toggle if market_2d?
 
         if @explain_colors
           type_text = @game.class::MARKET_TEXT
