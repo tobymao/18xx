@@ -1726,6 +1726,25 @@ describe Engine::Game::G1892CT::Game do
         expect(step.choices).to eq('0' => 'No Investor', '1' => '1 Share', '2' => '2 Shares', '3' => '3 Shares')
       end
 
+      it 'starts the corporation without an Investor Private in the Black phase' do
+        advance_to_phase('F')
+        win_and_par
+
+        expect(game.exception).to be_nil
+        expect(game.pending_investor_corporation).to be_nil
+        expect(step).not_to be_a(Engine::Game::G1892CT::Step::InvestorSize)
+        expect(investor.owner).to be_nil
+        expect(enr.percent_of(enr)).to eq(80)
+        expect(game.log.map(&:message)).to include('WWI: ENR starts without an Investor Private')
+      end
+
+      it 'asks for the Investor Private size again in the Grey phase' do
+        advance_to_phase('G')
+        win_and_par
+
+        expect(step).to be_a(Engine::Game::G1892CT::Step::InvestorSize)
+      end
+
       it 'continues without an Investor Private' do
         win_and_par
         choose_investor(0)

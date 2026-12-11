@@ -641,6 +641,8 @@ module Engine
           @log << "#{winner.name} becomes the president of #{corporation.name}; "\
                   "#{corporation.name} receives #{format_currency(item.price)}"
           after_par(corporation)
+          return @log << "WWI: #{corporation.name} starts without an Investor Private" if wwi_phase?
+
           @pending_investor_corporation = corporation
         end
 
