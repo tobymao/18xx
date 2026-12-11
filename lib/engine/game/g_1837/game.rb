@@ -750,10 +750,6 @@ module Engine
           super - mine_revenue(route, stops)
         end
 
-        def route_stop_revenues(route, stops)
-          stops.map { |stop| stop.hex.assigned?(:coal) ? 0 : stop.route_revenue(route.phase, route.train) }
-        end
-
         def check_other(route)
           stops = route.stops
           # count cities and coal mines once

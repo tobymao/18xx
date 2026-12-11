@@ -28,6 +28,7 @@ module Engine
 
         EBUY_FROM_OTHERS = :never
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = true
+        EBUY_PRES_SWAP = false
 
         DEPOT_CLASS = G18Cuba::Depot
 
@@ -457,7 +458,6 @@ module Engine
           # 4D is a variant of the 8+ card, so key on sym, not name (rule IX.1).
           @fc_exported_8plus += 1 if train.sym == '8+'
           # End directly: game_end_check would only fire an action later, after a new SR began (rule IX.1).
-          # TODO: reliable only once 8+ is unlimited (#12722); until then the finite 8+ stack can be bought out before 2nd export
           end_game!(:second_eight_plus) if @fc_exported_8plus >= 2
         end
 
