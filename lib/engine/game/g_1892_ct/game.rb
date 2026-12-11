@@ -215,7 +215,7 @@ module Engine
 
         SELL_BUY_ORDER = :sell_buy
 
-        GAME_END_CHECK = { bankrupt: :immediate }.freeze
+        GAME_END_CHECK = {}.freeze
 
         INVESTOR_TYPE = :investor
         INVESTOR_SYM_PREFIX = 'INV-'
@@ -770,6 +770,78 @@ module Engine
                   "and receives #{format_currency(amount)}"
         end
 
+        def can_take_emergency_loan?(player)
+          !@loan_pool.empty? && player.loans.size < player_loan_limit
+        end
+
+        def player_interest_owed(player)
+          rate = player_interest_rate(player)
+          player.loans.sum { |loan| (loan.amount * rate / 100.0).floor }
+        end
+
+        def interest_description(player)
+          count = player.loans.size
+          "#{count} loan#{count == 1 ? '' : 's'} at #{prime_rate}%+#{player_loan_margin(player)}%"
+        end
+
+        def pay_interest!(player, amount)
+          player.spend(amount, bom)
+          @log << "#{player.name} pays #{format_currency(amount)} interest to the #{bom.name}"
+        end
+
+        def bankrupt_on_interest!(player, owed)
+          paid = player.cash
+          player.spend(paid, bom) if paid.positive?
+          player.bankrupt = true
+          @log << "#{player.name} cannot pay #{format_currency(owed)} interest, pays #{format_currency(paid)} "\
+                  "to the #{bom.name} and is bankrupt"
+        end
+
+        def bom_dividend
+          (bom.cash / 20.0).floor * 10
+        end
+
+        def pay_bom_dividend!
+          collected = bom.cash
+          dividend = bom_dividend
+          @log << "#{bom.name} collected #{format_currency(collected)} interest and pays a dividend of "\
+                  "#{format_currency(dividend)} (#{format_currency((dividend / 10.0).floor)} per share)"
+          bom.player_share_holders.each do |holder, percent|
+            amount = (dividend * percent / 100.0).floor
+            next unless amount.positive?
+
+            bom.spend(amount, holder)
+            @log << "#{holder.name} receives #{format_currency(amount)}"
+          end
+          if bom.cash.positive?
+            @log << "#{bom.name} returns #{format_currency(bom.cash)} to #{@bank.name}"
+            bom.spend(bom.cash, @bank)
+          end
+          move_bom!(dividend)
+          end_game!(:bankrupt) if @players.any?(&:bankrupt)
+        end
+
+        def repay_loans!(player, count)
+          repaid = player.loans.pop(count)
+          amount = repaid.sum(&:amount)
+          player.spend(amount, @bank)
+          @loan_pool.concat(repaid)
+          @log << "#{player.name} repays #{count} loan#{count == 1 ? '' : 's'} to the #{bom.name} "\
+                  "for #{format_currency(amount)}"
+        end
+
+        def player_value(player)
+          super - player.loans.sum(&:amount)
+        end
+
+        def can_dump_bundle?(seller, bundle)
+          bundle.corporation == bom || bundle.can_dump?(seller)
+        end
+
+        def check_sale_timing(entity, bundle)
+          @round.is_a?(G1892CT::Round::Bank) || super
+        end
+
         def bom_price_change(revenue)
           price = bom.share_price.price
           return [:left, 1] if revenue < price / 2.0
@@ -873,7 +945,7 @@ module Engine
         end
 
         def bank_round
-          G1892CT::Round::Bank.new(self, [])
+          G1892CT::Round::Bank.new(self, [G1892CT::Step::CollectInterest, G1892CT::Step::RepayLoans])
         end
 
         def next_round!

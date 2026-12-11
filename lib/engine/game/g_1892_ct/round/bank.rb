@@ -16,11 +16,19 @@ module Engine
           end
 
           def select_entities
-            []
+            @game.players.reject(&:bankrupt)
           end
 
           def setup
-            @log << "#{name} passes"
+            @steps.find { |step| step.is_a?(G1892CT::Step::CollectInterest) }.collect_interest!
+          end
+
+          def show_in_history?
+            true
+          end
+
+          def g1892ct_view
+            :bank_round
           end
         end
       end

@@ -27,7 +27,10 @@ describe Engine::Game::G1892CT::Game do
   end
 
   def pass_until_round(klass)
-    pass_turn until game.round.is_a?(klass)
+    until game.round.is_a?(klass)
+      pass_turn
+      raise game.exception if game.exception
+    end
   end
 
   def pass_bidding
@@ -369,7 +372,7 @@ describe Engine::Game::G1892CT::Game do
       messages = game.log.map(&:message)
       bank_round = messages.index('-- Bank Round 1 --')
       expect(messages.index('-- Operating Round 1.2 (of 2) --')).to be < bank_round
-      expect(messages[bank_round + 1]).to eq('Bank Round passes')
+      expect(messages[bank_round + 1]).to eq('BoM collected 0 L interest and pays a dividend of 0 L (0 L per share)')
       expect(messages[bank_round + 2]).to eq('-- Loan Round 2 --')
       expect(game.players.first.history.map(&:round_name)).to include('BR')
       expect(round_name).to eq('Loan')
@@ -1569,6 +1572,186 @@ describe Engine::Game::G1892CT::Game do
 
         expect(game.exception).to be_a(Engine::GameError)
       end
+    end
+  end
+
+  describe 'bank round' do
+    let(:bom) { game.bom }
+
+    def player(name)
+      game.players.find { |p| p.name == name }
+    end
+
+    def choose(choice)
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: choice.to_s))
+    end
+
+    def take_loans_in_first_loan_round(counts)
+      pass_all
+      place_company('ATCo')
+      pass_until_round(Engine::Game::G1892CT::Round::Loan)
+      until game.round.is_a?(Engine::Game::G1892CT::Round::Stock)
+        count = counts.delete(game.current_entity.name)
+        count ? choose(count) : pass_turn
+      end
+    end
+
+    def give_bom_share(holder)
+      share = bom.shares_of(bom).reject(&:president).first
+      game.share_pool.transfer_shares(Engine::ShareBundle.new(share), holder)
+    end
+
+    def set_cash(holder, amount)
+      holder.spend(holder.cash - amount, game.bank) if holder.cash > amount
+      game.bank.spend(amount - holder.cash, holder) if holder.cash < amount
+    end
+
+    def bank_round_messages
+      messages = game.log.map(&:message)
+      start = messages.rindex { |message| message.start_with?('-- Bank Round') }
+      messages[start..]
+    end
+
+    it 'collects interest in priority order and pays half of it, rounded down to 10, as a dividend' do
+      take_loans_in_first_loan_round('b' => 3, 'c' => 1)
+      give_bom_share(player('a'))
+      pass_until_round(Engine::Game::G1892CT::Round::Bank)
+
+      debtors = game.players.reject { |p| p.loans.empty? }.map(&:name)
+      owes = bank_round_messages.select { |message| message.include?(' owes ') }
+      expect(owes.map { |message| message.split.first }).to eq(debtors)
+      expect(bank_round_messages).to include('b owes 21 L interest (3 loans at 5%+2%)',
+                                             'b pays 21 L interest to the BoM',
+                                             'c owes 5 L interest (1 loan at 5%+0%)',
+                                             'c pays 5 L interest to the BoM',
+                                             'BoM collected 26 L interest and pays a dividend of 10 L (1 L per share)',
+                                             'a receives 1 L',
+                                             'BoM returns 25 L to The Bank')
+      expect(bom.cash).to eq(0)
+      expect(bom.share_price.price).to eq(90)
+      expect(game.round.active_step).to be_a(Engine::Game::G1892CT::Step::RepayLoans)
+    end
+
+    it 'moves the BoM CMV right once for a dividend of at least CMV and twice for at least twice CMV' do
+      game.bank.spend(200, bom)
+      game.pay_bom_dividend!
+      expect(bom.share_price.price).to eq(99)
+
+      game.bank.spend(400, bom)
+      game.pay_bom_dividend!
+      expect(bom.share_price.price).to eq(115)
+
+      game.pay_bom_dividend!
+      expect(bom.share_price.price).to eq(109)
+    end
+
+    it 'keeps the BoM CMV on the top row at its edges' do
+      game.pay_bom_dividend!
+      expect(bom.share_price.coordinates).to eq([0, 0])
+
+      game.stock_market.move(bom, [0, 13])
+      game.bank.spend(2000, bom)
+      game.pay_bom_dividend!
+      expect(bom.share_price.coordinates).to eq([0, 13])
+    end
+
+    it 'lets a player who cannot pay raise money by selling shares or taking a loan' do
+      take_loans_in_first_loan_round('b' => 3)
+      give_bom_share(player('b'))
+      set_cash(player('b'), 5)
+      pass_until_round(Engine::Game::G1892CT::Round::Bank)
+
+      step = game.round.active_step
+      expect(step).to be_a(Engine::Game::G1892CT::Step::CollectInterest)
+      expect(game.current_entity).to eq(player('b'))
+      expect(game.round.actions_for(player('b'))).to include('sell_shares', 'choose')
+      expect(bank_round_messages).to include('b must raise 16 L by selling shares or taking loans')
+
+      choose('loan')
+
+      expect(player('b').loans.size).to eq(4)
+      expect(player('b').cash).to eq(85)
+      expect(bank_round_messages).to include('b takes 1 loan from the BoM and receives 100 L',
+                                             'b pays 21 L interest to the BoM')
+      expect(game.round.active_step).to be_a(Engine::Game::G1892CT::Step::RepayLoans)
+    end
+
+    it 'stops the emergency once a share sale covers the interest' do
+      take_loans_in_first_loan_round('b' => 3)
+      give_bom_share(player('b'))
+      set_cash(player('b'), 5)
+      pass_until_round(Engine::Game::G1892CT::Round::Bank)
+
+      bundle = game.bundles_for_corporation(player('b'), bom).first
+      game.process_action(Engine::Action::SellShares.new(player('b'), shares: bundle.shares,
+                                                                      share_price: bundle.price_per_share,
+                                                                      percent: bundle.percent))
+
+      expect(game.exception).to be_nil
+      expect(player('b').loans.size).to eq(3)
+      expect(player('b').cash).to eq(74)
+      expect(game.round.active_step).to be_a(Engine::Game::G1892CT::Step::RepayLoans)
+    end
+
+    it 'bankrupts a player who cannot raise the interest and ends the game after the dividend' do
+      take_loans_in_first_loan_round('b' => 3)
+      set_cash(player('b'), 5)
+      allow(game).to receive(:can_take_emergency_loan?).and_return(false)
+      pass_until_round(Engine::Game::G1892CT::Round::Bank)
+
+      expect(player('b').bankrupt).to be(true)
+      expect(bank_round_messages).to include('b cannot pay 21 L interest, pays 5 L to the BoM and is bankrupt',
+                                             'BoM collected 5 L interest and pays a dividend of 0 L (0 L per share)')
+      expect(game.finished).to be(true)
+      expect(game.game_end_reason).to eq(:bankrupt)
+    end
+
+    it 'scores players as cash plus certificate values minus 100 per loan' do
+      take_loans_in_first_loan_round('b' => 3)
+      give_bom_share(player('b'))
+
+      expect(game.player_value(player('b'))).to eq(player('b').cash + 90 - 300)
+    end
+
+    it 'lets borrowers repay loans with cash, skipping players without loans, until all pass' do
+      take_loans_in_first_loan_round('b' => 3)
+      give_bom_share(player('b'))
+      set_cash(player('b'), 271)
+      pass_until_round(Engine::Game::G1892CT::Round::Bank)
+
+      step = game.round.active_step
+      expect(game.current_entity).to eq(player('b'))
+      expect(game.round.actions_for(player('b'))).to include('sell_shares', 'choose', 'pass')
+      expect(step.choices.keys).to eq(%w[1 2])
+
+      choose(2)
+
+      expect(player('b').loans.size).to eq(1)
+      expect(player('b').cash).to eq(51)
+      expect(game.bom_loans_taken).to eq(1)
+      expect(bank_round_messages).to include('b repays 2 loans to the BoM for 200 L')
+      expect(game.current_entity).to eq(player('b'))
+
+      pass_turn
+      expect(game.current_entity).to eq(player('b'))
+
+      pass_turn
+      expect(round_name).to eq('Loan')
+    end
+
+    it 'ends the repayment turn once a player has repaid every loan' do
+      take_loans_in_first_loan_round('b' => 1, 'c' => 1)
+      set_cash(player('b'), 105)
+      pass_until_round(Engine::Game::G1892CT::Round::Bank)
+
+      expect(game.current_entity).to eq(player('b'))
+      choose(1)
+
+      expect(player('b').loans).to be_empty
+      expect(game.current_entity).to eq(player('c'))
+
+      pass_turn
+      expect(round_name).to eq('Loan')
     end
   end
 end
