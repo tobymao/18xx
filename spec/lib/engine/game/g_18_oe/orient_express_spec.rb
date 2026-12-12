@@ -28,6 +28,7 @@ describe 'G18OE Orient Express (§12)' do
 
   def route_for(train, stops, phase: phase_named('3'), game: self.game)
     route = Engine::Route.new(game, phase, train)
+    allow(game).to receive(:visited_stops).with(route).and_return(stops)
     allow(route).to receive(:visited_stops).and_return(stops)
     allow(route).to receive(:stops).and_return(stops)
     allow(route).to receive(:hexes).and_return(stops.map(&:hex))
@@ -205,6 +206,7 @@ describe 'G18OE Orient Express (§12)' do
       visits = { route_a => [city_at('AA82'), city_at('M50')], route_b => [city_at('AA82'), city_at('C74')] }
       visits.each do |route, stops|
         allow(route).to receive(:stops).and_call_original
+        allow(game).to receive(:visited_stops).with(route).and_return(stops)
         allow(route).to receive(:visited_stops).and_return(stops)
         allow(route.train).to receive(:requires_token).and_return(false)
       end

@@ -629,13 +629,13 @@ module Engine
         end
 
         def pass_through_hex?(company, hex)
-          !hex.tile.cities.empty? && port_hex?(hex) == pass_through_token_definitions[company.sym][:port]
+          return false if hex.tile.cities.empty? || metropolis_hex?(hex)
+
+          port_hex?(hex) == pass_through_token_definitions[company.sym][:port]
         end
 
         def pass_through_cities(corporation)
-          @pass_through_city_cache ||= {}
-          @pass_through_city_cache[corporation] ||=
-            @pass_through_tokens.values.filter_map { |token| token.city if token.corporation == corporation }
+          @pass_through_tokens.values.filter_map { |token| token.city if token.corporation == corporation }
         end
 
         def pass_through_city?(city, corporation)
@@ -704,7 +704,6 @@ module Engine
           )
           city.exchange_token(token, extra_slot: true)
           @pass_through_tokens[company] = token
-          @pass_through_city_cache = nil
           hex = city.hex
           @log << "#{corporation.name} (#{company.sym}) places the #{company.name} token on "\
                   "#{hex.name} (#{hex.location_name})"
@@ -1943,7 +1942,22 @@ module Engine
         end
 
         def init_graph
-          G18OE::Graph.new(self, check_tokens: true)
+          G18OE::Graph.new(self)
+        end
+
+        def token_graph_for_entity(entity)
+          return @graph if pass_through_cities(entity).empty?
+
+          @token_graph ||= G18OE::Graph.new(self, check_tokens: true)
+        end
+
+        def can_run_route?(entity)
+          token_graph_for_entity(entity).route_info(entity)&.dig(:route_available)
+        end
+
+        def clear_graph
+          super
+          @token_graph&.clear
         end
 
         def check_other(route)
@@ -1996,14 +2010,14 @@ module Engine
         end
 
         def orient_express_reachable?(corporation)
-          connected = graph_for_entity(corporation).connected_nodes(corporation).keys.map(&:hex)
+          connected = token_graph_for_entity(corporation).connected_nodes(corporation).keys.map(&:hex)
           connected.intersect?(orient_express_origin_hexes) && connected.intersect?(orient_express_destination_hexes)
         end
 
         def orient_express_run?(route)
           return false unless route.corporation&.type == :major
 
-          visited = route.visited_stops.map(&:hex)
+          visited = counted_stops(route).map(&:hex)
           visited.intersect?(orient_express_destination_hexes) && visited.intersect?(orient_express_origin_hexes) &&
             orient_express_run_includes_land_track?(route)
         end
