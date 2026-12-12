@@ -798,8 +798,12 @@ describe 'Assets' do
     end
 
     it 'walks one slow start node per frame after the paint, and finds the same routes as #path' do
-      walks_per_frame, nodes, same_candidates = run_autorouter_script(<<~RUBY)
-        summary = ->(train_routes) { train_routes.map { |train, routes| [train.id, routes.map(&:revenue)] } }
+      walks_per_frame, nodes, found, expected = run_autorouter_script(<<~RUBY)
+        summary = lambda do |train_routes|
+          train_routes.map do |train, routes|
+            [train.id, routes.map { |route| [route.revenue, route.bitfield, route.connection_hex_ids] }]
+          end
+        end
         expected = summary.call(Engine::AutoRouter.new(game).path(trains, corp).first)
 
         walked_nodes = slow_down_start_nodes(graph)
@@ -815,29 +819,41 @@ describe 'Assets' do
         flush_frames
         walks_per_frame << walked_nodes.size
 
-        [walks_per_frame, graph.connected_nodes(corp).size, !found.nil? && summary.call(found) == expected]
+        [walks_per_frame, graph.connected_nodes(corp).size, found && summary.call(found), expected]
       RUBY
 
       expect(walks_per_frame).to eq([0, 0, 1, 2, nodes])
-      expect(same_candidates).to be(true)
+      expect(found).to eq(expected)
     end
 
-    it 'hands the walked routes to the route phase, which calls back with the best routes' do
+    it 'hands the walked routes to the route phase, which yields between frames and calls back with the best routes' do
       fixture = JSON.parse(File.read('public/fixtures/1889/962.json'))
       run_routes = fixture['actions'].find { |action| action['id'] == 375 }
       expected = run_routes['routes'].map { |route| [route['train'], route['connections'].flatten.sort] }
 
       callback_result = run_autorouter_script(<<~RUBY)
+        callback_result = `{ routes: null, running: null, running_callbacks: 0, frames: 0, frames_before_route: null }`
+        `var fakeNow = 0`
+        `globalThis.performance = { now: function() { return fakeNow += 31; } }`
+        `globalThis.requestAnimationFrame = function(callback) { callback_result.frames += 1; Promise.resolve().then(function() { callback(0); }); return 0; }`
+
         router = Engine::AutoRouter.new(game)
-        callback_result = `{ routes: null, running: null }`
-        router.compute(corp, callback: lambda { |routes|
+        route = router.method(:route)
+        router.define_singleton_method(:route) do |train_routes, callback|
+          `callback_result.frames_before_route = callback_result.frames`
+          route.call(train_routes, callback)
+        end
+        router.compute(corp, route_timeout: 1_000_000, callback: lambda { |routes|
+          `callback_result.running_callbacks += 1` if router.running
           `callback_result.routes = \#{routes.map { |route| [route.train.id, route.connection_hex_ids.sort] }}`
           `callback_result.running = \#{router.running}`
         })
-        flush_frames
         callback_result
       RUBY
 
+      expect(callback_result['frames_before_route']).not_to be_nil
+      expect(callback_result['frames']).to be > callback_result['frames_before_route']
+      expect(callback_result['running_callbacks']).to be > 0
       expect(callback_result['routes']).to match_array(expected)
       expect(callback_result['running']).to be(false)
     end
