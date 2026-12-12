@@ -36,7 +36,7 @@ module Engine
           end
 
           def choice_view
-            :faction_support
+            'InfluenceArena'
           end
 
           def description

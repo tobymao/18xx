@@ -34,7 +34,7 @@ module Engine
           end
 
           def choice_view
-            :influence_arena
+            'InfluenceArena'
           end
 
           def description

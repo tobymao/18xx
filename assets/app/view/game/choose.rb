@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require 'view/game/actionable'
+require 'view/game/title_view'
 
 module View
   module Game
     class Choose < Snabberb::Component
       include Actionable
+      include TitleView
 
       needs :entity, default: nil
 
@@ -63,17 +65,9 @@ module View
           children << h(:div, { style: { marginTop: '0.5rem' } }, paragraphs)
         end
         if step.respond_to?(:choice_view) && (view = step.choice_view)
-          children << send("render_#{view}")
+          children << h(title_view(view), game: @game)
         end
         h(:div, children)
-      end
-
-      def render_faction_support
-        render_influence_arena
-      end
-
-      def render_influence_arena
-        h(GFrost1831::InfluenceArena, game: @game, scale: 0.67)
       end
 
       def render_choice_amount(amounts)
