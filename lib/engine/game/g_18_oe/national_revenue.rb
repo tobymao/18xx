@@ -142,7 +142,6 @@ module Engine
           return false if exits.empty? || !exits.all? { |exit| ports.key?(exit) }
 
           seas = exits.select { |exit| ports[exit][:port] }.map { |exit| @game.port_sea_zone(hex.id, exit) }
-          seas << @game.class::EXTRA_NATIONAL_SEA_ZONES[hex.id]
           port_seas.any? { |id, sea| id != hex.id && seas.include?(sea) }
         end
 
