@@ -1834,8 +1834,8 @@ module Engine
         end
 
         def return_token_to_charter!(seller, returned)
-          placed = seller.tokens.select { |token| token.used && token != seller.tokens.first }
-          highest = placed.max_by(&:price)
+          open = seller.tokens.select { |token| !token.used && token != returned && token != seller.tokens.first }
+          highest = open.max_by(&:price)
           return if highest.nil? || highest.price <= returned.price
 
           highest.price, returned.price = returned.price, highest.price

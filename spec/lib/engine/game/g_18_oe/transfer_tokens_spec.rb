@@ -119,15 +119,16 @@ describe 'G18OE transfer tokens (§11.5)' do
   it 'returns the token to the seller highest-cost open position' do
     cheap = place!(seller, christiania, price: 20)
     place!(seller, liverpool, price: 60)
+    open_token = seller.tokens.reject(&:used).reject { |token| token == seller.tokens.first }.max_by(&:price)
+    highest_open_price = open_token.price
     fund!(game, buyer, 500)
     new_token = buyer.tokens.find { |t| !t.used && t.price == 40 }
 
     game.transfer_token!(buyer, new_token, cheap, 20)
 
     expect(cheap.used).to be(false)
-    expect(cheap.price).to eq(60)
-    expect(seller.tokens.select(&:used).map(&:price)).to include(20)
-    expect(seller.tokens.select(&:used).map(&:price)).not_to include(60)
+    expect(cheap.price).to eq(highest_open_price)
+    expect(open_token.price).to eq(20)
   end
 
   it 'keeps the buyer token in the seller slot when an earlier slot is empty' do
