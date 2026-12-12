@@ -115,7 +115,26 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(step.entity_choices(wcf)).to include('flip_private')
   end
 
-  it 'offers removal of a face-down private during forced certificate correction (§4.1, §6.1)' do
+  it 'allows closing privates until back under the certificate limit, then a stock action (§4.1)' do
+    start_regional!(game, 'PLM', player)
+    wcf
+    rsc
+    pec = give_company!(player, game.company_by_id('PeC'))
+    allow(game).to receive(:cert_limit).and_return(game.num_certs(player) - 2)
+
+    flip!(wcf)
+
+    expect(step.actions(player)).to eq(%w[choose])
+    expect(step.entity_choices(rsc)).to include('flip_private')
+
+    flip!(rsc)
+
+    expect(step.entity_choices(pec)).to eq({})
+    expect(step.choice_companies(player)).to be_empty
+    expect(step.actions(player)).to include('pass')
+  end
+
+  it 'does not offer a face-down private during forced certificate correction (§4.1)' do
     start_regional!(game, 'PLM', player)
     wcf
     rsc
@@ -124,11 +143,10 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
 
     expect(step.actions(player)).to eq(%w[choose])
     expect(step.entity_choices(wcf)).to include('flip_private')
-    expect(step.entity_choices(rsc)).to eq('remove_private' => 'Remove from game')
-
-    step.process_choose(Engine::Action::Choose.new(player, choice: 'remove_private', target: rsc))
-
-    expect(rsc.closed?).to be(true)
+    expect(step.entity_choices(rsc)).to eq({})
+    expect do
+      step.process_choose(Engine::Action::Choose.new(player, choice: 'remove_private', target: rsc))
+    end.to raise_error(Engine::GameError)
   end
 
   context 'with corporation-target choices available' do
