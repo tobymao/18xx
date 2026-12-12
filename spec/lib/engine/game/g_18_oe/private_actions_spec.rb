@@ -66,6 +66,15 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(step.actions(player)).to include('choose')
   end
 
+  it 'does not offer removal of a face-down private whose power has been used (§6.1)' do
+    bbe = give_company!(player, game.company_by_id('BBE'))
+    bbe.abilities.first.use!
+    game.flip_private!(bbe)
+
+    expect(step.entity_choices(bbe)).to eq({})
+    expect(step.choice_companies(player)).not_to include(bbe)
+  end
+
   it 'frees a certificate slot when a private is turned face down (§4.1, §6.1)' do
     wcf
 

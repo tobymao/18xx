@@ -884,6 +884,10 @@ module Engine
           @face_down_privates.include?(company)
         end
 
+        def unused_private?(company)
+          !company.abilities.empty? && company.abilities.none?(&:used?)
+        end
+
         def flip_private!(company)
           @face_down_privates << company
           company.revenue = 0
