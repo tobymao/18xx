@@ -415,6 +415,42 @@ module Engine
               end
             end
 
+            context 'with the FC station B11 full in the token step' do
+              let(:step) { game.round.active_step }
+              let(:behind) { game.hex_by_id('D13') }
+
+              before do
+                lay('C12', :green, 5)
+                lay('D13', :yellow, 2)
+                place_cvc('B11')
+                lay('B11', :green)
+                advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Token)
+              end
+
+              it 'rents B11 for 20 and places a station behind it' do
+                expect(step.available_hex(ms, behind)).to be_falsey
+                expect(step.choices).to include(city('B11').id)
+
+                cash = ms.cash
+                act(Action::Choose, choice: city('B11').id)
+                price = ms.next_token.price
+                act(Action::PlaceToken, city: city('D13'), slot: 0)
+
+                expect(city('D13').tokened_by?(ms)).to be(true)
+                expect(ms.cash).to eq(cash - 20 - price)
+                expect(game.fc_rent_revenue).to eq(10)
+                expect(game.log.map(&:message)).to include('MS pays $20 FC station rent for B11')
+              end
+
+              it 'ends the rental with the token step' do
+                act(Action::Choose, choice: city('B11').id)
+                act(Action::Pass)
+
+                expect(game.token_graph_for_entity(ms).connected_nodes(ms)).not_to include(city('D13'))
+                expect(city('B11').tokens.find { |t| t&.corporation == game.fc }.type).to eq(:normal)
+              end
+            end
+
             it 'charges two trains through the same FC station twice' do
               place_cvc('B11')
               lay('B11', :green, 0)
@@ -455,6 +491,19 @@ module Engine
 
               act(Action::RunRoutes, routes: [route(train, 'B9', 'B11', 'C14', 'D15')])
               expect(ms.cash).to eq(cash - 20)
+            end
+          end
+
+          context 'with B9 pointing only to Havana' do
+            it 'does not offer a rental that opens nothing' do
+              float_major!(ms)
+              advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)
+              act(Action::LayTile, tile: game.tiles.find { |t| t.name == '57' }, hex: game.hex_by_id('B9'), rotation: 1)
+              cash = ms.cash
+
+              expect(game.round.active_step).not_to be_a(G18Cuba::Step::Token)
+              expect(game.round.active_step.actions(ms)).not_to include('choose')
+              expect(ms.cash).to eq(cash)
             end
           end
         end
