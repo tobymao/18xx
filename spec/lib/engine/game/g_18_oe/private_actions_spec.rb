@@ -58,6 +58,14 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(wcf.abilities.map(&:type)).to include(:token)
   end
 
+  it 'offers removal, but not flipping, on a face-down private (§6.1)' do
+    game.flip_private!(wcf)
+
+    expect(step.entity_choices(wcf)).to eq('remove_private' => 'Remove from game')
+    expect(step.choice_available?(wcf)).to be(true)
+    expect(step.actions(player)).to include('choose')
+  end
+
   it 'frees a certificate slot when a private is turned face down (§4.1, §6.1)' do
     wcf
 
@@ -107,7 +115,7 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(step.entity_choices(wcf)).to include('flip_private')
   end
 
-  it 'does not offer a face-down private during forced certificate correction (§4.1)' do
+  it 'offers removal of a face-down private during forced certificate correction (§4.1, §6.1)' do
     start_regional!(game, 'PLM', player)
     wcf
     rsc
@@ -116,10 +124,11 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
 
     expect(step.actions(player)).to eq(%w[choose])
     expect(step.entity_choices(wcf)).to include('flip_private')
-    expect(step.entity_choices(rsc)).to eq({})
-    expect do
-      step.process_choose(Engine::Action::Choose.new(player, choice: 'remove_private', target: rsc))
-    end.to raise_error(Engine::GameError)
+    expect(step.entity_choices(rsc)).to eq('remove_private' => 'Remove from game')
+
+    step.process_choose(Engine::Action::Choose.new(player, choice: 'remove_private', target: rsc))
+
+    expect(rsc.closed?).to be(true)
   end
 
   context 'with corporation-target choices available' do
@@ -190,16 +199,17 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(player.passed?).to be(true)
   end
 
-  it 'offers no action for a face-down private on a later turn (§6.1, §10)' do
+  it 'offers removal of a face-down private on a later turn (§6.1, §10)' do
     flip!(wcf)
     step.setup
 
-    expect(step.entity_choices(wcf)).to eq({})
-    expect(step.choice_available?(wcf)).to be(false)
-    expect(step.choice_companies(player)).not_to include(wcf)
-    expect do
-      step.process_choose(Engine::Action::Choose.new(player, choice: 'remove_private', target: wcf))
-    end.to raise_error(Engine::GameError)
+    expect(step.entity_choices(wcf)).to eq('remove_private' => 'Remove from game')
+    expect(step.choice_available?(wcf)).to be(true)
+    expect(step.choice_companies(player)).to include(wcf)
+
+    step.process_choose(Engine::Action::Choose.new(player, choice: 'remove_private', target: wcf))
+
+    expect(wcf.closed?).to be(true)
   end
 
   it 'removes ownership and abilities when a private is removed (§10)' do
