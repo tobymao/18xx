@@ -75,12 +75,12 @@ module Engine
             value: 60,
             revenue: 15,
             desc: 'One marker and one token. During a controlled RR\'s Place Token step, place the token in any '\
-                  'port city at no cost (does not consume a token position). '\
+                  'non-Metropolis port city at no cost (does not consume a token position). '\
                   'The owning RR may use this city as a private or public port for sea crossings. '\
                   'The owning RR\'s trains do not count this city toward their city limit or collect revenue there, '\
                   'and other RRs\' tokens in the city do not block them. '\
-                  'The token city need not be reachable but may not serve as the sole token on a route, '\
-                  'nor be used to place further tokens.',
+                  'The token city need not be reachable but may not serve as the sole token on a route. '\
+                  'It may be used to lay track but not to place further tokens.',
             abilities: [
               {
                 type: 'token',
@@ -102,11 +102,11 @@ module Engine
             value: 60,
             revenue: 15,
             desc: 'One marker and one token. During a controlled RR\'s Place Token step, place the token in any '\
-                  'non-port city at no cost (does not consume a token position). '\
+                  'non-Metropolis non-port city at no cost (does not consume a token position). '\
                   'The owning RR\'s trains do not count this city toward their city limit or collect revenue there, '\
                   'and other RRs\' tokens in the city do not block them. '\
-                  'The token city need not be reachable but may not serve as the sole token on a route, '\
-                  'nor be used to place further tokens.',
+                  'The token city need not be reachable but may not serve as the sole token on a route. '\
+                  'It may be used to lay track but not to place further tokens.',
             abilities: [
               {
                 type: 'token',
