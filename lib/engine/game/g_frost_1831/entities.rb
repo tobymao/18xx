@@ -4,6 +4,8 @@ module Engine
   module Game
     module GFrost1831
       module Entities
+        FACTION_TYPE = :faction
+
         COMPANIES = [
           {
             name: 'Diggers',
@@ -208,7 +210,7 @@ module Engine
             tokens: [0],
             coordinates: nil,
             color: '#e8940a',
-            type: :faction,
+            type: FACTION_TYPE,
             always_market_price: true,
             desc: 'Path of Reason. Opposition: Guardians.',
           },
@@ -222,7 +224,7 @@ module Engine
             tokens: [0],
             coordinates: nil,
             color: '#e07868',
-            type: :faction,
+            type: FACTION_TYPE,
             always_market_price: true,
             desc: 'Path of Tradition. Opposition: Expansionists.',
           },
@@ -236,7 +238,7 @@ module Engine
             tokens: [0],
             coordinates: nil,
             color: '#b83421',
-            type: :faction,
+            type: FACTION_TYPE,
             always_market_price: true,
             desc: 'Path of Faith. Opposition: Technicians.',
           },
@@ -250,7 +252,7 @@ module Engine
             tokens: [0],
             coordinates: nil,
             color: '#f1d538',
-            type: :faction,
+            type: FACTION_TYPE,
             always_market_price: true,
             desc: 'Path of Progress. Opposition: Lords.',
           },

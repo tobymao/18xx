@@ -292,6 +292,8 @@ module Engine
 
         INFLUENCE_ICON = 'influence_cube'
 
+        FACTION_BASE_ICON = 'faction_base'
+
         D_TRAIN = 'D'
 
         INFLUENCE_REASONS = {
@@ -358,7 +360,7 @@ module Engine
         end
 
         def check_influence_zone!(corporation, previous)
-          return if corporation.share_price.type != :pays_bonus || corporation.type == :faction
+          return if corporation.share_price.type != :pays_bonus || faction?(corporation)
 
           @stock_market.move(corporation, previous.coordinates)
           @log << "#{corporation.name} reaches the Influence Zone and returns to #{format_currency(previous.price)}"
@@ -470,17 +472,25 @@ module Engine
         end
 
         def can_par?(corporation, parrer)
-          corporation.type != :faction && super
+          !faction?(corporation) && super
         end
 
         def init_cert_limit
           cert_limit = self.class::CERT_LIMIT[@players.size]
-          corporations = @corporations.count { |c| c.type != :faction && !c.closed? }
+          corporations = @corporations.count { |c| !faction?(c) && !c.closed? }
           cert_limit.reject { |k, _| k < corporations }.min_by(&:first)&.last || cert_limit.first.last
         end
 
+        def faction?(corporation)
+          corporation&.type == self.class::FACTION_TYPE
+        end
+
+        def remove_faction_base_icon!(hex)
+          hex.tile.icons.reject! { |icon| icon.name == self.class::FACTION_BASE_ICON }
+        end
+
         def factions
-          @corporations.select { |c| c.type == :faction }
+          @corporations.select { |c| faction?(c) }
         end
 
         def faction_by_id(id)
@@ -488,23 +498,23 @@ module Engine
         end
 
         def ipo_name(entity = nil)
-          entity&.type == :faction ? 'Parliament' : super
+          faction?(entity) ? 'Parliament' : super
         end
 
         def count_available_tokens(corporation)
-          return super unless corporation.type == :faction
+          return super unless faction?(corporation)
 
           corporation.tokens_in_parliament
         end
 
         def token_string(corporation)
-          return super unless corporation.type == :faction
+          return super unless faction?(corporation)
 
           "#{corporation.tokens_in_parliament}/#{corporation.tokens_total}"
         end
 
         def status_array(corporation)
-          if corporation.type == :faction
+          if faction?(corporation)
             return [
               ["Influence: #{faction_influence(corporation.id)}/#{faction_influence_limit}", ''],
               ["Tokens: #{token_string(corporation)}", ''],
@@ -519,7 +529,7 @@ module Engine
 
         def float_corporation(corporation)
           super
-          return if corporation.type == :faction
+          return if faction?(corporation)
 
           @pending_faction_choices << { corporation: corporation, entity: corporation.owner, step: :first }
         end
@@ -635,7 +645,7 @@ module Engine
           return {} unless player_influence(player).positive?
 
           choices = {}
-          corporations.select { |c| c.owner == player && c.type != :faction }.each do |corporation|
+          corporations.select { |c| c.owner == player && !faction?(c) }.each do |corporation|
             corporation_factions(corporation).each do |faction|
               next unless within_influence_limit?(corporation, faction)
 
@@ -754,20 +764,20 @@ module Engine
         end
 
         def operating_order
-          super.reject { |c| c.type == :faction }
+          super.reject { |c| faction?(c) }
         end
 
         def sold_shares_destination(corporation)
-          corporation.type == :faction ? :corporation : super
+          faction?(corporation) ? :corporation : super
         end
 
         def sold_out_increase?(corporation)
-          corporation.type != :faction && super
+          !faction?(corporation) && super
         end
 
         def available_faction_cities
           FACTION_RESERVED_CITIES.select do |hex_id|
-            hex_by_id(hex_id).tile.cities.first.tokens.none? { |t| t&.corporation&.type == :faction }
+            hex_by_id(hex_id).tile.cities.first.tokens.none? { |t| faction?(t&.corporation) }
           end
         end
 
@@ -906,7 +916,7 @@ module Engine
         end
 
         def update_ownership_limit_for(corporation)
-          return if corporation.type == :faction
+          return if faction?(corporation)
 
           corporation.max_ownership_percent =
             if corporation.share_price&.type == :no_cert_limit

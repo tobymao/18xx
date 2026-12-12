@@ -21,7 +21,7 @@ module Engine
           end
 
           def corporations_to_move_price
-            super.reject { |c| c.type == :faction }
+            super.reject { |c| @game.faction?(c) }
           end
         end
       end

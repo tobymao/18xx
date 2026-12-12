@@ -13,7 +13,7 @@ module Engine
           def process_buy_shares(action)
             company = action.entity
             faction = action.bundle.corporation
-            return super unless faction.type == :faction
+            return super unless @game.faction?(faction)
             raise GameError, "Cannot exchange #{company.name} for #{faction.name}" unless can_exchange?(company, action.bundle)
 
             @log << "#{company.owner.name} exchanges #{company.name} for a share of #{faction.name}"
