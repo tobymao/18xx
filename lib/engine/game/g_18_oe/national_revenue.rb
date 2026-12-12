@@ -136,15 +136,13 @@ module Engine
         end
 
         def sea_linked?(hex)
-          return false if hex.tile.color != :red
+          return false if hex.tile.color != :red || !(ports = @game.class::PORTS[hex.id])
 
-          seas = [@game.class::EXTRA_NATIONAL_SEA_ZONES[hex.id]].compact
-          if (ports = @game.class::PORTS[hex.id])
-            exits = hex.tile.paths.flat_map(&:exits).uniq
-            return false if exits.empty? || !exits.all? { |exit| ports.key?(exit) }
+          exits = hex.tile.paths.flat_map(&:exits).uniq
+          return false if exits.empty? || !exits.all? { |exit| ports.key?(exit) }
 
-            seas.concat(exits.select { |exit| ports[exit][:port] }.map { |exit| @game.port_sea_zone(hex.id, exit) })
-          end
+          seas = exits.select { |exit| ports[exit][:port] }.map { |exit| @game.port_sea_zone(hex.id, exit) }
+          seas << @game.class::EXTRA_NATIONAL_SEA_ZONES[hex.id]
           port_seas.any? { |id, sea| id != hex.id && seas.include?(sea) }
         end
 
