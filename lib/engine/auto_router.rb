@@ -9,6 +9,7 @@ module Engine
   class AutoRouter
     TIMEOUT_CHECK_INTERVAL = 256
     FRAME_SLICE_SECONDS = 0.03
+    RESCUED = (defined?(JS::Error) ? [StandardError, JS::Error] : [StandardError]).freeze
 
     attr_accessor :running
 
@@ -25,7 +26,7 @@ module Engine
       trains = @game.route_trains(corporation).sort_by(&:price)
       start_path_search(trains, corporation, **opts)
       after_next_paint { walk_path_between_frames(opts[:callback]) }
-    rescue StandardError, JS::Error => e
+    rescue *RESCUED => e
       path_walk_failed(e, opts[:routes] || [], opts[:callback])
     end
 
@@ -51,6 +52,124 @@ module Engine
       walk_path_slice { path_search_finished? }
       finish_path_search
     end
+
+    def too_many_stops?(city_stops, town_stops, train, connection_cost = 0)
+      limit = route_stop_limit(train)
+      return false unless limit
+
+      (limit[:city] ? city_stops + connection_cost > limit[:city] : false) ||
+        (limit[:town] ? town_stops > limit[:town] : false)
+    end
+
+    def stop_limited?(trains)
+      index = 0
+      while index < trains.size
+        limit = route_stop_limit(trains[index])
+        return true if limit[:city] || limit[:town]
+
+        index += 1
+      end
+      false
+    end
+
+    def route_stop_limit(train)
+      @max_route_stops ||= {}
+      return @max_route_stops[train] if @max_route_stops.key?(train)
+
+      @max_route_stops[train] = @game.max_route_stops(train)
+    end
+
+    def shared_track?(path)
+      return @shared_track[path] if @shared_track&.key?(path)
+
+      value = @game.shared_track?(path)
+      @shared_track[path] = value if @shared_track
+      value
+    end
+
+    # inputs:
+    #   connection is a route's connection_data
+    #   hexside_bits is a map of hexside_id to bit number
+    # returns:
+    #   the bitfield (array of ints) representing all hexsides in the connection path
+    # updates:
+    #   new hexsides are added to hexside_bits
+    def bitfield_from_connection(connection, hexside_bits)
+      bitfield = [0]
+      connection.each do |conn|
+        all_paths = conn[:chain][:paths]
+        paths = all_paths.reject { |path| shared_track?(path) }
+        next if paths.empty?
+
+        if paths.size == 1 && all_paths.size > 1
+          paths[0].edges.each { |edge| check_edge_and_set(bitfield, edge.id, hexside_bits) }
+        elsif paths.size == 1 # special case for tiny intra-tile path like in 18NewEngland (issue #6890)
+          hexside_left = paths[0].nodes[0].id
+          check_edge_and_set(bitfield, hexside_left, hexside_bits)
+          if paths[0].nodes.size > 1 # local trains may not have a second node
+            hexside_right = paths[0].nodes[1].id
+            check_edge_and_set(bitfield, hexside_right, hexside_bits)
+          end
+        else
+          (paths.size - 1).times do |index|
+            # hand-optimized ruby gives faster opal code
+            node1 = paths[index]
+            node2 = paths[index + 1]
+            case node1.edges.size
+            when 1
+              # node1 has 1 edge, connect it to first edge of node2
+              hexside_left = node1.edges[0].id
+              hexside_right = node2.edges[0].id
+              check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
+            when 2
+              # node1 has 2 edges, connect them as well as 2nd edge to first node2 edge
+              hexside_left = node1.edges[0].id
+              hexside_right = node1.edges[1].id
+              check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
+              hexside_left = hexside_right
+              hexside_right  = node2.edges[0].id
+              check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
+            else
+              LOGGER.debug do
+                "  ERROR: auto-router found unexpected number of path node edges #{node1.edges.size}. "\
+                  'Route combos may be be incorrect'
+              end
+            end
+          end
+        end
+      end
+      bitfield
+    end
+
+    def check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
+      check_edge_and_set(bitfield, hexside_left, hexside_bits)
+      check_edge_and_set(bitfield, hexside_right, hexside_bits)
+    end
+
+    def check_edge_and_set(bitfield, hexside_edge, hexside_bits)
+      if hexside_bits.include?(hexside_edge)
+        set_bit(bitfield, hexside_bits[hexside_edge])
+      else
+        hexside_bits[hexside_edge] = @next_hexside_bit
+        set_bit(bitfield, @next_hexside_bit)
+        @next_hexside_bit += 1
+      end
+    end
+
+    # bitfield is an array of integers, can be expanded by this call if necessary
+    # bit is a bit number, 0 is lowest bit, 32 will jump to the next int in the array, and so on
+    def set_bit(bitfield, bit)
+      entry = (bit / 32).to_i
+      mask = 1 << (bit & 31)
+      add_count = entry + 1 - bitfield.size
+      while add_count.positive?
+        bitfield << 0
+        add_count -= 1
+      end
+      bitfield[entry] |= mask
+    end
+
+    private
 
     def start_path_search(trains, corporation, **opts)
       @static = opts[:routes] || []
@@ -344,124 +463,6 @@ module Engine
       @static = @connections = @graph = @nodes = @skip_paths = @trains = @train_routes = @hexside_bits = nil
     end
 
-    def too_many_stops?(city_stops, town_stops, train, connection_cost = 0)
-      limit = route_stop_limit(train)
-      return false unless limit
-
-      (limit[:city] ? city_stops + connection_cost > limit[:city] : false) ||
-        (limit[:town] ? town_stops > limit[:town] : false)
-    end
-
-    def stop_limited?(trains)
-      index = 0
-      while index < trains.size
-        limit = route_stop_limit(trains[index])
-        return true if limit[:city] || limit[:town]
-
-        index += 1
-      end
-      false
-    end
-
-    def route_stop_limit(train)
-      @max_route_stops ||= {}
-      return @max_route_stops[train] if @max_route_stops.key?(train)
-
-      @max_route_stops[train] = @game.max_route_stops(train)
-    end
-
-    def shared_track?(path)
-      return @shared_track[path] if @shared_track&.key?(path)
-
-      value = @game.shared_track?(path)
-      @shared_track[path] = value if @shared_track
-      value
-    end
-
-    # inputs:
-    #   connection is a route's connection_data
-    #   hexside_bits is a map of hexside_id to bit number
-    # returns:
-    #   the bitfield (array of ints) representing all hexsides in the connection path
-    # updates:
-    #   new hexsides are added to hexside_bits
-    def bitfield_from_connection(connection, hexside_bits)
-      bitfield = [0]
-      connection.each do |conn|
-        all_paths = conn[:chain][:paths]
-        paths = all_paths.reject { |path| shared_track?(path) }
-        next if paths.empty?
-
-        if paths.size == 1 && all_paths.size > 1
-          paths[0].edges.each { |edge| check_edge_and_set(bitfield, edge.id, hexside_bits) }
-        elsif paths.size == 1 # special case for tiny intra-tile path like in 18NewEngland (issue #6890)
-          hexside_left = paths[0].nodes[0].id
-          check_edge_and_set(bitfield, hexside_left, hexside_bits)
-          if paths[0].nodes.size > 1 # local trains may not have a second node
-            hexside_right = paths[0].nodes[1].id
-            check_edge_and_set(bitfield, hexside_right, hexside_bits)
-          end
-        else
-          (paths.size - 1).times do |index|
-            # hand-optimized ruby gives faster opal code
-            node1 = paths[index]
-            node2 = paths[index + 1]
-            case node1.edges.size
-            when 1
-              # node1 has 1 edge, connect it to first edge of node2
-              hexside_left = node1.edges[0].id
-              hexside_right = node2.edges[0].id
-              check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
-            when 2
-              # node1 has 2 edges, connect them as well as 2nd edge to first node2 edge
-              hexside_left = node1.edges[0].id
-              hexside_right = node1.edges[1].id
-              check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
-              hexside_left = hexside_right
-              hexside_right  = node2.edges[0].id
-              check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
-            else
-              LOGGER.debug do
-                "  ERROR: auto-router found unexpected number of path node edges #{node1.edges.size}. "\
-                  'Route combos may be be incorrect'
-              end
-            end
-          end
-        end
-      end
-      bitfield
-    end
-
-    def check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
-      check_edge_and_set(bitfield, hexside_left, hexside_bits)
-      check_edge_and_set(bitfield, hexside_right, hexside_bits)
-    end
-
-    def check_edge_and_set(bitfield, hexside_edge, hexside_bits)
-      if hexside_bits.include?(hexside_edge)
-        set_bit(bitfield, hexside_bits[hexside_edge])
-      else
-        hexside_bits[hexside_edge] = @next_hexside_bit
-        set_bit(bitfield, @next_hexside_bit)
-        @next_hexside_bit += 1
-      end
-    end
-
-    # bitfield is an array of integers, can be expanded by this call if necessary
-    # bit is a bit number, 0 is lowest bit, 32 will jump to the next int in the array, and so on
-    def set_bit(bitfield, bit)
-      entry = (bit / 32).to_i
-      mask = 1 << (bit & 31)
-      add_count = entry + 1 - bitfield.size
-      while add_count.positive?
-        bitfield << 0
-        add_count -= 1
-      end
-      bitfield[entry] |= mask
-    end
-
-    private
-
     def ends_on_bare_track?(paths)
       last = paths.last
       last.path? && last.nodes.empty?
@@ -475,7 +476,7 @@ module Engine
         return next_frame { walk_path_between_frames(callback) } unless path_search_finished?
 
         train_routes, path_walk_timed_out = finish_path_search
-      rescue StandardError, JS::Error => e
+      rescue *RESCUED => e
         return path_walk_failed(e, @static || [], callback)
       end
 

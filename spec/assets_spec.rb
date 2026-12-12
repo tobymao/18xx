@@ -758,6 +758,7 @@ describe 'Assets' do
       script = <<~RUBY
         # backtick_javascript: true
         require_tree 'engine/game/g_1889'
+        `globalThis.performance = { now: function() { return Date.now(); } }`
         `globalThis.pendingFrames = []`
         `globalThis.requestAnimationFrame = function(callback) { pendingFrames.push(callback); return pendingFrames.length; }`
         `globalThis.flushFrame = function() { var queued = pendingFrames; pendingFrames = []; queued.forEach(function(callback) { callback(0); }); return queued.length; }`
@@ -819,6 +820,26 @@ describe 'Assets' do
 
       expect(walks_per_frame).to eq([0, 0, 1, 2, nodes])
       expect(same_candidates).to be(true)
+    end
+
+    it 'hands the walked routes to the route phase, which calls back with the best routes' do
+      fixture = JSON.parse(File.read('public/fixtures/1889/962.json'))
+      run_routes = fixture['actions'].find { |action| action['id'] == 375 }
+      expected = run_routes['routes'].map { |route| [route['train'], route['connections'].flatten.sort] }
+
+      callback_result = run_autorouter_script(<<~RUBY)
+        router = Engine::AutoRouter.new(game)
+        callback_result = `{ routes: null, running: null }`
+        router.compute(corp, callback: lambda { |routes|
+          `callback_result.routes = \#{routes.map { |route| [route.train.id, route.connection_hex_ids.sort] }}`
+          `callback_result.running = \#{router.running}`
+        })
+        flush_frames
+        callback_result
+      RUBY
+
+      expect(callback_result['routes']).to match_array(expected)
+      expect(callback_result['running']).to be(false)
     end
 
     it 'stops walking between frames once stopped mid-walk' do
