@@ -189,7 +189,7 @@ module Engine
           let(:fc) { game.fc }
           let(:m4) { game.company_by_id('M4') }
 
-          def draft_m4
+          def draft_m4(buyer = player)
             until game.round.is_a?(Engine::Round::Draft)
               step = game.round.active_step
               company = step.companies.first
@@ -199,9 +199,9 @@ module Engine
             end
             cash_before_bid = nil
             until game.round.is_a?(Engine::Round::Stock)
-              next act(Action::Pass) if game.current_entity != player || m4.owner
+              next act(Action::Pass) if game.current_entity != buyer || m4.owner
 
-              cash_before_bid = player.cash
+              cash_before_bid = buyer.cash
               act(Action::Bid, company: m4, price: m4.value)
             end
             cash_before_bid
@@ -222,6 +222,29 @@ module Engine
             act(Action::Par, player, corporation: ju, share_price: game.stock_market.par_prices.find { |p| p.price == 70 })
 
             expect(m4.closed?).to be(true)
+          end
+
+          it 'removes the concessions nobody chose when the draft ends with a buy' do
+            draft_m4(game.players.last)
+            others = game.concessions - [m4]
+            messages = game.log.map(&:message)
+
+            expect(game.actions.last).to be_a(Action::Bid)
+            expect(others).to all(be_closed)
+            expect(m4.closed?).to be(false)
+            others.each do |company|
+              expect(messages.count("#{company.name} is removed from the game")).to eq(1)
+            end
+          end
+
+          it 'closes an unexchanged M4 at the end of the first stock round and leaves the FC share with the player' do
+            draft_m4
+            act(Action::Pass) while game.round.is_a?(Engine::Round::Stock) && game.turn == 1
+
+            expect(m4.closed?).to be(true)
+            expect(player.companies).not_to include(m4)
+            expect(player.shares_of(fc).map(&:id)).to eq(['FC_1'])
+            expect(game.log.map(&:message)).to include("#{m4.name} was not exchanged and closes")
           end
         end
 

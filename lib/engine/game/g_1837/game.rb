@@ -751,7 +751,7 @@ module Engine
         end
 
         def check_other(route)
-          stops = route.stops
+          stops = route.visited_stops
           # count cities and coal mines once
           city_count = 0
           mine_count = 0

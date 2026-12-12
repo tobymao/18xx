@@ -344,6 +344,15 @@ module Engine
           @log << 'Unopened minors close'
         end
 
+        def close_unexchanged_concessions
+          concessions.each do |company|
+            next unless abilities(company, :exchange)
+
+            @log << "#{company.name} was not exchanged and closes"
+            company.close!
+          end
+        end
+
         def can_par?(corporation, entity)
           # FC cannot be parred
           # Minors can only be parred by players with a concession to exchange
@@ -360,7 +369,10 @@ module Engine
             when Engine::Round::Draft
               new_stock_round
             when Engine::Round::Stock
-              close_unopened_minors if @turn == 1
+              if @turn == 1
+                close_unopened_minors
+                close_unexchanged_concessions
+              end
               @operating_rounds = @phase.operating_rounds
               reorder_players
               new_operating_round
