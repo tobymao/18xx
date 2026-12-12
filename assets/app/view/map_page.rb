@@ -22,11 +22,9 @@ module View
                  ])
       end
 
-      players = Array.new(game::PLAYER_RANGE.max) { |n| "Player #{n + 1}" }
-
       h(:div, [
           h(:h2, game.full_title),
-          h(Game::Map, game: game.new(players), opacity: 1.0),
+          h(Game::Map, game: preview_game(game), opacity: 1.0),
         ])
     end
   end
