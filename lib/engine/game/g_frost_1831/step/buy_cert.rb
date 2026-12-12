@@ -184,7 +184,6 @@ module Engine
             @first_player = current_entity
             start_idx = entity_index
             size = entities.size
-            # initialize bids to preserve player order starting with current player
             entities.each_index do |idx|
               @bids[entities[idx]] = -size + ((idx - start_idx) % size)
             end

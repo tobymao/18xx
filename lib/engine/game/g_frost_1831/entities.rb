@@ -185,7 +185,6 @@ module Engine
 
         ].freeze
 
-        # Rules 1.2
         USE_INFLUENCE_COMPANY = {
           sym: 'INF',
           name: 'Use Influence',

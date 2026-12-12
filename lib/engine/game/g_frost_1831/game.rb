@@ -67,7 +67,6 @@ module Engine
 
         MUST_EMERGENCY_ISSUE_BEFORE_EBUY = false
 
-        # Rusted/discarded trains are removed from the game, not sent to bank pool
         DISCARDED_TRAINS = :remove
 
         CERT_LIMIT = {
@@ -302,7 +301,6 @@ module Engine
           new_london_route: 'New London Route',
         }.freeze
 
-        # Track when bank breaks so D train doesn't override it
         def end_now?(after)
           @bank_broken_trigger ||= true if after == :full_or && @bank.broken?
 
@@ -313,7 +311,6 @@ module Engine
           @d_train_bought
         end
 
-        # The game ends when the bank breaks.
         def game_end_check_values
           { bank: :full_or }
         end
@@ -464,7 +461,6 @@ module Engine
           update_cache(:companies)
         end
 
-        # Factions are not capitalized: founding one pays nothing into its Treasury
         def init_corporations(stock_market)
           min_price = stock_market.par_prices.map(&:price).min
           factions = self.class::FACTIONS.map do |faction|
@@ -473,12 +469,10 @@ module Engine
           super + factions
         end
 
-        # Factions are bought from Parliament, never parred like Corporations
         def can_par?(corporation, parrer)
           corporation.type != :faction && super
         end
 
-        # The certificate limit depends on the Corporations in play (8.6), not the Factions
         def init_cert_limit
           cert_limit = self.class::CERT_LIMIT[@players.size]
           corporations = @corporations.count { |c| c.type != :faction && !c.closed? }
@@ -489,7 +483,6 @@ module Engine
           @corporations.select { |c| c.type == :faction }
         end
 
-        # Actions store a Faction's entity_type as 'faction'
         def faction_by_id(id)
           corporation_by_id(id)
         end
