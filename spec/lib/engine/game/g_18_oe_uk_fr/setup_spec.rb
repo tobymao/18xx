@@ -76,7 +76,7 @@ describe 'G18OE UK-France scenario (PB 6.1, 6.1.5)' do
 
     game.remove_regional!(regionals.first)
 
-    expect(regionals.drop(1).none? { |corporation| game.removable_regional?(corporation) }).to be(true)
+    expect(regionals.drop(1).select { |corporation| game.removable_regional?(corporation) }).to be_empty
   end
 
   it 'deals ten level 2, seven level 3, three each of levels 4 and 5, two level 6, four level 7 and three level 8 trains' do
