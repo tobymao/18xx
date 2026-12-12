@@ -68,6 +68,17 @@ describe 'G18OE UK-France scenario (PB 6.1, 6.1.5)' do
     expect(game.removed_regionals).to eq([leftover])
   end
 
+  it 'allows only one regional removal by stock action with seven regionals (PB 6.1)' do
+    regionals = game.corporations.select { |corporation| corporation.type == :regional && !corporation.ipoed }
+
+    expect(regionals.size).to eq(7)
+    expect(game.removable_regional?(regionals.first)).to be(true)
+
+    game.remove_regional!(regionals.first)
+
+    expect(regionals.drop(1).none? { |corporation| game.removable_regional?(corporation) }).to be(true)
+  end
+
   it 'deals ten level 2, seven level 3, three each of levels 4 and 5, two level 6, four level 7 and three level 8 trains' do
     expect(game.depot.upcoming.map(&:name).tally)
       .to eq('2+2' => 10, '3' => 7, '4' => 3, '5' => 3, '6' => 2, '7+7' => 4, '8+8' => 3, 'Pullman' => 3)
