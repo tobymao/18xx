@@ -27,7 +27,7 @@ module Engine
         BANK_CASH = 14_000
         BANKRUPTCY_ALLOWED = false
 
-        STARTING_CASH = { 2 => 782, 3 => 694, 4 => 606, 5 => 518 }.freeze
+        STARTING_CASH = { 2 => 782, 3 => 694, 4 => 606, 5 => 518, 6 => 430, 7 => 342 }.freeze
 
         # Certificate limit by number of remaining companies: none, one or two+ closed [2.4]
         CERT_LIMIT = {
@@ -35,13 +35,15 @@ module Engine
           3 => { 9 => 24, 8 => 21, 7 => 18 },
           4 => { 9 => 18, 8 => 16, 7 => 14 },
           5 => { 9 => 15, 8 => 13, 7 => 11 },
+          6 => { 9 => 12, 8 => 11, 7 => 9 },
+          7 => { 9 => 10, 8 => 9, 7 => 8 },
         }.freeze
 
         # Number of companies chosen at random for the game [1.3]
-        CORPORATIONS_IN_GAME = { 2 => 7, 3 => 9, 4 => 9, 5 => 9 }.freeze
+        CORPORATIONS_IN_GAME = { 2 => 7, 3 => 9, 4 => 9, 5 => 9, 6 => 9, 7 => 9 }.freeze
 
         # Shares/Privates dealt to each player; half of them are kept [1.3]
-        CERTS_DEALT = { 2 => 16, 3 => 14, 4 => 12, 5 => 10 }.freeze
+        CERTS_DEALT = { 2 => 16, 3 => 14, 4 => 12, 5 => 10, 6 => 8, 7 => 6 }.freeze
 
         CAPITALIZATION = :incremental
         HOME_TOKEN_TIMING = :float

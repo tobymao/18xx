@@ -16,7 +16,7 @@ module Engine
         GAME_RULES_URL = 'https://boardgamegeek.com/filepage/302566/rules-v21'
         GAME_ISSUE_LABEL = '18Africa'
 
-        PLAYER_RANGE = [2, 5].freeze
+        PLAYER_RANGE = [2, 7].freeze
       end
     end
   end

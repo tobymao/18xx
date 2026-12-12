@@ -11,8 +11,8 @@ module Engine
           Engine::Game::G18Africa::Game.new((1..num_players).map { |i| "Player #{i}" }, id: id)
         end
 
-        it 'plays with 2 to 5 players' do
-          expect(Game::PLAYER_RANGE).to eq([2, 5])
+        it 'plays with 2 to 7 players' do
+          expect(Game::PLAYER_RANGE).to eq([2, 7])
         end
 
         {
@@ -20,6 +20,8 @@ module Engine
           3 => { corporations: 9, cert_limit: 24, cash: 694 },
           4 => { corporations: 9, cert_limit: 18, cash: 606 },
           5 => { corporations: 9, cert_limit: 15, cash: 518 },
+          6 => { corporations: 9, cert_limit: 12, cash: 430 },
+          7 => { corporations: 9, cert_limit: 10, cash: 342 },
         }.each do |num_players, expected|
           it "keeps #{expected[:corporations]} of the 17 Companies with #{num_players} players" do
             game = new_game(num_players)
@@ -88,6 +90,14 @@ module Engine
               expect(game.players.map { |p| p.hand.size }).to all(eq(14))
               expect(game.bank_deck.size).to eq((9 * 9) + 6 - (3 * 14))
               expect(game.round).to be_a(Engine::Round::Draft)
+            end
+
+            { 2 => 16, 5 => 10, 6 => 8, 7 => 6 }.each do |num_players, dealt|
+              it "deals #{dealt} cards to each of #{num_players} players" do
+                many = Engine::Game::G18Africa::Game.new((1..num_players).map { |i| "P#{i}" }, id: 7)
+                expect(many.players.map { |p| p.hand.size }).to all(eq(dealt))
+                expect(many.round.active_step.cards_to_keep).to eq(dealt / 2)
+              end
             end
 
             it 'keeps hands sorted by company abbreviation, Director first, Privates last' do
