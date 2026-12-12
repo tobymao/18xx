@@ -751,4 +751,193 @@ describe 'Assets' do
       render_game('public/assets/tutorial.json', nil, 'Good luck and have fun!')
     end
   end
+
+  describe 'AutoRouter#compute' do
+    def run_autorouter_script(body)
+      data = File.read('public/fixtures/1889/962.json')
+      script = <<~RUBY
+        # backtick_javascript: true
+        require_tree 'engine/game/g_1889'
+        `globalThis.performance = { now: function() { return Date.now(); } }`
+        `globalThis.pendingFrames = []`
+        `globalThis.requestAnimationFrame = function(callback) { pendingFrames.push(callback); return pendingFrames.length; }`
+        `globalThis.flushFrame = function() { var queued = pendingFrames; pendingFrames = []; queued.forEach(function(callback) { callback(0); }); return queued.length; }`
+
+        def flush_frame
+          raise 'no frame queued' unless `flushFrame()`.positive?
+        end
+
+        def flush_frames
+          count = 0
+          while `flushFrame()`.positive?
+            count += 1
+            raise 'frames never stopped' if count > 1000
+          end
+          count
+        end
+
+        def slow_down_start_nodes(graph, walked_nodes = [])
+          walk_token = graph.method(:walk_token)
+          graph.define_singleton_method(:walk_token) do |node, **opts, &block|
+            if opts[:links]
+              walked_nodes << node
+              `var start = Date.now(); while (Date.now() - start < 40) {}`
+            end
+            walk_token.call(node, **opts, &block)
+          end
+          walked_nodes
+        end
+
+        game = Engine::Game.load(JSON.parse(#{data.inspect}), at_action: 374)
+        corp = game.round.active_step.current_entity
+        trains = game.route_trains(corp).sort_by(&:price)
+        graph = game.graph_for_entity(corp)
+        #{body}
+      RUBY
+      subject.context(['1889']).eval(Opal.compile(script))
+    end
+
+    it 'walks one slow start node per frame after the paint, and finds the same routes as #path' do
+      walks_per_frame, nodes, found, expected = run_autorouter_script(<<~RUBY)
+        summary = lambda do |train_routes|
+          train_routes.map do |train, routes|
+            [train.id, routes.map { |route| [route.revenue, route.bitfield, route.connection_hex_ids] }]
+          end
+        end
+        expected = summary.call(Engine::AutoRouter.new(game).path(trains, corp).first)
+
+        walked_nodes = slow_down_start_nodes(graph)
+        router = Engine::AutoRouter.new(game)
+        found = nil
+        router.define_singleton_method(:route) { |train_routes, _callback| found = train_routes }
+        router.compute(corp)
+        walks_per_frame = [walked_nodes.size]
+        3.times do
+          flush_frame
+          walks_per_frame << walked_nodes.size
+        end
+        flush_frames
+        walks_per_frame << walked_nodes.size
+
+        [walks_per_frame, graph.connected_nodes(corp).size, found && summary.call(found), expected]
+      RUBY
+
+      expect(walks_per_frame).to eq([0, 0, 1, 2, nodes])
+      expect(found).to eq(expected)
+    end
+
+    it 'hands the walked routes to the route phase, which yields between frames and calls back with the best routes' do
+      fixture = JSON.parse(File.read('public/fixtures/1889/962.json'))
+      run_routes = fixture['actions'].find { |action| action['id'] == 375 }
+      expected = run_routes['routes'].map { |route| [route['train'], route['connections'].flatten.sort] }
+
+      callback_result = run_autorouter_script(<<~RUBY)
+        callback_result = `{ routes: null, running: null, running_callbacks: 0, frames: 0, frames_before_route: null }`
+        `var fakeNow = 0`
+        `globalThis.performance = { now: function() { return fakeNow += 31; } }`
+        `globalThis.requestAnimationFrame = function(callback) { callback_result.frames += 1; Promise.resolve().then(function() { callback(0); }); return 0; }`
+
+        router = Engine::AutoRouter.new(game)
+        route = router.method(:route)
+        router.define_singleton_method(:route) do |train_routes, callback|
+          `callback_result.frames_before_route = callback_result.frames`
+          route.call(train_routes, callback)
+        end
+        router.compute(corp, route_timeout: 1_000_000, callback: lambda { |routes|
+          `callback_result.running_callbacks += 1` if router.running
+          `callback_result.routes = \#{routes.map { |route| [route.train.id, route.connection_hex_ids.sort] }}`
+          `callback_result.running = \#{router.running}`
+        })
+        callback_result
+      RUBY
+
+      expect(callback_result['frames_before_route']).not_to be_nil
+      expect(callback_result['frames']).to be > callback_result['frames_before_route']
+      expect(callback_result['running_callbacks']).to be > 0
+      expect(callback_result['routes']).to match_array(expected)
+      expect(callback_result['running']).to be(false)
+    end
+
+    it 'stops walking between frames once stopped mid-walk' do
+      walks_before_stop, walks_after_stop, routed = run_autorouter_script(<<~RUBY)
+        walked_nodes = slow_down_start_nodes(graph)
+        router = Engine::AutoRouter.new(game)
+        routed = false
+        router.define_singleton_method(:route) { |*| routed = true }
+        router.compute(corp)
+        3.times { flush_frame }
+        router.running = false
+        walks_before_stop = walked_nodes.size
+        flush_frames
+        [walks_before_stop, walked_nodes.size, routed]
+      RUBY
+
+      expect(walks_before_stop).to eq(2)
+      expect(walks_after_stop).to eq(2)
+      expect(routed).to be(false)
+    end
+
+    it 'counts only walking time, not the wait between frames, toward the path timeout' do
+      results = run_autorouter_script(<<~RUBY)
+        walked_nodes = slow_down_start_nodes(graph)
+        [2, 0.1].map do |path_timeout|
+          walked_nodes.clear
+          flashes = []
+          router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+          routed = false
+          router.define_singleton_method(:route) { |*| routed = true }
+          router.compute(corp, path_timeout: path_timeout)
+          frames = 0
+          until routed || frames > 100
+            flush_frame
+            frames += 1
+            `var start = Date.now(); while (Date.now() - start < 200) {}`
+          end
+          [flashes.any? { |message| message.include?('PATH TIMEOUT') }, routed, walked_nodes.size]
+        end + [graph.connected_nodes(corp).size]
+      RUBY
+      idle_run, short_run, nodes = results
+
+      expect(idle_run).to eq([false, true, nodes])
+      expect(short_run[0..1]).to eq([true, true])
+      expect(short_run[2]).to be < nodes
+    end
+
+    it 'reports an unexpected error from the path search, stops, and keeps the routes passed in' do
+      failures = run_autorouter_script(<<~RUBY)
+        path_routes = Engine::AutoRouter.new(game).path(trains, corp).first
+        walk_token = graph.method(:walk_token)
+        route_trains = game.method(:route_trains)
+        failure = nil
+        graph.define_singleton_method(:walk_token) do |node, **opts, &block|
+          raise NoMethodError, 'broken title code' if failure == :ruby && opts[:links]
+          `null.foo()` if failure == :native && opts[:links]
+
+          walk_token.call(node, **opts, &block)
+        end
+        game.define_singleton_method(:route_trains) do |entity|
+          raise ArgumentError, 'broken setup' if failure == :setup
+
+          route_trains.call(entity)
+        end
+
+        %i[ruby native setup].map do |kind|
+          failure = kind
+          routes = [path_routes[trains.first].first]
+          flashes = []
+          router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+          callback_routes = nil
+          router.compute(corp, routes: routes, callback: ->(passed) { callback_routes = passed })
+          flush_frames
+          [flashes, router.running, callback_routes.equal?(routes)]
+        end
+      RUBY
+
+      expect(failures).to eq([
+        [['Auto route path walk failed to complete (broken title code)'], false, true],
+        [["Auto route path walk failed to complete (Cannot read properties of null (reading 'foo'))"], false, true],
+        [['Auto route path walk failed to complete (broken setup)'], false, true],
+      ])
+    end
+  end
 end

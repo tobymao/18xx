@@ -3,15 +3,15 @@
 require 'lib/settings'
 require 'engine/auto_router'
 require 'view/game/actionable'
+require 'view/game/auto_router_control'
 
 module View
   module Game
     class RouteSelector < Snabberb::Component
       include Actionable
+      include AutoRouterControl
       include Lib::Settings
 
-      needs :autorouter, store: true, default: nil
-      needs :autorouter_running, store: true, default: false
       needs :last_entity, store: true, default: nil
       needs :last_round, store: true, default: nil
       needs :last_company, store: true, default: nil
@@ -228,7 +228,7 @@ module View
       def cleanup
         store(:selected_route, nil, skip: true)
         store(:routes, [], skip: true)
-        @autorouter&.running = false
+        stop_autorouter
       end
 
       def actions(render_halts)
@@ -246,11 +246,13 @@ module View
         end
 
         clear = lambda do
+          stop_autorouter
           @selected_route&.reset!
           store(:selected_route, @selected_route)
         end
 
         reset_all = lambda do
+          stop_autorouter
           @game.reset_adjustable_trains!(current_entity, @routes)
           @selected_route = nil
           store(:selected_route, @selected_route)
@@ -259,6 +261,7 @@ module View
         end
 
         clear_all = lambda do
+          stop_autorouter
           @routes.each(&:reset!)
           store(:routes, @routes)
         end
@@ -277,6 +280,8 @@ module View
             path_timeout: setting_for(:path_timeout).to_i,
             route_timeout: setting_for(:route_timeout).to_i,
             callback: lambda do |routes|
+              next unless current_autorouter?(router)
+
               @routes = routes
               @selected_route = @routes.first
               store(:autorouter_running, router.running, skip: true)
@@ -287,13 +292,13 @@ module View
         end
 
         auto_stop = lambda do
-          @autorouter.running = false
-          store(:autorouter, nil)
-          store(:autorouter_running, false)
+          stop_autorouter
+          update
         end
 
         add_train = lambda do
           if (new_train = @game.add_route_train(current_entity, @routes))
+            stop_autorouter
             new_route = Engine::Route.new(@game, @game.phase, new_train, abilities: @abilities, routes: @routes)
             @selected_route = new_route
             @routes << new_route
@@ -304,6 +309,7 @@ module View
 
         delete_train = lambda do
           if @game.delete_route_train(current_entity, @selected_route)
+            stop_autorouter
             @routes.delete(@selected_route)
             @selected_route = @routes[0]
             store(:selected_route, @selected_route, skip: true)
@@ -312,11 +318,13 @@ module View
         end
 
         increase_train = lambda do
+          stop_autorouter
           @game.increase_route_train(current_entity, @selected_route)
           store(:selected_route, @selected_route)
         end
 
         decrease_train = lambda do
+          stop_autorouter
           @game.decrease_route_train(current_entity, @selected_route)
           store(:selected_route, @selected_route)
         end
