@@ -74,6 +74,7 @@ module Engine
             else
               @minor_regional_order.delete(corporation)
               remove_corporation_tokens!(corporation)
+              remove_corporation_pass_through_tokens!(corporation)
               close_corporation(corporation)
             end
           end
