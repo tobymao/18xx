@@ -162,8 +162,7 @@ module Engine
           end
 
           def can_act_on_private?(player, company)
-            return false if @game.face_down_private?(company) &&
-                            (over_certificate_limit?(player) || !@game.unused_private?(company))
+            return false if @game.face_down_private?(company)
 
             @game.private_company?(company) && company.owner == player && player == current_entity &&
               (!@private_action_used || over_certificate_limit?(player)) && @round.current_actions.empty?

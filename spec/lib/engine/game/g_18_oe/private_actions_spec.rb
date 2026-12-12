@@ -58,23 +58,6 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(wcf.abilities.map(&:type)).to include(:token)
   end
 
-  it 'offers removal, but not flipping, on a face-down private (§6.1)' do
-    game.flip_private!(wcf)
-
-    expect(step.entity_choices(wcf)).to eq('remove_private' => 'Remove from game')
-    expect(step.choice_available?(wcf)).to be(true)
-    expect(step.actions(player)).to include('choose')
-  end
-
-  it 'does not offer removal of a face-down private whose power has been used (§6.1)' do
-    bbe = give_company!(player, game.company_by_id('BBE'))
-    bbe.abilities.first.use!
-    game.flip_private!(bbe)
-
-    expect(step.entity_choices(bbe)).to eq({})
-    expect(step.choice_companies(player)).not_to include(bbe)
-  end
-
   it 'frees a certificate slot when a private is turned face down (§4.1, §6.1)' do
     wcf
 
@@ -226,17 +209,16 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(player.passed?).to be(true)
   end
 
-  it 'offers removal of a face-down private on a later turn (§6.1, §10)' do
+  it 'offers no action for a face-down private on a later turn (§6.1, §10)' do
     flip!(wcf)
     step.setup
 
-    expect(step.entity_choices(wcf)).to eq('remove_private' => 'Remove from game')
-    expect(step.choice_available?(wcf)).to be(true)
-    expect(step.choice_companies(player)).to include(wcf)
-
-    step.process_choose(Engine::Action::Choose.new(player, choice: 'remove_private', target: wcf))
-
-    expect(wcf.closed?).to be(true)
+    expect(step.entity_choices(wcf)).to eq({})
+    expect(step.choice_available?(wcf)).to be(false)
+    expect(step.choice_companies(player)).not_to include(wcf)
+    expect do
+      step.process_choose(Engine::Action::Choose.new(player, choice: 'remove_private', target: wcf))
+    end.to raise_error(Engine::GameError)
   end
 
   it 'removes ownership and abilities when a private is removed (§10)' do
