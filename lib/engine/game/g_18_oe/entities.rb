@@ -741,6 +741,7 @@ module Engine
                 type: 'train_discount',
                 discount: 0.1,
                 trains: [],
+                round_down: true,
                 description: '10% discount on the purchase price of all trains (including Pullman cars). '\
                              'Minor M still receives the full £15 royalty on Pullman purchases '\
                              'even when this discount applies.',
