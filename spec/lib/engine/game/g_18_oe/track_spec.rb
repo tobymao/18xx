@@ -36,6 +36,20 @@ describe 'G18OE lay track (§11.1)' do
     expect(budgets).to eq(minor: 3, regional: 3, major: 6, national: 9)
   end
 
+  it "gives Minor G's ability two extra tile points" do
+    g = start_minor!(game, 'G', player, 'UK')
+
+    expect(game.tile_point_budget(g)).to eq(5)
+  end
+
+  it "keeps Minor G's two extra tile points after merging into a major" do
+    g = start_minor!(game, 'G', player, 'UK')
+    major = start_major!(game, 'LNWR', player)
+    game.add_minor_charter!(g, major)
+
+    expect(game.tile_point_budget(major)).to eq(8)
+  end
+
   it 'gives a regional 3 tile points' do
     start_regional!(game, 'LNWR', player)
     round = operating!
