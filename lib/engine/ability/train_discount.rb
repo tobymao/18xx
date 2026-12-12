@@ -19,10 +19,8 @@ module Engine
         return price if !@trains.empty? && !@trains.include?(train.name)
 
         discount_value = discount.is_a?(Hash) ? discount[train.name] : discount
-        return price - discount_value if discount_value > 1
-        return (price - (price * discount_value)).floor if @round_down
-
-        price - (price * discount_value).floor
+        amount = discount_value > 1 ? discount_value : price * discount_value
+        price - (@round_down ? amount.ceil : amount.floor)
       end
     end
   end
