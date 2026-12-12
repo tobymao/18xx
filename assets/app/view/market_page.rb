@@ -21,8 +21,7 @@ module View
                  ])
       end
 
-      players = Array.new(game.max_players([], nil)) { |n| "Player #{n + 1}" }
-      h(Game::StockMarket, game: game.new(players), explain_colors: true)
+      h(Game::StockMarket, game: preview_game(game), explain_colors: true)
     end
   end
 end
