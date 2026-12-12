@@ -118,13 +118,9 @@ module Engine
 
         def linked?(node)
           node.walk(converging_path: false, skip_paths: brandt_paths) do |path, _, _|
-            return true if path.nodes.any? { |other| stop?(other) && other.hex != node.hex } || offshore_ferry?(path)
+            return true if path.nodes.any? { |other| other.hex != node.hex } || offshore_ferry?(path)
           end
           false
-        end
-
-        def stop?(node)
-          node.city? || node.town? || node.offboard?
         end
 
         def offshore_ferry?(path)
