@@ -320,7 +320,7 @@ describe 'Assets' do
     end
 
     it 'renders the 18OE map and market with a supported player count' do
-      expect(render(titles: ['18OE'], app_route: '/map/18OE')).to include('18OE')
+      expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
     end
 
