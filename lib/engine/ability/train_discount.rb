@@ -20,9 +20,9 @@ module Engine
 
         discount_value = discount.is_a?(Hash) ? discount[train.name] : discount
         return price - discount_value if discount_value > 1
+        return (price - (price * discount_value)).floor if @round_down
 
-        discounted = price - (price * discount_value)
-        @round_down ? discounted.floor : discounted.ceil
+        price - (price * discount_value).floor
       end
     end
   end
