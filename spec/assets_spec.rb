@@ -315,6 +315,13 @@ describe 'Assets' do
         expect(rendered).to include("#{title} Tile Manifest")
         expect(rendered).not_to include('TODO')
       end
+
+      expect(render(titles: ['18OE'], app_route: '/tiles/18OE/all')).to include('18OE Tile Manifest')
+    end
+
+    it 'renders the 18OE map and market with a supported player count' do
+      expect(render(titles: ['18OE'], app_route: '/map/18OE')).to include('18OE')
+      expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
     end
 
     it 'renders login' do
