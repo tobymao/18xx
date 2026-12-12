@@ -842,9 +842,9 @@ module Engine
           super
         end
 
-        def remove_train(train)
+        def remove_train(train, exported: false)
           owner = train.owner
-          super
+          super(train, exported: exported)
           return unless owner&.corporation?
 
           remove_connection_bonus_ability(owner) if owner.trains.size.zero? && current_entity != owner

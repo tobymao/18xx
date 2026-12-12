@@ -13,6 +13,12 @@ module Engine
         def rusted_trains
           @discarded.select(&:rusted)
         end
+
+        def available_upcoming_trains
+          general, reserved = @upcoming.partition { |train| train.name != @game.reserved_train_name }
+          trains = [general.first, *general.select { |train| @game.phase.available?(train.available_on) }, *reserved]
+          trains.compact.uniq(&:name)
+        end
       end
     end
   end

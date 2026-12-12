@@ -552,8 +552,8 @@ module Engine
           @log << "#{president.name} becomes the president of #{sbb.name}"
         end
 
-        def player_value(player)
-          super - (player.companies & privates).sum(&:value)
+        def player_companies_value(player)
+          (player.companies - privates).sum(&:value)
         end
 
         def init_stock_market

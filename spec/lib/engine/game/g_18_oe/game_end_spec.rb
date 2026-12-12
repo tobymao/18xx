@@ -224,6 +224,53 @@ describe 'G18OE ending the game (§13)' do
       expect(game.log.size).to eq(lines)
     end
 
+    def special_step_entities
+      {
+        step_classes::BuyPortAuthority => major,
+        step_classes::SpecialChoose => game.company_by_id('SML'),
+        step_classes::SpecialTrack => game.brandt_private,
+      }
+    end
+
+    def set_up_special_actions!
+      give_train!(game, major)
+      fund!(game, major, 500)
+      give_company!(president, game.company_by_id('SML'))
+      give_company!(president, game.brandt_private)
+      game.phase.next! until game.phase.available?('4')
+      allow(game).to receive(:can_buy_port_authority?).and_return(true)
+      allow(game).to receive(:brandt_token_placeable?).and_return(true)
+      final_turn!
+    end
+
+    it 'offers the port authority, Swift Metropolitan Line and Brandt & Brandau actions in the first final OR' do
+      set_up_special_actions!
+      round = operate!(game, 1)
+
+      special_step_entities.each do |klass, entity|
+        expect(round_step(round, klass).actions(entity)).not_to eq([]), klass.name
+      end
+    end
+
+    it 'offers no port authority, Swift Metropolitan Line or Brandt & Brandau action in the abbreviated final OR' do
+      set_up_special_actions!
+      round = operate!(game, 2)
+
+      special_step_entities.each do |klass, entity|
+        expect(round_step(round, klass).actions(entity)).to eq([]), klass.name
+      end
+    end
+
+    it 'does not log skipped port authority, Swift Metropolitan Line or Brandt & Brandau steps in the abbreviated final OR' do
+      set_up_special_actions!
+      round = operate!(game, 2)
+      lines = game.log.size
+
+      special_step_entities.each_key { |klass| round_step(round, klass).log_skip(major) }
+
+      expect(game.log.size).to eq(lines)
+    end
+
     it 'plays the first of the final two ORs in full' do
       give_train!(game, major)
       final_turn!

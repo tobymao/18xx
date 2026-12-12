@@ -33,8 +33,8 @@ module Engine
           '147' => 13,
           '201' => 9,
           '202' => 18,
-          '205' => 17,
-          '206' => 17,
+          '205' => 18,
+          '206' => 18,
           '207' => 12,
           '208' => 9,
           '544' => 8,
@@ -239,7 +239,7 @@ module Engine
             },
           'OE33' =>
             {
-              'count' => 11,
+              'count' => 10,
               'color' => 'brown',
               'code' => 'city=revenue:60,slots:2;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
                         'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y',
@@ -309,7 +309,7 @@ module Engine
             },
           'OE44' =>
             {
-              'count' => 11,
+              'count' => 10,
               'color' => 'gray',
               'code' => 'city=revenue:80,slots:2;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
                         'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y',
@@ -669,7 +669,7 @@ module Engine
               Y4 Y16 Y18 Y22 Y24 Y46 Y50 Y72 Y74 Y76 Z5 Z7 Z9 Z11 Z15 Z17
               Z19 Z45 Z51 Z79 AA2 AA6 AA8 AA14 AA16 AA22 AA48 AA54 AA70 AA74
               AA76 AA78 AA80 AB1 AB5 AB11 AB17 AB41 AB63 AC18 AC38 AC78 AC80
-              AC82 AC86 AD5 AD11 AD67 AD69 AD85 AD87 AE86 AF67 AF81 AF85
+              AC82 AC86 AD5 AD11 AD69 AD85 AD87 AE86 AF67 AF81 AF85
               AG52 R53 R59 R67 S68
             ] => '',
 
@@ -677,7 +677,7 @@ module Engine
             ['O38'] => 'partition=a:0,b:3,type:province',
             # FR/PHS intra-hex
             ['N37'] => 'partition=a:2,b:5,type:province',
-            ['Q38'] => 'city=revenue:0;partition=a:0,b:3,type:province',
+            ['Q38'] => 'city=revenue:0,loc:1;partition=a:0,b:3,type:province',
             ['S36'] => 'border=edge:5,type:province',
             ['T35'] => 'border=edge:4,type:province',
             ['R39'] => 'upgrade=cost:30,terrain:hill;partition=a:2,b:5,type:province,length:0.5;' \
@@ -738,7 +738,7 @@ module Engine
             ['X63'] => 'upgrade=cost:45,terrain:hill;border=edge:0,type:province;border=edge:1,type:province',
             ['Y62'] => 'upgrade=cost:45,terrain:hill;border=edge:0,type:province;border=edge:3,type:province;' \
                        'border=edge:5,type:province',
-            ['Y64'] => 'town=revenue:0;upgrade=cost:45,terrain:hill;partition=a:2,b:5,type:province,length:0.5;' \
+            ['Y64'] => 'town=revenue:0,loc:1;upgrade=cost:45,terrain:hill;partition=a:2,b:5,type:province,length:0.5;' \
                        'partition=a:1,b:4,type:province,length:0.5',
             ['Z61'] => 'upgrade=cost:45,terrain:hill;border=edge:3,type:province',
             ['Z63'] => 'upgrade=cost:30,terrain:hill;border=edge:2,type:province',
@@ -758,7 +758,8 @@ module Engine
             ['T79'] => 'upgrade=cost:45,terrain:river;border=edge:1,type:province',
             ['T77'] => 'upgrade=cost:45,terrain:river;border=edge:3,type:province;border=edge:4,type:province',
             ['S78'] => 'city=revenue:0;border=edge:0,type:province',
-            ['S76'] => 'city=revenue:0;partition=a:3,b:0,type:province,length:0.5;partition=a:5,b:2,type:province,length:0.5',
+            ['S76'] => 'city=revenue:0,loc:1;' \
+                       'partition=a:3,b:0,type:province,length:0.5;partition=a:5,b:2,type:province,length:0.5',
             ['R75'] => 'border=edge:1,type:province;partition=a:2,b:5,type:province',
             # Other
             ['I44'] => 'border=edge:5,type:province',
@@ -811,6 +812,10 @@ module Engine
                        'partition=a:3,b:0,type:province,length:0.5;partition=a:5,b:2,type:province,length:0.5',
             ['U48'] => 'border=edge:3,type:province;border=edge:4,type:province',
             ['U50'] => 'border=edge:1,type:province',
+            ['AC66'] => 'upgrade=cost:30,terrain:hill;border=edge:5,type:province',
+            ['AC68'] => 'town=revenue:0,loc:5.5;partition=a:1,b:4,type:province',
+            ['AD65'] => 'upgrade=cost:30,terrain:hill;partition=a:1,b:4,type:province',
+            ['AD67'] => 'border=edge:2,type:province',
             ['W20'] => 'upgrade=cost:45,terrain:hill;border=edge:3,type:province',
             ['X23'] => 'upgrade=cost:120,terrain:mountain;border=edge:3,type:province',
             ['Y26'] => 'border=edge:3,type:province',
@@ -873,7 +878,7 @@ module Engine
               AC10 AC12 AC20 AD15 L43 M48 M56 P43 Q56 Q72
               S40 T61 Q42 R57 R65 S66 U56 U62 X55 V45 Y44 AA52
               AB55 D69 D75 D83 E70 F73 G84 H71 H85 I80
-              K68 L79 L87 N65 N83 Q84 W70 AA84 AC68 AC84 AG68
+              K68 L79 L87 N65 N83 Q84 W70 AA84 AC84 AG68
               AF87 H51 AB39 X35 X37 C64 G46 H55 K60 P19 V47
             ] => 'town=revenue:0',
             # Towns — mountain terrain
@@ -881,7 +886,7 @@ module Engine
             ['I26'] => 'town=revenue:0;upgrade=cost:30,terrain:hill',
             %w[E26 E28] => 'town=revenue:0;upgrade=cost:45,terrain:hill',
             ['J23'] => 'town=revenue:0;upgrade=cost:45,terrain:hill',
-            ['X25'] => 'town=revenue:0;upgrade=cost:60,terrain:mountain;' \
+            ['X25'] => 'town=revenue:0,loc:3.5;upgrade=cost:60,terrain:mountain;' \
                        'partition=a:2,b:5,type:province',
             # Towns — water terrain
             ['L23'] => 'town=revenue:0;upgrade=cost:45,terrain:river',
@@ -890,8 +895,7 @@ module Engine
             %w[J29 M26 W32
                N41 Q46 U64 W46 AF53
                J77 P77 AC6 C58 U6] => 'double_town=revenue:0',
-            ['T37'] => 'double_town=revenue:0;upgrade=cost:45,terrain:hill;' \
-                       'partition=a:3,b:0,type:province,length:0.5;partition=a:5,b:2,type:province,length:0.5;' \
+            ['T37'] => 'double_town=revenue:0;upgrade=cost:45,terrain:hill;partition=a:1,b:5,type:province;' \
                        'border=edge:1,type:province;border=edge:2,type:province',
             # Cities — no label, no terrain
             %w[
@@ -968,7 +972,7 @@ module Engine
                        'partition=a:1,b:4,type:province,length:0.5;partition=a:5,b:2,type:province,length:0.5',
             ['Q52'] => 'town=revenue:0;upgrade=cost:45,terrain:hill',
             ['S42'] => 'city=revenue:0;upgrade=cost:30,terrain:hill',
-            ['S46'] => 'town=revenue:0;upgrade=cost:60,terrain:mountain;' \
+            ['S46'] => 'town=revenue:0,loc:5.5;upgrade=cost:60,terrain:mountain;' \
                        'partition=a:1,b:4,type:province',
             ['S50'] => 'city=revenue:0;upgrade=cost:30,terrain:hill;border=edge:2,type:province',
             ['T39'] => 'town=revenue:0;upgrade=cost:120,terrain:mountain',
@@ -1003,8 +1007,8 @@ module Engine
             # Terrain — mountain
             %w[
               B51 B53 H83 I84 I86 J71 K72 O46 P45 Q70 S62
-              S70 T33 U10 W54 X65 Z69 Z75 AA68 AB13 AB53 AC66
-              AD65 AF69 AG50
+              S70 T33 U10 W54 X65 Z69 Z75 AA68 AB13 AB53 AF69
+              AG50
             ] => 'upgrade=cost:30,terrain:hill',
             %w[
               A48 A50 A52 N45 O42 O44 Q60 Q62 Q64 Q68 R61
@@ -1621,6 +1625,7 @@ module Engine
           'S46' => 'AH',
           'T37' => 'PHS',
           'X25' => 'FR',
+          'Y64' => 'AH',
         }.freeze
 
         PORTS = {

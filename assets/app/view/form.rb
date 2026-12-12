@@ -10,6 +10,7 @@ module View
     # instance on every render pass), so it lives in the store, not an ivar --
     # otherwise the solved token stops being submitted after the first re-render.
     needs :turnstile_widget_id, default: nil, store: true
+    needs :turnstile_load_failed, default: false, store: true
 
     def render
       @inputs = {}
@@ -41,11 +42,23 @@ module View
     def turnstile_widget
       return '' unless @turnstile_sitekey
 
-      h('div.turnstile', {
-          key: 'turnstile',
-          style: { margin: '0.5rem 0' },
-          hook: { insert: ->(vnode) { render_turnstile(vnode) } },
-        })
+      h(:div, [
+          h('div.turnstile', {
+              key: 'turnstile',
+              style: { margin: '0.5rem 0' },
+              hook: { insert: ->(vnode) { render_turnstile(vnode) } },
+            }),
+          @turnstile_load_failed ? render_turnstile_error : '',
+        ])
+    end
+
+    def render_turnstile_error
+      h(:p, {
+          style: { color: 'red', margin: '0.5rem 0' },
+        },
+        'The captcha failed to load. Please disable any ad/content blockers, VPNs, or privacy ' \
+        'relays (e.g. iCloud Private Relay) that may be interfering with it, then reload the ' \
+        'page. If the problem continues, please try again later.')
     end
 
     def render_turnstile(vnode)
@@ -62,7 +75,7 @@ module View
           var tries = 0;
           var iv = setInterval(function() {
             if (window.turnstile && window.turnstile.render) { clearInterval(iv); doRender(); }
-            else if (++tries > 100) { clearInterval(iv); }
+            else if (++tries > 100) { clearInterval(iv); self.$turnstile_load_failed(); }
           }, 100);
         }
       }
@@ -70,6 +83,11 @@ module View
 
     def remember_turnstile_id(id)
       store(:turnstile_widget_id, id, skip: true)
+      store(:turnstile_load_failed, false, skip: true) if @turnstile_load_failed
+    end
+
+    def turnstile_load_failed
+      store(:turnstile_load_failed, true)
     end
 
     # Both only run after the widget rendered (which sets the id and requires

@@ -1613,7 +1613,7 @@ module Engine
         end
 
         def player_value(player)
-          player.bankrupt ? 0 : player.value
+          player.bankrupt ? 0 : super
         end
 
         def distance(train)

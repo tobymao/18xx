@@ -813,7 +813,7 @@ module Engine
         def player_value(player)
           return super unless respond_to?("map_#{cmap_name}_player_value")
 
-          send("map_#{cmap_name}_player_value", player)
+          send("map_#{cmap_name}_player_value", super)
         end
 
         def rust?(train, purchased_train)

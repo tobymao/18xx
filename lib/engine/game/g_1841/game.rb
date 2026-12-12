@@ -2693,7 +2693,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value - @loans[player]
+          super - @loans[player]
         end
 
         # Firenze is off limits for tokens until either SFMA starts or phase 4

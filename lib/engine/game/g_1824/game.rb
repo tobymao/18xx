@@ -93,10 +93,8 @@ module Engine
           'MINOR COMPANY'
         end
 
-        # Need to handle special valuation of some minors, and also handle debt
-        def player_value(player)
-          shares_valuation = player.shares.select { |s| s.corporation.ipoed }.sum { |s| player_share_valuation(s) }
-          player.cash + shares_valuation + player.companies.sum(&:value) - player.debt
+        def player_shares_value(player)
+          player.shares.select { |s| s.corporation.ipoed }.sum { |s| player_share_valuation(s) }
         end
 
         def player_share_valuation(share)

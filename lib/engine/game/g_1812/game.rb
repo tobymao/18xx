@@ -25,6 +25,7 @@ module Engine
 
         SELL_BUY_ORDER = :sell_buy
         SELL_MOVEMENT = :left_block_pres
+        CLOSED_CORP_TRAINS_REMOVED = false
 
         BANK_CASH = { 2 => 4000, 3 => 6000, 4 => 8000 }.freeze
 
@@ -38,7 +39,7 @@ module Engine
         GAME_END_CHECK = { bank: :current_or }.freeze
 
         COLUMN_MARKET = [
-          %w[40 45 50x 55x 60x 65p 70p 80p 90p 100pC 110zC 120zC 135zC 150m 165 180 200 220 245 270 300 330 360 400],
+          %w[0c 40 45 50x 55x 60x 65p 70p 80p 90p 100pC 110zC 120zC 135zC 150m 165 180 200 220 245 270 300 330 360 400],
         ].freeze
 
         PHASES = [
@@ -83,6 +84,8 @@ module Engine
           },
         ].freeze
 
+        TRADE_IN_TRAINS = %w[3+1 4 5 3D].freeze
+
         TRAINS = [
           {
             name: '2',
@@ -90,7 +93,7 @@ module Engine
                        { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
             price: 100,
             rusts_on: '4',
-            num: 8,
+            num: 20,
             variants: [
               {
                 name: '1G',
@@ -154,7 +157,7 @@ module Engine
             distance: [{ 'nodes' => %w[city offboard town], 'pay' => 5, 'visit' => 5 },
                        { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
             price: 500,
-            num: 10,
+            num: 'unlimited',
             variants: [
               {
                 name: '4+2G',
@@ -170,7 +173,7 @@ module Engine
             distance: [{ 'nodes' => %w[city offboard], 'pay' => 3, 'visit' => 99, 'multiplier' => 2 },
                        { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
             price: 750,
-            num: 10,
+            num: 'unlimited',
             available_on: '5',
             variants: [
               {
@@ -192,7 +195,7 @@ module Engine
         def stock_round
           G1867::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
-            Engine::Step::HomeToken,
+            G1812::Step::HomeToken,
             G1867::Step::BuySellParShares,
           ])
         end
@@ -295,6 +298,21 @@ module Engine
           @convert_3s = false
         end
 
+        def game_trains
+          trains = super
+          tradeable = trains.select { |train| self.class::TRADE_IN_TRAINS.include?(train[:name]) }
+          trains.map { |train| tradeable.include?(train) ? with_discount(train, tradeable) : train }
+        end
+
+        def trade_in_discount(trains)
+          trains.flat_map { |train| [train, *train[:variants]] }.to_h { |train| [train[:name], (train[:price].to_f / 4).floor] }
+        end
+
+        def with_discount(train, tradeable)
+          discount = trade_in_discount(tradeable)
+          train.merge(discount: discount, variants: train[:variants].map { |variant| variant.merge(discount: discount) })
+        end
+
         def init_train_handler
           depot = super
 
@@ -358,12 +376,33 @@ module Engine
         end
 
         def setup_corps
-          @corporations.each { |c| c.tokens.pop(c.tokens.size - major_token_count) if c.type == :major }
           return if @players.size == 4
 
+          @corporations.each { |c| fix_token_count!(c) }
           removed = @corporations.select { |c| c.type == :major }.min_by { rand }
           @corporations.delete(removed)
           @log << "#{removed.name} corporation is removed because there are fewer than 4 players"
+        end
+
+        def close_corporation(corporation, quiet: false)
+          @loans.concat(corporation.loans)
+          corporation.loans.clear
+          super
+          return unless corporation.type == :major
+
+          @corporations << reset_corporation(corporation)
+        end
+
+        def reset_corporation(corporation)
+          corp = super
+          corp.max_ownership_percent = corporation.max_ownership_percent
+          fix_token_count!(corp)
+          corp
+        end
+
+        def current_city_revenue(city)
+          @phase.tiles.reverse_each { |color| return city.revenue[color] if city.revenue[color] }
+          0
         end
 
         def major_token_count
@@ -371,6 +410,8 @@ module Engine
         end
 
         def fix_token_count!(corporation)
+          return unless corporation.type == :major
+
           corporation.tokens << Engine::Token.new(corporation, price: 40) while corporation.tokens.size < major_token_count
         end
 
@@ -395,7 +436,7 @@ module Engine
           when '4'
             num_players
           else
-            train[:num]
+            super
           end
         end
 

@@ -2,6 +2,7 @@
 
 require_relative '../../../step/special_track'
 require_relative 'tracker'
+require_relative 'skip_abbreviated_round'
 
 module Engine
   module Game
@@ -9,6 +10,7 @@ module Engine
       module Step
         class SpecialTrack < Engine::Step::SpecialTrack
           include Tracker
+          prepend SkipAbbreviatedRound
 
           def actions(entity)
             return [] unless entity == @game.brandt_private

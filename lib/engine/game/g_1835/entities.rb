@@ -17,7 +17,7 @@ module Engine
             abilities: [{ type: 'shares', shares: 'BY_2' }, {
               description: 'Free token in Nürnberg or Fürth (L14)',
               type: 'token',
-              when: 'owning_player_token',
+              when: 'owning_player_or_turn',
               hexes: ['L14'],
               teleport_price: 0,
               price: 0,
@@ -35,7 +35,7 @@ module Engine
             sym: '1',
             value: 80,
             revenue: 0,
-            desc: '',
+            desc: 'Exchangeable for a 5% Preußen share after Preußen floats',
             auction_row: 1,
             color: '#444444',
           },
@@ -57,7 +57,7 @@ module Engine
             sym: '2',
             value: 170,
             revenue: 0,
-            desc: '',
+            desc: 'Exchangeable for the Preußen director share once the first 4T is sold',
             auction_row: 1,
             color: '#444444',
           },
@@ -66,7 +66,7 @@ module Engine
             sym: '3',
             value: 80,
             revenue: 0,
-            desc: '',
+            desc: 'Exchangeable for a 5% Preußen share after Preußen floats',
             auction_row: 2,
             color: '#444444',
           },
@@ -75,7 +75,7 @@ module Engine
             sym: '4',
             value: 160,
             revenue: 0,
-            desc: '',
+            desc: 'Exchangeable for a 10% Preußen share after Preußen floats',
             auction_row: 2,
             color: '#444444',
           },
@@ -133,7 +133,7 @@ module Engine
             sym: '5',
             value: 80,
             revenue: 0,
-            desc: '',
+            desc: 'Exchangeable for a 5% Preußen share after Preußen floats',
             auction_row: 3,
             color: '#444444',
           },
@@ -142,7 +142,7 @@ module Engine
             sym: '6',
             value: 80,
             revenue: 0,
-            desc: '',
+            desc: 'Exchangeable for a 5% Preußen share after Preußen floats',
             auction_row: 3,
             color: '#444444',
           },
@@ -199,7 +199,7 @@ module Engine
               { type: 'shares', shares: 'BY_3' },
               {
                 type: 'token',
-                when: 'owning_player_token',
+                when: 'owning_player_or_turn',
                 hexes: ['L6'],
                 teleport_price: 0,
                 price: 0,
@@ -337,6 +337,13 @@ module Engine
             tokens: [0],
             coordinates: 'H2',
             color: '#37383a',
+            abilities: [
+              {
+                type: 'base',
+                description: 'Exchangeable for 5% PR',
+                desc_detail: 'Exchangeable for a 5% share of the Preußische Eisenbahn after it floats',
+              },
+            ],
           },
           {
             sym: '2',
@@ -347,6 +354,13 @@ module Engine
             coordinates: 'E19',
             city: 0,
             color: '#37383a',
+            abilities: [
+              {
+                type: 'base',
+                description: 'Exchangeable for the PR director',
+                desc_detail: 'Exchangeable for the director share of the Preußische Eisenbahn after the first 4T is sold',
+              },
+            ],
           },
           {
             sym: '3',
@@ -356,6 +370,13 @@ module Engine
             tokens: [0],
             coordinates: 'F14',
             color: '#37383a',
+            abilities: [
+              {
+                type: 'base',
+                description: 'Exchangeable for 5% PR',
+                desc_detail: 'Exchangeable for a 5% share of the Preußische Eisenbahn after it floats',
+              },
+            ],
           },
           {
             sym: '4',
@@ -365,6 +386,13 @@ module Engine
             tokens: [0],
             coordinates: 'G5',
             color: '#37383a',
+            abilities: [
+              {
+                type: 'base',
+                description: 'Exchangeable for 10% PR',
+                desc_detail: 'Exchangeable for a 10% share of the Preußische Eisenbahn after it floats',
+              },
+            ],
           },
           {
             sym: '5',
@@ -375,6 +403,13 @@ module Engine
             coordinates: 'E19',
             city: 1,
             color: '#37383a',
+            abilities: [
+              {
+                type: 'base',
+                description: 'Exchangeable for 5% PR',
+                desc_detail: 'Exchangeable for a 5% share of the Preußische Eisenbahn after it floats',
+              },
+            ],
           },
           {
             sym: '6',
@@ -385,6 +420,13 @@ module Engine
             coordinates: 'C11',
             city: 1,
             color: '#37383a',
+            abilities: [
+              {
+                type: 'base',
+                description: 'Exchangeable for 5% PR',
+                desc_detail: 'Exchangeable for a 5% share of the Preußische Eisenbahn after it floats',
+              },
+            ],
           },
         ].freeze
       end

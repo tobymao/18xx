@@ -108,18 +108,31 @@ module Engine
       end
 
       def connects_to?(other, corporation)
-        [@a, @b].each do |part|
+        parts = [@a, @b]
+        index = 0
+        while index < parts.size
+          part = parts[index]
           if part.edge?
             edge = part.num
             if (neighbor = hex.neighbors[edge])
               np_edge = hex.invert(edge)
-              return true if neighbor == other.hex && other.edges.any? { |e| e.num == np_edge }
+              if neighbor == other.hex
+                # look for a connecting edge
+                other_edges = other.edges
+                other_index = 0
+                while other_index < other_edges.size
+                  return true if other_edges[other_index].num == np_edge
+
+                  other_index += 1
+                end
+              end
             end
           elsif part.junction?
             return true if other.junction == part
           elsif other.nodes.include?(part) && !part.blocks?(corporation)
             return true
           end
+          index += 1
         end
 
         false

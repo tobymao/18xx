@@ -133,12 +133,11 @@ module Engine
             expect(game.must_buy_train?(major)).to be(true)
           end
 
-          it 'is false for a major when only narrow trains remain in the depot' do
-            # depot.trains holds all copies; depot_trains returns one representative per type
-            game.depot.trains.select { |t| t.track_type == :broad && !game.wagon?(t) }.each do |t|
+          it 'is true for a major when only broad trains remain in the depot' do
+            game.depot.trains.select { |t| t.track_type == :narrow }.each do |t|
               game.depot.remove_train(t)
             end
-            expect(game.must_buy_train?(major)).to be(false)
+            expect(game.must_buy_train?(major)).to be(true)
           end
 
           it 'is false for a minor when only broad trains remain in the depot' do

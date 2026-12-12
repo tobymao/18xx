@@ -1552,11 +1552,8 @@ module Engine
           entity.corporation? && entity == company.owner
         end
 
-        def player_value(player)
-          value = player.value
-          return value unless drgr&.owner == player
-
-          value - drgr.value
+        def player_companies_value(player)
+          (player.companies - [drgr]).sum(&:value)
         end
       end
     end

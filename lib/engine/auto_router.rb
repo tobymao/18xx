@@ -111,6 +111,8 @@ module Engine
           end
 
           paths = vp.keys
+          next if ends_on_bare_track?(paths)
+
           chains = []
           chain = []
           left = nil
@@ -118,38 +120,37 @@ module Engine
           last_left = nil
           last_right = nil
 
-          complete = lambda do
-            chains << { nodes: [left, right], paths: chain }
-            last_left = left
-            last_right = right
-            left, right = nil
-            chain = []
-          end
-
-          assign = lambda do |a, b|
-            if a && b
-              if a == last_left || b == last_right
-                left = b
-                right = a
-              else
-                left = a
-                right = b
-              end
-              complete.call
-            elsif !left
-              left = a || b
-            elsif !right
-              right = a || b
-              complete.call
-            end
-          end
-
           paths.each do |path|
             if path.path?
               chain << path
               a, b = path.nodes
-
-              assign.call(a, b) if a || b
+              if a || b
+                if a && b
+                  if a == last_left || b == last_right
+                    left = b
+                    right = a
+                  else
+                    left = a
+                    right = b
+                  end
+                  chains << { nodes: [left, right], paths: chain }
+                  last_left = left
+                  last_right = right
+                  left = nil
+                  right = nil
+                  chain = []
+                elsif !left
+                  left = a || b
+                elsif !right
+                  right = a || b
+                  chains << { nodes: [left, right], paths: chain }
+                  last_left = left
+                  last_right = right
+                  left = nil
+                  right = nil
+                  chain = []
+                end
+              end
             else
               chain = []
               left = nil
@@ -171,25 +172,74 @@ module Engine
             # of them
             id = [left]
           else
-            paths = chains.flat_map { |c| c[:paths] }
-            id = [paths.map!(&:object_id).sort!, chains.filter_map { |c| c[:id] if c[:paths].empty? }]
+            # collect path ids for the connection signature
+            path_ids = []
+            chain_ids = []
+            chain_index = 0
+            while chain_index < chains.size
+              chain = chains[chain_index]
+              chain_paths = chain[:paths]
+              path_index = 0
+              while path_index < chain_paths.size
+                path_ids << chain_paths[path_index].object_id
+                path_index += 1
+              end
+              chain_ids << chain[:id] if chain_paths.empty?
+              chain_index += 1
+            end
+            path_ids.sort!
+            id = [path_ids, chain_ids]
           end
 
           next if connections[id]
 
-          connections[id] = chains.map do |c|
+          connection = chains.map do |c|
             { left: c[:nodes][0], right: c[:nodes][1], chain: c }
           end
+          connections[id] = connection
 
-          connection = connections[id]
           bitfield = bitfield_from_connection(connection, hexside_bits)
-          stops = connection.flat_map { |conn| [conn[:left], conn[:right]] }.uniq.compact.flat_map(&:stops)
-          city_stops = stops.count { |stop| !stop.town? }
-          town_stops = stops.count(&:town?)
+          # count unique city and town stops
+          city_stops = 0
+          town_stops = 0
+          seen_stop_nodes = {}
+          connection_index = 0
+          while connection_index < connection.size
+            conn = connection[connection_index]
+            left = conn[:left]
+            right = conn[:right]
+            if left && !seen_stop_nodes[left]
+              seen_stop_nodes[left] = true
+              stop_index = 0
+              stops = left.stops
+              while stop_index < stops.size
+                if stops[stop_index].town?
+                  town_stops += 1
+                else
+                  city_stops += 1
+                end
+                stop_index += 1
+              end
+            end
+            if right && !seen_stop_nodes[right]
+              seen_stop_nodes[right] = true
+              stop_index = 0
+              stops = right.stops
+              while stop_index < stops.size
+                if stops[stop_index].town?
+                  town_stops += 1
+                else
+                  city_stops += 1
+                end
+                stop_index += 1
+              end
+            end
+            connection_index += 1
+          end
           connection_cost = stop_limited?(trains) ? @game.auto_router_connection_cost(connection, corporation) : nil
 
           # each train has opportunity to vote to abort a branch of this node's path-walk tree
-          path_abort = trains.to_h { |train| [train, true] }
+          path_abort = trains.dup
 
           # build a test route for each train, use route.revenue to check for errors, keep the good ones
           trains.each  do |train|
@@ -253,10 +303,14 @@ module Engine
     end
 
     def stop_limited?(trains)
-      trains.any? do |train|
-        limit = route_stop_limit(train)
-        limit[:city] || limit[:town]
+      index = 0
+      while index < trains.size
+        limit = route_stop_limit(trains[index])
+        return true if limit[:city] || limit[:town]
+
+        index += 1
       end
+      false
     end
 
     def route_stop_limit(train)
@@ -354,6 +408,13 @@ module Engine
         add_count -= 1
       end
       bitfield[entry] |= mask
+    end
+
+    private
+
+    def ends_on_bare_track?(paths)
+      last = paths.last
+      last.path? && last.nodes.empty?
     end
 
     %x{

@@ -385,15 +385,35 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect { crossing_route(two_plus_two).revenue }.to raise_error(Engine::RouteTooLong)
     end
 
-    it 'does not reduce a ferry with a port authority' do
-      fund!(game, corp, 250)
-      game.buy_port_authority!(corp, :north_sea)
-      game.buy_port_authority!(corp, :mediterranean)
+    it 'reduces a ferry with a port authority in the ferry sea' do
+      buy_pa!(:mediterranean)
+
+      route = ferry_route(two_plus_two)
+
+      expect(game.sea_distance(route)).to eq(0)
+      expect(route.distance_str).to eq('2')
+      expect { game.check_distance(route, route.visited_stops) }.not_to raise_error
+    end
+
+    it 'ignores a port authority for the other sea on a ferry' do
+      buy_pa!(:north_sea)
 
       route = ferry_route(two_plus_two)
 
       expect(game.sea_distance(route)).to eq(1)
       expect { game.check_distance(route, route.visited_stops) }.to raise_error(Engine::RouteTooLong)
+    end
+
+    it 'reduces a pathless ferry with a port authority in its sea' do
+      buy_pa!(:north_sea)
+
+      expect(game.sea_distance(explicit_route(two_plus_two, city('B41'), city('G26')))).to eq(0)
+    end
+
+    it 'ignores a port authority for the other sea on a pathless ferry' do
+      buy_pa!(:mediterranean)
+
+      expect(game.sea_distance(explicit_route(two_plus_two, city('B41'), city('G26')))).to eq(1)
     end
 
     it 'reduces with Minor H on ferries' do
@@ -440,6 +460,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(forward.areas).to eq(%i[north_sea mediterranean mediterranean])
       expect(backward.areas).to eq(%i[mediterranean mediterranean north_sea])
       expect(forward.areas.size).to eq(forward.units)
+      expect(forward.sea).to be_nil
     end
 
     it 'has no areas for a ferry crossing' do
@@ -679,7 +700,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(game.sea_distance(route)).to eq(2)
     end
 
-    it 'exempts the Edinburgh–Bergen ferry from the land hex side rule (row 12a)' do
+    it 'does not let a ferry separate two sea crossings (§11.3.4)' do
       lay_code!('D41', 'town=revenue:10;path=a:0,b:_0;path=a:3,b:_0')
       token!('G26', corp)
       route = explicit_route(four, town('D41'), city('B41'))
@@ -688,6 +709,17 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       route.connection_data << route.segment(route.select(city('G26'), city('C48')).first, left: city('G26'))
 
       expect(route.chains.map { |c| c[:crossing].kind }).to eq(%i[crossing ferry crossing])
+      expect { game.check_other(route) }.to raise_error(Engine::GameError, /land hex side/)
+    end
+
+    it 'allows a ferry next to a single crossing (§11.3.7)' do
+      lay_code!('D41', 'town=revenue:10;path=a:0,b:_0;path=a:3,b:_0')
+      token!('G26', corp)
+      route = explicit_route(four, town('D41'), city('B41'))
+      ferry = route.select(city('B41'), city('G26')).find { |c| c[:crossing]&.kind == :ferry }
+      route.connection_data << route.segment(ferry, left: city('B41'))
+
+      expect(route.chains.map { |c| c[:crossing].kind }).to eq(%i[crossing ferry])
       expect { game.check_other(route) }.not_to raise_error
     end
   end
