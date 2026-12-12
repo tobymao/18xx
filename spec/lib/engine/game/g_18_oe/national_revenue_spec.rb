@@ -123,6 +123,14 @@ describe 'G18OE national revenue (§11.3.10)' do
       expect(revenue.pullman_revenue).to eq(20)
       expect(revenue.total).to eq(80)
     end
+
+    it 'links Alger from its Sea of Sardinia port for a French national' do
+      french = start_major!(game, 'PLM', player)
+      game.form_national!(french)
+      alger = game.national_revenue(french).city_stops.find { |hex, _, _| hex.id == 'AF25' }
+
+      expect(alger.last).to be(true)
+    end
   end
 
   describe 'Brandt & Brandau token (§11.3.10)' do

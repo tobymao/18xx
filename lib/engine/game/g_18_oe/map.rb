@@ -1648,7 +1648,7 @@ module Engine
           },
           'AF25' => {
             2 => { port: :public },
-            3 => { ferries: [{ hex: 'AB27', exit: 0, distance: 1 }] },
+            3 => { port: :public, ferries: [{ hex: 'AB27', exit: 0, distance: 1 }] },
           },
           'Z27' => {
             0 => { port: :public, ferries: [{ hex: 'AB27', exit: 2, distance: 0 }] },
