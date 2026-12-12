@@ -1628,6 +1628,10 @@ module Engine
           'Y64' => 'AH',
         }.freeze
 
+        EXTRA_NATIONAL_SEA_ZONES = {
+          'AF25' => 'Sea of Sardinia',
+        }.freeze
+
         PORTS = {
           'AD1' => { 4 => { port: :public } },
           'AC6' => { 1 => { port: :public } },

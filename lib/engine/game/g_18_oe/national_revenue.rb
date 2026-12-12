@@ -118,9 +118,13 @@ module Engine
 
         def linked?(node)
           node.walk(converging_path: false, skip_paths: brandt_paths) do |path, _, _|
-            return true if path.nodes.any? { |other| other.hex != node.hex } || offshore_ferry?(path)
+            return true if path.nodes.any? { |other| stop?(other) && other.hex != node.hex } || offshore_ferry?(path)
           end
           false
+        end
+
+        def stop?(node)
+          node.city? || node.town? || node.offboard?
         end
 
         def offshore_ferry?(path)
@@ -136,12 +140,15 @@ module Engine
         end
 
         def sea_linked?(hex)
-          return false if hex.tile.color != :red || !(ports = @game.class::PORTS[hex.id])
+          return false if hex.tile.color != :red
 
-          exits = hex.tile.paths.flat_map(&:exits).uniq
-          return false if exits.empty? || !exits.all? { |exit| ports.key?(exit) }
+          seas = [@game.class::EXTRA_NATIONAL_SEA_ZONES[hex.id]].compact
+          if (ports = @game.class::PORTS[hex.id])
+            exits = hex.tile.paths.flat_map(&:exits).uniq
+            return false if exits.empty? || !exits.all? { |exit| ports.key?(exit) }
 
-          seas = exits.select { |exit| ports[exit][:port] }.map { |exit| @game.port_sea_zone(hex.id, exit) }
+            seas.concat(exits.select { |exit| ports[exit][:port] }.map { |exit| @game.port_sea_zone(hex.id, exit) })
+          end
           port_seas.any? { |id, sea| id != hex.id && seas.include?(sea) }
         end
 
