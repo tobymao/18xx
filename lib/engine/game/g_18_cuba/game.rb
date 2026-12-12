@@ -315,9 +315,56 @@ module Engine
           rent = routes.sum { |route| fc_rent(route) }
           return unless rent.positive?
 
+          charge_fc_rent!(entity, rent)
+          @log << "#{entity.name} pays #{format_currency(rent)} FC station rent"
+        end
+
+        def charge_fc_rent!(entity, rent)
           entity.spend(rent, @bank)
           @fc_rent_revenue += rent / 2
-          @log << "#{entity.name} pays #{format_currency(rent)} FC station rent"
+        end
+
+        def fc_blocking_cities(entity)
+          token_graph_for_entity(entity).connected_nodes(entity).keys.select do |node|
+            node.city? && node.blocks?(entity) && node.tokened_by?(@fc)
+          end
+        end
+
+        def fc_rentable_cities(entity)
+          return [] unless fc_rental_opens_city?(entity)
+
+          fc_blocking_cities(entity)
+        end
+
+        def fc_rental_opens_city?(entity)
+          !(@fc_bypass_graph.tokenable_cities(entity) - token_graph_for_entity(entity).tokenable_cities(entity)).empty?
+        end
+
+        def ignore_fc_token!(city)
+          fc_token(city).type = :neutral
+        end
+
+        def restore_fc_token!(city)
+          fc_token(city).type = :normal
+        end
+
+        def fc_token(city)
+          city.tokens.find { |token| token&.corporation == @fc }
+        end
+
+        def rent_fc_station!(entity, city)
+          rent = self.class::FC_STATION_RENT
+          charge_fc_rent!(entity, rent)
+          ignore_fc_token!(city)
+          clear_graph_for_entity(entity)
+          @log << "#{entity.name} pays #{format_currency(rent)} FC station rent for #{city.hex.name}"
+        end
+
+        def end_fc_station_rentals!(entity, cities)
+          return if cities.empty?
+
+          cities.each { |city| restore_fc_token!(city) }
+          clear_graph_for_entity(entity)
         end
 
         def init_tile_groups
