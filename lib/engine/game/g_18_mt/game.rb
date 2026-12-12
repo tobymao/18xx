@@ -272,11 +272,8 @@ module Engine
           @soo ||= company_by_id('SOO')
         end
 
-        def player_value(player)
-          value = player.value
-          return value unless soo&.owner == player
-
-          value - soo.value
+        def player_companies_value(player)
+          (player.companies - [soo]).sum(&:value)
         end
 
         def buy_train(operator, train, price = nil)

@@ -43,7 +43,6 @@ module Engine
         end
 
         # Currently variants 2p medium, 3p short setup. Further variant support to be added later.
-        # TODO: drop the '8+' entries when 8+ goes num: 'unlimited' (#12722); num_trains reads this first, else N self-cloning 8+
         TRAIN_FOR_PLAYER_COUNT = {
           2 => {
             '2': 5,
@@ -51,7 +50,6 @@ module Engine
             '4': 2,
             '5': 3,
             '6': 3,
-            '8+': 4,
             '2n': 7,
             '3n': 5,
             '4n': 4,
@@ -66,7 +64,6 @@ module Engine
             '4': 3,
             '5': 3,
             '6': 3,
-            '8+': 6,
             '2n': 5,
             '3n': 5,
             '4n': 3,
@@ -81,7 +78,6 @@ module Engine
             '4': 4,
             '5': 3,
             '6': 3,
-            '8+': 8,
             '2n': 7,
             '3n': 6,
             '4n': 4,
@@ -96,7 +92,6 @@ module Engine
             '4': 5,
             '5': 3,
             '6': 3,
-            '8+': 10,
             '2n': 9,
             '3n': 7,
             '4n': 5,
@@ -111,7 +106,6 @@ module Engine
             '4': 5,
             '5': 3,
             '6': 3,
-            '8+': 12,
             '2n': 10,
             '3n': 8,
             '4n': 6,
@@ -191,10 +185,10 @@ module Engine
             ],
           },
           {
-            # TODO: switch to num: 'unlimited' once #12722 merges.
             name: '8+',
             distance: 8,
             price: 700,
+            num: 'unlimited',
             track_type: :broad,
             events: [{ 'type' => 'downgrade_4n_trains' }],
             variants: [

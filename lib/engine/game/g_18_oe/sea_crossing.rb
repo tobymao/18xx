@@ -3,7 +3,7 @@
 module Engine
   module Game
     module G18OE
-      FerryLeg = Struct.new(:units, :nodes) do
+      FerryLeg = Struct.new(:units, :nodes, :sea) do
         def areas
           nil
         end
@@ -30,6 +30,12 @@ module Engine
 
         def sea_hex?(hex)
           !!@game.sea_zone(hex.id)
+        end
+
+        def sea
+          return unless @kind == :ferry
+
+          @hexes.filter_map { |hex| @game.sea_zone(hex.id) }.map { |zone| @game.sea(zone) }.first
         end
 
         def channel_passage_cost

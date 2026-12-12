@@ -74,6 +74,7 @@ describe 'G18OE floating minors (§9.1)' do
   end
 
   it 'charges the home token at the track rights chit cost (Table 1)' do
+    game.hexes.each { |hex| hex.tile.patronage = nil }
     costs = { 'UK' => 40, 'PHS' => 40, 'FR' => 20, 'AH' => 20, 'IT' => 10, 'SP' => 10, 'SC' => 10, 'RU' => 10 }
     paid = costs.keys.to_h { |zone| [zone, 120 - float_in!(zone).cash] }
 
@@ -169,11 +170,11 @@ describe 'G18OE floating minors (§9.1)' do
     player = round.current_entity
     minor = unused_minor
     give_company!(player, game.company_by_id(minor.id))
-    before = player.value
+    before = game.player_value(player)
     par_minor!(minor)
 
     expect(minor.presidents_share.price).to eq(120)
-    expect(player.value).to eq(before - game.company_by_id(minor.id).value + 120)
+    expect(game.player_value(player)).to eq(before - game.company_by_id(minor.id).value + 120)
   end
 
   it 'ignores a par price carried by the Float action (§6.2)' do

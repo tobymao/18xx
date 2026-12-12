@@ -58,9 +58,9 @@ module Engine
           %w[65 70 80 90 100p 110 125 140 155 175 200 225 250 280],
           %w[55 65 70 80p 90p 100 110 125 140 155 175 200],
           %w[50 55 65 70p 80 90 100 110 125 140],
-          %w[45 50 60 65p 70 80 90 100],
-          %w[35 45 55 60 65 70],
-          %w[25 35 45 55],
+          %w[40 50 60 65p 70 80 90 100],
+          %w[30 45 55 60 65 70],
+          %w[20 35 45 55],
           %w[10 25 35],
         ].freeze
 
@@ -148,7 +148,7 @@ module Engine
         STATUS_TEXT = Base::STATUS_TEXT.merge(
           'coup_attempt' => [
             'Coup Attempt',
-            'Each 5-train bought reveals the top card of the Political Situation deck '\
+            'Each 5-train bought from stock reveals the top card of the Political Situation deck '\
             '(three cards: 2 Calm and 1 Coup Attempt). The coup is resolved when the Coup Attempt card appears.',
           ],
         ).freeze
@@ -172,6 +172,26 @@ module Engine
         # from space 3 on one side, a move toward the other side is 2 spaces.
         POLITICAL_TRACK_LIMIT = 5
         RADICAL_THRESHOLD = 3
+
+        TIMELINE_TYPES = {
+          MIL: { color: :green },
+          NEUT: { color: :orange },
+          CIV: { color: :blue },
+        }.freeze
+
+        TIMELINE = [
+          (-POLITICAL_TRACK_LIMIT..POLITICAL_TRACK_LIMIT).map do |position|
+            next { type: :NEUT, label: 'NEUT.' } if position.zero?
+
+            side = position.negative? ? 'MIL' : 'CIV'
+            cell = { type: side.to_sym, label: "#{side} #{position.abs}" }
+            if position.abs >= RADICAL_THRESHOLD
+              cell[:value] = position.negative? ? '>>' : '<<'
+              cell[:hover] = 'A company supporting the opposite side moves the marker 2 spaces'
+            end
+            cell
+          end,
+        ].freeze
 
         # Rules summary 6.5: under Dictatorship, each Military-aligned company receives $80 per token.
         MILITARY_BONUS_PER_TOKEN = 80
@@ -265,10 +285,8 @@ module Engine
         end
 
         # Rules summary 9.1: private companies do not count in a bankrupt player's final score.
-        def player_value(player)
-          return super unless player.bankrupt
-
-          super - player.companies.sum(&:value)
+        def player_companies_value(player)
+          player.bankrupt ? 0 : super
         end
 
         # Rules summary 1.2: only a random set of the private companies is used in each game.
@@ -549,8 +567,30 @@ module Engine
           ['Corruption:', corruption_counts(tokens[:white], tokens[:black])]
         end
 
-        # Info page: the Political Track scale (Neutral only while the marker is still there), the corruption
-        # bag, the tokens held by each player and the end-game penalty table.
+        def show_progress_bar?
+          true
+        end
+
+        def game_timeline
+          @timelines ||= {}
+          @timelines[neutral_on_timeline?] ||= Timeline.new(
+            self.class::TIMELINE.map { |row| neutral_on_timeline? ? row : row.reject { |cell| cell[:type] == :NEUT } },
+            self.class::TIMELINE_TYPES,
+            self,
+          )
+        end
+
+        def neutral_on_timeline?
+          @political_track.zero?
+        end
+
+        def timeline_step
+          step = @political_track + self.class::POLITICAL_TRACK_LIMIT
+          neutral_on_timeline? || !@political_track.positive? ? step : step - 1
+        end
+
+        # Info page, below the Political Track row: the coup status, the corruption bag, the tokens held by
+        # each player and the end-game penalty table.
         def timeline
           bag = @corruption_bag.tally
           held = @players.map do |player|
@@ -559,32 +599,27 @@ module Engine
           end
 
           [
-            "POLITICAL TRACK: #{track_scale_label(@political_track)}",
-            political_track_scale,
+            *(coup_resolved? ? [] : ['>> / << : a company supporting the opposite side moves the marker 2 spaces']),
+            coup_status_line,
             "\u00A0",
             'CORRUPTION:',
             "BAG:  #{corruption_counts(bag[:white] || 0, bag[:black] || 0)}",
             *held,
-            'END-GAME CORRUPTION PENALTY ($ per black token) - Dictatorship / Democracy',
+            'END-GAME CORRUPTION PENALTY (range set by all tokens, white and black, held by ALL players; '\
+            'each player pays the rate per black token held - Dictatorship / Democracy)',
             corruption_penalty_table_line,
+            corruption_rate_line,
           ]
         end
 
-        def political_track_scale
-          limit = self.class::POLITICAL_TRACK_LIMIT
-          (-limit..limit).filter_map do |position|
-            next if position.zero? && !@political_track.zero?
+        def coup_status_line
+          return "COUP RESULT: #{@coup_outcome.to_s.upcase} (the Political Track is final)" if coup_resolved?
 
-            label = track_scale_label(position)
-            label = "\u25B6#{label}\u25C0" if position == @political_track
-            if position <= -self.class::RADICAL_THRESHOLD
-              "#{label} >>"
-            elsif position >= self.class::RADICAL_THRESHOLD
-              "<< #{label}"
-            else
-              label
-            end
-          end.join(' | ')
+          'COUP: Not yet'
+        end
+
+        def corruption_rate_line
+          "Current tokens held by players: #{total_corruption_tokens}"
         end
 
         def corruption_counts(white, black)
@@ -620,6 +655,7 @@ module Engine
           tokens = military.map { |c| "#{c.name} (Military)" } + civilian.map { |c| "#{c.name} (Civilian)" }
           setup_log << "Starting corporation alignment tokens: #{tokens.join(', ')}."
           flush_setup_log!
+          update_status_tile!
         end
 
         attr_reader :political_track, :coup_outcome
@@ -656,24 +692,34 @@ module Engine
         # the Civilian side.
         def update_status_tile!
           tile = hex_by_id('A2').tile
-          tile.location_name = "STATUS: \n#{track_scale_label(@political_track)}"
-          tile.color = if @political_track.zero?
+          tile.location_name = nil
+          tile.icons.reject! { |icon| icon.name == 'status' }
+          tile.icons << Engine::Part::Icon.new("18_junta/#{status_icon_file}", 'status', large: true)
+          tile.color = if coup_resolved?
+                         :black
+                       elsif @political_track.zero?
                          :orange
                        else
                          @political_track.negative? ? :green : :blue
                        end
         end
 
-        def upgrades_to?(from, to, special = false, selected_company: nil)
-          return false if from.hex&.id == 'A2'
+        def status_icon_file
+          return 'status_neutral' if @political_track.zero?
+
+          "status_#{@political_track.positive? ? 'civ' : 'mil'}#{@political_track.abs}"
+        end
+
+        def decorate_marker(icon)
+          return { shape: :none } if icon.name == 'status'
 
           super
         end
 
-        def track_scale_label(position)
-          return 'NEUTRAL' if position.zero?
+        def upgrades_to?(from, to, special = false, selected_company: nil)
+          return false if from.hex&.id == 'A2'
 
-          position.positive? ? "CIV #{position}" : "MIL #{position.abs}"
+          super
         end
 
         def political_track_label
@@ -783,6 +829,7 @@ module Engine
           @paramilitary_hexes_remaining.each { |hex_id| remove_militia_icon!(hex_id) }.clear
           @coup_report[:other] << 'All Private Companies close, without compensation to the owners.'
           log_coup_report!
+          update_status_tile!
         end
 
         COUP_LOG_RULE = '-' * 61
@@ -814,13 +861,19 @@ module Engine
           end
         end
 
-        # Rules summary 6.4: 8-trains leave the game (gray tiles come with the D phase), Civilian
-        # companies move right once per Civilian token, and the least aligned company's share price
-        # drops to the lowest value that is at least half of it.
+        # Rules summary 6.4: 8-trains leave the game (gray tiles come with the D phase). Following the
+        # rules, the least aligned company first drops to the lowest value that is at least half of its
+        # share price; then each Civilian company moves right once per Civilian token.
         def apply_democracy!
           remove_trains!('8')
           @phase.phases.reject! { |phase| phase[:name] == '8' } unless @phase.name == '8'
           @phase.next_on = Array(@phase.upcoming&.dig(:on))
+
+          if (loser = least_aligned_corporation(:civilian))
+            @stock_market.move(loser, half_share_price(loser.share_price.price).coordinates, force: true)
+            @coup_report[:punishment] << "#{loser.name} (least aligned with the winner) loses share price."
+            @coup_report[:punishment] << "Its share price drops to #{format_currency(loser.share_price.price)}."
+          end
 
           @corporations.select(&:floated?).each do |corporation|
             tokens = @corporation_alignment[corporation][:civilian]
@@ -832,12 +885,6 @@ module Engine
           end
           @coup_report[:direct] << 'Last train type available: D (8-trains removed from the game).'
           @coup_report[:direct] << 'Higher corruption cost at game end.'
-
-          return unless (corporation = least_aligned_corporation(:civilian))
-
-          @stock_market.move(corporation, half_share_price(corporation.share_price.price).coordinates, force: true)
-          @coup_report[:punishment] << "#{corporation.name} (least aligned with the winner) loses share price."
-          @coup_report[:punishment] << "Its share price drops to #{format_currency(corporation.share_price.price)}."
         end
 
         # Rightmost (then highest) space with the lowest value that is at least half of the price.
@@ -861,6 +908,8 @@ module Engine
             hex.lay(tile)
           end
           clear_graph
+
+          @tiles.reject! { |tile| tile.color == :gray }
 
           @corporations.select(&:floated?).each do |corporation|
             tokens = @corporation_alignment[corporation][:military]
@@ -942,7 +991,7 @@ module Engine
         end
 
         # Rules summary 11 (M): once per Stock Round, on the owner's turn, draw a corruption token and
-        # receive $5 times the phase number. The D phase has no number, and an empty bag ends the ability.
+        # receive $5 times the phase number. The D phase has no number; an empty bag gives a black token from the stock.
         def private_m_payment
           5 * @phase.name.to_i
         end
@@ -950,7 +999,7 @@ module Engine
         def private_m_usable?(player)
           return false unless player&.player?
           return false unless @round.is_a?(Engine::Round::Stock)
-          return false if @private_m_used_turn == @turn || @phase.name == 'D' || @corruption_bag.empty?
+          return false if @private_m_used_turn == @turn || @phase.name == 'D'
 
           @companies.find { |c| c.sym == '(M)' }&.owner == player
         end

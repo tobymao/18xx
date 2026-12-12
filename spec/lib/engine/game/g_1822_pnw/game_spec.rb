@@ -52,7 +52,7 @@ describe Engine::Game::G1822PNW::Game do
       m6 = game.corporation_by_id('6')
       m18 = game.corporation_by_id('18')
 
-      expect(m6.owner.value).to eq(1920)
+      expect(game.player_value(m6.owner)).to eq(1920)
       expect(game.active_step.valid_par_prices(m6, m18)).to eq([100])
     end
 
@@ -63,7 +63,7 @@ describe Engine::Game::G1822PNW::Game do
       m18 = game.corporation_by_id('18')
       ornc = game.corporation_by_id('ORNC')
 
-      expect(m6.owner.value).to eq(1920)
+      expect(game.player_value(m6.owner)).to eq(1920)
       expect(game.active_step.choice_name).to eq('Choose number of shares to make up minors value of $670')
       expect(game.active_step.choices).to eq({ '6' => 'Player 1 receives 6 shares and $31' })
       expect(m6.cash).to eq(0)
@@ -80,7 +80,7 @@ describe Engine::Game::G1822PNW::Game do
 
       expect(m6.closed?).to eq(true)
       expect(m18.closed?).to eq(true)
-      expect(ornc.owner.value).to eq(1881)
+      expect(game.player_value(ornc.owner)).to eq(1881)
       expect(ornc.cash).to eq(0)
     end
   end

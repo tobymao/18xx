@@ -14,8 +14,8 @@ module Engine
           end
 
           def can_buy_any_corporate?(entity)
-            !bought? && @game.corporations.any? do |c|
-              can_buy?(entity, c.corporate_shares.first&.to_bundle)
+            !bought? && @game.corporations.any? do |corporation|
+              corporation.corporate_shares.any? { |share| can_buy?(entity, share.to_bundle) }
             end
           end
 

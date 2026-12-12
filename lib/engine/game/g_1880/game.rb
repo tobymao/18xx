@@ -621,7 +621,7 @@ module Engine
           @minors.select { |m| m.owner == player }
         end
 
-        def stop_type(stop)
+        def stop_type(stop, _train = nil)
           return 'town' if stop.hex.tile.color == :blue
 
           super
@@ -629,10 +629,31 @@ module Engine
 
         def revenue_for(route, stops)
           revenue = super
-          revenue -= 10 * (route.all_hexes & ferry_hexes).size unless route.corporation.owner == ferry_company&.owner
+          unless route.corporation.owner == ferry_company&.owner
+            # ferry penalty for each ferry hex used
+            ferry_count = 0
+            all_hexes = route.all_hexes
+            hex_index = 0
+            ferries = ferry_hexes
+            while hex_index < all_hexes.size
+              ferry_count += 1 if ferries.include?(all_hexes[hex_index])
+              hex_index += 1
+            end
+            revenue -= 10 * ferry_count
+          end
 
-          stop_hexes = stops.map(&:hex)
-          revenue += 20 if route.corporation.owner == taiwan_company&.owner && stop_hexes.include?(taiwan_hex)
+          if route.corporation.owner == taiwan_company&.owner
+            taiwan = taiwan_hex
+            stop_index = 0
+            while stop_index < stops.size
+              if stops[stop_index].hex == taiwan
+                revenue += 20
+                break
+              end
+              stop_index += 1
+            end
+          end
+
           revenue += 50 if trans_siberian_bonus?(stops)
 
           revenue
@@ -690,8 +711,24 @@ module Engine
         end
 
         def trans_siberian_bonus?(stops)
-          stop_hexes = stops.map(&:hex)
-          trans_siberian_hexes.all? { |hex| stop_hexes.include?(hex) }
+          required = trans_siberian_hexes
+          required_index = 0
+          while required_index < required.size
+            hex = required[required_index]
+            found = false
+            stop_index = 0
+            while stop_index < stops.size
+              if stops[stop_index].hex == hex
+                found = true
+                break
+              end
+              stop_index += 1
+            end
+            return false unless found
+
+            required_index += 1
+          end
+          true
         end
 
         def stock_market_bonus(corporation)

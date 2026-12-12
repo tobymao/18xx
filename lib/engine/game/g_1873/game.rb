@@ -1674,6 +1674,10 @@ module Engine
           route.visited_stops
         end
 
+        def skip_route_track_type(_train)
+          :broad
+        end
+
         def check_connected(route, corporation)
           # special case: don't check on concession route(s)
           con_route = @corporation_info[train_owner(route.train)][:concession_routes].any? do |c_r|
@@ -2028,7 +2032,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value +
+          super +
             @minors.select { |m| m.owner == player }.sum { |m| mine_face_value(m) }
         end
 

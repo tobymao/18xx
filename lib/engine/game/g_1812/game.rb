@@ -25,6 +25,7 @@ module Engine
 
         SELL_BUY_ORDER = :sell_buy
         SELL_MOVEMENT = :left_block_pres
+        CLOSED_CORP_TRAINS_REMOVED = false
 
         BANK_CASH = { 2 => 4000, 3 => 6000, 4 => 8000 }.freeze
 
@@ -38,7 +39,7 @@ module Engine
         GAME_END_CHECK = { bank: :current_or }.freeze
 
         COLUMN_MARKET = [
-          %w[40 45 50x 55x 60x 65p 70p 80p 90p 100pC 110zC 120zC 135zC 150m 165 180 200 220 245 270 300 330 360 400],
+          %w[0c 40 45 50x 55x 60x 65p 70p 80p 90p 100pC 110zC 120zC 135zC 150m 165 180 200 220 245 270 300 330 360 400],
         ].freeze
 
         PHASES = [
@@ -83,6 +84,8 @@ module Engine
           },
         ].freeze
 
+        TRADE_IN_TRAINS = %w[3+1 4 5 3D].freeze
+
         TRAINS = [
           {
             name: '2',
@@ -90,14 +93,14 @@ module Engine
                        { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
             price: 100,
             rusts_on: '4',
-            num: 8,
+            num: 20,
             variants: [
               {
                 name: '1G',
                 distance: [{ 'nodes' => %w[city offboard town], 'pay' => 1, 'visit' => 1 },
                            { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
                 price: 90,
-                no_local: true, # runs port, city and mine, not a single-city local route
+                no_local: true,
               },
             ],
           },
@@ -154,7 +157,7 @@ module Engine
             distance: [{ 'nodes' => %w[city offboard town], 'pay' => 5, 'visit' => 5 },
                        { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
             price: 500,
-            num: 10,
+            num: 'unlimited',
             variants: [
               {
                 name: '4+2G',
@@ -170,7 +173,7 @@ module Engine
             distance: [{ 'nodes' => %w[city offboard], 'pay' => 3, 'visit' => 99, 'multiplier' => 2 },
                        { 'nodes' => ['town'], 'pay' => 0, 'visit' => 99 }],
             price: 750,
-            num: 10,
+            num: 'unlimited',
             available_on: '5',
             variants: [
               {
@@ -192,7 +195,7 @@ module Engine
         def stock_round
           G1867::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
-            Engine::Step::HomeToken,
+            G1812::Step::HomeToken,
             G1867::Step::BuySellParShares,
           ])
         end
@@ -240,6 +243,15 @@ module Engine
           end
         end
 
+        def merger_round
+          G1867::Round::Merger.new(self, [
+            G1867::Step::ReduceTokens,
+            G1867::Step::PostMergerShares,
+            Engine::Step::DiscardTrain,
+            G1812::Step::Merge,
+          ], round_num: @round.round_num)
+        end
+
         def next_round!
           clear_interest_paid
           @round =
@@ -253,12 +265,7 @@ module Engine
               if phase.name.to_i == 2
                 new_or!
               else
-                @log << "-- #{round_description('Merger', @round.round_num)} --"
-                G1867::Round::Merger.new(self, [
-                G1867::Step::ReduceTokens,
-                Engine::Step::DiscardTrain,
-                G1867::Step::Merge,
-              ], round_num: @round.round_num)
+                new_merger_round
               end
             when G1867::Round::Merger
               new_or!
@@ -289,6 +296,21 @@ module Engine
             @depot.insert_train(t3plus)
           end
           @convert_3s = false
+        end
+
+        def game_trains
+          trains = super
+          tradeable = trains.select { |train| self.class::TRADE_IN_TRAINS.include?(train[:name]) }
+          trains.map { |train| tradeable.include?(train) ? with_discount(train, tradeable) : train }
+        end
+
+        def trade_in_discount(trains)
+          trains.flat_map { |train| [train, *train[:variants]] }.to_h { |train| [train[:name], (train[:price].to_f / 4).floor] }
+        end
+
+        def with_discount(train, tradeable)
+          discount = trade_in_discount(tradeable)
+          train.merge(discount: discount, variants: train[:variants].map { |variant| variant.merge(discount: discount) })
         end
 
         def init_train_handler
@@ -354,12 +376,33 @@ module Engine
         end
 
         def setup_corps
-          @corporations.each { |c| c.tokens.pop(c.tokens.size - major_token_count) if c.type == :major }
           return if @players.size == 4
 
+          @corporations.each { |c| fix_token_count!(c) }
           removed = @corporations.select { |c| c.type == :major }.min_by { rand }
           @corporations.delete(removed)
           @log << "#{removed.name} corporation is removed because there are fewer than 4 players"
+        end
+
+        def close_corporation(corporation, quiet: false)
+          @loans.concat(corporation.loans)
+          corporation.loans.clear
+          super
+          return unless corporation.type == :major
+
+          @corporations << reset_corporation(corporation)
+        end
+
+        def reset_corporation(corporation)
+          corp = super
+          corp.max_ownership_percent = corporation.max_ownership_percent
+          fix_token_count!(corp)
+          corp
+        end
+
+        def current_city_revenue(city)
+          @phase.tiles.reverse_each { |color| return city.revenue[color] if city.revenue[color] }
+          0
         end
 
         def major_token_count
@@ -367,6 +410,8 @@ module Engine
         end
 
         def fix_token_count!(corporation)
+          return unless corporation.type == :major
+
           corporation.tokens << Engine::Token.new(corporation, price: 40) while corporation.tokens.size < major_token_count
         end
 
@@ -391,7 +436,7 @@ module Engine
           when '4'
             num_players
           else
-            train[:num]
+            super
           end
         end
 
@@ -478,9 +523,6 @@ module Engine
           { nodes: nodes, paths: paths, hexes: paths.map(&:hex), id: paths.map { |p| p.hex.id } }
         end
 
-        # Ports and mines never use up a train's count (rule 7.3.4); Durham and
-        # Doncaster's mine is still scored when their small city is skipped.
-        # Returns [free stops, small cities, large cities and off-boards].
         def counted_stops(route)
           free, counted = route.visited_stops.partition { |s| free_stop?(s) }
           [free, *counted.partition(&:town?)]
@@ -518,6 +560,7 @@ module Engine
           else
             raise GameError, 'Only goods trains can run to ports' if port
             raise GameError, 'Only goods trains can run to mines' unless mines.empty?
+            raise GameError, 'Non-G trains need two cities or off-boards' if route.visited_stops.count { |s| !s.town? } < 2
           end
         end
 
@@ -533,15 +576,26 @@ module Engine
         end
 
         def revenue_for(route, stops)
-          revenue = super
           train = route.train
-          revenue += @north_south_bonus.route_revenue(@phase, train) if north_south?(stops)
-          revenue += @port_mine_bonus.route_revenue(@phase, train) if g_train?(train) && route_mines(route).any?
+          revenue = super + private_bonus_extra(route, stops)
+          revenue += @north_south_bonus.route_revenue(@phase, train) if north_south?(route, stops)
+          revenue += @port_mine_bonus.route_revenue(@phase, train) if g_train?(train)
           revenue
         end
 
-        def north_south?(stops)
-          ids = stops.map { |s| s.hex.id }
+        def private_bonus_extra(route, stops)
+          bonuses = route.corporation.companies.flat_map { |c| Array(abilities(c, :hex_bonus)) }
+          stops.sum do |stop|
+            extra = stop.revenue_multiplier(route.train) - 1
+            bonuses.sum { |a| a.hexes.include?(stop.hex.id) ? a.amount * extra : 0 }
+          end
+        end
+
+        def north_south?(route, stops)
+          ends = route.visited_stops.values_at(0, -1)
+          return false unless (ends - stops).empty?
+
+          ids = ends.map { |s| s.hex.id }
           ids.intersect?(self.class::NORTH_HEXES) && ids.intersect?(self.class::SOUTH_HEXES)
         end
 

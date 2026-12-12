@@ -527,9 +527,9 @@ module Engine
 
         def gc_train?(route)
           if multiplayer?
-            @round.rail_cars.include?('G&C') && route.visited_stops.sum(&:visit_cost) > train_city_distance(route.train)
+            @round.rail_cars.include?('G&C') && route.visited_stops.sum(&:visit_cost) > train_visit_distance(route.train)
           else
-            @round.rail_cars.include?('RABA') && route.visited_stops.sum(&:visit_cost) > train_city_distance(route.train)
+            @round.rail_cars.include?('RABA') && route.visited_stops.sum(&:visit_cost) > train_visit_distance(route.train)
           end
         end
 
@@ -571,11 +571,10 @@ module Engine
           false
         end
 
-        def train_city_distance(train)
+        def train_visit_distance(train)
           return train.distance if train.distance.is_a?(Numeric)
 
-          distance_city = train.distance.find { |n| n['nodes'].include?('city') }
-          distance_city ? distance_city['visit'] : 0
+          train.distance.sum { |n| n['visit'] }
         end
 
         def check_distance(route, visits)
@@ -739,7 +738,7 @@ module Engine
             when 'RABA'
               next if routes.any? { |r| r.visited_stops.any?(&:offboard?) }
 
-              next if !multiplayer? && routes.any? { |r| r.visited_stops.sum(&:visit_cost) > train_city_distance(r.train) }
+              next if !multiplayer? && routes.any? { |r| r.visited_stops.sum(&:visit_cost) > train_visit_distance(r.train) }
 
               return false
             when 'SNW'
@@ -747,7 +746,7 @@ module Engine
                 return false
               end
             when 'G&C'
-              return false if routes.none? { |r| r.visited_stops.sum(&:visit_cost) > train_city_distance(r.train) }
+              return false if routes.none? { |r| r.visited_stops.sum(&:visit_cost) > train_visit_distance(r.train) }
             end
           end
           true

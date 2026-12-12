@@ -20,12 +20,12 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
 
   def station!(city, corporation)
     city.place_token(corporation, corporation.next_token, check_tokenable: false)
-    game.graph.clear
+    game.clear_graph
   end
 
   def pass_through!(company, corporation, city)
     game.place_pass_through_token!(company, corporation, city)
-    game.graph.clear
+    game.clear_graph
   end
 
   context 'on a line J79 - K80 - J81 - J83' do
@@ -67,10 +67,15 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
       expect { route_through(buy_train!('5'), c2, j81, c3).revenue }.to raise_error(Engine::NoToken)
     end
 
-    it 'rejects a route of one station city and the pass-through city (needs two stops)' do
+    it 'rejects a one-stop route for every train, whatever its type (§11.3.1)' do
       pass_through!(cctc, corp, c2)
 
       expect { route_through(buy_train!('5'), c1, c2).revenue }.to raise_error(Engine::RouteTooShort)
+      expect { route_through(buy_train!('2+2'), c1, c2).revenue }.to raise_error(Engine::RouteTooShort)
+    end
+
+    it 'rejects a route that touches only one city (§11.3.1)' do
+      expect { route_through(buy_train!('5'), c1).revenue }.to raise_error(Engine::NoToken)
     end
 
     it 'accepts a station city, the pass-through city and a town' do
@@ -86,14 +91,34 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
       pass_through!(cctc, other, c2)
     end
 
-    it 'does not use the token as a graph root' do
-      expect(game.graph.connected_nodes(other)).to be_empty
-      expect(game.graph.reachable_hexes(other)).to be_empty
+    it 'lets the RR lay track from the pass-through city' do
+      expect(game.graph.connected_nodes(other).keys).to include(c2)
+      expect(game.graph.connected_hexes(other).keys).to include(game.hex_by_id('K80'))
     end
 
-    it 'offers no cities to token and no hexes to lay track from the pass-through city' do
+    it 'does not use the token as a root of the token graph' do
+      expect(game.token_graph_for_entity(other).connected_nodes(other)).to be_empty
+    end
+
+    it 'offers no cities to token from the pass-through city' do
       expect(game.token_graph_for_entity(other).tokenable_cities(other)).to be_empty
-      expect(game.graph.connected_hexes(other)).to be_empty
+      expect(game.token_graph_for_entity(other).can_token?(other)).to be(false)
+    end
+
+    it 'cannot run a route over a network reached only through the pass-through token' do
+      game.buy_train(other, game.trains.find { |t| t.name == '5' && !t.owner.is_a?(Engine::Corporation) }, :free)
+
+      expect(game.can_run_route?(other)).to be_falsey
+    end
+
+    it 'clears the token graph when the graphs are cleared' do
+      token_graph = game.token_graph_for_entity(other)
+      expect(token_graph.connected_nodes(other)).to be_empty
+
+      c1.place_token(other, other.next_token, check_tokenable: false)
+      game.clear_graph
+
+      expect(token_graph.connected_nodes(other).keys).to include(c1)
     end
 
     it 'does not use the token as a merge connectivity root' do
@@ -135,6 +160,23 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
       expect(game.sea_distance(route.call)).to be < baseline
     end
 
+    it 'charges no cross-water fee for tiles reached by land from the pass-through token (§11.1.6)' do
+      station!(city('I50'), dsj)
+      pass_through!(shtc, dsj, city('I52'))
+      tile = Engine::Tile.from_code('T', :green, 'path=a:0,b:3')
+
+      expect(game.cross_water_tile_fee(dsj, game.hex_by_id('H53'), tile)).to eq(0)
+      expect(game.cross_water_tile_fee(dsj, game.hex_by_id('I52'), tile)).to eq(0)
+    end
+
+    it 'charges the cross-water fee for the same tiles without the pass-through token (§11.1.6)' do
+      station!(city('I50'), dsj)
+      tile = Engine::Tile.from_code('T', :green, 'path=a:0,b:3')
+
+      expect(game.cross_water_tile_fee(dsj, game.hex_by_id('H53'), tile)).to be_positive
+      expect(game.cross_water_tile_fee(dsj, game.hex_by_id('I52'), tile)).to be_positive
+    end
+
     it 'reduces the sea zones of a crossing ending at a pass-through token city' do
       corp = dsj
       train = game.trains.find { |t| t.name == '3' && !t.owner.is_a?(Engine::Corporation) }
@@ -165,7 +207,7 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
       wcf_owner = game.corporation_by_id('B')
       lille.place_token(wcf_owner, wcf_owner.next_token, free: true, check_tokenable: false, extra_slot: true)
       west.place_token(lnwr, lnwr.next_token, free: true, check_tokenable: false)
-      game.graph.clear
+      game.clear_graph
     end
 
     it 'blocks a RR without a Lille token once the WCF token is placed' do
@@ -201,15 +243,15 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
   end
 
   describe 'Orient Express (§12)' do
-    it 'still detects a run through a pass-through token on an Orient Express city' do
+    it 'does not count a run that skips an Orient Express city with a pass-through token as an OE run (§12, BGG 1163982)' do
       lnwr = game.corporation_by_id('LNWR')
       origin = game.orient_express_origin_hexes.first.tile.cities.first
       destination = game.orient_express_destination_hexes.first.tile.cities.first
       allow(lnwr).to receive(:type).and_return(:major)
       pass_through!(cctc, lnwr, origin)
-      route = instance_double(Engine::Route, corporation: lnwr, visited_stops: [origin, destination])
+      route = instance_double(Engine::Route, corporation: lnwr, connection_data: [{ left: origin, right: destination }])
 
-      expect(game.orient_express_run?(route)).to be(true)
+      expect(game.orient_express_run?(route)).to be(false)
     end
   end
 end

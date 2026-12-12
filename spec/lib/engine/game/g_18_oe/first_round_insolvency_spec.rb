@@ -590,13 +590,13 @@ describe 'G18OE final-review fixes for insolvent railroads (§11.6.5)' do
       expect(game.status_array(lnwr)).to include(['Insolvent: £130 due'])
     end
 
-    it 'shows nothing once bought back' do
+    it 'shows only the track rights once bought back' do
       lnwr = start_regional!(game, 'LNWR', former)
       declare!(lnwr, 80)
       lnwr.owner = buyer
       game.restore_insolvent!(lnwr)
 
-      expect(game.status_array(lnwr)).to be_nil
+      expect(game.status_array(lnwr)).to eq([['Track rights: UK']])
     end
   end
 

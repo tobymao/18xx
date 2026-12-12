@@ -45,6 +45,8 @@ module Engine
         # Cannot buy other corp trains during emergency buy (rule 13.2)
         EBUY_FROM_OTHERS = :never
 
+        PLAYER_VALUE_INCLUDES_COMPANIES = false
+
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
           'remove_tile_block' => ['Remove tile block', 'Hex E12 can now be upgraded to yellow'],
         ).freeze
@@ -906,11 +908,6 @@ module Engine
           return [twenty_percent] if shares.size <= num_shares && twenty_percent
 
           super(shares - [twenty_percent], num_shares)
-        end
-
-        def player_value(player)
-          # Do not include companies in valuation, as they cannot be sold
-          super - player.companies.sum(&:value)
         end
 
         def reset_all_token_blocking

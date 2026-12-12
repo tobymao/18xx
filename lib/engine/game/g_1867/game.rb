@@ -750,10 +750,10 @@ module Engine
           postevent_trainless_nationalization! if @trainless_nationalization
         end
 
-        def player_value(player)
+        def player_shares_value(player)
           share_prices = {}
 
-          player.cash + player.companies.sum(&:value) + player.shares.sum do |cert|
+          player.shares.sum do |cert|
             corp = cert.corporation
             next 0 unless corp.ipoed
 

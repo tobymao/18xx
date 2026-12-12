@@ -15,6 +15,18 @@ module Engine
             super
             @game.on_first_payout!(entity) if first_time && action.kind.to_sym == :payout
           end
+
+          def dividends_for_entity(entity, holder, per_share)
+            holder.shares_of(entity).sum { |share| (share.num_shares(ceil: false) * per_share).ceil }
+          end
+
+          def corporation_dividends(entity, per_share)
+            return 0 if per_share.zero? || entity.shares_of(entity).empty?
+
+            other_holders = entity.share_holders.keys.reject { |holder| holder == entity }
+            (per_share * entity.total_shares).round -
+              other_holders.sum { |holder| dividends_for_entity(entity, holder, per_share) }
+          end
         end
       end
     end

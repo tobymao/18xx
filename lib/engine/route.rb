@@ -263,7 +263,20 @@ module Engine
 
     def all_hexes
       # All hexes, including those not considered stops (1817 mines)
-      paths.map(&:hex).uniq
+      # collect unique hexes in path order
+      hexes = []
+      seen = {}
+      route_paths = paths
+      index = 0
+      while index < route_paths.size
+        hex = route_paths[index].hex
+        unless seen[hex]
+          seen[hex] = true
+          hexes << hex
+        end
+        index += 1
+      end
+      hexes
     end
 
     def check_cycles!
@@ -304,9 +317,18 @@ module Engine
     end
 
     def check_terminals!
-      return if paths.size < 3
+      route_paths = paths
+      return if route_paths.size < 3
 
-      raise GameError, 'Route cannot pass through terminal' if ordered_paths[1..-2].any?(&:terminal?)
+      ordered = ordered_paths
+      # terminals cannot be in the middle of the route
+      index = 1
+      last = ordered.size - 1
+      while index < last
+        raise GameError, 'Route cannot pass through terminal' if ordered[index].terminal?
+
+        index += 1
+      end
     end
 
     def distance_str
@@ -335,7 +357,17 @@ module Engine
           visited = visited_stops
           raise RouteTooShort, 'Route must have at least 2 stops' if !connection_data.empty? && visited.size < 2 && !@train.local?
 
-          token = visited.find { |stop| @game.city_tokened_by?(stop, corporation) }
+          token = nil
+          visited_index = 0
+          # find the first tokened stop
+          while visited_index < visited.size
+            stop = visited[visited_index]
+            if @game.city_tokened_by?(stop, corporation)
+              token = stop
+              break
+            end
+            visited_index += 1
+          end
           @game.check_route_token(self, token) unless supress_route_token_check
 
           visited.flat_map(&:groups).flatten.group_by(&:itself).each do |key, group|

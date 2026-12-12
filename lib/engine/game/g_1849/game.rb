@@ -806,7 +806,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value - player.shares_by_corporation.sum do |corp, _|
+          super - player.shares_by_corporation.sum do |corp, _|
             player.num_shares_of(corp) * corp.loans.size * 100
           end
         end

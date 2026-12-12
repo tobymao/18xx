@@ -93,10 +93,8 @@ module Engine
           'MINOR COMPANY'
         end
 
-        # Need to handle special valuation of some minors, and also handle debt
-        def player_value(player)
-          shares_valuation = player.shares.select { |s| s.corporation.ipoed }.sum { |s| player_share_valuation(s) }
-          player.cash + shares_valuation + player.companies.sum(&:value) - player.debt
+        def player_shares_value(player)
+          player.shares.select { |s| s.corporation.ipoed }.sum { |s| player_share_valuation(s) }
         end
 
         def player_share_valuation(share)
@@ -123,20 +121,12 @@ module Engine
           self.class::TRAINS.dup.deep_freeze
         end
 
-        # Modified base version as the number of trains vary between player count and variant
-        def init_train_handler
-          train_count_map = num_trains_map
-          trains = game_trains.flat_map do |train|
-            Array.new(train_count_map[train[:name]]) do |index|
-              Train.new(**train, index: index)
-            end
-          end
-
-          G1824::Depot.new(trains, self)
-        end
-
         def num_trains_map
           self.class::TRAIN_COUNT_STANDARD
+        end
+
+        def num_trains(train)
+          num_trains_map[train[:name]]
         end
 
         def init_companies(players)

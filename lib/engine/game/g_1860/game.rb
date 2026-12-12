@@ -262,7 +262,7 @@ module Engine
 
         TILE_LAYS = [{ lay: true, upgrade: true }, { lay: :not_if_upgraded_or_city, upgrade: false }].freeze
 
-        GAME_END_CHECK = { stock_market: :current_or, bank: :current_or, nationalization: :immediate }.freeze
+        GAME_END_CHECK = { stock_market: :current_or, bank: :current_or, nationalization: :current_or }.freeze
         GAME_END_REASONS_TEXT = Base::GAME_END_REASONS_TEXT.merge(
           nationalization: 'Nationalization complete'
         )

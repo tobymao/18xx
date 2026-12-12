@@ -173,6 +173,23 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     expect(player.percent_of(major)).to eq(70)
   end
 
+  it 'exchanges the charter at the 60% per-company limit while the acquisition is pending (§10.2, §10.5)' do
+    major
+    take_treasury_shares!(game, player, major, 4)
+    place_minor_token!('Q38')
+    before = game.num_certs(player)
+
+    expect(player.percent_of(major)).to eq(60)
+    expect(step.can_buy?(player, game.merge_share(major).to_bundle)).to be(false)
+
+    merge!
+
+    expect(player.percent_of(major)).to eq(70)
+    expect(round.pending_acquisition).to eq(minor: minor, corporation: major)
+    expect(minor.presidents_share.owner).to eq(major)
+    expect(game.num_certs(player)).to eq(before)
+  end
+
   it 'moves the minor trains to the major (§10.5)' do
     major
     train = game.depot.upcoming.first
@@ -195,6 +212,31 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     merge!
     expect(round.pending_acquisition).to eq(minor: minor, corporation: major)
     expect(round.merged_majors).to eq([major])
+  end
+
+  it 'exchanges the minor charter for the share without raising the certificate count (§4.1, §10.5)' do
+    major
+    place_minor_token!('Q38')
+    before = game.num_certs(player)
+    merge!
+    expect(round.pending_acquisition).to eq(minor: minor, corporation: major)
+    expect(minor.presidents_share.owner).to eq(major)
+    expect(game.num_certs(player)).to eq(before)
+    pass_tokens!
+    expect(minor).to be_closed
+    expect(game.num_certs(player)).to eq(before)
+  end
+
+  it 'acquires the share at the certificate limit without going over it (§4.1, §10.5)' do
+    major
+    place_minor_token!('Q38')
+    limit = game.num_certs(player)
+    allow(game).to receive(:cert_limit).and_return(limit)
+
+    merge!
+
+    expect(round.pending_acquisition).to eq(minor: minor, corporation: major)
+    expect(game.num_certs(player)).to eq(limit)
   end
 
   it 'closes the minor once its tokens are resolved (§10.5)' do

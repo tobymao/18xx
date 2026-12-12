@@ -28,6 +28,7 @@ module Engine
 
         EBUY_FROM_OTHERS = :never
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = true
+        EBUY_PRES_SWAP = false
 
         DEPOT_CLASS = G18Cuba::Depot
 
@@ -45,7 +46,8 @@ module Engine
           second_eight_plus: 'Second 8+ exported to FC',
         ).freeze
 
-        CERT_LIMIT = { 2 => 35, 3 => 30, 4 => 20, 5 => 17, 6 => 15 }.freeze
+        CERT_LIMIT = { 2 => 32, 3 => 30, 4 => 20, 5 => 17, 6 => 15 }.freeze
+        CERT_LIMIT_INCLUDES_PRIVATES = false
 
         STARTING_CASH = { 2 => 950, 3 => 900, 4 => 680, 5 => 650, 6 => 650 }.freeze
 
@@ -155,6 +157,16 @@ module Engine
 
         def concessions
           @concessions ||= @companies.select { |c| c.type == :concession }
+        end
+
+        def after_buy_company(player, company, price)
+          ability = abilities(company, :shares)
+          return super unless ability&.shares&.all? { |share| share.corporation == @fc }
+
+          ability.shares.each do |share|
+            share_pool.buy_shares(player, share, exchange: :free, allow_president_change: false)
+          end
+          company.remove_ability(ability)
         end
 
         def skip_route_track_type(train)
@@ -332,6 +344,15 @@ module Engine
           @log << 'Unopened minors close'
         end
 
+        def close_unexchanged_concessions
+          concessions.each do |company|
+            next unless abilities(company, :exchange)
+
+            @log << "#{company.name} was not exchanged and closes"
+            company.close!
+          end
+        end
+
         def can_par?(corporation, entity)
           # FC cannot be parred
           # Minors can only be parred by players with a concession to exchange
@@ -348,7 +369,10 @@ module Engine
             when Engine::Round::Draft
               new_stock_round
             when Engine::Round::Stock
-              close_unopened_minors if @turn == 1
+              if @turn == 1
+                close_unopened_minors
+                close_unexchanged_concessions
+              end
               @operating_rounds = @phase.operating_rounds
               reorder_players
               new_operating_round
@@ -446,7 +470,6 @@ module Engine
           # 4D is a variant of the 8+ card, so key on sym, not name (rule IX.1).
           @fc_exported_8plus += 1 if train.sym == '8+'
           # End directly: game_end_check would only fire an action later, after a new SR began (rule IX.1).
-          # TODO: reliable only once 8+ is unlimited (#12722); until then the finite 8+ stack can be bought out before 2nd export
           end_game!(:second_eight_plus) if @fc_exported_8plus >= 2
         end
 

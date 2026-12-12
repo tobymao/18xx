@@ -11,13 +11,14 @@ module Engine
         def initialize(game, corporation)
           @game = game
           @corporation = corporation
-          @token_cities = game.hexes.flat_map { |hex| hex.tile.cities }
-            .select { |city| game.city_tokened_by?(city, corporation) }
-            .reject { |city| game.pass_through_city?(city, corporation) }
+          track_cities = game.hexes.flat_map { |hex| hex.tile.cities }.select { |city| game.city_tokened_by?(city, corporation) }
+          @token_cities = track_cities - game.pass_through_cities(corporation)
           @token_hex_ids = @token_cities.map { |city| city.hex.id }.uniq
+          @track_hex_ids = track_cities.map { |city| city.hex.id }.uniq
           @parent = {}
           @island_ids = {}
           build_islands!
+          @track_islands = track_cities.flat_map { |city| city.paths.map { |path| island_of(path) } }.compact
           build_anchors!
           build_edges!
           @costs = reduced_seas.empty? ? shortest_costs(start_nodes) : reduced_costs(start_nodes)
@@ -64,9 +65,11 @@ module Engine
         end
 
         def tile_cost(hex, tile)
-          return 0 if @token_hex_ids.include?(hex.id)
+          return 0 if @track_hex_ids.include?(hex.id)
 
           paths = hex.tile.paths + neighbor_paths(hex, tile.exits)
+          return 0 if paths.any? { |path| @track_islands.include?(island_of(path)) }
+
           anchors = @anchors.keys.select { |hex_id, exit| hex_id == hex.id && (exit == :offshore || tile.exits.include?(exit)) }
           cheapest(island_costs(paths) + anchors.map { |key| @costs[key] })
         end
