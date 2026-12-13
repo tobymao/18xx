@@ -79,7 +79,7 @@ module Engine
           end
 
           def merge!(minor, major)
-            share = @game.merge_share(major)
+            share = @game.merge_share(major, minor.owner)
             cash_recipient = share&.owner == major ? major : @game.bank
             if share
               @log << "#{minor.name} merges into #{major.name}"
