@@ -115,13 +115,17 @@ module Engine
           @log << "#{entity.name} is dormant until a player buys it (§11.6.5)"
         end
 
+        def reserved_train_covered?(entity, cost)
+          !cost.positive? || !reserved_train_due?(entity) ||
+            entity.cash + entity.owner.cash - cost >= reserved_train_price
+        end
+
         def check_reserved_train_funds!(entity, cost)
-          return if !cost.positive? || !reserved_train_due?(entity)
+          return if reserved_train_covered?(entity, cost)
 
           remaining = entity.cash - cost
           president_cash = entity.owner.cash
           price = reserved_train_price
-          return if remaining + president_cash >= price
 
           raise GameError, "#{entity.name} cannot spend #{format_currency(cost)}: it would leave " \
                            "#{format_currency(remaining)} plus its president's #{format_currency(president_cash)}, " \
