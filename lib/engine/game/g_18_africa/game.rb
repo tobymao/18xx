@@ -26,7 +26,6 @@ module Engine
 
         STARTING_CASH = { 2 => 782, 3 => 694, 4 => 606, 5 => 518, 6 => 430, 7 => 342 }.freeze
 
-        # Certificate limit by number of remaining companies: none, one or two+ closed [2.4]
         CERT_LIMIT = {
           2 => { 7 => 28, 6 => 23, 5 => 19 },
           3 => { 9 => 24, 8 => 21, 7 => 18 },
@@ -36,7 +35,6 @@ module Engine
           7 => { 9 => 10, 8 => 9, 7 => 8 },
         }.freeze
 
-        # Number of companies chosen at random for the game [1.3]
         CORPORATIONS_IN_GAME = { 2 => 7, 3 => 9, 4 => 9, 5 => 9, 6 => 9, 7 => 9 }.freeze
 
         CERTS_DEALT = { 2 => 16, 3 => 14, 4 => 12, 5 => 10, 6 => 8, 7 => 6 }.freeze
@@ -44,10 +42,8 @@ module Engine
         CAPITALIZATION = :incremental
         HOME_TOKEN_TIMING = :float
         MUST_BUY_TRAIN = :never
-        # New track must be reachable, upgrades must use new track or change a City/Town [3.2]
         TRACK_RESTRICTION = :semi_restrictive
 
-        # Nothing done in the Stock Round affects the Market Value [7]
         SELL_BUY_ORDER = :sell_buy
         SELL_MOVEMENT = :none
         POOL_SHARE_DROP = :none
@@ -57,7 +53,6 @@ module Engine
 
         GAME_END_CHECK = { bank: :current_or, stock_market: :current_or }.freeze
 
-        # Up to four yellow tiles or a single upgrade [3.2]
         TILE_LAYS = [
           { lay: true, upgrade: true },
           { lay: :not_if_upgraded, upgrade: false },
@@ -70,8 +65,6 @@ module Engine
              280 300 320 340 360 380 400e 420e 440e 460e],
         ].freeze
 
-        # All tiles are available from the start and the train limit is always 2 [7].
-        # After the last 4E is bought every train type becomes available [3.6.1].
         PHASES = [
           { name: '2', train_limit: 2, tiles: %i[yellow green brown gray], operating_rounds: 2 },
           { name: '3', on: '3', train_limit: 2, tiles: %i[yellow green brown gray], operating_rounds: 2 },
@@ -87,8 +80,6 @@ module Engine
           ],
         ).freeze
 
-        # Towns never count against the distance; only Cities do [3.4.1].
-        # 'E' trains visit any number of Cities and count the best four stops [3.4.3].
         TRAINS = [
           {
             name: '2',
@@ -164,7 +155,6 @@ module Engine
         end
 
         def num_trains(train)
-          # With two players, remove one '2' and one '3' train [1.2]
           return train[:num] - 1 if @players.size == 2 && %w[2 3].include?(train[:name])
 
           super
@@ -180,8 +170,6 @@ module Engine
           mark_commodities
         end
 
-        # Commodity diamonds and port plaques are drawn without the round background of large icons,
-        # so they cannot be mistaken for tokens
         def decorate_marker(icon)
           return unless CONCESSIONS.key?(icon.name.split('-').first.upcase)
 
@@ -328,7 +316,6 @@ module Engine
           @log << "Companies removed from the game: #{removed.map(&:name).sort.join(', ')}"
         end
 
-        # Starting spaces of removed Companies are not reserved [3.3.1]
         def remove_home_reservations(corporations)
           corporations.each do |corporation|
             hex_by_id(corporation.coordinates).tile.cities.each do |city|
@@ -337,8 +324,6 @@ module Engine
           end
         end
 
-        # Commodity locations get a diamond, destination ports a plaque with the bonus and the resource
-        # (like 18India); both are sticky and stay when tiles are laid [3.4.5]
         def mark_commodities
           CONCESSIONS.each do |id, data|
             add_sticky_icon(data[:commodity], id.downcase)
