@@ -578,7 +578,6 @@ module Engine
           setup_fast_start! if fast_start?
           setup_patronage_tiles!
           place_wcf_placeholder!
-          @pass_through_tokens = {}
           setup_minor_k!
           @minor_c_ability = corporation_by_id('C')&.abilities&.first
           @minor_g_ability = corporation_by_id('G')&.abilities&.first
@@ -640,8 +639,19 @@ module Engine
           port_hex?(hex) == pass_through_token_definitions[company.sym][:port]
         end
 
+        def pass_through_tokens(corporation)
+          return [] unless corporation.respond_to?(:tokens)
+
+          corporation.tokens.select { |token| token.type == :pass_through }
+        end
+
+        def pass_through_company(token)
+          sym, = pass_through_token_definitions.find { |_sym, definition| definition[:logo] == token.logo }
+          company_by_id(sym)
+        end
+
         def pass_through_cities(corporation)
-          @pass_through_tokens.values.filter_map { |token| token.city if token.corporation == corporation }
+          pass_through_tokens(corporation).map(&:city)
         end
 
         def pass_through_city?(city, corporation)
@@ -651,8 +661,8 @@ module Engine
         def port_token_city?(city, corporation)
           return false unless city_tokened_by?(city, corporation)
 
-          @pass_through_tokens.none? do |company, token|
-            token.city == city && token.corporation == corporation && !pass_through_token_definitions[company.sym][:port]
+          pass_through_tokens(corporation).none? do |token|
+            token.city == city && !pass_through_token_definitions[pass_through_company(token).sym][:port]
           end
         end
 
@@ -709,20 +719,47 @@ module Engine
             type: :pass_through,
           )
           city.exchange_token(token, extra_slot: true)
-          @pass_through_tokens[company] = token
+          corporation.tokens << token
           hex = city.hex
           @log << "#{corporation.name} (#{company.sym}) places the #{company.name} token on "\
                   "#{hex.name} (#{hex.location_name})"
           clear_graph_for_entity(corporation)
         end
 
-        def pass_through_token_lines(corporation)
-          @pass_through_tokens.filter_map do |company, token|
-            next unless token.corporation == corporation
+        def take_pass_through_token!(corporation, token)
+          minor = token.corporation
+          minor.tokens.delete(token)
+          token.corporation = corporation
+          corporation.tokens << token
+          clear_graph
+          hex = token.city.hex
+          @log << "#{corporation.name} takes the #{pass_through_company(token).name} token on "\
+                  "#{hex.name} (#{hex.location_name}) from #{minor.name}"
+        end
 
-            hex = token.city.hex
-            ["#{company.name} token: #{hex.name} (#{hex.location_name})"]
-          end
+        def return_station_token!(corporation, station_token)
+          city = station_token.city
+          hex = city.hex
+          wcf_position = city == lille_city && wcf_position_token?(corporation)
+          station_token.remove!
+          return_token_to_charter!(corporation, station_token)
+          reopen_wcf_position! if wcf_position
+          clear_graph
+          @log << "#{corporation.name} returns its token on #{hex.name} (#{hex.location_name}) to its charter"
+        end
+
+        def reopen_wcf_position!
+          place_wcf_placeholder!
+          @log << "-- Event: Lille's White Cliffs Ferry position is open again --"
+        end
+
+        def remove_token_from_play!(token)
+          return token.remove! unless token.type == :pass_through
+
+          hex = token.city.hex
+          @log << "The #{pass_through_company(token).name} token on #{hex.name} (#{hex.location_name}) "\
+                  'is removed from the game'
+          token.destroy!
         end
 
         def setup_fast_start!
@@ -1192,7 +1229,7 @@ module Engine
 
         def merge_connected?(minor, major)
           nodes = merge_graph.connected_nodes(major)
-          minor.placed_tokens.any? { |token| nodes.key?(token.city) }
+          minor.placed_tokens.any? { |token| token.type != :pass_through && nodes.key?(token.city) }
         end
 
         def merge_share(major, minor_owner = nil)
@@ -1226,8 +1263,7 @@ module Engine
         def abandon_minor!(minor)
           @log << "#{minor.name} is abandoned"
           minor.trains.reject { |train| pullman?(train) }.each { |train| @depot.reclaim_train(train) }
-          minor.placed_tokens.each(&:remove!)
-          remove_corporation_pass_through_tokens!(minor)
+          minor.placed_tokens.each { |token| remove_token_from_play!(token) }
           return_minor_d_token!(minor)
           minor.spend(minor.cash, @bank) if minor.cash.positive?
           @share_pool.transfer_shares(minor.presidents_share.to_bundle, minor.ipo_owner, allow_president_change: false)
@@ -1613,7 +1649,6 @@ module Engine
           lines << ["National (#{entity_track_rights_zone(corporation)})"] if national?(corporation)
           lines << ['Orient Express marker'] if orient_express_marker?(corporation)
           port_authorities(corporation).each { |sea| lines << [port_authority_name(sea)] }
-          lines.concat(pass_through_token_lines(corporation))
           insolvent_line = insolvency_status_line(corporation)
           lines << insolvent_line if insolvent_line
           lines unless lines.empty?
@@ -2516,6 +2551,10 @@ module Engine
 
         def port_distance(from_port, to_port)
           sea_zone_distance(port_sea_zone(*from_port), port_sea_zone(*to_port))
+        end
+
+        def token_string(corporation)
+          "#{count_available_tokens(corporation)}/#{corporation.tokens.count { |token| token.type != :pass_through }}"
         end
 
         private
