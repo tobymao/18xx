@@ -498,9 +498,7 @@ module Engine
             it 'does not offer a rental that opens nothing' do
               float_major!(ms)
               advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)
-              tile = game.tiles.find { |t| t.name == '57' }
-              lay = Action::LayTile.new(ms, tile: tile, hex: game.hex_by_id('B9'), rotation: 1)
-              game.process_action(lay, add_auto_actions: true).maybe_raise!
+              act(Action::LayTile, tile: game.tiles.find { |t| t.name == '57' }, hex: game.hex_by_id('B9'), rotation: 1)
               cash = ms.cash
 
               expect(game.round.active_step).not_to be_a(G18Cuba::Step::Token)

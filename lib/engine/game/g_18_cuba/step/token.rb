@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../../../action/skip'
 require_relative '../../../step/token'
 require_relative 'skip_for_national'
 
@@ -18,17 +19,20 @@ module Engine
 
           def actions(entity)
             return super unless can_rent_fc_station?(entity)
-            return super | %w[choose pass] if @game.loading || !fc_rentable_cities(entity).empty?
+            return super | %w[choose pass skip] if @game.loading
+            return super | %w[choose pass] unless fc_rentable_cities(entity).empty?
 
-            super | %w[pass]
+            actions = super
+            actions.empty? ? %w[skip] : actions
           end
 
           def auto_actions(entity)
-            return unless can_rent_fc_station?(entity)
-            return unless fc_rentable_cities(entity).empty?
-            return if can_place_token?(entity)
+            [Engine::Action::Skip.new(entity)] if entity == current_entity && actions(entity) == %w[skip]
+          end
 
-            [Engine::Action::Pass.new(entity)]
+          def process_skip(action)
+            log_skip(action.entity)
+            pass!
           end
 
           def can_rent_fc_station?(entity)
