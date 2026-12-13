@@ -191,7 +191,7 @@ describe 'G18OE buy trains (§11.6)' do
     expect(minor.trains.map(&:name)).to eq(['3+3'])
   end
 
-  it "rounds Minor J's 10% train discount down in the railroad's favour" do
+  it "rounds Minor J's 10% train discount up in the railroad's favour" do
     j = start_minor!(game, 'J', player, 'IT')
     ability = j.abilities.find { |a| a.type == :train_discount }
 
