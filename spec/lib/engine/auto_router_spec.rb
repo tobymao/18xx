@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require './lib/engine/auto_router'
+require 'engine/auto_router'
 
 describe Engine::AutoRouter do
   let(:game) { Engine::Game::G1889::Game.new(%w[a b c]) }
