@@ -18,8 +18,17 @@ module Engine
 
           def actions(entity)
             return super unless can_rent_fc_station?(entity)
+            return super | %w[choose pass] if @game.loading || !fc_rentable_cities(entity).empty?
 
-            super | %w[choose pass]
+            super | %w[pass]
+          end
+
+          def auto_actions(entity)
+            return unless can_rent_fc_station?(entity)
+            return unless fc_rentable_cities(entity).empty?
+            return if can_place_token?(entity)
+
+            [Engine::Action::Pass.new(entity)]
           end
 
           def can_rent_fc_station?(entity)
@@ -28,7 +37,7 @@ module Engine
               !@round.tokened &&
               !(tokens = available_tokens(entity)).empty? &&
               min_token_price(tokens) + @game.class::FC_STATION_RENT <= buying_power(entity) &&
-              !fc_rentable_cities(entity).empty?
+              @game.fc_station_blocks?(entity)
           end
 
           def fc_rentable_cities(entity)
@@ -47,12 +56,18 @@ module Engine
           end
 
           def process_choose(action)
-            city = fc_rentable_cities(action.entity).find { |c| c.id == action.choice }
+            city = rental_city(action)
             raise GameError, 'Cannot rent this FC station' unless city
 
             @game.rent_fc_station!(action.entity, city)
             @fc_rentals << city
             @fc_rentable_cities = nil
+          end
+
+          def rental_city(action)
+            return @game.fc_city(action.choice) if @game.loading
+
+            fc_rentable_cities(action.entity).find { |c| c.id == action.choice }
           end
 
           def pass!

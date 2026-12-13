@@ -340,6 +340,14 @@ module Engine
           !(@fc_bypass_graph.tokenable_cities(entity) - token_graph_for_entity(entity).tokenable_cities(entity)).empty?
         end
 
+        def fc_station_blocks?(entity)
+          @fc.placed_tokens.any? { |token| token.city.blocks?(entity) }
+        end
+
+        def fc_city(id)
+          @fc.placed_tokens.map(&:city).find { |city| city.id == id }
+        end
+
         def ignore_fc_token!(city)
           fc_token(city).type = :neutral
         end
