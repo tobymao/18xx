@@ -8,6 +8,7 @@ require_relative 'graph'
 require_relative 'sea_routes'
 require_relative 'nationals'
 require_relative 'first_round_insolvency'
+require_relative 'bbbt'
 require_relative 'train'
 require_relative '../base'
 require_relative 'depot'
@@ -15,6 +16,7 @@ require_relative 'round/consolidation'
 require_relative 'round/concession'
 require_relative 'round/fast_start'
 require_relative 'step/assign'
+require_relative 'step/bbbt_ability'
 require_relative 'step/consolidate'
 require_relative 'step/fast_start_capital'
 require_relative 'step/form_national'
@@ -26,6 +28,7 @@ require_relative 'step/merge_token'
 require_relative 'step/concession'
 require_relative 'step/choose_operating_position'
 require_relative 'step/reserve_share'
+require_relative 'step/bbbt_response'
 require_relative 'step/orient_express_bonus'
 require_relative 'step/transfer_tokens'
 require_relative 'step/route'
@@ -43,10 +46,11 @@ module Engine
         include G18OE::SeaRoutes
         include G18OE::Nationals
         include G18OE::FirstRoundInsolvency
+        include G18OE::BBBT
         attr_accessor :minor_regional_order, :minor_available_regions, :minor_floated_regions,
                       :consolidation_triggered, :consolidation_complete
-        attr_reader :fast_start_minors, :concessions, :merged_minors, :wcf_placeholder, :minor_c_ability,
-                    :hochberg_token_hex, :swift_metropolitan_train, :removed_regionals
+        attr_reader :fast_start_minors, :concessions, :merged_minors, :wcf_placeholder, :minor_c_ability, :hochberg_token_hex,
+                    :swift_metropolitan_train, :removed_regionals, :bbbt_private
 
         PATRONAGE_DRAWS = [{ group: :pink, count: 3 }, { group: :yellow, count: 3 },
                            { group: :white, count: 3 }, { group: :green, count: 8 }].freeze
@@ -561,6 +565,8 @@ module Engine
           @first_or_complete = false
           @reserved_shares = []
           @face_down_privates = []
+          @bbbt_private = company_by_id('BBBT')
+          @custodial_share = nil
           @hochberg_token_hex = nil
           @hochberg_printed_revenue = {}
           setup_nationals
@@ -890,7 +896,10 @@ module Engine
         end
 
         def company_status_str(company)
-          'Face down' if face_down_private?(company)
+          statuses = []
+          statuses << 'Face down' if face_down_private?(company)
+          statuses << bbbt_marker_status if company == @bbbt_private
+          statuses.join('; ') unless statuses.empty?
         end
 
         def player_companies_value(player)
@@ -1170,7 +1179,7 @@ module Engine
 
         def merge_targets(player, minor)
           merge_candidates(player, minor).select do |corporation|
-            merge_share(corporation) || @loading || merge_connected?(minor, corporation)
+            merge_share(corporation, minor.owner) || @loading || merge_connected?(minor, corporation)
           end
         end
 
@@ -1183,9 +1192,14 @@ module Engine
           minor.placed_tokens.any? { |token| nodes.key?(token.city) }
         end
 
-        def merge_share(major)
-          major.treasury_shares.find { |share| !share.president } ||
-            @share_pool.shares_by_corporation[major].first
+        def merge_share(major, minor_owner = nil)
+          share = major.treasury_shares.find do |treasury_share|
+            !treasury_share.president && treasury_share != custodial_share(major)
+          end
+          return share if share
+          return custodial_share(major) if minor_owner && minor_owner == bbbt_owner
+
+          @share_pool.shares_by_corporation[major].first
         end
 
         def abandoned_minor_price
@@ -1227,7 +1241,7 @@ module Engine
               corporation.type == :major &&
                 corporation.floated? &&
                 corporation.president?(player) &&
-                corporation.treasury_shares.any? { |share| !share.president } &&
+                mergeable_treasury_share?(corporation, owner) &&
                 !@round.merged_majors.include?(corporation)
             end
           end
@@ -1528,6 +1542,12 @@ module Engine
           @corporations.each { |c| c.always_market_price = true if c.type == :major }
         end
 
+        def sell_movement(corporation = nil)
+          return :none if corporation && @round&.stock? && protected_share_value?(corporation)
+
+          super
+        end
+
         def regionals_in_play
           @corporations.count { |corporation| corporation.type == :regional && corporation.ipoed }
         end
@@ -1585,6 +1605,8 @@ module Engine
         def status_array(corporation)
           lines = []
           lines << [track_rights_status(corporation)] if corporation.type == :regional
+          lines << ["Custodianship: #{bbbt_owner.name}"] if custodial_share(corporation) && bbbt_owner
+          lines << ['Share value protected (BBBT)'] if protected_share_value?(corporation)
           lines << ["National (#{entity_track_rights_zone(corporation)})"] if national?(corporation)
           lines << ['Orient Express marker'] if orient_express_marker?(corporation)
           port_authorities(corporation).each { |sea| lines << [port_authority_name(sea)] }
@@ -1749,6 +1771,8 @@ module Engine
             G18OE::Step::MergeDiscardTrain,
             G18OE::Step::MergeMinor,
             G18OE::Step::MergeOffer,
+            G18OE::Step::BBBTAbility,
+            G18OE::Step::BBBTResponse,
             G18OE::Step::Consolidate,
           ])
         end
@@ -1886,6 +1910,8 @@ module Engine
             G18OE::Step::MergeDiscardTrain,
             G18OE::Step::MergeMinor,
             G18OE::Step::ReserveShare,
+            G18OE::Step::BBBTAbility,
+            G18OE::Step::BBBTResponse,
             G18OE::Step::BuySellParShares,
           ])
         end
@@ -1903,6 +1929,7 @@ module Engine
 
         def operating_round(round_num)
           Round::G18OE::Operating.new(self, [
+            G18OE::Step::BBBTAbility,
             G18OE::Step::SpecialChoose,
             G18OE::Step::ChooseOperatingPosition,
             G18OE::Step::BuyPortAuthority,

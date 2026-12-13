@@ -14,7 +14,7 @@ module Engine
           PURCHASE_ACTIONS = Engine::Step::BuySellParShares::PURCHASE_ACTIONS + [Action::Choose, Action::BuyCorporation]
 
           def round_state
-            super.merge(merge_minor: nil, merged_majors: [])
+            super.merge(merge_minor: nil, merged_majors: [], pending_bbbt_action: nil, protected_corporation: nil)
           end
 
           def setup
@@ -25,6 +25,7 @@ module Engine
 
             @sold = false
             @private_action_used = false
+            @round.pending_bbbt_action = nil
           end
 
           def actions(entity)
@@ -186,7 +187,7 @@ module Engine
           def needs_skip_action?(player)
             @round.current_actions.empty? &&
               @game.corporations.any? do |c|
-                %i[major national].include?(c.type) && c.president?(player) && !@game.merge_share(c)
+                %i[major national].include?(c.type) && c.president?(player) && !@game.merge_share(c, player)
               end &&
               @game.corporations.any? { |c| c.type == :minor && c.owner == player }
           end
@@ -258,8 +259,13 @@ module Engine
           def private_choices(company)
             return {} unless can_act_on_private?(current_entity, company)
 
-            choices = { 'remove_private' => 'Remove from game' }
+            remove_blocked = company == @game.bbbt_private && @game.custodial_share_active?
+            choices = {}
+            choices['remove_private'] = 'Remove from game' unless remove_blocked
             choices['flip_private'] = 'Flip face down' unless @game.face_down_private?(company)
+            if company == @game.bbbt_private && (ability_choices = @game.bbbt_choices(current_entity, company))
+              choices.merge!(ability_choices)
+            end
             choices
           end
 
@@ -283,6 +289,8 @@ module Engine
             company = action.target
             raise GameError, "Cannot #{action.choice} #{company.name}" unless private_choices(company).key?(action.choice)
 
+            return start_bbbt(action) if bbbt_ability_choice?(action.choice)
+
             if action.choice == 'flip_private'
               @log << "#{player.name} turns #{company.name} face down"
               @game.flip_private!(company)
@@ -290,6 +298,23 @@ module Engine
               @log << "#{player.name} removes #{company.name} from the game"
               @game.remove_private!(company)
             end
+            @private_action_used = true
+          end
+
+          def bbbt_ability_choice?(choice)
+            %w[bbbt_repar bbbt_custody bbbt_protect].include?(choice)
+          end
+
+          def start_bbbt(action)
+            mode = { 'bbbt_repar' => :repar, 'bbbt_custody' => :custody, 'bbbt_protect' => :protect }[action.choice]
+            bbbt_step.start!(action.entity, mode)
+          end
+
+          def bbbt_step
+            @round.steps.find { |step| step.is_a?(G18OE::Step::BBBTAbility) }
+          end
+
+          def use_private_action!
             @private_action_used = true
           end
 
@@ -323,15 +348,59 @@ module Engine
             @game.can_reserve_regional?(corporation.owner, corporation)
           end
 
-          def process_buy_shares(action)
+          def process_buy_shares(action, held: false)
             return buy_back_insolvent!(action) if insolvent_pool_bundle?(action.bundle)
 
-            if reservation_prompt?(action)
+            if !held && reservation_prompt?(action)
               check_legal_buy(action.entity, action.bundle, swap: action.swap)
               @round.pending_share_buy = action
+            elsif !held && custodianship_prompt?(action)
+              check_legal_buy(action.entity, action.bundle, swap: action.swap)
+              @round.pending_bbbt_action = action
             else
-              super
+              super(action)
             end
+          end
+
+          def custodianship_prompt?(action)
+            return false unless @game.bbbt_available?
+            return false if @round.pending_bbbt_action
+            return false if @converting || @converted
+
+            buyer = action.entity
+            return false if buyer == @game.bbbt_owner
+
+            bundle = action.bundle
+            return false unless bundle
+            return false unless bundle.owner.corporation?
+
+            corporation = bundle.corporation
+            owner = @game.bbbt_owner
+            return false unless owner
+            return false unless corporation.president?(owner)
+            return false if @game.custodial_share(corporation)
+            return false unless @game.custodial_share_for(corporation)
+            return false if corporation.type == :major && !takes_last_treasury_share?(corporation, bundle)
+
+            true
+          end
+
+          def takes_last_treasury_share?(corporation, bundle)
+            corporation.treasury_shares.reject(&:president).all? { |share| bundle.shares.include?(share) }
+          end
+
+          def protection_prompt?(action)
+            return false unless @game.bbbt_available?
+            return false if @round.pending_bbbt_action
+            return false if @converting
+
+            seller = action.entity
+            return false if seller == @game.bbbt_owner
+
+            corporation = action.bundle.corporation
+            return false unless corporation.president?(seller)
+
+            @game.protectable?(corporation)
           end
 
           def buy_back_insolvent!(action)
@@ -367,6 +436,7 @@ module Engine
             return false if bundle && @game.insolvent?(bundle.corporation) && !insolvent_pool_bundle?(bundle)
             return false if treasury_share_off_sale?(bundle)
             return false if reserved_for_another?(entity, bundle)
+            return false if @game.custodial_share_reserved_for?(entity, bundle)
 
             # During conversion lock-in: only the new major's IPO is available.
             return false if @converted && bundle.corporation != @converted
@@ -450,11 +520,9 @@ module Engine
               corporation.share_holders[sh] = sh.shares_by_corporation[corporation].sum(&:percent)
             end
 
-            # Step 3: Locate the major par cell (right×2, up×1 from original par)
-            # Using original_par_price ensures correct placement even if the regional
-            # somehow moved before conversion.
+            # Step 3: Locate the major par cell (right×2, up×1 from the regional's current par)
             target_price = @game.stock_market.find_relative_share_price(
-              corporation.original_par_price, corporation, %i[right right up]
+              corporation.par_price, corporation, %i[right right up]
             )
 
             # Step 4: Move stock market token to major par cell and update par_price.
@@ -537,8 +605,16 @@ module Engine
             others + minors
           end
 
-          def process_sell_shares(action)
-            super
+          def process_sell_shares(action, held: false)
+            if !held && protection_prompt?(action)
+              raise GameError, "Cannot sell shares of #{action.bundle.corporation.name}" unless
+                can_sell?(action.entity, action.bundle)
+
+              @round.pending_bbbt_action = action
+              return
+            end
+
+            super(action)
             @sold = true
           end
 
