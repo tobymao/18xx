@@ -303,12 +303,12 @@ module Engine
         def best_covered_sea_pool_set(needy, needs, pool)
           covered = (0..needy.size).flat_map { |size| needy.combination(size).to_a }
             .select { |subset| sea_pool_coverable?(subset.map { |route| needs[route] }, pool) }
-          # Only several largest sets need the revenues, which try every stop combination.
-          largest = covered.reject { |subset| covered.any? { |other| other.size > subset.size && (subset - other).empty? } }
-          return largest.first if largest.size == 1
+          # Only several maximal sets need the revenues, which try every stop combination.
+          maximal = covered.reject { |subset| covered.any? { |other| other.size > subset.size && (subset - other).empty? } }
+          return maximal.first if maximal.size == 1
 
-          values = largest.flatten.uniq.to_h { |route| [route, covered_sea_pool_revenue(route, needs[route])] }
-          largest.min_by do |subset|
+          values = maximal.flatten.uniq.to_h { |route| [route, covered_sea_pool_revenue(route, needs[route])] }
+          maximal.min_by do |subset|
             [-subset.sum { |route| values[route] }, -subset.size, subset.map { |route| needy.index(route) }]
           end
         end

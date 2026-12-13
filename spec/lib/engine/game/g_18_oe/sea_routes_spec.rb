@@ -626,6 +626,16 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(game.sea_pool_allocation([long, short])).to eq(long => false, short => true)
     end
 
+    it 'gives the pool to one train earning more than two others together' do
+      long, *short = share(long_crossing(first_train), land_then_crossing(second_train),
+                           land_then_crossing(buy_train!('2+2')))
+      need!(long, 2)
+      short.each { |route| need!(route, 1) }
+      allow(game).to receive(:covered_sea_pool_revenue) { |route, _| route == long ? 70 : 10 }
+
+      expect(game.sea_pool_allocation([long, *short])).to eq(long => true, short[0] => false, short[1] => false)
+    end
+
     it 'recomputes coverage when another train’s route changes' do
       rich, poor = share(long_crossing(first_train), land_then_crossing(second_train))
       rich.revenue
