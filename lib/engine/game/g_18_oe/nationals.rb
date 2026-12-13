@@ -81,7 +81,6 @@ module Engine
           remove_corporation_tokens!(major)
           remove_corporation_port_authorities!(major)
           remove_corporation_orient_express_marker!(major)
-          remove_corporation_pass_through_tokens!(major)
           abandon_corporation_merged_minors!(major)
           major.type = :national
           nationalize_swift_metropolitan_train! if major.trains.include?(@swift_metropolitan_train)
@@ -107,6 +106,7 @@ module Engine
           wcf_position = wcf_position_token?(corporation)
           corporation.tokens.each(&:remove!)
           corporation.tokens.clear
+          remove_corporation_pass_through_tokens!(corporation)
           return unless wcf_position
 
           place_wcf_placeholder!
