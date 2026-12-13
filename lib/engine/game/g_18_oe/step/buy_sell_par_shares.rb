@@ -147,9 +147,7 @@ module Engine
           end
 
           def must_reduce_privates?(entity)
-            return false unless over_certificate_limit?(entity)
-
-            entity.companies.any? { |company| can_act_on_private?(entity, company) && !@game.face_down_private?(company) }
+            over_certificate_limit?(entity) && can_act_on_any_private?(entity)
           end
 
           def choose_available?(entity)
@@ -167,7 +165,7 @@ module Engine
             return false if @game.face_down_private?(company)
 
             @game.private_company?(company) && company.owner == player && player == current_entity &&
-              !@private_action_used && @round.current_actions.empty?
+              (!@private_action_used || over_certificate_limit?(player)) && @round.current_actions.empty?
           end
 
           def auto_actions(entity)
