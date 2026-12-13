@@ -3,6 +3,7 @@
 require_relative '../../../step/base'
 require_relative '../../../action/merge'
 require_relative '../../../step/share_buying'
+require_relative 'merge_steps'
 
 module Engine
   module Game
@@ -10,17 +11,18 @@ module Engine
       module Step
         class MergeMinor < Engine::Step::Base
           include Engine::Step::ShareBuying
+          include MergeSteps
 
           def round_state
             super.merge(merge_trains: nil, pending_acquisition: nil)
           end
 
-          def actions(_entity)
-            merge_in_progress? ? ['merge'] : []
+          def actions(entity)
+            merge_in_progress? && entity == initiator ? %w[merge pass] : []
           end
 
           def description
-            "Merge #{mergeable_entity.name} into a major or national"
+            "Merge a minor into #{mergeable_entity.name}"
           end
 
           def blocks?
@@ -28,33 +30,57 @@ module Engine
           end
 
           def merge_in_progress?
-            !!@round.merge_minor
+            !!@round.merge_target
           end
 
           def active_entities
             return [] unless merge_in_progress?
 
-            [@round.merge_minor.owner]
+            [initiator]
+          end
+
+          def initiator
+            @round.merge_initiator
           end
 
           def mergeable_entity
-            @round.merge_minor
+            @round.merge_target
           end
 
           def mergeable_entities
-            @game.merge_targets(mergeable_entity.owner, mergeable_entity)
+            @game.merge_minors(initiator, mergeable_entity)
           end
 
-          def mergeable_type(minor)
-            "Majors and nationals that can absorb #{minor.name}"
+          def mergeable_type(major)
+            "Minors that can merge into #{major.name}"
           end
 
           def merge_action
             'Merge'
           end
 
+          def merge_actor
+            initiator
+          end
+
+          def merge_terms_view
+            'side_payment' if mergeable_entities.any? { |minor| merge_payment?(mergeable_entity, minor) }
+          end
+
+          def merge_deal_text(major, minor, price: nil, payer: nil)
+            text = "merging #{minor.name} into #{major.name}"
+            return text if !price&.positive? || !payer
+
+            payee = other_player(payer, major, minor)
+            "#{text}, with #{payer.name} paying #{payee.name} #{@game.format_currency(price)}"
+          end
+
+          def pass_description
+            'Cancel'
+          end
+
           def show_other_players
-            false
+            true
           end
 
           def can_buy?(_entity, _bundle)
@@ -69,13 +95,36 @@ module Engine
           end
 
           def process_merge(action)
-            minor = @round.merge_minor
-            major = action.corporation
-            raise GameError, 'No minor is merging' unless minor
-            raise GameError, "#{action.entity.name} is not the merging minor" unless action.entity == minor
-            raise GameError, "#{minor.name} cannot merge into #{major&.name}" unless mergeable_entities.include?(major)
+            raise GameError, 'No merge is in progress' unless merge_in_progress?
+            raise GameError, "#{action.entity.name} is not merging" unless action.entity == initiator
 
+            minor = action.corporation
+            major = mergeable_entity
+            raise GameError, "#{minor&.name} cannot merge into #{major.name}" unless mergeable_entities.include?(minor)
+
+            payment = merge_payment?(major, minor)
+            if payment
+              validate_payment!(action, major, minor)
+            elsif action.price || action.payer
+              raise GameError, 'A merger within one player takes no payment'
+            end
+
+            buy_step.track_action(action, minor)
+            settle_payment!(action, major, minor) if payment
             merge!(minor, major)
+          end
+
+          def merge_payment?(major, minor)
+            !!minor && minor.owner != major.owner
+          end
+
+          def merge_payers(major, minor)
+            [major.owner, minor.owner]
+          end
+
+          def process_pass(action)
+            @log << "#{action.entity.name} cancels the merger"
+            clear_merge!
           end
 
           def merge!(minor, major)
@@ -93,7 +142,7 @@ module Engine
             @round.merge_trains = { corporation: major, trains: move_trains!(minor, major) }
             @game.minor_regional_order.delete(minor)
             @round.merged_majors << major
-            @round.merge_minor = nil
+            clear_merge!
             if @game.national?(major)
               @game.discard_pullman!(major) if @game.pullman(major)
               @game.nationalize_swift_metropolitan_train! if major.trains.include?(@game.swift_metropolitan_train)
@@ -106,6 +155,39 @@ module Engine
           end
 
           private
+
+          def validate_payment!(action, major, minor)
+            payer = action.payer
+            price = action.price
+            raise GameError, 'The price must be a whole number of pounds' if price && !price.is_a?(Integer)
+
+            if price.nil? || price.zero?
+              raise GameError, 'There is no payer without a price' if payer
+
+              return
+            end
+
+            raise GameError, 'The price cannot be negative' if price.negative?
+            raise GameError, 'The payer must be one of the two players' unless merge_payers(major, minor).include?(payer)
+            raise GameError, "#{payer.name} cannot afford that price" if price > payer.cash
+          end
+
+          def settle_payment!(action, major, minor)
+            return unless action.price&.positive?
+
+            payee = other_player(action.payer, major, minor)
+            action.payer.spend(action.price, payee)
+            @log << "#{action.payer.name} pays #{payee.name} #{@game.format_currency(action.price)}"
+          end
+
+          def other_player(player, major, minor)
+            merge_payers(major, minor).find { |candidate| candidate != player }
+          end
+
+          def clear_merge!
+            @round.merge_target = nil
+            @round.merge_initiator = nil
+          end
 
           def transfer_treasury(source, destination)
             return unless source.cash.positive?

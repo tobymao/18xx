@@ -37,8 +37,7 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     expect(game.majors_track_rights_restricted?).to be(true)
     expect(game.hex_within_national_region?(other, game.hex_by_id('J29'))).to be(false)
 
-    act!(round, Engine::Action::Choose.new(player, choice: minor.id))
-    act!(round, Engine::Action::Merge.new(minor, corporation: major))
+    merge!
 
     expect(game.hex_within_national_region?(other, game.hex_by_id('J29'))).to be(true)
     game.minor_merged
@@ -60,9 +59,11 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     expect(step.visible_corporations).to include(minor)
   end
 
-  it 'offers no merge into a major presided by another player' do
-    start_major!(game, 'LNWR', game.players.last)
+  it 'lets the minor owner start a merge into a major presided by another player' do
+    other_major = start_major!(game, 'LNWR', game.players.last)
+    minor
     expect(game.merge_targets(player, minor)).to be_empty
+    expect(step.can_merge?(player, other_major)).to be(true)
   end
 
   it 'allows one minor per major per SR (§10.5)' do
@@ -72,25 +73,56 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
   end
 
   it 'offers no merge after another stock action this turn (§10)' do
+    minor
     take_treasury_shares!(game, player, major, 1)
+    expect(step.can_merge?(player, major)).to be(true)
     act!(round, Engine::Action::SellShares.new(player, shares: [player.shares_of(major).reject(&:president).first], percent: 10))
-    expect(step.can_merge?(player, minor)).to be(false)
+    expect(step.can_merge?(player, major)).to be(false)
   end
 
   it 'still offers the merge after selling that major in an earlier turn (§10.2)' do
     major
+    minor
     round.players_sold[player][major] = :now
-    expect(step.can_merge?(player, minor)).to be(true)
+    expect(step.can_merge?(player, major)).to be(true)
   end
 
   it 'never sells a minor share' do
     expect(step.can_sell?(player, player.shares_of(minor).first.to_bundle)).to be(false)
   end
 
-  it 'starts the merge with Choose' do
+  it 'starts the merge from the major with Choose' do
     major
-    act!(round, Engine::Action::Choose.new(player, choice: minor.id))
-    expect(round.merge_minor).to eq(minor)
+    minor
+    act!(round, Engine::Action::Choose.new(player, choice: major.id))
+    expect(round.merge_target).to eq(major)
+    expect(round.current_actions).to be_empty
+  end
+
+  it 'offers Merge on the major card, not the minor card' do
+    major
+    minor
+    expect(step.can_merge?(player, major)).to be(true)
+    expect(step.can_merge?(player, minor)).to be(false)
+  end
+
+  it 'cancels back to the turn with nothing recorded' do
+    major
+    minor
+    act!(round, Engine::Action::Choose.new(player, choice: major.id))
+    act!(round, Engine::Action::Pass.new(player))
+    expect(round.merge_target).to be_nil
+    expect(round.current_actions).to be_empty
+    expect(round.active_step).to be_a(Engine::Game::G18OE::Step::BuySellParShares)
+    expect(round.current_entity).to eq(player)
+  end
+
+  it 'rejects a price on a same-player merge' do
+    major
+    minor
+    act!(round, Engine::Action::Choose.new(player, choice: major.id))
+    action = Engine::Action::Merge.new(player, corporation: minor, price: 10, payer: player)
+    expect { act!(round, action) }.to raise_error(Engine::GameError)
   end
 
   def to_pool!(corporation, count)
@@ -98,8 +130,9 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
   end
 
   def merge!(target = major, from: round, merging: minor)
-    act!(from, Engine::Action::Choose.new(from.current_entity, choice: merging.id))
-    act!(from, Engine::Action::Merge.new(merging, corporation: target))
+    actor = from.current_entity
+    act!(from, Engine::Action::Choose.new(actor, choice: target.id))
+    act!(from, Engine::Action::Merge.new(actor, corporation: merging))
   end
 
   def resolve_follow_ups!(from = round)
@@ -124,19 +157,19 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     game.share_pool.transfer_shares(player.shares_of(major).reject(&:president).first.to_bundle, game.share_pool)
   end
 
-  it 'rejects Choose for a minor the player cannot merge' do
+  it 'rejects Choose for a major with no minor the player can merge' do
     major
-    minor
-    other = start_minor!(game, 'C', game.players.last, 'SP')
+    other_major = start_major!(game, 'GWR', game.players.last)
     expect(step.actions(player)).to include('choose')
-    expect { act!(round, Engine::Action::Choose.new(player, choice: other.id)) }
-      .to raise_error(Engine::GameError, /Cannot merge C/)
+    expect { act!(round, Engine::Action::Choose.new(player, choice: other_major.id)) }
+      .to raise_error(Engine::GameError, /Cannot merge into GWR/)
   end
 
-  it 'lists the eligible majors once Merge is chosen' do
+  it 'lists the minors once Merge is chosen' do
     major
-    act!(round, Engine::Action::Choose.new(player, choice: minor.id))
-    expect(round.active_step.mergeable_entities).to eq([major])
+    minor
+    act!(round, Engine::Action::Choose.new(player, choice: major.id))
+    expect(round.active_step.mergeable_entities).to eq([minor])
   end
 
   it 'gives the owner a treasury share and the major the minor cash (§10.5)' do
@@ -374,11 +407,12 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     expect(game.merge_targets(player, second)).to eq([other_major])
   end
 
-  it 'rejects a merge into a major that is not a target' do
+  it 'rejects merging a corporation that is not a mergeable minor' do
     major
+    minor
     other_major = start_major!(game, 'GWR', game.players.last)
-    act!(round, Engine::Action::Choose.new(player, choice: minor.id))
-    expect { act!(round, Engine::Action::Merge.new(minor, corporation: other_major)) }.to raise_error(Engine::GameError)
+    act!(round, Engine::Action::Choose.new(player, choice: major.id))
+    expect { act!(round, Engine::Action::Merge.new(player, corporation: other_major)) }.to raise_error(Engine::GameError)
   end
 
   it 'lets the major decline a train from the minor, which goes to the bank (§10.5)' do
@@ -704,5 +738,82 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
       expect(minor).to be_closed
       expect(round.pending_acquisition).to be_nil
     end
+  end
+
+  describe 'with a sold-out major and a minor held by different players (§10.5)' do
+    let(:other) { game.players.last }
+
+    def stub_other_options_off!
+      %i[can_buy_any? can_ipo_any? can_float_minor? can_sell_any? can_remove_any_corporation? can_reserve_any?
+         can_convert_any?].each do |name|
+        allow(step).to receive(name).and_return(false)
+      end
+      allow(step).to receive(:purchasable_companies).and_return([])
+      allow(step).to receive(:buyable_bank_owned_companies).and_return([])
+      allow(step).to receive(:must_sell?).and_return(false)
+    end
+
+    def place_minor_token!(minor_corporation)
+      city = game.hex_by_id('N31').tile.cities.first
+      city.place_token(minor_corporation, minor_corporation.next_token, free: true, check_tokenable: false)
+    end
+
+    shared_examples 'a cross-player no-share merge' do
+      it 'skips a player whose only option is an unconnected no-share merge' do
+        stub_other_options_off!
+        expect(step.actions(player)).to eq(['skip'])
+        expect(step.auto_actions(player).map(&:class)).to eq([Engine::Action::Skip])
+        act!(round, step.auto_actions(player).first)
+        expect(player.passed?).to be(true)
+      end
+
+      it 'accepts a recorded skip while loading without checking the connection' do
+        stub_other_options_off!
+        game.instance_variable_set(:@loading, true)
+        expect(game).not_to receive(:merge_connected?)
+        expect(step.actions(player)).to eq(%w[choose pass skip])
+        act!(round, Engine::Action::Skip.new(player))
+        expect(player.passed?).to be(true)
+      end
+    end
+
+    context 'when the player owns the minor and another player presides the major' do
+      before do
+        sold_out = start_major!(game, 'LNWR', other)
+        take_treasury_shares!(game, other, sold_out, sold_out.treasury_shares.size)
+        place_minor_token!(start_minor!(game, 'B', player, 'SP'))
+      end
+
+      include_examples 'a cross-player no-share merge'
+    end
+
+    context 'when the player presides the major and another player owns the minor' do
+      before do
+        sold_out = start_major!(game, 'LNWR', player)
+        take_treasury_shares!(game, player, sold_out, sold_out.treasury_shares.size)
+        place_minor_token!(start_minor!(game, 'B', other, 'SP'))
+      end
+
+      include_examples 'a cross-player no-share merge'
+    end
+  end
+
+  it 'records exactly the Merge action for a completed same-player merge' do
+    major
+    minor
+    action = Engine::Action::Merge.new(player, corporation: minor)
+    act!(round, Engine::Action::Choose.new(player, choice: major.id))
+    allow(round.active_step).to receive(:merge!)
+    act!(round, action)
+    expect(round.current_actions).to eq([action])
+    expect(round.players_history[player][minor]).to eq([action])
+  end
+
+  it 'rejects a cross-player merge that names a price but no payer' do
+    other_major = start_major!(game, 'LNWR', game.players.last)
+    minor
+    act!(round, Engine::Action::Choose.new(player, choice: other_major.id))
+    action = Engine::Action::Merge.new(player, corporation: minor, price: 10)
+    expect { act!(round, action) }.to raise_error(Engine::GameError, /payer/)
   end
 end

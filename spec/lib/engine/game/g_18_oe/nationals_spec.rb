@@ -398,7 +398,7 @@ describe 'G18OE Nationals' do
       game.phase.next! until game.phase.available?('3')
       national
 
-      expect(game.merge_candidates(game.players[1], minor)).not_to include(national)
+      expect(game.merge_targets(game.players[1], minor)).not_to include(national)
       expect(game.merge_offer_majors(minor)).not_to include(national)
     end
 

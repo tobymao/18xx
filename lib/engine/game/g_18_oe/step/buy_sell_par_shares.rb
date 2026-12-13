@@ -4,6 +4,7 @@ require_relative '../../../step/buy_sell_par_shares'
 require_relative '../../../action/buy_corporation'
 require_relative '../../../action/convert'
 require_relative '../../../action/choose'
+require_relative '../../../action/merge'
 require_relative '../../../action/skip'
 
 module Engine
@@ -11,10 +12,11 @@ module Engine
     module G18OE
       module Step
         class BuySellParShares < Engine::Step::BuySellParShares
-          PURCHASE_ACTIONS = Engine::Step::BuySellParShares::PURCHASE_ACTIONS + [Action::Choose, Action::BuyCorporation]
+          PURCHASE_ACTIONS = Engine::Step::BuySellParShares::PURCHASE_ACTIONS +
+                             [Action::Choose, Action::BuyCorporation, Action::Merge]
 
           def round_state
-            super.merge(merge_minor: nil, merged_majors: [])
+            super.merge(merge_target: nil, merge_initiator: nil, merged_majors: [])
           end
 
           def setup
@@ -184,15 +186,19 @@ module Engine
           end
 
           def needs_skip_action?(player)
-            @round.current_actions.empty? &&
-              @game.corporations.any? do |c|
-                %i[major national].include?(c.type) && c.president?(player) && !@game.merge_share(c)
-              end &&
-              @game.corporations.any? { |c| c.type == :minor && c.owner == player }
+            return false unless @round.current_actions.empty?
+
+            majors = @game.corporations.select do |c|
+              %i[major national].include?(c.type) && c.floated? && !@game.merge_share(c)
+            end
+            minors = @game.corporations.select { |c| c.type == :minor && c.floated? && c.owner&.player? }
+            return false if majors.empty? || minors.empty?
+
+            majors.any? { |major| major.president?(player) } || minors.any? { |minor| minor.owner == player }
           end
 
           def can_merge_any?(player)
-            @game.corporations.any? { |corporation| corporation.type == :minor && can_merge?(player, corporation) }
+            @game.corporations.any? { |corporation| can_merge?(player, corporation) }
           end
 
           def over_certificate_limit?(player)
@@ -203,8 +209,8 @@ module Engine
             !over_certificate_limit?(player)
           end
 
-          def can_merge?(player, minor)
-            @round.current_actions.empty? && !@game.merge_targets(player, minor).empty?
+          def can_merge?(player, corporation)
+            @round.current_actions.empty? && !@game.merge_minors(player, corporation).empty?
           end
 
           def can_remove_any_corporation?(player)
@@ -271,11 +277,11 @@ module Engine
             return remove_regional(action) if action.target && action.choice == 'remove'
             return reserve_regional(action) if action.target && action.choice == 'reserve'
 
-            minor = @game.corporation_by_id(action.choice)
-            raise GameError, "Cannot merge #{action.choice}" if !minor || !can_merge?(action.entity, minor)
+            major = @game.corporation_by_id(action.choice)
+            raise GameError, "Cannot merge into #{action.choice}" if !major || !can_merge?(action.entity, major)
 
-            @round.merge_minor = minor
-            track_action(action, minor)
+            @round.merge_target = major
+            @round.merge_initiator = action.entity
           end
 
           def process_private_choice(action)
