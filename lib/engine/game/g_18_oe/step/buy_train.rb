@@ -40,7 +40,7 @@ module Engine
                      "#{@game.reserved_train_name}"
             end
 
-            shortfall = @game.format_currency(@game.forced_train_price(entity) - entity.cash)
+            shortfall = @game.format_currency(@depot.min_depot_price(entity) - entity.cash)
             "#{entity.owner.name} cannot cover #{entity.name}'s #{shortfall} shortfall for the cheapest train"
           end
 

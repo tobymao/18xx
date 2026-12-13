@@ -27,12 +27,12 @@ describe 'G18OE forced conversion (§11.6.4)' do
     game.bank.spend(amount, entity) if amount.positive?
   end
 
-  def prepare!(treasury:, president:, entity: lnwr, fulfill: true)
+  def prepare!(treasury:, president:, entity: lnwr, fulfill: true, keep_reserved: false)
     set_cash!(entity, treasury)
     set_cash!(entity.owner, president)
     game.fulfill_train_obligation!(entity) if fulfill
     game.instance_variable_set(:@first_or_complete, true)
-    game.depot.upcoming.select { |t| t.name == '2+2' }.each { |t| game.depot.remove_train(t) }
+    game.depot.upcoming.select { |t| t.name == '2+2' }.each { |t| game.depot.remove_train(t) } unless keep_reserved
     round.entities = [entity]
     round.instance_variable_set(:@current_operator, entity)
     enter_round!(game, round)
@@ -45,7 +45,7 @@ describe 'G18OE forced conversion (§11.6.4)' do
       prepare!(treasury: 50, president: 500)
       three = card('3')
 
-      expect(game.forced_train_price(lnwr)).to eq(200)
+      expect(game.depot.min_depot_price).to eq(200)
       expect do
         step.process_buy_train(Engine::Action::BuyTrain.new(lnwr, train: three, price: 225, variant: '3+3'))
       end.to raise_error(Engine::GameError)
@@ -63,7 +63,7 @@ describe 'G18OE forced conversion (§11.6.4)' do
       rusted.rusted = true
       game.depot.reclaim_train(rusted)
 
-      expect(game.forced_train_price(lnwr)).to eq(200)
+      expect(game.depot.min_depot_price).to eq(200)
     end
 
     it 'uses the cheaper side of an Open Market train shown express' do
@@ -73,7 +73,7 @@ describe 'G18OE forced conversion (§11.6.4)' do
       game.depot.reclaim_train(discarded)
       game.depot.upcoming.select { |t| t.name == '3' }.each { |t| game.depot.remove_train(t) }
 
-      expect(game.forced_train_price(lnwr)).to eq(200)
+      expect(game.depot.min_depot_price).to eq(200)
     end
 
     it "counts Minor J's discount" do
@@ -81,7 +81,39 @@ describe 'G18OE forced conversion (§11.6.4)' do
       j = start_minor!(game, 'J', player, 'IT')
       game.add_minor_charter!(j, lnwr)
 
-      expect(game.forced_train_price(lnwr)).to eq(180)
+      expect(game.depot.min_depot_price).to eq(180)
+    end
+  end
+
+  describe 'while the 2+2s are still reserved in the Works' do
+    it 'forces a fulfilled major to the cheaper side of the 3, not the 2+2' do
+      prepare!(treasury: 50, president: 500, keep_reserved: true)
+      three = card('3')
+
+      expect(game.depot.min_depot_price).to eq(200)
+      expect(game.depot.min_depot_train).to eq(three)
+      expect(step.buyable_trains(lnwr)).to include(three)
+
+      cash = player.cash
+      step.process_buy_train(Engine::Action::BuyTrain.new(lnwr, train: three, price: 200, variant: '3'))
+
+      expect(lnwr.trains).to include(three)
+      expect(cash - player.cash).to eq(150)
+    end
+
+    it 'offers the conversion when the president cannot afford the 3' do
+      prepare!(treasury: 50, president: 100, keep_reserved: true)
+
+      expect(game.forced_national_conversion?(lnwr)).to be(true)
+      expect(round.actions_for(lnwr)).to include('choose')
+    end
+
+    it 'still forces an unfulfilled minor to its 2+2' do
+      minor = start_minor!(game, 'K', player, 'RU')
+      prepare!(treasury: 0, president: 500, entity: minor, fulfill: false, keep_reserved: true)
+
+      expect(game.depot.min_depot_train.name).to eq('2+2')
+      expect(game.depot.min_depot_price).to eq(100)
     end
   end
 
