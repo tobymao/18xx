@@ -1361,13 +1361,6 @@ module Engine
           corporation.trains.all? { |train| extra_train?(train) }
         end
 
-        def forced_train_price(corporation)
-          train = @depot.min_depot_train
-          return unless train
-
-          train.min_price(ability: abilities(corporation, :train_discount))
-        end
-
         def route_trains(entity)
           super.reject { |train| pullman?(train) }
         end

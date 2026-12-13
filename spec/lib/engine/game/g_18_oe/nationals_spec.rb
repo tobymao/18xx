@@ -240,7 +240,7 @@ describe 'G18OE Nationals' do
     end
 
     it 'sends it to the Locomotive Works, where majors cannot buy it' do
-      round = enter_round!(game, game.operating_round(1))
+      round = operate_as!(enter_round!(game, game.operating_round(1)), major)
       step = round_step(round, Engine::Step::DiscardTrain)
 
       step.process_discard_train(Engine::Action::DiscardTrain.new(major, train: train))

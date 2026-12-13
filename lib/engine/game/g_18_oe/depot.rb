@@ -6,8 +6,16 @@ module Engine
   module Game
     module G18OE
       class Depot < Engine::Depot
-        def min_depot_train
-          depot_trains.reject { |train| train.rusted || @game.extra_train?(train) }.min_by(&:price)
+        def min_depot_train(entity = @game.round.current_operator)
+          trains = depot_trains.reject { |train| train.rusted || @game.extra_train?(train) }
+          trains = trains.reject { |train| train.name == @game.reserved_train_name } if @game.fulfilled_train_obligation?(entity)
+          trains.min_by(&:price)
+        end
+
+        def min_depot_price(entity = @game.round.current_operator)
+          return 0 unless (train = min_depot_train(entity))
+
+          train.min_price(ability: @game.abilities(entity, :train_discount))
         end
 
         def rusted_trains
