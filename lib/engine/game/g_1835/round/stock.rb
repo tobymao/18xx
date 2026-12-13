@@ -10,6 +10,7 @@ module Engine
           attr_accessor :turns_since_last_purchase
 
           def setup
+            @game.nationalization_actions_this_round = []
             @turns_since_last_purchase = 0
             super
           end

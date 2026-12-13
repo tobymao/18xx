@@ -767,4 +767,30 @@ describe Engine::Game::G1835::Game do
       expect(game.num_certs(player_1)).to be 2
     end
   end
+
+  describe 'full_game' do
+    let(:game) { fixture_at_action(377) }
+    let(:player_1) { game.players.find { |player| player.name == 'Player 1' } }
+    let(:player_2) { game.players.find { |player| player.name == 'Player 2' } }
+    let(:player_3) { game.players.find { |player| player.name == 'Player 3' } }
+    let(:player_4) { game.players.find { |player| player.name == 'Player 4' } }
+    let(:sx) { game.corporation_by_id('SX') }
+
+    it 'disables auto-pass when a share is nationalized from the player' do
+      game.process_action(Engine::Action::ProgramSharePass.new(player_4))
+      game.process_action(Engine::Action::Pass.new(player_1))
+      game.process_action(Engine::Action::Pass.new(player_2))
+      game.process_action(Engine::Action::BuyShares.new(player_3, shares: [player_4.shares_of(sx).first]))
+      game.process_action(Engine::Action::Pass.new(player_3))
+
+      auto_actions = game.round.auto_actions
+      expect(game.programmed_actions[player_4].size).to eq(1)
+
+      program_disable = auto_actions.find { |action| action.is_a?(Engine::Action::ProgramDisable) }
+      expect(program_disable.reason).to eq('Nationalization')
+
+      game.process_action(program_disable)
+      expect(game.programmed_actions[player_4]).to be_empty
+    end
+  end
 end
