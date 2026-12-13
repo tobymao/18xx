@@ -183,6 +183,20 @@ describe 'G18OE national stops (§11.3.10)' do
     end
   end
 
+  describe 'a city whose only track runs to a junction' do
+    it 'is unlinked' do
+      lay_code!('E26', 'junction;path=a:2,b:_0;path=a:5,b:_0')
+
+      expect(city_linked('D25')).to be(false)
+    end
+  end
+
+  describe 'Alger for the French national' do
+    it 'is linked through a French port on the Sea of Sardinia' do
+      expect(city_linked('AF25', 'FR')).to be(true)
+    end
+  end
+
   describe 'a red zone reached only by sea' do
     def north_africa
       city_linked('AD1', 'SP')
