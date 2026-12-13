@@ -79,7 +79,8 @@ module Engine
               end
 
               # Selling into the pool prevents the next player from buying its last certificate.
-              next unless share.owner == @game.share_pool && @game.last_cert_last?(share)
+              next unless share.owner == @game.share_pool
+              next unless @game.last_cert_last?(share)
               next unless can_sell_any_bundles(entity, corporation)
 
               return "You can sell #{corporation.name} to block the 20% double cert in the bank pool"
