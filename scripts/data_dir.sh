@@ -21,8 +21,11 @@ chmod 700 db/data
 if [[ ${1:-} == 'podman' ]]; then
   db_uid=1000
   subuid=$(grep "^$USER:" /etc/subuid 2>/dev/null | cut -d: -f2 || true)
-  if [[ -z $subuid ]]; then
-    echo "no subuid entry for $USER in /etc/subuid; podman's rootless setup is incomplete" >&2
+  if [[ ! $subuid =~ ^[0-9]+$ ]]; then
+    cat >&2 <<EOF
+$USER has no usable entry in /etc/subuid, so rootless podman cannot make
+db/data writable for the container's postgres user (uid 1000).
+EOF
     exit 1
   fi
   mapped_db_uid=$((subuid - 1 + db_uid))
