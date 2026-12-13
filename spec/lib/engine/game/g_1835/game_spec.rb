@@ -767,4 +767,15 @@ describe Engine::Game::G1835::Game do
       expect(game.num_certs(player_1)).to be 2
     end
   end
+
+  describe 'offer_fold_into_prussian_in_SR_and_have_swap_choice_in_OR' do
+    it 'counts Preußen as sold out while exchange shares remain' do
+      game = fixture_at_action(391)
+      preussen = game.corporation_by_id('PR')
+
+      expect(preussen.reserved_shares).not_to be_empty
+      expect(preussen.player_share_holders.values.sum).to be < 100
+      expect(game.sold_out?(preussen)).to be true
+    end
+  end
 end
