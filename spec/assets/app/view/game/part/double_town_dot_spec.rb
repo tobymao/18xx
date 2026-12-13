@@ -84,6 +84,7 @@ module View
           it 'adds the double town to the selected route with one click' do
             route.touch_node(west)
             expect(route).to receive(:touch_node).with(double_town).once.and_call_original
+            allow(dot).to receive(:store)
             expect(dot).to receive(:store).with(:selected_route, route).once
 
             hit_box_callback(['run_routes']).call
