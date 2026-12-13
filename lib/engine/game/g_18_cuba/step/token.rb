@@ -69,7 +69,7 @@ module Engine
           end
 
           def rental_city(action)
-            return @game.fc_city(action.choice) if @game.loading
+            return @game.city_by_id(action.choice) if @game.loading
 
             fc_rentable_cities(action.entity).find { |c| c.id == action.choice }
           end

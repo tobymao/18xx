@@ -495,6 +495,17 @@ module Engine
           end
 
           context 'with B9 pointing only to Havana' do
+            it 'offers the rental while loading without consulting the rental graph' do
+              float_major!(ms)
+              advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)
+              game.instance_variable_set(:@loading, true)
+              expect(game).not_to receive(:fc_rentable_cities)
+
+              act(Action::LayTile, tile: game.tiles.find { |t| t.name == '57' }, hex: game.hex_by_id('B9'), rotation: 1)
+
+              expect(game.round.active_step.actions(ms)).to include('choose', 'skip')
+            end
+
             it 'does not offer a rental that opens nothing' do
               float_major!(ms)
               advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)

@@ -344,10 +344,6 @@ module Engine
           @fc.placed_tokens.any? { |token| token.city.blocks?(entity) }
         end
 
-        def fc_city(id)
-          @fc.placed_tokens.map(&:city).find { |city| city.id == id }
-        end
-
         def ignore_fc_token!(city)
           fc_token(city).type = :neutral
         end
