@@ -549,6 +549,7 @@ module Engine
           prussian.floated = true
           float_corporation(prussian)
 
+          @round.converted << berlin_potsdamer_bahn unless @round.converted.include?(berlin_potsdamer_bahn)
           merge_minor!(berlin_potsdamer_bahn)
         end
 

@@ -767,4 +767,16 @@ describe Engine::Game::G1835::Game do
       expect(game.num_certs(player_1)).to be 2
     end
   end
+
+  describe 'full_game' do
+    it 'asks the Preußen director first after Preußen forms automatically' do
+      game = fixture_at_action(483)
+      game.process_action(Engine::Action::Choose.new(game.minor_by_id('2'), choice: 'decline'))
+      game.event_pr_must_form!
+
+      exchange = game.round.steps.find { |step| step.is_a?(Engine::Game::G1835::Step::MinorExchange) }
+      expect(exchange.active_entities.map(&:id)).to eq(%w[3 5 6 BB 1 4 HB])
+      expect(exchange.active_entities.first.owner).to eq(game.prussian.owner)
+    end
+  end
 end
