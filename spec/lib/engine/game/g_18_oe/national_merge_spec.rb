@@ -23,8 +23,9 @@ describe 'G18OE merging a minor into a national (§10.5)' do
   end
 
   def merge!(target = national, from: round, merging: minor)
-    act!(from, Engine::Action::Choose.new(from.current_entity, choice: merging.id))
-    act!(from, Engine::Action::Merge.new(merging, corporation: target))
+    actor = from.current_entity
+    act!(from, Engine::Action::Choose.new(actor, choice: target.id))
+    act!(from, Engine::Action::Merge.new(actor, corporation: merging))
   end
 
   def empty_open_market!
@@ -222,7 +223,8 @@ describe 'G18OE merging a minor into a national (§10.5)' do
     national
     minor
     consolidation = enter_round!(game, game.new_consolidation_round)
-    expect(consolidation.active_step.help).to include('Merge into one of their majors or nationals: B')
+    expect(consolidation.active_step.help)
+      .to include('Merge into one of their majors or nationals, or have another player accept a merger: B')
   end
 
   it 'offers the skip action for a no-share national while loading (§10.5)' do
@@ -241,8 +243,9 @@ describe 'G18OE merging a minor into a national (§10.5)' do
 
   it 'names nationals in the merge prompt' do
     national
-    act!(round, Engine::Action::Choose.new(player, choice: minor.id))
-    expect(round.active_step.description).to eq('Merge B into a major or national')
-    expect(round.active_step.mergeable_type(minor)).to eq('Majors and nationals that can absorb B')
+    minor
+    act!(round, Engine::Action::Choose.new(player, choice: national.id))
+    expect(round.active_step.description).to eq("Merge a minor into #{national.name}")
+    expect(round.active_step.mergeable_type(national)).to eq("Minors that can merge into #{national.name}")
   end
 end

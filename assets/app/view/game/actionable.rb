@@ -39,20 +39,23 @@ module View
         @participant = (@game.players.map(&:id) + [@game_data['user']['id']]).include?(@user&.dig('id'))
       end
 
-      def check_consent(entity, consenters, click)
+      def check_consent(entity, consenters, click, deal: nil)
         consenters = Array(consenters).uniq
         names = consenters.map(&:name).sort.join(', ')
         consenters_str = consenters.size > 1 ? "one of #{names}" : names
 
+        log_message = "• confirmed receiving consent from #{consenters_str}"
+        log_message += " to #{deal}" if deal
+
         log_and_click = lambda do
-          process_action(Engine::Action::Log.new(entity.player, message: "• confirmed receiving consent from #{consenters_str}"))
+          process_action(Engine::Action::Log.new(entity.player, message: log_message))
           click.call
         end
 
         opts = {
           color: :yellow,
           click: log_and_click,
-          message: "Click confirm if #{consenters_str} has already consented to this action.",
+          message: "Click confirm if #{consenters_str} has already consented to #{deal || 'this action'}.",
         }
         store(:confirm_opts, opts, skip: false)
       end
