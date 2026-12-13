@@ -20,7 +20,12 @@ chmod 700 db/data
 
 if [[ ${1:-} == 'podman' ]]; then
   db_uid=1000
-  mapped_db_uid=$(($(grep "^$USER:" /etc/subuid | cut -d: -f2) - 1 + db_uid))
+  subuid=$(grep "^$USER:" /etc/subuid 2>/dev/null | cut -d: -f2 || true)
+  if [[ -z $subuid ]]; then
+    echo "no subuid entry for $USER in /etc/subuid; podman's rootless setup is incomplete" >&2
+    exit 1
+  fi
+  mapped_db_uid=$((subuid - 1 + db_uid))
   find db/data -prune -type d ! -user $mapped_db_uid -exec \
        sudo chown -R $mapped_db_uid:$mapped_db_uid "{}" \;
 else

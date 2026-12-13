@@ -8,4 +8,11 @@ describe FixtureSpecs do
     expected = (0...FixtureSpecs::SHARDS).map { |i| format('shard_%02d_spec.rb', i) }
     expect(shard_files).to eq(expected)
   end
+
+  it 'has each shard file run its own shard' do
+    (0...FixtureSpecs::SHARDS).each do |shard|
+      file = File.join(__dir__, format('shard_%02d_spec.rb', shard))
+      expect(File.read(file)).to include("FixtureSpecs.run(shard: #{shard})")
+    end
+  end
 end
