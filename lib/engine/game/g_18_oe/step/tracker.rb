@@ -9,12 +9,13 @@ module Engine
         include Engine::Step::Tracker
 
         def round_state
-          super.merge(tile_points_used: 0)
+          super.merge(tile_points_used: 0, home_connectable_at_start: false)
         end
 
         def setup
           super
           @round.tile_points_used = 0
+          @round.home_connectable_at_start = false
         end
 
         def lay_tile_action(action, entity: nil, spender: nil)
@@ -26,6 +27,7 @@ module Engine
           raise GameError, 'Cannot lay an upgrade now' if tile.color != :yellow && points_cost > points_available
           raise GameError, 'Cannot lay a yellow now' if tile.color == :yellow && points_cost > points_available
 
+          check_home_connection_at_start(operator) if @round.laid_hexes.empty?
           tile.rotate!(action.rotation)
           action.extra_cost = cross_water_fee(action, operator) unless @game.loading
           lay_tile(action, extra_cost: action.extra_cost || 0, entity: entity, spender: spender)
@@ -86,6 +88,12 @@ module Engine
 
         private
 
+        def check_home_connection_at_start(entity)
+          points = get_tile_lay(entity)
+          @round.home_connectable_at_start =
+            @game.right_of_way_open?(entity, points) && @game.home_connectable?(entity, points)
+        end
+
         def tile_lay_operator(entity_or_entities)
           entity = Array(entity_or_entities).first
           entity.company? ? @round.current_operator : entity_or_entities
@@ -96,7 +104,7 @@ module Engine
           @game.right_of_way_open?(entity, points) &&
             hex.tile.color == :yellow &&
             hex.tile.cities.empty? &&
-            (@game.loading || !@game.home_connectable?(entity, points))
+            (@game.loading || (!@round.home_connectable_at_start && !@game.home_connectable?(entity, points)))
         end
 
         def remaining_tile_points(entity)
