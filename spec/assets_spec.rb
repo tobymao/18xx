@@ -910,7 +910,7 @@ describe 'Assets' do
       expect(short_run[2]).to be < nodes
     end
 
-    it 'reports an unexpected error from the path search, stops, and keeps the routes passed in' do
+    it 'reports any unexpected error from the path search, stops, and keeps the routes passed in' do
       failures = run_autorouter_script(<<~RUBY)
         path_routes = Engine::AutoRouter.new(game).path(trains, corp).first
         walk_token = graph.method(:walk_token)
@@ -924,11 +924,12 @@ describe 'Assets' do
         end
         game.define_singleton_method(:route_trains) do |entity|
           raise ArgumentError, 'broken setup' if failure == :setup
+          raise NotImplementedError, 'missing title hook' if failure == :not_standard_error
 
           route_trains.call(entity)
         end
 
-        %i[ruby native setup].map do |kind|
+        %i[ruby native setup not_standard_error].map do |kind|
           failure = kind
           routes = [path_routes[trains.first].first]
           flashes = []
@@ -944,6 +945,7 @@ describe 'Assets' do
         [['Auto route path walk failed to complete (broken title code)'], false, true],
         [["Auto route path walk failed to complete (Cannot read properties of null (reading 'foo'))"], false, true],
         [['Auto route path walk failed to complete (broken setup)'], false, true],
+        [['Auto route path walk failed to complete (missing title hook)'], false, true],
       ])
     end
   end
