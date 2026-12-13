@@ -196,10 +196,7 @@ module Engine
           pool = sea_pool(needy.first.corporation, needy.first.phase)
           return routes.to_h { |route| [route, true] } if sea_pool_coverable?(needy.map { |route| needs[route] }, pool)
 
-          values = needy.to_h { |route| [route, covered_sea_pool_revenue(route, needs[route])] }
-          best = (0..needy.size).flat_map { |size| needy.combination(size).to_a }
-            .select { |subset| sea_pool_coverable?(subset.map { |route| needs[route] }, pool) }
-            .min_by { |subset| [-subset.sum { |route| values[route] }, -subset.size, subset.map { |route| needy.index(route) }] }
+          best = best_covered_sea_pool_set(needy, needs, pool)
           routes.to_h { |route| [route, !needy.include?(route) || best.include?(route)] }
         end
 
@@ -302,6 +299,19 @@ module Engine
         end
 
         private
+
+        def best_covered_sea_pool_set(needy, needs, pool)
+          covered = (0..needy.size).flat_map { |size| needy.combination(size).to_a }
+            .select { |subset| sea_pool_coverable?(subset.map { |route| needs[route] }, pool) }
+          # Only several largest sets need the revenues, which try every stop combination.
+          largest = covered.reject { |subset| covered.any? { |other| other.size > subset.size && (subset - other).empty? } }
+          return largest.first if largest.size == 1
+
+          values = largest.flatten.uniq.to_h { |route| [route, covered_sea_pool_revenue(route, needs[route])] }
+          largest.min_by do |subset|
+            [-subset.sum { |route| values[route] }, -subset.size, subset.map { |route| needy.index(route) }]
+          end
+        end
 
         def covered_sea_pool_revenue(route, need)
           previous = @sea_pool_covered

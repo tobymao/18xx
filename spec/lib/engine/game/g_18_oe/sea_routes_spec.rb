@@ -604,6 +604,28 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect { game.routes_revenue(routes) }.to raise_error(Engine::GameError, /do not cover every train/)
     end
 
+    def need!(route, zones)
+      need = Engine::Game::G18OE::SeaPoolNeed.new(zones, zones, { north_sea: zones, mediterranean: 0 }, 0)
+      allow(game).to receive(:sea_pool_need).with(route, anything).and_return(need)
+    end
+
+    it 'computes no revenue for a single train the pool cannot cover' do
+      route, = share(long_crossing(first_train))
+      need!(route, 3)
+
+      expect(game).not_to receive(:compute_stops)
+      expect(game.sea_pool_allocation([route])).to eq(route => false)
+    end
+
+    it 'computes no revenue when only one largest set of trains is covered' do
+      long, short = share(long_crossing(first_train), land_then_crossing(second_train))
+      need!(long, 3)
+      need!(short, 1)
+
+      expect(game).not_to receive(:compute_stops)
+      expect(game.sea_pool_allocation([long, short])).to eq(long => false, short => true)
+    end
+
     it 'recomputes coverage when another train’s route changes' do
       rich, poor = share(long_crossing(first_train), land_then_crossing(second_train))
       rich.revenue
