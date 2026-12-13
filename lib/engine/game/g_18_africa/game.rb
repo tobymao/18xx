@@ -11,9 +11,6 @@ require_relative '../base'
 module Engine
   module Game
     module G18Africa
-      # Map, entities, market, trains, the hidden certificate deck and the initial auction. The Stock
-      # and Operating Rounds use the engine defaults; the economy, concessions and the other rules
-      # follow in later PRs.
       class Game < Game::Base
         include_meta(G18Africa::Meta)
         include Entities
@@ -42,7 +39,6 @@ module Engine
         # Number of companies chosen at random for the game [1.3]
         CORPORATIONS_IN_GAME = { 2 => 7, 3 => 9, 4 => 9, 5 => 9, 6 => 9, 7 => 9 }.freeze
 
-        # Shares/Privates dealt to each player; half of them are kept [1.3]
         CERTS_DEALT = { 2 => 16, 3 => 14, 4 => 12, 5 => 10, 6 => 8, 7 => 6 }.freeze
 
         CAPITALIZATION = :incremental
@@ -192,10 +188,6 @@ module Engine
           { shape: :none }
         end
 
-        # ----- Certificate cards [1.3]
-
-        # Every share certificate is represented by a card with the same id as the share
-        # Companies sharing a pre-printed double City start in their own City of the hex [6]
         HOME_CITY_NAMES = {
           'COR' => 'Brazzaville', 'CNR' => 'Kinshasa', 'CSAR' => 'Pretoria', 'NZA' => 'Johannesburg'
         }.freeze
@@ -209,28 +201,22 @@ module Engine
           @companies.select { |c| c.type == :private }
         end
 
-        # Display order of cards: companies alphabetically by abbreviation with the Director's
-        # Certificate first, Privates last
         def card_sort_key(card)
           return [1, card.sym, 0, ''] unless share_card?(card)
 
           [0, card.id.split('_').first, card.type == :director ? 0 : 1, card.id]
         end
 
-        # Display group of a card: its company's abbreviation, or one group for all Privates
         def card_group(card)
           share_card?(card) ? card.id.split('_').first : :private
         end
 
-        # The order of a hand has no meaning in the rules, so it is kept sorted for display
         def sort_hand!(player)
           player.hand.sort_by! { |card| card_sort_key(card) }
         end
 
-        # Cards in the order they were dealt; the discards keep this order so that shuffling them
-        # gives the same result as before hands were sorted for display
-        def dealt_order(player, cards)
-          (@dealt_hands[player] || []).select { |card| cards.include?(card) }
+        def discards_in_dealt_order(player, kept)
+          (@dealt_hands[player] || []).select { |card| player.hand.include?(card) && !kept.include?(card) }
         end
 
         def share_card?(card)
@@ -243,8 +229,6 @@ module Engine
           @bank_discard.delete(card)
           @auction_cards.delete(card)
         end
-
-        # ----- View helpers
 
         ROUND_TITLES = {
           'Draft' => 'Certificate Selection',
@@ -268,8 +252,6 @@ module Engine
           true
         end
 
-        # Cards in hand have no owner yet; always showing the value keeps the company table's
-        # three columns (name, value, income) aligned
         def show_value_of_companies?(_owner)
           true
         end
@@ -277,8 +259,6 @@ module Engine
         def player_card_rows(player)
           ['Cards in hand', player.hand.size.to_s]
         end
-
-        # ----- Rounds
 
         def init_round
           @log << "-- #{round_description('Certificate Selection', 1)} --"
@@ -308,7 +288,6 @@ module Engine
             end
         end
 
-        # Priority goes to the player to the left of the player with the least money [1.3]
         def give_priority_after_auction
           least = @players.min_by(&:cash)
           ties = @players.select { |p| p.cash == least.cash }
@@ -317,7 +296,6 @@ module Engine
           @log << "#{@players.first.name} has the Priority Deal"
         end
 
-        # The Stock and Operating Rounds use the engine defaults; the custom steps follow in later PRs
         def stock_round
           Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
@@ -390,7 +368,6 @@ module Engine
           end
         end
 
-        # Shares and Privates are shuffled and dealt; the rest forms the Bank Deck [1.3]
         def deal_cards
           share_cards = create_share_cards
           @companies.concat(share_cards)

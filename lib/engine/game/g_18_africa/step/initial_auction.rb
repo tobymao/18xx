@@ -7,9 +7,6 @@ module Engine
   module Game
     module G18Africa
       module Step
-        # Discarded cards are nominated in turn and auctioned clockwise; any increment,
-        # starting bids may be zero, passing players are out [1.3].
-        # The winner takes the card into hand, i.e. the right to buy it later at printed cost.
         class InitialAuction < Engine::Step::Base
           include Engine::Step::Auctioner
 
@@ -36,14 +33,9 @@ module Engine
             @auctioning ? [@auctioning] : @game.auction_cards
           end
 
-          # One row per company in alphabetical order of the abbreviations (Director's Certificate
-          # first), Privates in a last row; the shuffled auction order itself is left untouched.
-          # During an auction the card up for bids comes first and the others stay visible for
-          # overview; the view only offers bids on the card being auctioned.
           def tiered_auction_companies
             others = @game.auction_cards - [@auctioning]
             cards = others.sort_by { |card| @game.card_sort_key(card) }
-            # group_by keeps the sorted order; Opal's chunk_while drops a single-element array
             rows = cards.group_by { |card| @game.card_group(card) }.values
             @auctioning ? [[@auctioning]] + rows : rows
           end

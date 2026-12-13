@@ -6,11 +6,9 @@ module Engine
   module Game
     module G18Africa
       module Step
-        # Each player keeps half of the dealt cards; the discards are auctioned [1.3]
         class CardSelection < Engine::Step::Base
           ACTIONS = %w[select_multiple_companies].freeze
 
-          # Selected cards per player; the player card view shows them while the selection is hidden
           attr_reader :choices
 
           def actions(entity)
@@ -77,17 +75,16 @@ module Engine
             raise GameError, 'Selected cards are not in hand' unless (keep - player.hand).empty?
             raise GameError, "Must keep exactly #{cards_to_keep} cards" unless keep.size == cards_to_keep
 
-            @game.auction_cards.concat(@game.dealt_order(player, player.hand - keep))
+            @game.auction_cards.concat(@game.discards_in_dealt_order(player, keep))
             player.hand = keep
             @game.sort_hand!(player)
             @log << "#{player.name} keeps #{keep.size} cards"
             @confirmed += 1
             @round.next_entity_index!
-            reveal_discards if finished?
+            shuffle_and_reveal_discards if finished?
           end
 
-          # Discards are shuffled so nobody knows who discarded what [1.3]
-          def reveal_discards
+          def shuffle_and_reveal_discards
             @game.auction_cards.sort_by! { @game.rand }
             @log << "Cards to be auctioned: #{@game.auction_cards.map(&:name).join(', ')}"
           end

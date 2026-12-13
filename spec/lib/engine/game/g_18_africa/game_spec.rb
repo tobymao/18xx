@@ -74,7 +74,6 @@ module Engine
             end
           end
 
-          # The nominator wins every card for a bid of 5
           def complete_auction
             while game.round.is_a?(Engine::Round::Auction)
               if step.auctioning
@@ -124,7 +123,6 @@ module Engine
           end
 
           describe 'certificate selection and initial auction' do
-            # the player card view reads step.choices[player] while the selection is hidden
             it 'exposes the selected cards per player for the view' do
               player = current
               card = player.hand.first
