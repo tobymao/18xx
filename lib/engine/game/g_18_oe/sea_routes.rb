@@ -407,7 +407,7 @@ module Engine
             index = 0
             separated = false
             while index < between.size
-              if between[index][:paths].map(&:hex).uniq.size > 1
+              if crosses_land_hex_side?(between[index][:paths])
                 separated = true
                 break
               end
@@ -417,6 +417,18 @@ module Engine
 
             raise GameError, 'Sea crossings must be separated by a land hex side'
           end
+        end
+
+        def crosses_land_hex_side?(paths)
+          index = 1
+          while index < paths.size
+            before = paths[index - 1]
+            after = paths[index]
+            return true if before.hex != after.hex && !ferry_track?(before) && !ferry_track?(after)
+
+            index += 1
+          end
+          false
         end
 
         def ferry_legs(connection_data)
