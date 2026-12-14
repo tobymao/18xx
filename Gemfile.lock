@@ -22,7 +22,7 @@ GEM
       raabro (~> 1.4)
     get_process_mem (0.2.7)
       ffi (~> 1.0)
-    json (3.3.0)
+    json (2.9.1)
     kgio (2.11.4)
     language_server-protocol (3.17.0.6)
     libv8-node (24.12.0.1)
@@ -140,6 +140,7 @@ DEPENDENCIES
   argon2
   base64
   bigdecimal
+  json (~> 2.9.1)
   logger
   message_bus
   mini_racer
