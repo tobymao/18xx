@@ -61,7 +61,7 @@ module Engine
         def forced_national_conversion?(major)
           return false if major.type != :major || !major.floated? || !trainless?(major)
 
-          major.cash + major.owner.cash < @depot.min_depot_price(major)
+          total_emr_buying_power(major.owner, major) < @depot.min_depot_price(major)
         end
 
         def force_national!(major)
