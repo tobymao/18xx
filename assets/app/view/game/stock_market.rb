@@ -461,30 +461,12 @@ module View
         setting_for(:simple_logos, @game) ? entity.simple_logo : entity.logo
       end
 
-      def market_2d?
-        !@game.stock_market.hex_market? && !@game.stock_market.one_d?
-      end
-
-      def large_cells?
-        market_2d? && setting_for(:large_market_cells, @game)
-      end
-
       def setup_cell_size
-        scale = large_cells? ? LARGE_CELL_SCALE : 1
+        scale = @game.class::LARGE_STOCK_MARKET_CELLS ? LARGE_CELL_SCALE : 1
         @cell_width = (WIDTH_TOTAL * scale).to_i
         @cell_height = (HEIGHT_TOTAL * scale).to_i
         @right_token_pos = @cell_width - (2 * BORDER) - TOKEN_PAD - TOKEN_SIZE
         @mid_token_pos = ((LEFT_TOKEN_POS + @right_token_pos).to_f / 2).floor
-      end
-
-      def render_large_cells_toggle
-        on_click = lambda do
-          toggle_setting(:large_market_cells, @game)
-          update
-        end
-
-        h('button.small', { style: { marginBottom: '0.5rem' }, on: { click: on_click } },
-          "Large Cells #{large_cells? ? '✅' : '❌'}")
       end
 
       def render
@@ -536,7 +518,6 @@ module View
           },
         }
         children << h(:div, grid_props, grid)
-        children << render_large_cells_toggle if market_2d?
 
         if @explain_colors
           type_text = @game.class::MARKET_TEXT

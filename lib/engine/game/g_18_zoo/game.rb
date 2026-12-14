@@ -253,6 +253,8 @@ module Engine
                            '3 Grey tracks available; upgrade HOME of GIRAFFES, TIGERS and BROWN BEARS'],
         ).freeze
 
+        LARGE_STOCK_MARKET_CELLS = true
+
         MARKET_TEXT = Base::MARKET_TEXT.merge(safe_par: 'President bonus (+1/3$N to the president)',
                                               par_1: 'Yellow phase par',
                                               par_2: 'Green phase par (bonus 5$N + 2 yellow tracks)',
