@@ -46,8 +46,15 @@ module Engine
               action.token.price = action.cost
             end
 
+            payer = ferry_payer(action.entity)
+            if payer
+              charter_price = action.token.price
+              action.token.price = 0
+            end
+
             super
             @game.remove_private!(action.entity) if action.entity.company? && action.entity.closed?
+            close_ferry_payer!(payer) if payer
           ensure
             action.token.price = charter_price if charter_price
           end
@@ -59,6 +66,16 @@ module Engine
           end
 
           private
+
+          def ferry_payer(company)
+            @round.ferry_payer if company.id == 'WCF' && @round.respond_to?(:ferry_payer)
+          end
+
+          def close_ferry_payer!(payer)
+            @log << "#{payer.name} pays for the White Cliffs Ferry token"
+            @round.ferry_payer = nil
+            @game.remove_private!(payer)
+          end
 
           def pass_through_ability?(entity)
             @game.pass_through_token_company?(entity) && !ability(entity).nil?

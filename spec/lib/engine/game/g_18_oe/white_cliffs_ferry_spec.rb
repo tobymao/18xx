@@ -151,6 +151,113 @@ describe 'G18OE White Cliffs Ferry (§11.2.2, §14.7)' do
 
         expect(wcf.abilities.first.price(token)).to eq(token.price)
       end
+
+      if klass == Engine::Game::G18OE::Game
+        context 'with Wien Südbahnhof of the same owner (§14.3)' do
+          let(:wien) { give_company!(owner, game.company_by_id('WS')) }
+
+          def special_choose(round)
+            round_step(round, Engine::Step::SpecialChoose)
+          end
+
+          def pay_with_wien!(round)
+            act!(round, Engine::Action::ChooseAbility.new(wien, choice: 'pay_ferry'))
+          end
+
+          def ready_round(game, owner_of_rr, phase: '5')
+            operator = start_major!(game, 'LNWR', owner_of_rr)
+            fund!(game, operator, 200)
+            wcf
+            wien
+            [operator, token_step_round!(game, operator, phase: phase)]
+          end
+
+          it 'offers Wien Südbahnhof to pay for the ferry token' do
+            _operator, round = ready_round(game, owner)
+
+            expect(special_choose(round).actions(wien)).to eq(['choose_ability'])
+            expect(special_choose(round).choices_ability(wien).keys).to eq(['pay_ferry'])
+          end
+
+          it 'offers no payment before Train Phase 5' do
+            _operator, round = ready_round(game, owner, phase: '4')
+
+            expect(special_choose(round).actions(wien)).to eq([])
+          end
+
+          it 'offers no payment for a RR another player controls' do
+            _operator, round = ready_round(game, other)
+
+            expect(special_choose(round).actions(wien)).to eq([])
+          end
+
+          it 'offers no payment when another player owns the ferry' do
+            operator = start_major!(game, 'LNWR', owner)
+            give_company!(other, game.company_by_id('WCF'))
+            wien
+            round = token_step_round!(game, operator)
+
+            expect(special_choose(round).actions(wien)).to eq([])
+          end
+
+          it 'places the ferry token for free and closes both privates' do
+            operator, round = ready_round(game, owner)
+            price = operator.next_token.price
+
+            pay_with_wien!(round)
+
+            expect { place_in_lille!(round, operator) }.not_to(change { operator.cash })
+            expect(lille.extra_tokens.map(&:corporation)).to eq([operator])
+            expect(lille.extra_tokens.first.price).to eq(price)
+            expect(wcf).to be_closed
+            expect(wien).to be_closed
+          end
+
+          it 'lets a RR without the token price place it' do
+            operator, round = ready_round(game, owner)
+            operator.spend(operator.cash, game.bank)
+
+            pay_with_wien!(round)
+            place_in_lille!(round, operator)
+
+            expect(lille.extra_tokens.map(&:corporation)).to eq([operator])
+          end
+
+          it 'charges the RR when Wien Südbahnhof is not chosen' do
+            operator, round = ready_round(game, owner)
+            price = operator.next_token.price
+
+            expect { place_in_lille!(round, operator) }.to change { operator.cash }.by(-price)
+            expect(wien).not_to be_closed
+          end
+
+          it 'offers no payment once the RR has placed its token' do
+            operator, round = ready_round(game, owner)
+
+            place_in_lille!(round, operator)
+
+            expect(special_choose(round).actions(wien)).to eq([])
+          end
+
+          it 'allows no ferry token after Wien Südbahnhof is used for its own token instead' do
+            operator, round = ready_round(game, owner)
+            liverpool = game.hex_by_id('J25').tile.cities.first
+            pay_with_wien!(round)
+
+            act!(round, Engine::Action::PlaceToken.new(wien, city: liverpool, tokener: operator))
+
+            expect { place_in_lille!(round, operator) }.to raise_error(Engine::GameError)
+          end
+
+          it 'does not offer the payment twice' do
+            _operator, round = ready_round(game, owner)
+
+            pay_with_wien!(round)
+
+            expect(special_choose(round).actions(wien)).to eq([])
+          end
+        end
+      end
     end
   end
 end
