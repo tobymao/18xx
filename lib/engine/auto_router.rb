@@ -503,6 +503,8 @@ module Engine
     end
 
     %x{
+      const FRAME_SLICE_MS = #{FRAME_SLICE_SECONDS * 1000};
+
       class Autorouter {
         constructor(router, trains_to_routes_map, update_callback) {
           this.router = router;
@@ -703,7 +705,7 @@ module Engine
 
         // This is a helper function to check if we should break out of the autorouter loop and update the UI.
         async check_if_we_should_break() {
-          if (performance.now() - this.start_of_execution_tick > #{FRAME_SLICE_SECONDS * 1000}) {
+          if (performance.now() - this.start_of_execution_tick > FRAME_SLICE_MS) {
             if (this.render) {
                 this.router.$real_revenue(this.best_routes)
                 this.update_callback(this.best_routes)
