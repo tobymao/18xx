@@ -281,7 +281,12 @@ class Assets
   def lib_metadata(ns, lib_path, game: nil)
     metadata = {}
 
-    dir_paths = game ? ["lib/engine/game/#{game}/**/*.rb", "assets/app/view/game/titles/#{game}/**/*.rb"] : ["#{lib_path}/**/*.rb"]
+    dir_paths =
+      if game
+        ["lib/engine/game/#{game}/**/*.rb", "assets/app/view/game/titles/#{game}/**/*.rb"]
+      else
+        ["#{lib_path}/**/*.rb"]
+      end
     Dir[*dir_paths].each do |file|
       if file.end_with?('/meta.rb')
         next if game
