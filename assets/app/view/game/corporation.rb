@@ -595,8 +595,9 @@ module View
       def render_revenue_history
         last_run = @corporation.operating_history[@corporation.operating_history.keys.max]
         revenue = @game.format_revenue_currency(last_run.revenue)
+        no_run = last_run.routes.empty? && last_run.revenue.zero?
         text, type =
-          case (last_run.routes.empty? ? 'no_run' : last_run.dividend_kind)
+          case (no_run ? 'no_run' : last_run.dividend_kind)
           when 'no_run'
             ["[#{revenue}]", 'did not run']
           when 'withhold'

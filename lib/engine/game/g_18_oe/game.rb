@@ -1364,6 +1364,10 @@ module Engine
           @log << "#{corporation.name} acquires an extra #{train.name} from the Swift Metropolitan Line"
         end
 
+        def swift_metropolitan_train?(train)
+          train.equal?(@swift_metropolitan_train)
+        end
+
         def rust?(train, purchased_train)
           return false if extra_train?(train)
 
