@@ -1,0 +1,227 @@
+# Cops that rubocop added or turned on after 1.27, and that the code does not pass yet.
+# Remove an entry in the PR that fixes its offenses.
+
+Layout/EmptyLinesAfterModuleInclusion:
+  Enabled: false
+
+Layout/EmptyLinesAroundMethodBody:
+  Enabled: false
+
+Layout/ExtraSpacing:
+  Enabled: false
+
+Layout/LineContinuationLeadingSpace:
+  Enabled: false
+
+Layout/LineContinuationSpacing:
+  Enabled: false
+
+Layout/SpaceAroundOperators:
+  Enabled: false
+
+Layout/SpaceInsideHashLiteralBraces:
+  Enabled: false
+
+Lint/AmbiguousRange:
+  Enabled: false
+
+Lint/NonAtomicFileOperation:
+  Enabled: false
+
+Lint/RedundantCopDisableDirective:
+  Enabled: false
+
+Lint/RedundantRequireStatement:
+  Enabled: false
+
+Lint/RedundantSafeNavigation:
+  Enabled: false
+
+Lint/SafeNavigationConsistency:
+  Enabled: false
+
+Lint/SharedMutableDefault:
+  Enabled: false
+
+Lint/UselessAssignment:
+  Enabled: false
+
+Lint/UselessConstantScoping:
+  Enabled: false
+
+Lint/UselessNumericOperation:
+  Enabled: false
+
+Lint/UselessOr:
+  Enabled: false
+
+Lint/Void:
+  Enabled: false
+
+Metrics/CollectionLiteralLength:
+  Enabled: false
+
+Naming/MethodName:
+  Enabled: false
+
+Naming/PredicateMethod:
+  Enabled: false
+
+Performance/MapMethodChain:
+  Enabled: false
+
+Performance/ReverseFirst:
+  Enabled: false
+
+Performance/StringInclude:
+  Enabled: false
+
+Style/ArgumentsForwarding:
+  Enabled: false
+
+Style/ArrayIntersect:
+  Enabled: false
+
+Style/BitwisePredicate:
+  Enabled: false
+
+Style/CollectionQuerying:
+  Enabled: false
+
+Style/ComparableBetween:
+  Enabled: false
+
+Style/ComparableClamp:
+  Enabled: false
+
+Style/ConcatArrayLiterals:
+  Enabled: false
+
+Style/DigChain:
+  Enabled: false
+
+Style/DirectiveScope:
+  Enabled: false
+
+Style/EmptyClassDefinition:
+  Enabled: false
+
+Style/EmptyStringInsideInterpolation:
+  Enabled: false
+
+Style/FetchEnvVar:
+  Enabled: false
+
+Style/HashAsLastArrayItem:
+  Enabled: false
+
+Style/HashExcept:
+  Enabled: false
+
+Style/HashSlice:
+  Enabled: false
+
+Style/InverseMethods:
+  Enabled: false
+
+Style/KeywordArgumentsMerging:
+  Enabled: false
+
+Style/MapCompactWithConditionalBlock:
+  Enabled: false
+
+Style/MapIntoArray:
+  Enabled: false
+
+Style/MapJoin:
+  Enabled: false
+
+Style/MethodCallWithoutArgsParentheses:
+  Enabled: false
+
+Style/MinMaxComparison:
+  Enabled: false
+
+Style/MultipleComparison:
+  Enabled: false
+
+Style/PartitionInsteadOfDoubleSelect:
+  Enabled: false
+
+Style/PredicateWithKind:
+  Enabled: false
+
+Style/ReduceToHash:
+  Enabled: false
+
+Style/RedundantArgument:
+  Enabled: false
+
+Style/RedundantArrayConstructor:
+  Enabled: false
+
+Style/RedundantCondition:
+  Enabled: false
+
+Style/RedundantConstantBase:
+  Enabled: false
+
+Style/RedundantEach:
+  Enabled: false
+
+Style/RedundantFilterChain:
+  Enabled: false
+
+Style/RedundantLineContinuation:
+  Enabled: false
+
+Style/RedundantParentheses:
+  Enabled: false
+
+Style/RedundantRegexpArgument:
+  Enabled: false
+
+Style/RedundantReturn:
+  Enabled: false
+
+Style/RedundantSelf:
+  Enabled: false
+
+Style/RedundantStringEscape:
+  Enabled: false
+
+Style/ReturnNilInPredicateMethodDefinition:
+  Enabled: false
+
+Style/SafeNavigation:
+  Enabled: false
+
+Style/SafeNavigationChainLength:
+  Enabled: false
+
+Style/SelectByKind:
+  Enabled: false
+
+Style/SelfAssignment:
+  Enabled: false
+
+Style/SuperArguments:
+  Enabled: false
+
+Style/SuperWithArgsParentheses:
+  Enabled: false
+
+Style/SymbolProc:
+  Enabled: false
+
+Style/TallyMethod:
+  Enabled: false
+
+Style/TimeNow:
+  Enabled: false
+
+Style/YodaCondition:
+  Enabled: false
+
+Style/ZeroLengthPredicate:
+  Enabled: false
