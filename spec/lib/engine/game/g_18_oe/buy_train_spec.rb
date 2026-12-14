@@ -11,7 +11,7 @@ describe 'G18OE buy trains (§11.6)' do
   let(:minor) { start_minor!(game, 'K', player, 'RU') }
   let(:round) do
     minor
-    enter_round!(game, game.operating_round(1))
+    operate_as!(enter_round!(game, game.operating_round(1)), minor)
   end
   let(:step) { round_step(round, Engine::Game::G18OE::Step::BuyTrain) }
 
@@ -44,7 +44,7 @@ describe 'G18OE buy trains (§11.6)' do
     let(:conversion_step) { Engine::Game::G18OE::Step::BuySellParShares.new(game, []) }
     let(:round) do
       regional
-      enter_round!(game, game.operating_round(1))
+      operate_as!(enter_round!(game, game.operating_round(1)), regional)
     end
 
     it 'requires the reserved 2+2 after conversion before the first OR (§11.6.1)' do
@@ -153,6 +153,7 @@ describe 'G18OE buy trains (§11.6)' do
     it 'keeps the 2+2 for a railroad that still owes it (§11.6.1)' do
       keep_one_reserved_2_2!
       owing = start_regional!(game, 'LNWR', game.players.last)
+      operate_as!(round, owing)
 
       expect(step.buyable_trains(owing).map(&:name).uniq).to eq(['2+2'])
     end

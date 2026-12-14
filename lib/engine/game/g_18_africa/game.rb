@@ -3,42 +3,47 @@
 require_relative 'meta'
 require_relative 'map'
 require_relative 'entities'
+require_relative 'player'
+require_relative 'step/card_selection'
+require_relative 'step/initial_auction'
 require_relative '../base'
 
 module Engine
   module Game
     module G18Africa
-      # Data skeleton: map, entities, market, trains and phases. Rounds use the engine defaults;
-      # the hidden certificate deck, the economy, concessions and the other rules follow in later PRs.
       class Game < Game::Base
         include_meta(G18Africa::Meta)
         include Entities
         include Map
 
+        attr_reader :bank_deck, :bank_discard, :auction_cards
+
+        PLAYER_CLASS = G18Africa::Player
+
         CURRENCY_FORMAT_STR = '£%s'
         BANK_CASH = 14_000
         BANKRUPTCY_ALLOWED = false
 
-        STARTING_CASH = { 2 => 782, 3 => 694, 4 => 606, 5 => 518 }.freeze
+        STARTING_CASH = { 2 => 782, 3 => 694, 4 => 606, 5 => 518, 6 => 430, 7 => 342 }.freeze
 
-        # Certificate limit by number of remaining companies: none, one or two+ closed [2.4]
         CERT_LIMIT = {
           2 => { 7 => 28, 6 => 23, 5 => 19 },
           3 => { 9 => 24, 8 => 21, 7 => 18 },
           4 => { 9 => 18, 8 => 16, 7 => 14 },
           5 => { 9 => 15, 8 => 13, 7 => 11 },
+          6 => { 9 => 12, 8 => 11, 7 => 9 },
+          7 => { 9 => 10, 8 => 9, 7 => 8 },
         }.freeze
 
-        # Number of companies chosen at random for the game [1.3]
-        CORPORATIONS_IN_GAME = { 2 => 7, 3 => 9, 4 => 9, 5 => 9 }.freeze
+        CORPORATIONS_IN_GAME = { 2 => 7, 3 => 9, 4 => 9, 5 => 9, 6 => 9, 7 => 9 }.freeze
+
+        CERTS_DEALT = { 2 => 16, 3 => 14, 4 => 12, 5 => 10, 6 => 8, 7 => 6 }.freeze
 
         CAPITALIZATION = :incremental
         HOME_TOKEN_TIMING = :float
         MUST_BUY_TRAIN = :never
-        # New track must be reachable, upgrades must use new track or change a City/Town [3.2]
         TRACK_RESTRICTION = :semi_restrictive
 
-        # Nothing done in the Stock Round affects the Market Value [7]
         SELL_BUY_ORDER = :sell_buy
         SELL_MOVEMENT = :none
         POOL_SHARE_DROP = :none
@@ -48,7 +53,6 @@ module Engine
 
         GAME_END_CHECK = { bank: :current_or, stock_market: :current_or }.freeze
 
-        # Up to four yellow tiles or a single upgrade [3.2]
         TILE_LAYS = [
           { lay: true, upgrade: true },
           { lay: :not_if_upgraded, upgrade: false },
@@ -61,8 +65,6 @@ module Engine
              280 300 320 340 360 380 400e 420e 440e 460e],
         ].freeze
 
-        # All tiles are available from the start and the train limit is always 2 [7].
-        # After the last 4E is bought every train type becomes available [3.6.1].
         PHASES = [
           { name: '2', train_limit: 2, tiles: %i[yellow green brown gray], operating_rounds: 2 },
           { name: '3', on: '3', train_limit: 2, tiles: %i[yellow green brown gray], operating_rounds: 2 },
@@ -78,8 +80,6 @@ module Engine
           ],
         ).freeze
 
-        # Towns never count against the distance; only Cities do [3.4.1].
-        # 'E' trains visit any number of Cities and count the best four stops [3.4.3].
         TRAINS = [
           {
             name: '2',
@@ -155,7 +155,6 @@ module Engine
         end
 
         def num_trains(train)
-          # With two players, remove one '2' and one '3' train [1.2]
           return train[:num] - 1 if @players.size == 2 && %w[2 3].include?(train[:name])
 
           super
@@ -163,6 +162,7 @@ module Engine
 
         def setup_preround
           remove_unused_corporations!
+          deal_cards
         end
 
         def setup
@@ -170,15 +170,120 @@ module Engine
           mark_commodities
         end
 
-        # Commodity diamonds and port plaques are drawn without the round background of large icons,
-        # so they cannot be mistaken for tokens
         def decorate_marker(icon)
           return unless CONCESSIONS.key?(icon.name.split('-').first.upcase)
 
           { shape: :none }
         end
 
-        # Round definitions use engine defaults only; the custom steps follow in later PRs
+        HOME_CITY_NAMES = {
+          'COR' => 'Brazzaville', 'CNR' => 'Kinshasa', 'CSAR' => 'Pretoria', 'NZA' => 'Johannesburg'
+        }.freeze
+
+        def home_description(corporation)
+          name = HOME_CITY_NAMES[corporation.id] || LOCATION_NAMES[corporation.coordinates]
+          "Home: #{name} (#{corporation.coordinates})"
+        end
+
+        def privates
+          @companies.select { |c| c.type == :private }
+        end
+
+        def card_sort_key(card)
+          return [1, card.sym, 0, ''] unless share_card?(card)
+
+          [0, card.id.split('_').first, card.type == :director ? 0 : 1, card.id]
+        end
+
+        def card_group(card)
+          share_card?(card) ? card.id.split('_').first : :private
+        end
+
+        def sort_hand!(player)
+          player.hand.sort_by! { |card| card_sort_key(card) }
+        end
+
+        def discards_in_dealt_order(player, kept)
+          (@dealt_hands[player] || []).select { |card| player.hand.include?(card) && !kept.include?(card) }
+        end
+
+        def share_card?(card)
+          %i[share director].include?(card.type)
+        end
+
+        def remove_card(card)
+          @players.each { |p| p.hand.delete(card) }
+          @bank_deck.delete(card)
+          @bank_discard.delete(card)
+          @auction_cards.delete(card)
+        end
+
+        ROUND_TITLES = {
+          'Draft' => 'Certificate Selection',
+          'Auction' => 'Initial Auction',
+        }.freeze
+
+        def round_description(name, round_number = nil)
+          super(ROUND_TITLES.fetch(name, name), round_number)
+        end
+
+        COMPANY_HEADERS = {
+          share: 'SHARE',
+          director: "DIRECTOR'S CERTIFICATE",
+        }.freeze
+
+        def company_header(company)
+          COMPANY_HEADERS.fetch(company.type, 'PRIVATE COMPANY')
+        end
+
+        def show_hidden_hand?
+          true
+        end
+
+        def show_value_of_companies?(_owner)
+          true
+        end
+
+        def player_card_rows(player)
+          ['Cards in hand', player.hand.size.to_s]
+        end
+
+        def init_round
+          @log << "-- #{round_description('Certificate Selection', 1)} --"
+          @round_counter += 1
+          selection_round
+        end
+
+        def selection_round
+          Engine::Round::Draft.new(self, [G18Africa::Step::CardSelection], reverse_order: false)
+        end
+
+        def initial_auction_round
+          Engine::Round::Auction.new(self, [G18Africa::Step::InitialAuction])
+        end
+
+        def next_round!
+          @round =
+            case @round
+            when Engine::Round::Draft
+              @log << "-- #{round_description('Initial Auction', 1)} --"
+              initial_auction_round
+            when Engine::Round::Auction
+              give_priority_after_auction
+              new_stock_round
+            else
+              return super
+            end
+        end
+
+        def give_priority_after_auction
+          least = @players.min_by(&:cash)
+          ties = @players.select { |p| p.cash == least.cash }
+          poorest = ties.min_by { rand }
+          @players.rotate!(@players.index(poorest) + 1)
+          @log << "#{@players.first.name} has the Priority Deal"
+        end
+
         def stock_round
           Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
@@ -211,7 +316,6 @@ module Engine
           @log << "Companies removed from the game: #{removed.map(&:name).sort.join(', ')}"
         end
 
-        # Starting spaces of removed Companies are not reserved [3.3.1]
         def remove_home_reservations(corporations)
           corporations.each do |corporation|
             hex_by_id(corporation.coordinates).tile.cities.each do |city|
@@ -220,8 +324,6 @@ module Engine
           end
         end
 
-        # Commodity locations get a diamond, destination ports a plaque with the bonus and the resource
-        # (like 18India); both are sticky and stay when tiles are laid [3.4.5]
         def mark_commodities
           CONCESSIONS.each do |id, data|
             add_sticky_icon(data[:commodity], id.downcase)
@@ -231,6 +333,40 @@ module Engine
 
         def add_sticky_icon(hex_id, image)
           hex_by_id(hex_id).tile.icons << Part::Icon.new("18_africa/#{image}", nil, true, nil, true, large: true)
+        end
+
+        def create_share_cards
+          @corporations.flat_map do |corporation|
+            corporation.ipo_shares.map do |share|
+              director = share.president
+              Company.new(
+                sym: share.id,
+                name: director ? "#{corporation.id} Director" : "#{corporation.id} Share",
+                value: CORPORATION_PRICES[corporation.id] * share.percent / 10,
+                desc: "#{share.percent}% of #{corporation.name}#{director ? " (Director's Certificate)" : ''}. "\
+                      "#{home_description(corporation)}",
+                type: director ? :director : :share,
+                color: corporation.color,
+                text_color: corporation.text_color,
+              )
+            end
+          end
+        end
+
+        def deal_cards
+          share_cards = create_share_cards
+          @companies.concat(share_cards)
+
+          deck = (share_cards + privates).sort_by { rand }
+          @dealt_hands = {}
+          @players.each do |player|
+            player.hand = deck.shift(CERTS_DEALT[@players.size])
+            @dealt_hands[player] = player.hand.dup
+            sort_hand!(player)
+          end
+          @bank_deck = deck
+          @bank_discard = []
+          @auction_cards = []
         end
       end
     end

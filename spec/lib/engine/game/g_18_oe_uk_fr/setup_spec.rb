@@ -10,16 +10,71 @@ describe 'G18OE UK-France scenario (PB 6.1, 6.1.5)' do
   let(:game) { new_game(%w[a b], klass: klass) }
   let(:cards) { game.depot.upcoming.uniq(&:name).to_h { |train| [train.name, train] } }
 
-  def scenario(players)
-    new_game(Array.new(players) { |i| "p#{i}" }, klass: klass)
+  def scenario(players, optional_rules: [])
+    new_game(Array.new(players) { |i| "p#{i}" }, klass: klass, optional_rules: optional_rules)
   end
 
   it 'uses the short scenario starting capital without concessions' do
     expect([scenario(2), scenario(3)].map { |g| g.players.first.cash }).to eq([870, 580])
   end
 
+  it 'offers the Concessions option to two and three players (PB 6.1)' do
+    rule = Engine::Game::G18OEUKFR::Meta::OPTIONAL_RULES.find { |r| r[:sym] == :concessions }
+
+    expect(rule[:players]).to eq([2, 3])
+  end
+
+  it 'uses the with-concession starting capital under the Concessions option (PB 6.1)' do
+    expect([scenario(2, optional_rules: [:concessions]), scenario(3, optional_rules: [:concessions])]
+      .map { |g| g.players.first.cash }).to eq([900, 600])
+  end
+
   it 'uses the short scenario certificate limits' do
     expect([scenario(2), scenario(3)].map(&:cert_limit)).to eq([24, 16])
+  end
+
+  it 'keeps the short scenario certificate limits with concessions (PB 6.1)' do
+    expect([scenario(2, optional_rules: [:concessions]), scenario(3, optional_rules: [:concessions])]
+      .map(&:cert_limit)).to eq([24, 16])
+  end
+
+  it 'adds only the 1st–3rd concessions at the bottom of the packet (PB 6.1)' do
+    expect(scenario(3).concessions).to be_empty
+
+    game = scenario(3, optional_rules: [:concessions])
+
+    expect(game.concessions.map(&:sym)).to eq(%w[CON1 CON2 CON3])
+    expect(game.initial_auction_companies.last(3).map(&:sym)).to eq(%w[CON1 CON2 CON3])
+  end
+
+  it 'moves to the Concession RR Phase after the auction (PB 6.1, §8)' do
+    game = scenario(2, optional_rules: [:concessions])
+    step = game.round.active_step
+    holder = game.players.last
+    step.companies.reject { |company| company.sym == 'CON3' }.each do |company|
+      step.companies.delete(company)
+      give_company!(holder, company)
+    end
+    buyer = game.current_entity
+    act!(game, Engine::Action::Bid.new(buyer, company: game.company_by_id('CON3'),
+                                              price: step.min_bid(game.company_by_id('CON3'))))
+
+    expect(game.round).to be_a(Engine::Round::G18OE::Concession)
+  end
+
+  it 'runs the Concession RR Phase for the scenario cards (PB 6.1, §8.1)' do
+    game = scenario(2, optional_rules: [:concessions])
+    holders = game.concessions.each_with_index.map do |concession, index|
+      player = game.players[index % game.players.size]
+      give_company!(player, concession)
+      player
+    end
+    round = enter_round!(game, game.new_concession_round)
+
+    expect(round).to be_a(Engine::Round::G18OE::Concession)
+    expect(round.entities).to eq(holders)
+    expect(round.current_entity).to eq(holders.first)
+    expect(round.active_step.actions(holders.first)).to eq(['par'])
   end
 
   it 'uses Aggressive Game rules in two-player games only, even if the option is supplied' do
