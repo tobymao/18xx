@@ -70,13 +70,15 @@ module View
         textAlign: 'center',
       }.freeze
 
-      PRICE_STYLE_INFO = {
-        fontSize: '80%',
-        textAlign: 'center',
-        position: 'absolute',
-        bottom: "#{PAD}px",
-        width: "#{WIDTH_TOTAL - (2 * PAD) - (2 * BORDER)}px",
-      }.freeze
+      def price_info_style
+        {
+          fontSize: '80%',
+          textAlign: 'center',
+          position: 'absolute',
+          bottom: "#{PAD}px",
+          width: "#{@cell_width - (2 * PAD) - (2 * BORDER)}px",
+        }
+      end
 
       def box_style_1d
         {
@@ -305,7 +307,7 @@ module View
 
           cell_elements = [h(:div, { style: PRICE_STYLE_1D }, price.price),
                            h(:div, { style: TOKEN_STYLE_1D }, tokens)]
-          cell_elements << h(:div, { style: PRICE_STYLE_INFO }, price.info) if price.info
+          cell_elements << h(:div, { style: price_info_style }, price.info) if price.info
 
           element = h(:div, { style: cell_style(box_style, price.types) }, cell_elements)
           if idx.even?
@@ -446,7 +448,7 @@ module View
                   h('div.xsmall_font', price.price),
                   h(:div, tokens),
                   h(:div, { style: { color: '#00000060', position: 'absolute', 'font-size': '170%' }.merge(align) }, arrow),
-                  price.info ? h(:div, { style: PRICE_STYLE_INFO }, price.info) : nil,
+                  price.info ? h(:div, { style: price_info_style }, price.info) : nil,
                 ].compact)
             else
               h(:div, { style: @space_style_2d }, '')
