@@ -157,7 +157,10 @@ describe 'G18OE Nationals' do
       game.form_national!(major)
 
       expect(city.extra_tokens).to be_empty
-      expect(game.pass_through_token_lines(major)).to be_empty
+      expect(game.pass_through_cities(major)).to be_empty
+      hex = city.hex
+      removal = "The #{shtc.name} token on #{hex.name} (#{hex.location_name}) is removed from the game"
+      expect(game.log.map(&:message)).to include(removal)
       expect(shtc.owner).to eq(player)
     end
 
@@ -240,7 +243,7 @@ describe 'G18OE Nationals' do
     end
 
     it 'sends it to the Locomotive Works, where majors cannot buy it' do
-      round = enter_round!(game, game.operating_round(1))
+      round = operate_as!(enter_round!(game, game.operating_round(1)), major)
       step = round_step(round, Engine::Step::DiscardTrain)
 
       step.process_discard_train(Engine::Action::DiscardTrain.new(major, train: train))

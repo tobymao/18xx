@@ -624,6 +624,12 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
       expect(game.merge_targets(player, minor)).to eq([major])
     end
 
+    it 'does not count a minor\'s pass-through token as a merge connection (§10.5)' do
+      city = place_major_token!('T87')
+      game.place_pass_through_token!(game.company_by_id('CCTC'), minor, city)
+      expect(game.merge_connected?(minor, major)).to be(false)
+    end
+
     it 'does not check the connection while loading (§10.5)' do
       game.instance_variable_set(:@loading, true)
       expect(game).not_to receive(:merge_connected?)
@@ -815,5 +821,131 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     act!(round, Engine::Action::Choose.new(player, choice: other_major.id))
     action = Engine::Action::Merge.new(player, corporation: minor, price: 10)
     expect { act!(round, action) }.to raise_error(Engine::GameError, /payer/)
+  end
+
+  describe 'a minor holding a Star Harbor or Central Circle token (§10.5, BGG 1183838)' do
+    let(:merge_token) { Engine::Game::G18OE::Step::MergeToken }
+    let(:shtc) { game.company_by_id('SHTC') }
+    let(:cctc) { game.company_by_id('CCTC') }
+    let(:port_city) do
+      game.hexes.find { |hex| game.pass_through_hex?(shtc, hex) && hex.id != 'J27' }.tile.cities.first
+    end
+    let(:minor_shtc_token) { minor.tokens.find { |token| token.type == :pass_through } }
+
+    def place_minor_pass_through!(company, city)
+      game.place_pass_through_token!(company, minor, city)
+    end
+
+    def place_major_token!(city, token)
+      city.place_token(major, token, free: true, check_tokenable: false)
+    end
+
+    def collision_tokens!
+      station = major.tokens[2]
+      place_major_token!(port_city, station)
+      other_city = game.hexes.flat_map { |hex| hex.tile.cities }.find { |city| city != port_city && city.tokens.compact.empty? }
+      place_major_token!(other_city, major.tokens.last)
+      station
+    end
+
+    it 'lets the major take the minor\'s Star Harbor token, even with no unplaced station token (§10.5, BGG 1183838)' do
+      major
+      place_minor_pass_through!(shtc, port_city)
+      spare = game.hexes.flat_map { |hex| hex.tile.cities }.reject { |c| c == port_city }.select { |c| c.tokens.compact.empty? }
+      major.unplaced_tokens.each { |token| spare.shift.place_token(major, token, free: true, check_tokenable: false) }
+      token = minor_shtc_token
+      merge!
+      expect(round.active_step).to be_a(merge_token)
+      expect(step.actions(major)).to eq(%w[choose pass])
+      expect(step.choices.keys).to eq(['take'])
+      act!(round, Engine::Action::Choose.new(major, choice: 'take'))
+      expect(token.corporation).to eq(major)
+      expect(game.pass_through_cities(major)).to eq([port_city])
+      expect(minor.tokens).not_to include(token)
+      expect(minor).to be_closed
+    end
+
+    it 'removes a declined Star Harbor token from play (§10.5)' do
+      major
+      place_minor_pass_through!(shtc, port_city)
+      token = minor_shtc_token
+      merge!
+      act!(round, Engine::Action::Pass.new(major))
+      expect(port_city.extra_tokens).not_to include(token)
+      expect(game.corporations.flat_map(&:tokens)).not_to include(token)
+      hex = port_city.hex
+      removal = "The #{shtc.name} token on #{hex.name} (#{hex.location_name}) is removed from the game"
+      expect(game.log.map(&:message)).to include(removal)
+      expect(minor).to be_closed
+    end
+
+    it 'lets the major return its station token to take the Star Harbor token (BGG 1183838)' do
+      major
+      station = collision_tokens!
+      place_minor_pass_through!(shtc, port_city)
+      token = minor_shtc_token
+      merge!
+      expect(step.choices['take']).to start_with("Return #{major.name}'s station token")
+      act!(round, Engine::Action::Choose.new(major, choice: 'take'))
+      expect(port_city.tokens.compact).to be_empty
+      expect(station.used).to be(false)
+      expect(station.price).to eq(80)
+      expect(token.corporation).to eq(major)
+      expect(game.pass_through_cities(major)).to eq([port_city])
+      expect(minor).to be_closed
+    end
+
+    it 'keeps the major\'s station token when it declines the Star Harbor token' do
+      major
+      station = collision_tokens!
+      place_minor_pass_through!(shtc, port_city)
+      token = minor_shtc_token
+      merge!
+      act!(round, Engine::Action::Pass.new(major))
+      expect(port_city.tokens).to include(station)
+      expect(port_city.extra_tokens).not_to include(token)
+      expect(game.pass_through_cities(major)).to be_empty
+      expect(minor).to be_closed
+    end
+
+    context 'when the major\'s station token is its home token' do
+      let(:major) { start_major!(game, 'GWR', player) }
+      let(:port_city) { game.hex_by_id('L25').tile.cities.first }
+
+      it 'auto-declines the Star Harbor token (user ruling)' do
+        major
+        place_minor_pass_through!(shtc, port_city)
+        token = minor_shtc_token
+        merge!
+        expect(round.active_step).not_to be_a(merge_token)
+        expect(port_city.extra_tokens).not_to include(token)
+        expect(minor).to be_closed
+        expect(round.pending_acquisition).to be_nil
+      end
+    end
+
+    it 'auto-declines a minor station token where the major has its own Star Harbor token (BGG 1183838)' do
+      major
+      game.place_pass_through_token!(shtc, major, port_city)
+      port_city.place_token(minor, minor.next_token, free: true, check_tokenable: false)
+      merge!
+      expect(round.active_step).not_to be_a(merge_token)
+      expect(port_city.tokens.compact).to be_empty
+      expect(minor).to be_closed
+    end
+
+    it 'reopens the White Cliffs Ferry position when the returned token held it (§11.2.2)' do
+      major
+      lille = game.hex_by_id('N31').tile.cities.first
+      game.remove_wcf_placeholder!
+      station = major.tokens[2]
+      lille.place_token(major, station, free: true, check_tokenable: false, extra_slot: true)
+      place_minor_pass_through!(cctc, lille)
+      merge!
+      act!(round, Engine::Action::Choose.new(major, choice: 'take'))
+      expect(lille.extra_tokens).not_to include(station)
+      expect(lille.extra_tokens).to include(game.wcf_placeholder)
+      expect(game.pass_through_cities(major)).to eq([lille])
+    end
   end
 end

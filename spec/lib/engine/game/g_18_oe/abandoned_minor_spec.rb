@@ -52,7 +52,10 @@ describe 'G18OE abandoning a minor (§9.5)' do
       game.abandon_minor!(minor)
 
       expect(target.extra_tokens).to be_empty
-      expect(game.pass_through_token_lines(minor)).to be_empty
+      expect(game.pass_through_cities(minor)).to be_empty
+      hex = target.hex
+      removal = "The #{cctc.name} token on #{hex.name} (#{hex.location_name}) is removed from the game"
+      expect(game.log.map(&:message)).to include(removal)
     end
 
     it 'sends its cash to the bank' do
