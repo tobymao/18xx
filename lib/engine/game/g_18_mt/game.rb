@@ -154,7 +154,7 @@ module Engine
         end
 
         def close_companies_on_event!(entity, event)
-          remove_corporation_block(corporation_by_id('GN')) if event == :bought_train && entity.name == 'MILW'
+          remove_corporation_block(corporation_by_id('GN')) if event == 'bought_train' && entity.name == 'MILW'
 
           super
         end
