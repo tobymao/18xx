@@ -854,7 +854,7 @@ module Engine
         def route_sets(routes)
           all_possible_route_sets(routes).max_by do |possible_sets|
             bonuses = possible_sets.reduce(0) do |total, route_set|
-              total + compass_bonuses_for_route_set(route_set).reduce(0) { |subtotal, bonus| subtotal + bonus['revenue'] }
+              total + compass_bonuses_for_route_set(route_set).reduce(0) { |subtotal, bonus| subtotal + bonus[:revenue] }
             end
             [bonuses, possible_sets.length]
           end

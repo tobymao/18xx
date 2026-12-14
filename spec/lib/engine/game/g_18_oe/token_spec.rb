@@ -269,6 +269,14 @@ describe 'G18OE place token (§11.2)' do
       expect(hex.tile.cities[2].tokened_by?(sb)).to be(true)
     end
 
+    it 'rejects a home station whose yellow lays the treasury cannot pay (§11.1.9)' do
+      sb = float_sb!
+      sb.spend(sb.cash - 20, game.bank)
+
+      expect { choose!(sb, 0) }.to raise_error(Engine::GameError, /Right-of-Way/)
+      expect(hex.tile.cities[0].tokened_by?(sb)).to be(false)
+    end
+
     it 'restricts the home station chosen when SB floats' do
       sb = float_sb!('S54')
 

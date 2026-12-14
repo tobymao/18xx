@@ -58,9 +58,9 @@ module Engine
         ].freeze
 
         ABILITY_ICONS = {
-          LAC: 'meat',
-          LAS: 'port',
-          RKO: 'boom',
+          'LAC' => 'meat',
+          'LAS' => 'port',
+          'RKO' => 'boom',
         }.freeze
 
         LITTLE_MIAMI_HEXES = [].freeze
