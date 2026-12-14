@@ -338,6 +338,55 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
       expect(step.potential_tile_colors(railroad, two_player.hex_by_id('B47'))).not_to include(:green)
     end
 
+    context 'after a yellow lay in the same turn (§11.1.9)' do
+      let(:yellow_7) { game.tiles.find { |tile| tile.name == '7' } }
+      let(:step) { track_step!(points_left: nil) }
+
+      def green_offered?
+        step.potential_tile_colors(entity, game.hex_by_id('B47')).include?(:green)
+      end
+
+      def lay_yellow!(hex_id, rotation)
+        lay_green!(step, yellow_7, rotation, hex_id)
+      end
+
+      def turn_away_from_the_town!
+        place_home!('B45', 4)
+        lay!('C48', :yellow, 'town=revenue:10;path=a:_0,b:2')
+        lay!('C46', :yellow, 'path=a:0,b:2')
+        step
+        lay_yellow!('B47', 0)
+      end
+
+      it 'is not available when the home station could connect at the start of the turn' do
+        turn_away_from_the_town!
+
+        expect(green_offered?).to be(false)
+        expect { lay_green!(step, game.tiles.find { |tile| tile.name == '80' }, 5) }
+          .to raise_error(Engine::GameError, /Right-of-Way is not available/)
+      end
+
+      it 'is not available when the yellow lay was replayed while loading' do
+        game.instance_variable_set(:@loading, true)
+        turn_away_from_the_town!
+        game.instance_variable_set(:@loading, false)
+
+        expect(green_offered?).to be(false)
+      end
+
+      it 'is available when the home station could not connect at the start of the turn' do
+        game.minor_floated_regions[entity.id] = 'SC'
+        place_token!(entity, lay!('B45', :yellow, 'city=revenue:10;path=a:_0,b:4;path=a:_0,b:5'))
+        lay!('B47', :yellow, 'path=a:1,b:3')
+        lay!('C48', :yellow, 'town=revenue:10;path=a:_0,b:2')
+        %w[A48 C44 D45 D47].each { |hex_id| lay!(hex_id, :blue, '') }
+        step
+        lay_yellow!('C46', 1)
+
+        expect(green_offered?).to be(true)
+      end
+    end
+
     context 'in an Aggressive Game' do
       let(:game) { new_game(optional_rules: [:aggressive_game]) }
 
