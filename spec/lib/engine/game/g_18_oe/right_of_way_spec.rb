@@ -159,6 +159,67 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
       expect(game.home_connectable?(entity, 0)).to be(true)
     end
 
+    context 'when the yellow lays cost money (§11.1.9, §11.6.5)' do
+      def mountain!(hex_id, cost)
+        lay!(hex_id, :white, "town=revenue:0;upgrade=cost:#{cost},terrain:mountain")
+      end
+
+      def money!(treasury, president = 0)
+        entity.spend(entity.cash - treasury, game.bank) if entity.cash > treasury
+        game.bank.spend(treasury - entity.cash, entity) if entity.cash < treasury
+        entity.owner.spend(entity.owner.cash - president, game.bank) if entity.owner.cash > president
+      end
+
+      before do
+        place_home!('B45', 4)
+        mountain!('B47', 60)
+        track_step!
+        allow(game).to receive(:reserved_train_due?).and_return(false)
+      end
+
+      it 'does not count a lay the treasury cannot pay' do
+        money!(47, 500)
+
+        expect(game.home_connectable?(entity, 1)).to be(false)
+      end
+
+      it 'counts a lay the treasury can pay with the zone discount (§11.1.5)' do
+        money!(48)
+
+        expect(game.home_connectable?(entity, 1)).to be(true)
+      end
+
+      it 'does not count a lay that would leave the reserved 2+2 unpayable' do
+        allow(game).to receive(:reserved_train_due?).and_return(true)
+        money!(48, game.reserved_train_price - 1)
+
+        expect(game.home_connectable?(entity, 1)).to be(false)
+      end
+
+      it 'counts a lay that leaves the reserved 2+2 payable with the president cash' do
+        allow(game).to receive(:reserved_train_due?).and_return(true)
+        money!(48, game.reserved_train_price)
+
+        expect(game.home_connectable?(entity, 1)).to be(true)
+      end
+
+      it 'adds up the costs of chained lays' do
+        lay!('B47', :white, 'upgrade=cost:40,terrain:mountain')
+        mountain!('B49', 40)
+        lay!('C46', :blue, '')
+        lay!('C48', :blue, '')
+        money!(63)
+
+        expect(game.home_connectable?(entity, 2)).to be(false)
+      end
+
+      it 'does not write to the game log' do
+        money!(48)
+
+        expect { game.home_connectable?(entity, 1) }.not_to(change { game.log.size })
+      end
+    end
+
     it 'is false without a placed home token' do
       expect(game.home_connectable?(entity, 3)).to be(false)
     end
@@ -245,6 +306,17 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
 
       expect(step.potential_tile_colors(entity, game.hex_by_id('C46'))).not_to include(:green)
       expect { lay_green!(step, green_81, 0, 'C46') }.to raise_error(Engine::GameError, /Right-of-Way is not available/)
+    end
+
+    it 'is available when the only yellow route costs more than the treasury holds' do
+      blocked_home!
+      lay!('C48', :white, 'town=revenue:0')
+      lay!('B47', :white, 'upgrade=cost:60,terrain:mountain')
+      lay!('C46', :yellow, 'path=a:0,b:2')
+      step = track_step!
+      entity.spend(entity.cash - 47, game.bank)
+
+      expect(step.potential_tile_colors(entity, game.hex_by_id('C46'))).to include(:green)
     end
 
     it 'is not available after the railroad has operated, even while loading' do
