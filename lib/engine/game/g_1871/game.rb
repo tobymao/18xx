@@ -468,7 +468,7 @@ module Engine
         # The base route_distance just counts the visited stops on a route. This
         # is valid but only for non-hex trains.
         def hex_route_distance(route)
-          route.chains.sum { |conn| hex_edge_cost(conn, route.train) }
+          route.chains.sum { |conn| hex_edge_cost(conn) }
         end
 
         def route_distance(route)

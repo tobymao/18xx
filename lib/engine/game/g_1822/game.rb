@@ -564,7 +564,7 @@ module Engine
           entity.trains.any? { |t| self.class::LOCAL_TRAINS.include?(t.name) } || super
         end
 
-        def check_distance(route, visits)
+        def check_distance(route, visits, train = nil)
           raise GameError, 'Cannot run Pullman train' if pullman_train?(route.train)
 
           if (english_channel_visits = english_channel_visit(visits)).positive?

@@ -1336,7 +1336,7 @@ module Engine
           max_stops
         end
 
-        def optimize_stops(route, _num_pay, _total_stops)
+        def optimize_stops(route)
           return [] if route.routes.empty?
 
           @global_stops ||= global_optimize(route.routes)

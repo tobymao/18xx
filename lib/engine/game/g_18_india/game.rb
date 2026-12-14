@@ -1001,7 +1001,7 @@ module Engine
           stops.sum { |stop| stop.route_revenue(route.phase, route.train) } +
             variable_city_revenue(route, stops) +
             connection_bonus(route, stops) +
-            commodity_bonus(route, stops)
+            commodity_bonus(route)
         end
 
         def revenue_str(route)
@@ -1009,7 +1009,7 @@ module Engine
           str += ' Gauge:' + border_crossings(route).to_s if border_crossings(route).positive?
           str += ' ?+' + variable_city_revenue(route, route.stops).to_s if variable_city_revenue(route, route.stops).positive?
           str += ' R+' + connection_bonus(route, route.stops).to_s if connection_bonus(route, route.stops).positive?
-          str += ' C+' + commodity_bonus(route, route.stops).to_s if commodity_bonus(route, route.stops).positive?
+          str += ' C+' + commodity_bonus(route).to_s if commodity_bonus(route).positive?
           str
         end
 
@@ -1020,7 +1020,7 @@ module Engine
 
         # calculate addional revenue if non-variable city base value > 20
         def variable_city_revenue(route, stops)
-          non_variable_stops = route.visited_stops.reject { |stop| stop.revenue_to_render.zero? || stop.tile.color == 'red' }
+          non_variable_stops = route.visited_stops.reject { |stop| stop.revenue_to_render.zero? || stop.tile.color == :red }
           return 0 if non_variable_stops.empty?
 
           max_non_variable_value = non_variable_stops.map { |e| e.revenue_to_render - 20 }.max

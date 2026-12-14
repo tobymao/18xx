@@ -1,0 +1,33 @@
+# frozen_string_literal: true
+
+require './spec/spec_helper'
+require 'json'
+
+module Engine
+  describe Route do
+    describe '#revenue recomputed in MRI' do
+      {
+        '1822CA/1.json' => 102,
+        '1828Games/1828Games_game_end_bankrupt.json' => 112,
+        '1862/1862_game_end_bank.json' => 125,
+        '1871/1871_game_end_bankrupt.json' => 101,
+        '18Ardennes/18Ardennes_game_end_bank.json' => 274,
+        '18CZ/29247.json' => 326,
+        '18GB/18GB_final_train_exports_on_last_action_of_game.json' => 164,
+        '18India/18India_game_end_stock_market.json' => 97,
+      }.each do |fixture, action_id|
+        it "matches the stored revenue for #{fixture} action #{action_id}" do
+          data = JSON.parse(File.read(File.join(FIXTURES_DIR, fixture)))
+          game = Game.load(data, at_action: action_id - 1)
+          action = Action::Base.action_from_h(data['actions'].find { |a| a['id'] == action_id }, game)
+          game.round.routes = action.routes
+
+          stored = action.routes.map(&:revenue)
+          action.routes.each(&:clear_cache!)
+
+          expect(action.routes.map(&:revenue)).to eq(stored)
+        end
+      end
+    end
+  end
+end
