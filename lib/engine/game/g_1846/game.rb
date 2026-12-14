@@ -286,7 +286,7 @@ module Engine
           corporation_removal_groups.each do |group|
             remove_from_group!(group, @corporations) do |corporation|
               place_home_token(corporation)
-              ability_with_icons = corporation.abilities.find { |ability| ability.type == 'tile_lay' }
+              ability_with_icons = corporation.abilities.find { |ability| ability.type == :tile_lay }
               remove_icons(ability_with_icons.hexes, self.class::ABILITY_ICONS[corporation.id]) if ability_with_icons
               abilities(corporation, :reservation) do |ability|
                 corporation.remove_ability(ability)

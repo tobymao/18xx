@@ -60,7 +60,7 @@ module Engine
         ).freeze
 
         ASSIGNMENT_TOKENS = {
-          P15: '/icons/1822_africa/coffee.svg',
+          'P15' => '/icons/1822_africa/coffee.svg',
         }.freeze
 
         TOKEN_PRICE = 100

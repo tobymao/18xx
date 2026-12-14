@@ -55,8 +55,8 @@ module Engine
         INDUSTRY_FLOAT_CASH = 60
 
         STOCKMARKET_COLORS = Base::STOCKMARKET_COLORS.merge(
-          'par_1' => :blue,
-          'par' => :yellow,
+          par_1: :blue,
+          par: :yellow,
         ).freeze
         MARKET_TEXT = Base::MARKET_TEXT.merge(
           par_1: 'Par (majors, and minors from phase 3)',

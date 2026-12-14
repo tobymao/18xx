@@ -565,10 +565,11 @@ module Engine
         end
 
         def check_distance(route, visits, train = nil)
-          raise GameError, 'Cannot run Pullman train' if pullman_train?(route.train)
+          train ||= route.train
+          raise GameError, 'Cannot run Pullman train' if pullman_train?(train)
 
           if (english_channel_visits = english_channel_visit(visits)).positive?
-            if self.class::LOCAL_TRAINS.include?(route.train.name)
+            if self.class::LOCAL_TRAINS.include?(train.name)
               raise GameError, 'LP train cannot have a route over the English Channel'
             end
 
@@ -582,7 +583,7 @@ module Engine
             end
           end
 
-          if train_type(route.train) == :etrain
+          if train_type(train) == :etrain
             tokened_city = ->(visit) { visit.city? && visit.tokened_by?(route.corporation, types: %i[normal destination]) }
 
             tokens_visited = visits.count(&tokened_city)
@@ -2090,6 +2091,13 @@ module Engine
           end
         end
 
+        def route_distance_str(route)
+          return pullman_route_distance_str(route) if route.train.name[-1] == '+'
+          return e_route_distance_str(route) if route.train.name == 'E'
+
+          super(route)
+        end
+
         private
 
         def find_and_remove_train_by_id(train_id, buyable: true)
@@ -2277,13 +2285,6 @@ module Engine
           total_laid_tokens = corp.tokens.count { |t| t.used && %i[normal destination].include?(t.type) }
           paying_stops = route.visited_stops.count { |stop| stop.tokened_by?(corp, types: %i[normal destination]) }
           "#{paying_stops}/#{total_laid_tokens}"
-        end
-
-        def route_distance_str(route)
-          return pullman_route_distance_str(route) if route.train.name[-1] == '+'
-          return e_route_distance_str(route) if route.train.name == 'E'
-
-          super(route)
         end
       end
     end

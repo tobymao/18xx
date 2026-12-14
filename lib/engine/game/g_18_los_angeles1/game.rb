@@ -33,9 +33,9 @@ module Engine
         }.freeze
 
         ABILITY_ICONS = {
-          SBL: 'sbl',
-          LAC: 'meat',
-          LAS: 'port',
+          'SBL' => 'sbl',
+          'LAC' => 'meat',
+          'LAS' => 'port',
         }.freeze
 
         LSL_HEXES = %w[E4 E6].freeze

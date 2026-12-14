@@ -179,7 +179,7 @@ module Engine
         }.freeze
 
         ASSIGNMENT_TOKENS = {
-          CNM: '/icons/1849/cnm_token.svg',
+          'CNM' => '/icons/1849/cnm_token.svg',
         }.freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
