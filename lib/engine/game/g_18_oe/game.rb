@@ -863,7 +863,8 @@ module Engine
         end
 
         def bank_starting_cash
-          extended_full_game? ? self.class::EXTENDED_BANK_CASH : super
+          cash = extended_full_game? ? self.class::EXTENDED_BANK_CASH : super
+          @remainder_cash_added ? cash + self.class::REMAINDER_CASH : cash
         end
 
         def game_cert_limit
