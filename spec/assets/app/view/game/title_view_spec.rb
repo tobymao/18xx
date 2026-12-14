@@ -2,7 +2,7 @@
 
 require 'spec_helper'
 require 'view/game/title_view'
-require 'view/game/g_frost_1831/influence_arena'
+require 'view/game/titles/g_frost_1831/influence_arena'
 
 describe View::Game::TitleView do
   let(:game) { Engine::Game::GFrost1831::Game.new(%w[a b c]) }
