@@ -1299,7 +1299,8 @@ module Engine
             ['AE24'] => 'junction;path=a:5,b:_0,terminal:1;border=edge:4,type:province;' \
                         'icon=image:18_oe/public_port,sticky:1,loc:5.5',
             ['AE26'] => 'path=a:3,b:0,color:#0047AB;' \
-                        'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province',
+                        'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province;' \
+                        'icon=image:18_oe/public_port,sticky:1,loc:5.5',
             ['AE36'] => 'border=edge:4,type:province;border=edge:5,type:province',
             ['AE38'] => 'border=edge:1,type:province;border=edge:2,type:province',
             ['AE62'] => 'border=edge:2,type:province;border=edge:3,type:province',
@@ -1648,7 +1649,7 @@ module Engine
           },
           'AF25' => {
             2 => { port: :public },
-            3 => { ferries: [{ hex: 'AB27', exit: 0, distance: 1 }] },
+            3 => { port: :public, ferries: [{ hex: 'AB27', exit: 0, distance: 1 }] },
           },
           'Z27' => {
             0 => { port: :public, ferries: [{ hex: 'AB27', exit: 2, distance: 0 }] },

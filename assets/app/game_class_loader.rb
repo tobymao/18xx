@@ -60,4 +60,8 @@ module GameClassLoader
 
     nil
   end
+
+  def preview_game(game_class)
+    game_class.new(Array.new(game_class.max_players([], nil)) { |n| "Player #{n + 1}" })
+  end
 end

@@ -14,6 +14,7 @@ require 'view/game/tranches'
 require 'view/game/bid'
 require 'view/game/buy_value_input'
 require 'view/game/ipo_rows'
+require 'view/game/g_18_oe/merge_side_payment'
 
 module View
   module Game
@@ -28,6 +29,7 @@ module View
         needs :show_other_players, default: nil, store: true
         needs :flexible_player, default: nil, store: true
         needs :show_sr_hand, default: false, store: true
+        needs :merge_terms, default: nil, store: true
 
         def render
           round = @game.round
@@ -54,6 +56,7 @@ module View
             store(:last_player, @current_entity, skip: true)
             store(:corporation_to_par, nil, skip: true)
             store(:show_sr_hand, false, skip: true)
+            store(:merge_terms, nil, skip: true)
           end
 
           if @current_actions.include?('par') && @step.respond_to?(:companies_pending_par) && !@step.companies_pending_par.empty?
@@ -86,6 +89,7 @@ module View
           end
 
           children.concat(render_buttons)
+          children << render_merge_panel if @current_actions.include?('merge')
           children << render_bid if should_render_bid?
           children << h(SpecialBuy) if @current_actions.include?('special_buy')
           children.concat(render_failed_merge) if @current_actions.include?('failed_merge')
@@ -139,25 +143,29 @@ module View
 
         def render_merge_button
           selected_corporation = @selected_corporation
+          actor = @step.respond_to?(:merge_actor) ? @step.merge_actor : @mergeable_entity
 
           merge = lambda do
             if selected_corporation
+              terms = selected_merge_terms(selected_corporation)
+              deal = if @step.respond_to?(:merge_deal_text)
+                       @step.merge_deal_text(@mergeable_entity, selected_corporation, **terms)
+                     end
+              consent = deal ? { deal: deal } : {}
+
               do_merge = lambda do
                 to_merge = if selected_corporation.corporation?
                              { corporation: selected_corporation }
                            else
                              { minor: selected_corporation }
                            end
-                process_action(Engine::Action::Merge.new(
-                  @mergeable_entity,
-                  **to_merge
-                ))
+                process_action(Engine::Action::Merge.new(actor, **to_merge, **terms))
               end
 
               if @mergeable_entity.owner == selected_corporation.owner
                 do_merge.call
               else
-                check_consent(@mergeable_entity, selected_corporation.owner, do_merge)
+                check_consent(actor, merge_consenter(actor, selected_corporation), do_merge, **consent)
               end
             else
               store(:flash_opts, 'Select a corporation to merge with')
@@ -165,6 +173,51 @@ module View
           end
 
           [h(:button, { on: { click: merge } }, @step.merge_action)]
+        end
+
+        def merge_consenter(actor, selected_corporation)
+          return selected_corporation.owner unless actor.player?
+
+          [@mergeable_entity.owner, selected_corporation.owner].find { |player| player != actor }
+        end
+
+        def selected_merge_terms(selected_corporation)
+          target, terms = store[:merge_terms]
+          target == selected_corporation ? terms : {}
+        end
+
+        def render_merge_panel
+          selected = @selected_corporation
+          selected = nil if selected && !@step.mergeable_entities.include?(selected)
+          rows = [h(:div, { style: { fontWeight: 'bold' } }, merge_target_text(selected))]
+          if @step.respond_to?(:merge_terms_view) && (view = @step.merge_terms_view)
+            rows << send("render_#{view}", selected)
+          end
+          props = {
+            style: {
+              display: 'inline-flex',
+              flexDirection: 'column',
+              gap: '0.4rem',
+              minWidth: '28rem',
+              padding: '0.5rem 0.75rem',
+              margin: '0.3rem 0',
+              border: '1px solid currentColor',
+              borderRadius: '0.3rem',
+            },
+          }
+          h(:div, [h(:div, props, rows)])
+        end
+
+        def render_side_payment(selected)
+          h(G18OE::MergeSidePayment, game: @game, step: @step, major: @mergeable_entity, minor: selected)
+        end
+
+        def merge_target_text(selected)
+          return "Select what to merge into #{@mergeable_entity.name}" unless selected
+
+          owner = selected.owner
+          name = owner && owner != @mergeable_entity.owner ? "#{selected.name} (#{owner.name})" : selected.name
+          "Merge #{name} into #{@mergeable_entity.name}"
         end
 
         def render_bankruptcy

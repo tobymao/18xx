@@ -216,7 +216,7 @@ describe 'G18OE Lille ferry passage (§11.2.2)' do
 
       expect(game.wcf_placeholder).not_to be_nil
       expect(lille.extra_tokens).to eq([game.wcf_placeholder])
-      expect(game.log.map(&:message)).to include("Lille's White Cliffs Ferry position is open again (§11.2.2)")
+      expect(game.log.map(&:message)).to include("-- Event: Lille's White Cliffs Ferry position is open again --")
     end
 
     it 'lets a tokenless RR pass between London and the land side of a full Lille' do

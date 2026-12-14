@@ -1880,8 +1880,8 @@ module Engine
               {
                 name: 'Yellow',
                 train_limit: 2,
-                tiles: [
-                  'yellow',
+                tiles: %i[
+                  yellow
                 ],
                 operating_rounds: 1,
               },
@@ -1925,8 +1925,8 @@ module Engine
               {
                 name: 'Yellow',
                 train_limit: 2,
-                tiles: [
-                  'yellow',
+                tiles: %i[
+                  yellow
                 ],
                 operating_rounds: 1,
               },

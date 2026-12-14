@@ -61,8 +61,7 @@ module Engine
         def forced_national_conversion?(major)
           return false if major.type != :major || !major.floated? || !trainless?(major)
 
-          price = forced_train_price(major)
-          !price.nil? && major.cash + major.owner.cash < price
+          total_emr_buying_power(major.owner, major) < @depot.min_depot_price(major)
         end
 
         def force_national!(major)
@@ -81,7 +80,6 @@ module Engine
           remove_corporation_tokens!(major)
           remove_corporation_port_authorities!(major)
           remove_corporation_orient_express_marker!(major)
-          remove_corporation_pass_through_tokens!(major)
           abandon_corporation_merged_minors!(major)
           major.type = :national
           nationalize_swift_metropolitan_train! if major.trains.include?(@swift_metropolitan_train)
@@ -105,12 +103,9 @@ module Engine
 
         def remove_corporation_tokens!(corporation)
           wcf_position = wcf_position_token?(corporation)
-          corporation.tokens.each(&:remove!)
+          corporation.tokens.dup.each { |token| remove_token_from_play!(token) }
           corporation.tokens.clear
-          return unless wcf_position
-
-          place_wcf_placeholder!
-          @log << "Lille's White Cliffs Ferry position is open again (§11.2.2)"
+          reopen_wcf_position! if wcf_position
         end
 
         def remove_corporation_port_authorities!(corporation)
@@ -119,13 +114,6 @@ module Engine
 
         def remove_corporation_orient_express_marker!(corporation)
           @orient_express_markers.delete(corporation)
-        end
-
-        def remove_corporation_pass_through_tokens!(corporation)
-          @pass_through_tokens.select { |_company, token| token.corporation == corporation }.each do |company, token|
-            token.remove!
-            @pass_through_tokens.delete(company)
-          end
         end
 
         def abandon_corporation_merged_minors!(corporation)

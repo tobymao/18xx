@@ -22,9 +22,9 @@ module Engine
         STARTING_CASH = { 3 => 500, 4 => 375, 5 => 300 }.freeze
 
         BIDDING_TOKENS = {
-          '3': 5,
-          '4': 4,
-          '5': 4,
+          '3' => 5,
+          '4' => 4,
+          '5' => 4,
         }.freeze
 
         # Rule 7.1.8: "If another end condition is triggered after the first

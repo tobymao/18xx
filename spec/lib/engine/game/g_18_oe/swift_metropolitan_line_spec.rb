@@ -140,8 +140,9 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
 
     def merge!(target)
       stock = stock_round!(game)
-      act!(stock, Engine::Action::Choose.new(stock.current_entity, choice: minor.id))
-      act!(stock, Engine::Action::Merge.new(minor, corporation: target))
+      actor = stock.current_entity
+      act!(stock, Engine::Action::Choose.new(actor, choice: target.id))
+      act!(stock, Engine::Action::Merge.new(actor, corporation: minor))
       token_step = Engine::Game::G18OE::Step::MergeToken
       act!(stock, Engine::Action::Pass.new(stock.current_entity)) while stock.active_step.is_a?(token_step)
       stock

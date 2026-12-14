@@ -629,6 +629,21 @@ describe 'G18OE final-review fixes for insolvent railroads (§11.6.5)' do
 
       expect(home.city).to be_nil
     end
+
+    it 'removes a pass-through token left by a private' do
+      lnwr = start_regional!(game, 'LNWR', former)
+      company = give_company!(former, game.company_by_id('SHTC'))
+      city = game.hex_by_id('J25').tile.cities.first
+      game.place_pass_through_token!(company, lnwr, city)
+      token = game.pass_through_cities(lnwr).first.extra_tokens.first
+
+      declare!(lnwr, 80)
+      game.consolidation_round_finished!
+
+      expect(game.pass_through_cities(lnwr)).to be_empty
+      expect(token.city).to be_nil
+      expect(token.used).to be(false)
+    end
   end
 
   describe 'reserved_train' do

@@ -11,15 +11,38 @@ module Engine
         class MergeToken < Engine::Step::Base
           include Engine::Step::Tokener
           ACTIONS = %w[place_token pass].freeze
+          PASS_THROUGH_ACTIONS = %w[choose pass].freeze
+          TAKE = 'take'
 
           def actions(entity)
             return [] unless entity == current_entity
 
-            ACTIONS
+            pass_through_pending? ? PASS_THROUGH_ACTIONS : ACTIONS
           end
 
           def description
-            'Replace Token'
+            pass_through_pending? ? 'Pass-Through Token' : 'Replace Token'
+          end
+
+          def hide_corporations?
+            true
+          end
+
+          def choice_available?(entity)
+            entity == current_entity && pass_through_pending?
+          end
+
+          def choice_name
+            "#{@game.pass_through_company(pending_token).name} token"
+          end
+
+          def choices
+            return {} unless pass_through_pending?
+
+            token = "the #{@game.pass_through_company(pending_token).name} token in #{pending_token.city.hex.name}"
+            return { TAKE => "Take #{token}" } unless own_station_token(pending_token)
+
+            { TAKE => "Return #{pending_corporation.name}'s station token and take #{token}" }
           end
 
           def active_entities
@@ -82,6 +105,17 @@ module Engine
             resolve_forced!
           end
 
+          def process_choose(action)
+            choice = action.choice
+            raise GameError, "Invalid choice: #{choice}" unless choices.key?(choice)
+
+            token = pending_token
+            station = own_station_token(token)
+            @game.return_station_token!(pending_corporation, station) if station
+            @game.take_pass_through_token!(pending_corporation, token)
+            resolve_forced!
+          end
+
           def process_pass(_action)
             decline!(pending_token, 'declines')
             resolve_forced!
@@ -100,16 +134,27 @@ module Engine
             pending_minor.tokens.select(&:used)
           end
 
+          def pass_through_pending?
+            !!pending_acquisition && pending_token&.type == :pass_through
+          end
+
+          def own_station_token(token)
+            token.city.hex.tile.cities.flat_map { |city| city.tokens + city.extra_tokens }.find do |hex_token|
+              hex_token&.corporation == pending_corporation && hex_token.type != :pass_through
+            end
+          end
+
           def forced_decline?(token)
+            return own_station_token(token) == pending_corporation.tokens.first if token.type == :pass_through
+
             pending_corporation.unplaced_tokens.empty? ||
               token.city.hex.tile.cities.any? { |city| city.tokened_by?(pending_corporation) }
           end
 
           def decline!(token, verb)
-            hex_name = token.city.hex.name
-            token.remove!
+            @game.log << "#{pending_corporation.name} #{verb} #{pending_minor.name} token on #{token.city.hex.name}"
+            @game.remove_token_from_play!(token)
             @game.clear_graph
-            @game.log << "#{pending_corporation.name} #{verb} #{pending_minor.name} token on #{hex_name}"
           end
 
           def close_minor!

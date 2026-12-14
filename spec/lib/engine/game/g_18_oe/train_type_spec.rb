@@ -21,7 +21,7 @@ describe '18OE train types on purchase (§11.6)' do
     allow(game).to receive(:major_phase?).and_return(true)
     game.depot.upcoming.select { |t| t.name == '2+2' }.each { |t| game.depot.remove_train(t) }
     fund!(game, buyer)
-    enter_round!(game, game.operating_round(1))
+    operate_as!(enter_round!(game, game.operating_round(1)), buyer)
   end
 
   def purchase(variant, price = 100)

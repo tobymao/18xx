@@ -758,7 +758,7 @@ module Engine
           stop_index = 0
           while stop_index < stops.size
             stop = stops[stop_index]
-            city_count += 1 if stop.type == :city
+            city_count += 1 if stop.city?
             mine_count += 1 if stop.hex.assigned?(:coal)
             stop_index += 1
           end
@@ -774,7 +774,7 @@ module Engine
         end
 
         def route_distance(route)
-          return route.stops.count { |s| s.type == :city } if express_train?(route.train.name)
+          return route.stops.count(&:city?) if express_train?(route.train.name)
 
           super
         end

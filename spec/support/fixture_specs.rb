@@ -2,17 +2,42 @@
 
 require './spec/spec_helper'
 
-require 'find'
 require 'json'
+require 'zlib'
 
-module Engine
-  Find.find(FIXTURES_DIR).select { |f| File.basename(f) =~ /.json/ }.each do |fixture|
+# The fixture suite is split across the shard_NN_spec.rb files in
+# spec/lib/engine/game/fixtures/ so parallel_tests can spread it over every
+# worker instead of running all fixtures in one process. A fixture's shard is a
+# stable hash of its path relative to FIXTURES_DIR, so adding a fixture never
+# moves the others. describe/context names are unchanged, so
+# `rspec spec/lib/engine/game/fixtures -e '1860 19354'` still selects one fixture.
+module FixtureSpecs
+  SHARDS = 12
+
+  def self.shard_for(fixture)
+    relative = fixture.delete_prefix(FIXTURES_DIR).delete_prefix('/')
+    Zlib.crc32(relative) % SHARDS
+  end
+
+  def self.fixtures(shard)
+    Dir[File.join(FIXTURES_DIR, '**', '*.json')].select { |f| shard_for(f) == shard }
+  end
+
+  def self.run(shard:)
+    # Attribute the example groups to the shard_NN_spec.rb file rather than to
+    # this one; parallel_tests records runtimes per file_path, and without this
+    # every shard's runtime would be logged against spec/support/.
+    location = caller(1..1)
+    fixtures(shard).each { |fixture| define_fixture(fixture, location) }
+  end
+
+  def self.define_fixture(fixture, location)
     game_fixture_dir_name = File.basename(File.dirname(fixture))
     meta = Engine.meta_by_title(game_fixture_dir_name)
     game_title = meta.title
-    filename = File.basename(fixture)
-    game_id = filename.split('.json').first
-    describe game_title do
+    game_id = File.basename(fixture, '.json')
+
+    RSpec.describe game_title, caller: location do
       context game_id do
         before(:all) do
           @text = File.read(fixture)

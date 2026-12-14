@@ -47,8 +47,8 @@ module Engine
       # If there are multiple variants of this rank of train we need to clone
       # the base variant, which is always at the head of the @variants array.
       base = @variants.values.first
-      Train.new(name: base[:name], distance: base[:distance],
-                price: base[:price], index: index, **@opts)
+      self.class.new(name: base[:name], distance: base[:distance],
+                     price: base[:price], index: index, **@opts)
     end
 
     def operated=(value)
