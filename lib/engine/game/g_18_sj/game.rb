@@ -451,7 +451,7 @@ module Engine
 
           # Remove full cap event as all corporations are full cap
           @depot.trains.each do |t|
-            t.events = t.events.reject { |e| e[:type] == 'full_cap' }
+            t.events = t.events.reject { |e| e['type'] == 'full_cap' }
           end
         end
 

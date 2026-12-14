@@ -9,12 +9,18 @@ module Engine
       {
         '1822CA/1.json' => 102,
         '1828Games/1828Games_game_end_bankrupt.json' => 112,
+        '1837/244293.json' => 940,
+        '1840/218809.json' => 123,
+        '1849/27939.json' => 51,
+        '1849KingdomoftheTwoSicilies/1849KingdomoftheTwoSicilies_game_end_bank.json' => 57,
         '1862/1862_game_end_bank.json' => 125,
         '1871/1871_game_end_bankrupt.json' => 101,
         '18Ardennes/18Ardennes_game_end_bank.json' => 274,
+        '18Carolinas/86397.json' => 193,
         '18CZ/29247.json' => 326,
         '18GB/18GB_final_train_exports_on_last_action_of_game.json' => 164,
         '18India/18India_game_end_stock_market.json' => 97,
+        '18Mag/hs_puhjabag_1762198060.json' => 24,
       }.each do |fixture, action_id|
         it "matches the stored revenue for #{fixture} action #{action_id}" do
           data = JSON.parse(File.read(File.join(FIXTURES_DIR, fixture)))
