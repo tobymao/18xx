@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'engine/auto_router'
 require 'view/game/runnable'
 
 describe View::Game::Runnable do
