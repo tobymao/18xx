@@ -191,7 +191,7 @@ describe 'G18OE regionals (§8.2, §9.2)' do
     end
 
     it "opens the removed regional's home city to minors" do
-      minor = regional('A')
+      minor = fund!(game, regional('A'), 120)
       expect(game.home_token_locations(minor).map(&:id)).not_to include('U34')
 
       remove!('PLM')

@@ -1047,6 +1047,7 @@ module Engine
             .reject { |hex| self.class::MINOR_EXCLUDED_HOME_CITIES.include?(hex.coordinates) }
             .reject { |hex| railroad_home_hexes.include?(hex.coordinates) }
             .reject { |hex| minor_tokened?(hex) }
+            .select { |hex| track_rights_cost(region_for_hex(hex)) <= corporation.cash }
         end
 
         def railroad_home_hexes
@@ -1073,23 +1074,25 @@ module Engine
         def home_connectable?(entity, points, laid: {}, home: entity.tokens.first&.city)
           return false unless home
 
-          cheapest = {}
-          queue = home.exits.map { |exit| [home.hex, exit, 0] } +
-                  affordable_yellow_lay_exits(entity, home.hex, home.tile, 0, points)
-          until queue.empty?
-            hex, exit, cost = queue.shift
-            next if cheapest[[hex.id, exit]] && cheapest[[hex.id, exit]] <= cost
+          reached = {}
+          unexplored_ends = home.exits.map { |exit| [home.hex, exit, 0, 0] } +
+                            affordable_yellow_lay_exits(entity, home.hex, home.tile, 0, points, 0)
+          until unexplored_ends.empty?
+            hex, exit, points_spent, tile_lay_cost = unexplored_ends.shift
+            seen = (reached[[hex.id, exit]] ||= [])
+            next if seen.any? { |seen_points, seen_cost| seen_points <= points_spent && seen_cost <= tile_lay_cost }
 
-            cheapest[[hex.id, exit]] = cost
+            seen << [points_spent, tile_lay_cost]
             land_or_ferry_neighbors(hex, exit).each do |neighbor, edge|
               tile = laid[neighbor] || neighbor.tile
               paths = tile.paths.select { |path| path.exits.include?(edge) }.flat_map { |path| path.junction&.paths || [path] }
               return true if paths.any? { |path| path.nodes.any? { |node| node != home } }
 
-              lay_exits = affordable_yellow_lay_exits(entity, neighbor, tile, cost, points)
+              lay_exits = affordable_yellow_lay_exits(entity, neighbor, tile, points_spent, points, tile_lay_cost)
               return true if !lay_exits.empty? && !tile.city_towns.empty?
 
-              queue.concat(paths.flat_map(&:exits).map { |track_exit| [neighbor, track_exit, cost] }, lay_exits)
+              track_ends = paths.flat_map(&:exits).map { |track_exit| [neighbor, track_exit, points_spent, tile_lay_cost] }
+              unexplored_ends.concat(track_ends, lay_exits)
             end
           end
           false
@@ -1153,15 +1156,21 @@ module Engine
           major_phase?
         end
 
+        def liquidity(player, emergency: false)
+          return player.cash if emergency
+
+          super
+        end
+
         def train_obligation_active?
           phase.status.include?('train_obligation')
         end
 
-        def upgrade_cost(tile, hex, entity, spender)
+        def upgrade_cost(tile, hex, entity, spender, log: true)
           return 0 if national?(entity) || hex.assigned?(self.class::BRANDT_TOKEN)
 
           base_cost = tile.upgrades.sum(&:cost)
-          return super if base_cost.zero?
+          return super(tile, hex, entity, spender) if base_cost.zero?
 
           zone_match = track_rights_zones(entity).any? do |zone|
             self.class::ZONE_DISCOUNT_ZONES.include?(zone) &&
@@ -1169,7 +1178,7 @@ module Engine
           end
 
           terrain_minor = terrain_discount_minor(entity, tile)
-          return super if !zone_match && !terrain_minor
+          return super(tile, hex, entity, spender) if !zone_match && !terrain_minor
 
           multiplier = if zone_match
                          1 - (terrain_minor ? self.class::ZONE_TERRAIN_DISCOUNT_RATE : self.class::ZONE_DISCOUNT_RATE)
@@ -1178,7 +1187,7 @@ module Engine
                        end
           cost = (base_cost * multiplier).floor
           discount = base_cost - cost
-          if discount.positive?
+          if log && discount.positive?
             pct = (100 - (multiplier * 100)).to_i
             source = [zone_match ? 'zone' : nil, terrain_minor&.name].compact.join('+')
             label = "#{pct}% #{source}"
@@ -1356,6 +1365,10 @@ module Engine
           @log << "#{corporation.name} acquires an extra #{train.name} from the Swift Metropolitan Line"
         end
 
+        def swift_metropolitan_train?(train)
+          train.equal?(@swift_metropolitan_train)
+        end
+
         def rust?(train, purchased_train)
           return false if extra_train?(train)
 
@@ -1395,13 +1408,6 @@ module Engine
 
         def trainless?(corporation)
           corporation.trains.all? { |train| extra_train?(train) }
-        end
-
-        def forced_train_price(corporation)
-          train = @depot.min_depot_train
-          return unless train
-
-          train.min_price(ability: abilities(corporation, :train_discount))
         end
 
         def route_trains(entity)
@@ -2559,14 +2565,17 @@ module Engine
 
         private
 
-        def affordable_yellow_lay_exits(entity, hex, tile, cost, points)
+        def affordable_yellow_lay_exits(entity, hex, tile, points_spent, points, tile_lay_cost)
           return [] if tile.color != :white || !hex_within_national_region?(entity, hex)
 
-          cost += tile_point_cost(entity, old_tile: tile)
-          return [] if cost > points
+          points_spent += tile_point_cost(entity, old_tile: tile)
+          return [] if points_spent > points
+
+          tile_lay_cost += upgrade_cost(tile, hex, entity, entity, log: false)
+          return [] unless can_spend_without_first_round_insolvency?(entity, tile_lay_cost)
           return [] unless tiles.any? { |yellow| yellow.color == :yellow && upgrades_to?(tile, yellow) }
 
-          (0..5).map { |exit| [hex, exit, cost] }
+          (0..5).map { |exit| [hex, exit, points_spent, tile_lay_cost] }
         end
 
         def location_hexes(names)

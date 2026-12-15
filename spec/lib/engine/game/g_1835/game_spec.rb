@@ -769,14 +769,23 @@ describe Engine::Game::G1835::Game do
   end
 
   describe 'full_game' do
-    let(:game) { fixture_at_action(377) }
-    let(:player_1) { game.players.find { |player| player.name == 'Player 1' } }
-    let(:player_2) { game.players.find { |player| player.name == 'Player 2' } }
-    let(:player_3) { game.players.find { |player| player.name == 'Player 3' } }
-    let(:player_4) { game.players.find { |player| player.name == 'Player 4' } }
-    let(:sx) { game.corporation_by_id('SX') }
+    it 'asks the Preußen director first after Preußen forms automatically' do
+      game = fixture_at_action(483)
+      game.process_action(Engine::Action::Choose.new(game.minor_by_id('2'), choice: 'decline'))
+      game.event_pr_must_form!
+
+      exchange = game.round.steps.find { |step| step.is_a?(Engine::Game::G1835::Step::MinorExchange) }
+      expect(exchange.active_entities.map(&:id)).to eq(%w[3 5 6 BB 1 4 HB])
+      expect(exchange.active_entities.first.owner).to eq(game.prussian.owner)
+    end
 
     it 'disables auto-pass when a share is nationalized from the player' do
+      game = fixture_at_action(377)
+      player_1, player_2, player_3, player_4 = ['Player 1', 'Player 2', 'Player 3', 'Player 4'].map do |name|
+        game.players.find { |player| player.name == name }
+      end
+      sx = game.corporation_by_id('SX')
+
       game.process_action(Engine::Action::ProgramSharePass.new(player_4))
       game.process_action(Engine::Action::Pass.new(player_1))
       game.process_action(Engine::Action::Pass.new(player_2))
