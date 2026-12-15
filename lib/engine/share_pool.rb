@@ -258,7 +258,11 @@ module Engine
 
       return if !president && majority_share_holders.any? { |player| player == previous_president }
 
-      president ||= majority_share_holders.find { |player| player == corporation.presidents_share.owner } unless previous_president
+      unless previous_president
+        president ||= majority_share_holders.find do |player|
+          player == corporation.presidents_share.owner
+        end
+      end
       president ||= majority_share_holders
         .select { |p| p.percent_of(corporation) >= corporation.presidents_percent }
         .min_by do |p|
