@@ -47,6 +47,15 @@ describe 'G18OE National Track' do
       expect(track_step_for(french_national).help).to eq(['9 track points', 'Red zones: Alger'])
     end
 
+    it 'lists every red zone of a zone with several, including the sea-only one' do
+      spanish_national = start_major!(game, 'MZA', player)
+      game.phase.next! until game.phase.name == '5'
+      game.form_national!(spanish_national)
+
+      expect(game.national_red_zones(spanish_national))
+        .to contain_exactly('Lisboa', 'North Africa & The Americas', 'Casablanca', 'Melilla')
+    end
+
     it 'keeps a major help a plain string' do
       major = start_major!(game, 'GWR', player)
       fund!(game, major, 100)

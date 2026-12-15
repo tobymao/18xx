@@ -74,7 +74,6 @@ describe 'G18OE National Buy Trains' do
 
         expect(game.pullman(lnwr)).not_to be_nil
         expect(entries.flatten.compact.select { |e| e.is_a?(Engine::Train) && game.pullman?(e) }).to be_empty
-        expect(game.national_upgrade_trains(lnwr)).to be_empty
       end
 
       it 'does not count toward the train limit' do

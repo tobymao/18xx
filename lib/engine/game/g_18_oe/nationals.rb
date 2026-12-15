@@ -190,11 +190,16 @@ module Engine
           towns.positive? ? "#{text}, #{towns} towns" : text
         end
 
-        def national_red_zones(corporation)
+        def national_zone_hexes(corporation)
           zone = entity_track_rights_zone(corporation)
           self.class::NATIONAL_REGION_HEXES[zone]
             .filter_map { |id| hex_by_id(id) }
-            .select { |hex| region_for_hex(hex) == zone && hex.tile.color == :red }
+            .select { |hex| region_for_hex(hex) == zone }
+        end
+
+        def national_red_zones(corporation)
+          national_zone_hexes(corporation)
+            .select { |hex| hex.tile.color == :red }
             .filter_map(&:location_name)
             .uniq
         end
