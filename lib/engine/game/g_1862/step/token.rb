@@ -41,9 +41,11 @@ module Engine
 
           def place_token(entity, city, token, connected: true, extra_action: false,
                           special_ability: nil, check_tokenable: true)
-            return place_london_link(entity, city, token, check_tokenable) if london_hex?(city.hex)
-
-            super
+            if london_hex?(city.hex)
+              place_london_link(entity, city, token, check_tokenable)
+            else
+              super
+            end
             @game.record_token_placement!(token)
           end
 

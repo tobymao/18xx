@@ -862,6 +862,7 @@ module Engine
             # still a slot, use it
             token = corporation.find_token_by_type
             city.place_token(corporation, token)
+            record_token_placement!(token)
             remove_marker(corporation)
             graph.clear
             @log << "#{corporation.name} places home token on #{hex.name}"
@@ -876,6 +877,7 @@ module Engine
             old_token.remove!
             new_token = corporation.find_token_by_type
             city.exchange_token(new_token)
+            record_token_placement!(new_token)
             remove_marker(corporation)
             graph.clear
             @log << "#{corporation.name} replaces #{old_token.corporation.name} token on #{hex.name} "\
@@ -883,19 +885,16 @@ module Engine
           end
         end
 
-        def record_token_placement!(token)
+        def record_token_placement!(token, swapped_for: nil)
+          @token_placement_order.select!(&:used)
           @token_placement_order.delete(token)
-          @token_placement_order << token
-        end
+          return @token_placement_order << token unless swapped_for
 
-        def replace_token_placement!(old_token, new_token)
-          @token_placement_order.delete(new_token)
-          placement = @token_placement_order.index(old_token)
-          @token_placement_order[placement] = new_token if placement
+          @token_placement_order[@token_placement_order.index(swapped_for)] = token
         end
 
         def most_recently_placed_token(city)
-          @token_placement_order.reverse.find { |token| token.city == city } || city.tokens.compact.last
+          @token_placement_order.reverse.find { |token| token.city == city }
         end
 
         # Determine if an available legal upgrade for this hex has an additional slot
@@ -2262,7 +2261,7 @@ module Engine
           @log << "Replaced #{nonsurvivor.name} token in #{city.hex.id} with #{survivor.name} token"
           new_token.place(city)
           city.tokens[city.tokens.find_index(old_token)] = new_token
-          replace_token_placement!(old_token, new_token)
+          record_token_placement!(new_token, swapped_for: old_token)
           nonsurvivor.tokens.delete(old_token)
         end
 

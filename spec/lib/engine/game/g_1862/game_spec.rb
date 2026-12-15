@@ -15,6 +15,7 @@ module Engine
       let(:earliest_corporation) { other_corporations[0] }
       let(:earlier_corporation) { other_corporations[1] }
       let(:latest_corporation) { other_corporations[2] }
+      let(:merging_corporation) { other_corporations[3] }
       let(:home_hex) { game.hex_by_id(starting_corporation.coordinates) }
       let(:home_city) { home_hex.tile.cities.first }
 
@@ -32,7 +33,7 @@ module Engine
       it 'removes the most recently placed token, even when it fills an earlier slot' do
         earliest_token = place_station_token(earliest_corporation)
         earlier_token = place_station_token(earlier_corporation)
-        earliest_token.remove!
+        earliest_token.destroy!
         latest_token = place_station_token(latest_corporation)
 
         expect(home_city.tokens).to eq([latest_token, earlier_token])
@@ -42,6 +43,19 @@ module Engine
         expect(latest_token.city).to be_nil
         expect(earlier_token.city).to eq(home_city)
         expect(home_city.tokened_by?(starting_corporation)).to be(true)
+      end
+
+      it 'treats a token swapped in a merger as placed when the token it replaced was' do
+        earlier_token = place_station_token(earlier_corporation)
+        latest_token = place_station_token(latest_corporation)
+        game.swap_token(merging_corporation, earlier_corporation, earlier_token)
+        swapped_token = home_city.tokens.first
+
+        game.place_home_token(starting_corporation)
+
+        expect(latest_token.city).to be_nil
+        expect(swapped_token.city).to eq(home_city)
+        expect(swapped_token.corporation).to eq(merging_corporation)
       end
     end
   end
