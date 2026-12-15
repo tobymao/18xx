@@ -30,7 +30,7 @@ module Engine
             acting = @game.acting_for_entity(entity.owner)
             borrow_from = if entity.owner != acting &&
                              entity.owner.cash < action.price &&
-                             ub_cant_afford_after_selling?(entity.owner)
+                             nothing_left_to_sell?(entity.owner)
                             acting
                           end
 
@@ -41,12 +41,12 @@ module Engine
             ub = @game.union_bank
             current_entity&.owner == ub &&
               entity == @game.acting_for_entity(current_entity) &&
-              ub_cant_afford_after_selling?(ub) &&
+              nothing_left_to_sell?(ub) &&
               current_entity.cash + ub.cash < needed_cash(current_entity)
           end
 
-          def ub_cant_afford_after_selling?(ub)
-            @game.liquidity(ub, emergency: true) == ub.cash
+          def nothing_left_to_sell?(entity)
+            @game.liquidity(entity, emergency: true) == entity.cash
           end
 
           def process_buy_train(action)

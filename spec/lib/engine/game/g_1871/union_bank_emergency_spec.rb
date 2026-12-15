@@ -97,6 +97,47 @@ module Engine
           end
         end
 
+        describe 'when the Union Bank can sell some shares but not enough' do
+          let(:union_bank_share) { game.share_pool.shares_of(game.shortline).find { |share| !share.president } }
+
+          def sell_union_bank_share
+            action = Engine::Action::SellShares.new(union_bank, shares: [union_bank_share], percent: union_bank_share.percent)
+            step.process_sell_shares(action)
+          end
+
+          def drop_shortline_price_below_cheapest_train
+            lowest_price_coordinates = [6, 0]
+            game.stock_market.move(game.shortline, lowest_price_coordinates, force: true)
+          end
+
+          before do
+            allow(game).to receive(:must_buy_train?).and_return(true)
+            allow(game.shortline).to receive(:operated?).and_return(true)
+            game.shortline.ipoed = true
+            drop_shortline_price_below_cheapest_train
+            game.share_pool.transfer_shares(union_bank_share.to_bundle, union_bank, price: 0)
+            give_cash(corporation => 0, union_bank => 0)
+          end
+
+          it 'leaves the Union Bank something to sell that will not cover the train' do
+            union_bank_liquidity = game.liquidity(union_bank, emergency: true)
+
+            expect(union_bank_liquidity).to be > union_bank.cash
+            expect(union_bank_liquidity).to be < cheapest_train.price
+          end
+
+          it 'makes the Union Bank sell before the Union Bank owner has to' do
+            expect(step.actions(union_bank)).to eq(['sell_shares'])
+            expect(step.actions(union_bank_owner)).to be_empty
+          end
+
+          it 'makes the Union Bank owner sell shares once the Union Bank has sold out' do
+            sell_union_bank_share
+
+            expect(step.actions(union_bank_owner)).to eq(['sell_shares'])
+          end
+        end
+
         describe 'buying the train' do
           before { allow(game).to receive(:must_buy_train?).and_return(true) }
 
