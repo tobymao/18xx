@@ -2,12 +2,14 @@
 
 require 'lib/settings'
 require 'view/game/actionable'
+require 'view/game/alternate_corporations'
 require 'view/game/companies'
 
 module View
   module Game
     class Corporation < Snabberb::Component
       include Actionable
+      include AlternateCorporations
       include Lib::Settings
 
       needs :user, default: nil, store: true
@@ -22,10 +24,9 @@ module View
       needs :show_companies, default: true
 
       def render
+        # use alternate view of corporation if needed
         if @game.respond_to?(:corporation_view) && (view = @game.corporation_view(@corporation))
-          return h(View::Game.const_get(view), game: @game, corporation: @corporation, bids: @bids, display: @display,
-                                               selectable: @selectable, interactive: @interactive,
-                                               show_companies: @show_companies)
+          return send("render_#{view}")
         end
 
         @hidden_divs = {}

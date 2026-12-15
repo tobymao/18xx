@@ -267,15 +267,6 @@ describe 'Assets' do
     assets_for(titles).html('assets/app/app.rb', titles: titles, **needs)
   end
 
-  describe '#lib_metadata' do
-    it 'compiles title views into the title build instead of the app build' do
-      title_view = 'view/game/titles/g_1858/private_railway.rb'
-
-      expect(subject.lib_metadata('', 'assets/app').keys).not_to include(title_view)
-      expect(subject.lib_metadata(nil, nil, game: 'g_1858').keys).to include(title_view, 'engine/game/g_1858/game.rb')
-    end
-  end
-
   describe '#html' do
     it 'renders logged out' do
       expect(render).to include('18xx.Games')

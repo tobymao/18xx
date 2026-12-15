@@ -2013,9 +2013,9 @@ module Engine
 
         def corporation_view(corporation)
           if corporation.minor?
-            'G1873::IndependentMine'
+            'independent_mine'
           elsif public_mine?(corporation)
-            'G1873::PublicMine'
+            'public_mine'
           end
         end
 
