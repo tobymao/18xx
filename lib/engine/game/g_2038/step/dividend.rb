@@ -14,68 +14,34 @@ module Engine
             current_entity.minor? ? MINOR_DIVIDEND_TYPES : CORP_DIVIDEND_TYPES
           end
 
-          def process_dividend(action)
-            entity = action.entity
-            revenue = total_revenue
-            subsidy = total_subsidy
-            kind = action.kind.to_sym
-            payout = dividend_options(entity)[kind]
-
-            entity.operating_history[[@game.turn, @round.round_num]] =
-              OperatingInfo.new(routes, action, revenue, @round.laid_hexes)
-
-            @game.close_companies_on_event!(entity, 'ran_ship') unless @round.routes.empty?
-            entity.trains.each { |ship| ship.operated = true }
-            rust_obsolete_trains!(entity)
-            @round.routes = []
-            @round.extra_revenue = 0
-
-            log_run_payout(entity, kind, revenue, subsidy, action, payout)
-
-            payout_corporation(payout[:corporation] + subsidy, entity)
-            payout_shares(entity, payout[:per_share]) if payout[:per_share].positive?
-
-            change_share_price(entity, payout)
-            pass!
-          end
-
           # A minor has no Share records for its owner, so the base per-holder lookup
           # always finds nothing to pay; pay the owner directly instead.
-          def payout_shares(entity, per_share)
+          def payout_shares(entity, revenue)
             if entity.minor?
               owner = entity.owner
               return unless owner
 
-              @game.bank.spend(per_share, owner, check_positive: false)
-              log_payout_shares(entity, per_share, per_share, "#{@game.format_currency(per_share)} to #{owner.name}")
+              @game.bank.spend(revenue, owner, check_positive: false)
+              log_payout_shares(entity, revenue, revenue, "#{@game.format_currency(revenue)} to #{owner.name}")
               return
             end
 
-            payouts = {}
-            (@game.players + @game.corporations).each { |payee| payout_entity(entity, payee, per_share, payouts) }
-
-            receivers = payouts
-                          .sort_by { |_r, c| -c }
-                          .map { |receiver, cash| "#{@game.format_currency(cash)} to #{receiver.name}" }.join(', ')
-
-            log_payout_shares(entity, payouts.values.sum, per_share, receivers)
+            super
           end
 
-          def shareholder_payout_total(entity, per_share)
-            (@game.players + @game.corporations).sum { |payee| dividends_for_entity(entity, payee, per_share) }
-          end
-
-          # per_share is ceiled once, globally, to a whole dollar; the corporation keeps
-          # whatever's left after actually paying every real holder that rate.
+          # Half of revenue rounds down to the nearest $10 per share and stays in
+          # treasury; the rest splits evenly across the shares. Any shares the
+          # corporation itself effectively holds (open market, treasury, etc.) are
+          # credited back to it automatically via the base holder_for_corporation path.
           def half(entity, revenue)
-            per_share = (revenue / 2.0 / entity.total_shares).ceil
-            { corporation: revenue - shareholder_payout_total(entity, per_share), per_share: per_share }
+            shares = entity.total_shares
+            corp = (revenue / 2.0 / shares).floor * shares
+            { corporation: corp, per_share: payout_per_share(entity, revenue - corp) }
           end
 
-          # Owner gets half (rounded up, same convention as `half`), treasury keeps the rest.
+          # A minor's single share makes this the same formula as `half`.
           def split(entity, revenue)
-            player_share = (revenue / 2.0).ceil
-            { corporation: revenue - player_share, per_share: payout_per_share(entity, player_share) }
+            half(entity, revenue)
           end
 
           def share_price_change(entity, shareholders_revenue)
