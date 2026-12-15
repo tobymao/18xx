@@ -680,7 +680,7 @@ module Engine
           locations = route.visited_stops.map { |stop| stop.tile.location_name }
 
           connections = self.class::DIRECT_CONNECTION_BONUSES.select do |connection|
-            connection[:pair].all? { |location| locations.include?(location) }
+            (connection[:pair] & locations) == connection[:pair]
           end
 
           connections.uniq { |connection| connection[:label] }.filter_map do |connection|
