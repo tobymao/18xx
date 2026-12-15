@@ -473,7 +473,7 @@ module Engine
             next if hex_border_edges.empty?
 
             hex.tile.paths.each do |path|
-              b_paths[path] = true unless (path.edges.map(&:num) & hex_border_edges).empty?
+              b_paths[path] = true if path.edges.map(&:num).intersect?(hex_border_edges)
             end
           end
           b_paths

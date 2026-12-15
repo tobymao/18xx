@@ -757,7 +757,7 @@ module Engine
         end
 
         def intersects?(route_a, route_b)
-          !(route_a.visited_stops & route_b.visited_stops).empty?
+          route_a.visited_stops.intersect?(route_b.visited_stops)
         end
 
         def check_route_combination(routes)

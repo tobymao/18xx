@@ -368,8 +368,8 @@ module Engine
           names = stops.map { |stop| location_name(stop.hex.id) }.compact
           groups = stops.flat_map(&:groups)
 
-          bonus = EAST_WEST_BONUSES.count { |east, west| (names & east).any? && (names & west).any? } * EAST_WEST_BONUS
-          bonus += NORTH_SOUTH_BONUS if (groups & NORTH_GROUPS).any? && (groups & SOUTH_GROUPS).any?
+          bonus = EAST_WEST_BONUSES.count { |east, west| names.intersect?(east) && names.intersect?(west) } * EAST_WEST_BONUS
+          bonus += NORTH_SOUTH_BONUS if groups.intersect?(NORTH_GROUPS) && groups.intersect?(SOUTH_GROUPS)
           bonus += FORTY_NINER_BONUS if (FORTY_NINER_ROUTE - names).empty?
           bonus
         end

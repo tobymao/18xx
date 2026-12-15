@@ -986,8 +986,8 @@ module Engine
 
         def check_distance(route, visits)
           super
-          raise GameError, 'Train cannot start or end on a rural junction' unless
-              (RURAL_TILES & [visits.first.tile.name, visits.last.tile.name]).empty?
+          raise GameError, 'Train cannot start or end on a rural junction' if
+              RURAL_TILES.intersect?([visits.first.tile.name, visits.last.tile.name])
         end
 
         def check_connected(route, corporation)

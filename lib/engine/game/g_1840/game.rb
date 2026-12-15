@@ -698,7 +698,7 @@ module Engine
           major_corp = owning_major_corporation(route.corporation)
           major_corp.companies.each do |company|
             abilities(company, :hex_bonus) do |ability|
-              bonus << company.name unless (ability.hexes & hex_ids).empty?
+              bonus << company.name if ability.hexes.intersect?(hex_ids)
             end
           end
 

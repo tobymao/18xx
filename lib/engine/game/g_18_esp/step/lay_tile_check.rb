@@ -37,13 +37,13 @@ module LayTileCheck
     extra_cities = [0, new_ctedges.size - old_ctedges.size].max
     multi_city_upgrade = tile.cities.size > 1 && hex.tile.cities.size > 1
     new_exits.all? { |edge| hex.neighbors[edge] } &&
-      !(new_exits & hex_neighbors(entity, hex)).empty? &&
+      new_exits.intersect?(hex_neighbors(entity, hex)) &&
       new_paths.any? { |p| old_ctedges.flatten.empty? || (p.exits - old_ctedges.flatten).empty? } &&
       (old_ctedges.flatten - new_exits.flatten).empty? &&
       # Count how many cities on the new tile that aren't included by any of the old tile.
       # Make sure this isn't more than the number of new cities added.
       # 1836jr30 D6 -> 54 adds more cities
-      extra_cities >= new_ctedges.count { |newct| old_ctedges.all? { |oldct| (newct & oldct).none? } } &&
+      extra_cities >= new_ctedges.count { |newct| old_ctedges.none? { |oldct| newct.intersect?(oldct) } } &&
       # 1867: Does every old city correspond to exactly one new city?
       (!multi_city_upgrade || old_ctedges.all? { |oldct| new_ctedges.one? { |newct| (oldct & newct) == oldct } })
   end

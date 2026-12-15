@@ -791,7 +791,7 @@ module Engine
         end
 
         def compass_points_in_network(network_hexes)
-          @scenario['compass-hexes'].reject { |_compass, compass_hexes| (network_hexes & compass_hexes).empty? }.map(&:first)
+          @scenario['compass-hexes'].select { |_compass, compass_hexes| network_hexes.intersect?(compass_hexes) }.map(&:first)
         end
 
         def ns_bonus_offboard

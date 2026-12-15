@@ -976,7 +976,7 @@ module Engine
                 hexes_coords, = ghexes[color].find { |_, v| v == value }
 
                 if hexes_coords
-                  next unless (hexes_coords & coords).empty?
+                  next if hexes_coords.intersect?(coords)
 
                   # this defintion is already used for this color => add the new coordinates to it
                   ghexes[color].delete(hexes_coords)

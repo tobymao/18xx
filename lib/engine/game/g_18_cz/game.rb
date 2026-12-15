@@ -583,7 +583,7 @@ module Engine
                           else
                             [purchased_train.name]
                           end
-          !(train.rusts_on & train_symbols).empty?
+          train.rusts_on.intersect?(train_symbols)
         end
 
         def rust_trains!(train, entity)
@@ -607,7 +607,7 @@ module Engine
           end
 
           all_rusted_variants = all_varians.select do |item|
-            item[:rusts_on] && !(item[:rusts_on] & train_symbol_to_compare).empty?
+            item[:rusts_on] && item[:rusts_on].intersect?(train_symbol_to_compare)
           end
 
           all_rusted_names = all_rusted_variants.map { |item| item[:name] }.uniq

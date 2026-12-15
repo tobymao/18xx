@@ -1045,7 +1045,7 @@ module Engine
           return true if @phase.current[:name] != '2' || !RHINE_PASSAGE.include?(hex.name)
 
           water_borders = hex.tile.borders.select { |b| b.type == :water }.map(&:edge)
-          (water_borders & tile.exits).empty?
+          !water_borders.intersect?(tile.exits)
         end
 
         def upgrades_to?(from, to, _special = false, selected_company: nil)

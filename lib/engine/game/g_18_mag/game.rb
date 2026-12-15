@@ -516,7 +516,7 @@ module Engine
           if FIXED_ROTATION_TILES.include?(tile.name)
             tile.rotation == FIXED_ROTATION_TILES[tile.name]
           else
-            (tile.exits & hex.tile.borders.select { |b| b.type == :water }.map(&:edge)).empty? &&
+            !tile.exits.intersect?(hex.tile.borders.select { |b| b.type == :water }.map(&:edge)) &&
               hex.tile.partitions.all? do |partition|
                 tile.paths.all? do |path|
                   (path.exits - partition.inner).empty? || (path.exits - partition.outer).empty?
