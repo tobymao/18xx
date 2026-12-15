@@ -321,6 +321,7 @@ module Engine
           # FC cannot be parred
           # Minors can only be parred by players with a concession to exchange
           return false if corporation.type == :national
+          return false if corporation.id == 'FEC' && !@fec_available
           return super unless corporation.type == :minor
 
           entity.companies.any? { |c| abilities(c, :exchange) }
@@ -360,8 +361,11 @@ module Engine
         end
 
         def home_token_locations(corporation)
-          # TODO: FEC home token, especifically corner case to be added with no available token -> use cheater token
-          return super unless corporation.type == :minor
+          unless corporation.type == :minor
+            return hexes.select do |hex|
+              hex.tile.cities.any? { |city| city.tokenable?(corporation, free: true) }
+            end
+          end
 
           hexes.select do |hex|
             # no token allowed on Y and H cities
