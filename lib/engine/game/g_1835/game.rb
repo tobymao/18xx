@@ -12,7 +12,7 @@ module Engine
   module Game
     module G1835
       class Game < Game::Base
-        attr_accessor :pr_can_form, :conversion_choice_during_or, :nationalization_actions_this_round
+        attr_accessor :pr_can_form, :conversion_choice_during_or
         attr_reader :preussen_may_float
 
         include_meta(G1835::Meta)

@@ -9,7 +9,7 @@ module Engine
             if action.bundle.owner.player?
               nationalize(action.entity, action.bundle)
               track_action(action, action.bundle.corporation)
-              @game.nationalization_actions_this_round << action
+              @round.nationalizations << action
             else
               owner = action.bundle.owner
               super
@@ -17,8 +17,12 @@ module Engine
             end
           end
 
+          def round_state
+            super.merge(nationalizations: [])
+          end
+
           def action_is_shenanigan?(entity, other_entity, action, corporation, share_to_buy)
-            return 'Nationalization' if @game.nationalization_actions_this_round.include?(action)
+            return 'Nationalization' if @round.nationalizations.include?(action)
 
             super
           end
