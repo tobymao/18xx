@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-require_relative '../../g_1850/step/price_protection'
+require_relative '../../g_1870/step/price_protection'
 
 module Engine
   module Game
     module G1832
       module Step
-        class MergerPriceProtection < G1850::Step::PriceProtection
+        class MergerPriceProtection < G1870::Step::PriceProtection
           def active_entities
             return [] if takeover_pending?
 

@@ -9,7 +9,7 @@ module Engine
         include Game::Meta
 
         DEV_STAGE = :prealpha
-        DEPENDS_ON = '1850'
+        DEPENDS_ON = '1870'
 
         GAME_SUBTITLE = 'The South'
         GAME_DESIGNER = 'W. R. Dixon'

@@ -39,7 +39,7 @@ module Engine
       let(:player_b) { game.players[1] }
       let(:acl) { game.corporation_by_id('ACL') }
       let(:round) { game.stock_round }
-      let(:step) { round.steps.find { |s| s.is_a?(Game::G1850::Step::PriceProtection) } }
+      let(:step) { round.steps.find { |s| s.is_a?(Game::G1870::Step::PriceProtection) } }
 
       before do
         game.par_corporation(acl, game.stock_market.par_prices.find { |p| p.price == 100 })

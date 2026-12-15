@@ -117,7 +117,7 @@ module Engine
             Engine::Step::DiscardTrain,
             G1832::Step::Exchange,
             G1832::Step::BuySellParShares,
-            G1850::Step::PriceProtection,
+            G1870::Step::PriceProtection,
           ])
         end
 
@@ -135,7 +135,7 @@ module Engine
             Engine::Step::DiscardTrain,
             G1870::Step::BuyTrain,
             [G1832::Step::BuyCompany, { blocks: true }],
-            G1850::Step::PriceProtection,
+            G1870::Step::PriceProtection,
           ], round_num: round_num)
         end
 
@@ -463,6 +463,10 @@ module Engine
 
             s.cert_size
           end + entity.companies.size
+        end
+
+        def can_protect_if_sold?
+          true
         end
 
         def legal_tile_rotation?(_entity, _hex, _tile)
