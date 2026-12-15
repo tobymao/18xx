@@ -1,13 +1,11 @@
 # frozen_string_literal: true
 
 require 'view/game/actionable'
-require 'view/game/title_view'
 
 module View
   module Game
     class Choose < Snabberb::Component
       include Actionable
-      include TitleView
 
       needs :entity, default: nil
 
@@ -65,7 +63,7 @@ module View
           children << h(:div, { style: { marginTop: '0.5rem' } }, paragraphs)
         end
         if step.respond_to?(:choice_view) && (view = step.choice_view)
-          children << h(title_view(view), game: @game)
+          children << h(View::Game.const_get(view), game: @game)
         end
         h(:div, children)
       end

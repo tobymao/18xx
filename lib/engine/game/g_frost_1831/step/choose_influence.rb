@@ -34,7 +34,7 @@ module Engine
           end
 
           def choice_view
-            'InfluenceArena'
+            'GFrost1831::InfluenceArena'
           end
 
           def description
