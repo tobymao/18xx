@@ -252,16 +252,17 @@ module Engine
 
       majority_share_holders = presidency_check_shares(corporation).select { |_, p| p == max_shares }.keys
 
-      if receives_whole_presidents_share?(bundle, to_entity, previous_president) &&
-          majority_share_holders.include?(to_entity)
-        corporation.owner = to_entity
-        @log << "#{to_entity.name} becomes the president of #{corporation.name}"
-        return
+      president = to_entity if to_entity != previous_president &&
+                                whole_presidents_certificate?(bundle) &&
+                                majority_share_holders.include?(to_entity)
+
+      return if !president && majority_share_holders.any? { |player| player == previous_president }
+
+      unless previous_president
+        president ||= majority_share_holders.find do |player|
+          player == corporation.presidents_share.owner
+        end
       end
-
-      return if majority_share_holders.any? { |player| player == previous_president }
-
-      president = majority_share_holders.find { |player| player == corporation.presidents_share.owner } unless previous_president
       president ||= majority_share_holders
         .select { |p| p.percent_of(corporation) >= corporation.presidents_percent }
         .min_by do |p|
@@ -319,8 +320,8 @@ module Engine
       handle_partial(bundle, transfer_to, owner)
     end
 
-    def receives_whole_presidents_share?(bundle, to_entity, previous_president)
-      bundle.presidents_share && !bundle.partial? && to_entity != previous_president
+    def whole_presidents_certificate?(bundle)
+      bundle.presidents_share && !bundle.partial?
     end
 
     def handle_partial(bundle, from, to)
