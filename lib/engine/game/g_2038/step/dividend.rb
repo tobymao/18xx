@@ -14,25 +14,6 @@ module Engine
             current_entity.minor? ? MINOR_DIVIDEND_TYPES : CORP_DIVIDEND_TYPES
           end
 
-          # The base engine's payout_shares/dividends_for_entity re-derive
-          # per_share from a revenue figure and ceil it *per holder*, which
-          # for a fractional rate (e.g. $9.50) gives a 1-share holder $10
-          # (ceil of 9.50) but a 2-share holder $19 (exact, no rounding
-          # needed) -- two different effective per-share rates out of the
-          # same dividend. Per the user's rule -- "for partial payouts you
-          # round down for the company and up for the players" -- the rate
-          # itself must be a single whole dollar figure shared by every
-          # holder, not a per-holder ceil of a fractional rate. half below
-          # computes that uniform rate once and how much it actually costs
-          # to pay every real holder (shareholder_payout_total, since bank-
-          # held IPO shares and open-market shares -- not in
-          # players/corporations -- never get paid regardless of
-          # capitalization type); the corporation absorbs whatever's left
-          # of revenue. This can't be `super` plus a few extra lines: base's
-          # own process_dividend computes its call to payout_shares as
-          # `revenue - payout[:corporation]` inline, before any subclass
-          # gets a chance to intervene, so the already-rounded per_share
-          # value has to be threaded through from here instead.
           def process_dividend(action)
             entity = action.entity
             revenue = total_revenue
