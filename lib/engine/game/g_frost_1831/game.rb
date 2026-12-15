@@ -682,6 +682,15 @@ module Engine
           super - entity.companies.count { |c| use_influence?(c) }
         end
 
+        def certs_returned_for_presidency(entity, bundle)
+          corporation = bundle.corporation
+          president = corporation.owner
+          return 0 if !president&.player? || president == entity
+          return 0 if entity.percent_of(corporation) + bundle.percent <= president.percent_of(corporation)
+
+          corporation.presidents_share.num_shares - 1
+        end
+
         def companies_sort(companies)
           super.reject { |c| use_influence?(c) }
         end
