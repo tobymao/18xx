@@ -8,7 +8,7 @@ module Engine
       module Step
         class Dividend < Engine::Step::Dividend
           CORP_DIVIDEND_TYPES = %i[payout half withhold].freeze
-          MINOR_DIVIDEND_TYPES = %i[split withhold].freeze
+          MINOR_DIVIDEND_TYPES = %i[half withhold].freeze
 
           def dividend_types
             current_entity.minor? ? MINOR_DIVIDEND_TYPES : CORP_DIVIDEND_TYPES
@@ -39,11 +39,6 @@ module Engine
             { corporation: corp, per_share: payout_per_share(entity, revenue - corp) }
           end
 
-          # A minor's single share makes this the same formula as `half`.
-          def split(entity, revenue)
-            half(entity, revenue)
-          end
-
           def share_price_change(entity, shareholders_revenue)
             return {} if entity.minor?
             return super if shareholders_revenue.zero? || shareholders_revenue != total_revenue
@@ -54,7 +49,7 @@ module Engine
           def log_run_payout(entity, kind, revenue, subsidy, _action, payout)
             if entity.minor?
               case kind
-              when :split
+              when :half
                 player_amount = payout[:per_share]
                 corp_amount = payout[:corporation]
                 @log << "#{entity.name} splits #{@game.format_currency(revenue)}: "\
