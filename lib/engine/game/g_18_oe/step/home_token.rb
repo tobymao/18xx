@@ -16,7 +16,12 @@ module Engine
 
               raise GameError, "Region #{region} is not available" unless @game.region_available?(region)
 
-              token.price = @game.track_rights_cost(region)
+              cost = @game.track_rights_cost(region)
+              if cost > action.entity.cash
+                raise GameError, "#{action.entity.name} cannot afford the #{@game.format_currency(cost)} #{region} track rights"
+              end
+
+              token.price = cost
               @game.claim_region!(action.entity, region)
             end
 

@@ -108,7 +108,6 @@ module Engine
 
           def process_choice_form(entity)
             @log << "#{entity.id} opts to form #{@game.prussian.id}"
-            @round.converted << entity
             @game.pr_can_form = false
             @game.form_prussian!
           end

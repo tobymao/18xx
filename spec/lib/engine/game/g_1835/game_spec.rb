@@ -767,4 +767,50 @@ describe Engine::Game::G1835::Game do
       expect(game.num_certs(player_1)).to be 2
     end
   end
+
+  describe 'offer_fold_into_prussian_in_SR_and_have_swap_choice_in_OR' do
+    it 'counts Preußen as sold out while exchange shares remain' do
+      game = fixture_at_action(391)
+      preussen = game.corporation_by_id('PR')
+
+      expect(preussen.reserved_shares).not_to be_empty
+      expect(preussen.player_share_holders.values.sum).to be < 100
+      expect(game.sold_out?(preussen)).to be true
+    end
+  end
+
+  describe 'full_game' do
+    it 'asks the Preußen director first after Preußen forms automatically' do
+      game = fixture_at_action(483)
+      game.process_action(Engine::Action::Choose.new(game.minor_by_id('2'), choice: 'decline'))
+      game.event_pr_must_form!
+
+      exchange = game.round.steps.find { |step| step.is_a?(Engine::Game::G1835::Step::MinorExchange) }
+      expect(exchange.active_entities.map(&:id)).to eq(%w[3 5 6 BB 1 4 HB])
+      expect(exchange.active_entities.first.owner).to eq(game.prussian.owner)
+    end
+
+    it 'disables auto-pass when a share is nationalized from the player' do
+      game = fixture_at_action(377)
+      player_1, player_2, player_3, player_4 = ['Player 1', 'Player 2', 'Player 3', 'Player 4'].map do |name|
+        game.players.find { |player| player.name == name }
+      end
+      sx = game.corporation_by_id('SX')
+
+      game.process_action(Engine::Action::ProgramSharePass.new(player_4))
+      game.process_action(Engine::Action::Pass.new(player_1))
+      game.process_action(Engine::Action::Pass.new(player_2))
+      game.process_action(Engine::Action::BuyShares.new(player_3, shares: [player_4.shares_of(sx).first]))
+      game.process_action(Engine::Action::Pass.new(player_3))
+
+      auto_actions = game.round.auto_actions
+      expect(game.programmed_actions[player_4].size).to eq(1)
+
+      program_disable = auto_actions.find { |action| action.is_a?(Engine::Action::ProgramDisable) }
+      expect(program_disable.reason).to eq('Nationalization')
+
+      game.process_action(program_disable)
+      expect(game.programmed_actions[player_4]).to be_empty
+    end
+  end
 end

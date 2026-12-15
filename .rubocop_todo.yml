@@ -1,0 +1,273 @@
+# Cops that flag existing code since the update from rubocop 1.27. Lint and Performance cops skip only the
+# files that fail them, so they still check new code; the rest are off. Remove a file or an entry in the PR
+# that fixes its offenses.
+
+Layout/EmptyLinesAfterModuleInclusion:
+  Enabled: false
+
+Layout/EmptyLinesAroundMethodBody:
+  Enabled: false
+
+Layout/ExtraSpacing:
+  Enabled: false
+
+Layout/LineContinuationLeadingSpace:
+  Enabled: false
+
+Layout/LineContinuationSpacing:
+  Enabled: false
+
+Layout/SpaceAroundOperators:
+  Enabled: false
+
+Layout/SpaceInsideHashLiteralBraces:
+  Enabled: false
+
+Lint/AmbiguousRange:
+  Exclude:
+    - 'assets/app/view/game/sea_crossings.rb'
+    - 'assets/app/view/game/tile_selector.rb'
+    - 'lib/engine/game/g_1817/game.rb'
+    - 'lib/engine/game/g_1822_africa/game.rb'
+    - 'lib/engine/game/g_1856/game.rb'
+    - 'lib/engine/game/g_18_co/game.rb'
+    - 'lib/engine/game/g_18_mt/game.rb'
+    - 'lib/engine/game/g_18_zoo/game.rb'
+    - 'lib/engine/game/g_system18/map_scotland_customization.rb'
+    - 'lib/engine/game/g_system18/step/buy_sell_par_bid_merge.rb'
+    - 'lib/engine/phase.rb'
+    - 'spec/assets/app/view/game/sea_crossings_spec.rb'
+    - 'spec/lib/engine/game/g_18_junta/game_spec.rb'
+
+Lint/NonAtomicFileOperation:
+  Exclude:
+    - 'lib/assets.rb'
+
+Lint/RedundantCopDisableDirective:
+  Exclude:
+    - 'lib/engine/part/revenue_center.rb'
+
+Lint/RedundantRequireStatement:
+  Exclude:
+    - 'lib/disposable_email.rb'
+
+Lint/RedundantSafeNavigation:
+  Exclude:
+    - 'assets/app/view/game_card.rb'
+    - 'lib/engine/part/double_town.rb'
+    - 'models/game.rb'
+    - 'scripts/validate_forking.rb'
+
+Lint/SafeNavigationConsistency:
+  Exclude:
+    - 'lib/engine/game/g_18_gb/step/buy_sell_par_shares.rb'
+
+Lint/SharedMutableDefault:
+  Exclude:
+    - 'lib/user_stats.rb'
+
+Lint/UselessAssignment:
+  Exclude:
+    - 'assets/app/view/game/buy_trains.rb'
+    - 'lib/engine/game/g_18_royal_gorge/step/route.rb'
+
+Lint/UselessConstantScoping:
+  Exclude:
+    - 'assets/app/view/chat.rb'
+    - 'lib/engine/game/g_1824/game.rb'
+    - 'lib/engine/game/g_1858_switzerland/game.rb'
+    - 'lib/engine/game/g_18_zoo/game.rb'
+
+Lint/UselessNumericOperation:
+  Exclude:
+    - 'lib/engine/game/g_18_usa/step/dividend.rb'
+
+Lint/UselessOr:
+  Exclude:
+    - 'queue.rb'
+
+Lint/Void:
+  Exclude:
+    - 'assets/app/view/game/part/track_node_path.rb'
+    - 'lib/engine/game/g_18_uruguay/goods.rb'
+
+Metrics/CollectionLiteralLength:
+  Enabled: false
+
+Naming/MethodName:
+  Enabled: false
+
+Naming/PredicateMethod:
+  Enabled: false
+
+Performance/MapMethodChain:
+  Exclude:
+    - 'lib/engine/game/g_1849/game.rb'
+    - 'lib/engine/game/g_1849_boot/game.rb'
+    - 'lib/engine/game/g_1858_switzerland/step/track.rb'
+    - 'lib/engine/game/g_18_ardennes/trains.rb'
+    - 'lib/engine/game/g_18_india/step/railhead_tracker.rb'
+    - 'lib/engine/route.rb'
+    - 'spec/lib/engine/game/g_1861/game_spec.rb'
+    - 'spec/lib/engine/game/g_18_oe/sea_auto_router_spec.rb'
+
+Performance/ReverseFirst:
+  Exclude:
+    - 'lib/engine/game/g_1822/game.rb'
+    - 'lib/engine/game/g_1822_ca/game.rb'
+    - 'lib/engine/game/g_1822_pnw/game.rb'
+    - 'lib/engine/game/g_18_ireland/game.rb'
+
+Performance/StringInclude:
+  Exclude:
+    - 'scripts/migrate_endgames.rb'
+
+Style/ArgumentsForwarding:
+  Enabled: false
+
+Style/ArrayIntersect:
+  Enabled: false
+
+Style/BitwisePredicate:
+  Enabled: false
+
+Style/CollectionQuerying:
+  Enabled: false
+
+Style/ComparableBetween:
+  Enabled: false
+
+Style/ComparableClamp:
+  Enabled: false
+
+Style/ConcatArrayLiterals:
+  Enabled: false
+
+Style/DigChain:
+  Enabled: false
+
+Style/DirectiveScope:
+  Enabled: false
+
+Style/EmptyClassDefinition:
+  Enabled: false
+
+Style/EmptyStringInsideInterpolation:
+  Enabled: false
+
+Style/FetchEnvVar:
+  Enabled: false
+
+Style/HashAsLastArrayItem:
+  Enabled: false
+
+Style/HashExcept:
+  Enabled: false
+
+Style/HashSlice:
+  Enabled: false
+
+Style/InverseMethods:
+  Enabled: false
+
+Style/KeywordArgumentsMerging:
+  Enabled: false
+
+Style/MapCompactWithConditionalBlock:
+  Enabled: false
+
+Style/MapIntoArray:
+  Enabled: false
+
+Style/MapJoin:
+  Enabled: false
+
+Style/MethodCallWithoutArgsParentheses:
+  Enabled: false
+
+Style/MinMaxComparison:
+  Enabled: false
+
+Style/MultipleComparison:
+  Enabled: false
+
+Style/PartitionInsteadOfDoubleSelect:
+  Enabled: false
+
+Style/PredicateWithKind:
+  Enabled: false
+
+Style/ReduceToHash:
+  Enabled: false
+
+Style/RedundantArgument:
+  Enabled: false
+
+Style/RedundantArrayConstructor:
+  Enabled: false
+
+Style/RedundantCondition:
+  Enabled: false
+
+Style/RedundantConstantBase:
+  Enabled: false
+
+Style/RedundantEach:
+  Enabled: false
+
+Style/RedundantFilterChain:
+  Enabled: false
+
+Style/RedundantLineContinuation:
+  Enabled: false
+
+Style/RedundantParentheses:
+  Enabled: false
+
+Style/RedundantRegexpArgument:
+  Enabled: false
+
+Style/RedundantReturn:
+  Enabled: false
+
+Style/RedundantSelf:
+  Enabled: false
+
+Style/RedundantStringEscape:
+  Enabled: false
+
+Style/ReturnNilInPredicateMethodDefinition:
+  Enabled: false
+
+Style/SafeNavigation:
+  Enabled: false
+
+Style/SafeNavigationChainLength:
+  Enabled: false
+
+Style/SelectByKind:
+  Enabled: false
+
+Style/SelfAssignment:
+  Enabled: false
+
+Style/SuperArguments:
+  Enabled: false
+
+Style/SuperWithArgsParentheses:
+  Enabled: false
+
+Style/SymbolProc:
+  Enabled: false
+
+Style/TallyMethod:
+  Enabled: false
+
+Style/TimeNow:
+  Enabled: false
+
+Style/YodaCondition:
+  Enabled: false
+
+Style/ZeroLengthPredicate:
+  Enabled: false

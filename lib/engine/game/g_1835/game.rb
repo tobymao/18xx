@@ -349,6 +349,12 @@ module Engine
           prussian.floated?
         end
 
+        def sold_out?(corporation)
+          return super unless corporation == prussian
+
+          prussian.player_share_holders.values.sum + prussian.reserved_shares.sum(&:percent) == 100
+        end
+
         def corporation_available?(corp)
           return !corporation_by_id('BA').shares.first&.president if corp == prussian
 
@@ -549,6 +555,7 @@ module Engine
           prussian.floated = true
           float_corporation(prussian)
 
+          @round.converted << berlin_potsdamer_bahn unless @round.converted.include?(berlin_potsdamer_bahn)
           merge_minor!(berlin_potsdamer_bahn)
         end
 

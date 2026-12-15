@@ -10,6 +10,7 @@ module Engine
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
           'sugar_cane_open_for_majors' => ['Sugar cane open for majors',
                                            'Major corporations may now lay plain track on sugar cane hexes'],
+          'fec_available' => ['FEC available', 'The FEC can be founded'],
           'downgrade_4n_trains' => ['4n trains downgrade',
                                     '4n trains downgrade to 4-1n trains'],
         ).freeze
@@ -155,6 +156,7 @@ module Engine
                 price: 340,
               },
             ],
+            events: [{ 'type' => 'fec_available' }],
           },
           {
             name: '5',
@@ -261,6 +263,11 @@ module Engine
         def event_sugar_cane_open_for_majors!
           @sugar_cane_open_for_majors = true
           @log << '-- Event: Major corporations may now lay plain track on sugar cane hexes --'
+        end
+
+        def event_fec_available!
+          @fec_available = true
+          @log << '-- Event: The FEC can now be founded --'
         end
 
         def event_downgrade_4n_trains!
