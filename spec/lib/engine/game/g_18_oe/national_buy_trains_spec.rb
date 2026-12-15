@@ -27,6 +27,10 @@ describe 'G18OE National Buy Trains' do
     train
   end
 
+  def held(national)
+    national.trains.reject { |train| game.pullman?(train) }
+  end
+
   def national_for(owner_major)
     game.phase.next! until game.phase.name == '5'
     game.form_national!(owner_major)
@@ -56,6 +60,29 @@ describe 'G18OE National Buy Trains' do
 
       it 'keeps the price of a non-rusted depot train' do
         expect(game.discard_discount(train_named('3'), 200)).to eq(200)
+      end
+    end
+
+    describe 'the pre-printed Pullman' do
+      let(:lnwr) { fund!(game, start_major!(game, 'LNWR', player), 500) }
+
+      it 'is never offered for an exchange or an upgrade' do
+        owned_rusted_train!(lnwr, '2+2')
+        national_for(lnwr)
+
+        entries = game.discountable_trains_for(lnwr)
+
+        expect(game.pullman(lnwr)).not_to be_nil
+        expect(entries.flatten.compact.select { |e| e.is_a?(Engine::Train) && game.pullman?(e) }).to be_empty
+        expect(game.national_upgrade_trains(lnwr)).to be_empty
+      end
+
+      it 'does not count toward the train limit' do
+        national_for(lnwr)
+        trains = Array.new(game.train_limit(lnwr)) { train_named('3').tap { |t| game.buy_train(lnwr, t, :free) } }
+
+        expect(game.num_corp_trains(lnwr)).to eq(trains.size)
+        expect(game.crowded_corps).to be_empty
       end
     end
 
@@ -173,7 +200,7 @@ describe 'G18OE National Buy Trains' do
         game.national_claim_train!(national, three, '3+3')
 
         expect(three.owner).to eq(national)
-        expect(national.trains).to include(three)
+        expect(held(national)).to include(three)
         expect(three.name).to eq('3+3')
         expect(three.rusted).to be true
         expect(game.rusted_trains).not_to include(three)
@@ -191,7 +218,7 @@ describe 'G18OE National Buy Trains' do
 
         expect(game.rusted_trains).to include(two)
         expect(two.rusted).to be true
-        expect(national.trains).to eq([three])
+        expect(held(national)).to eq([three])
       end
     end
 
@@ -213,7 +240,7 @@ describe 'G18OE National Buy Trains' do
         expect(game.bank.cash).to eq(bank_cash - 237)
         expect(national.cash).to eq(national_cash)
         expect(gwr.trains).not_to include(five)
-        expect(national.trains).to eq([five])
+        expect(held(national)).to eq([five])
         expect(five.rusted).to be_falsey
         expect(five.name).to eq('5+5')
         expect(game.rusted_trains).to include(rusted)
@@ -283,7 +310,7 @@ describe 'G18OE National Buy Trains' do
 
       buy!(round, national, three, variant: '3+3')
 
-      expect(national.trains).to eq([three])
+      expect(held(national)).to eq([three])
       expect(three.name).to eq('3+3')
     end
 
@@ -295,7 +322,7 @@ describe 'G18OE National Buy Trains' do
 
       buy!(round, national, second, variant: '2+2')
 
-      expect(national.trains).to eq([second])
+      expect(held(national)).to eq([second])
     end
 
     it 'refuses a claim at the train limit but still accepts a swap' do
@@ -311,7 +338,7 @@ describe 'G18OE National Buy Trains' do
 
       buy!(round, national, three, variant: '3', exchange: owned.first)
 
-      expect(national.trains).to include(three)
+      expect(held(national)).to include(three)
     end
 
     it 'lets a rusted train returned by a swap be claimed again before an upgrade' do
@@ -324,11 +351,11 @@ describe 'G18OE National Buy Trains' do
       buy!(round, national, three, variant: '3', exchange: two)
       buy!(round, national, two, variant: '2+2')
 
-      expect(national.trains).to contain_exactly(three, two)
+      expect(held(national)).to contain_exactly(three, two)
 
       buy!(round, national, five, variant: '5', exchange: two)
 
-      expect(national.trains).to contain_exactly(three, five)
+      expect(held(national)).to contain_exactly(three, five)
     end
 
     it 'accepts an upgrade when the national is at its train limit' do
@@ -339,8 +366,8 @@ describe 'G18OE National Buy Trains' do
 
       buy!(round, national, five, variant: '5', exchange: owned.first)
 
-      expect(national.trains).to include(five)
-      expect(national.trains.size).to eq(4)
+      expect(held(national)).to include(five)
+      expect(held(national).size).to eq(4)
     end
 
     it 'flips an owned rusted train to its other side for free at the train limit' do
@@ -352,7 +379,7 @@ describe 'G18OE National Buy Trains' do
       buy!(round, national, owned.last, variant: '3+3', exchange: owned.last)
 
       expect(owned.last.name).to eq('3+3')
-      expect(national.trains).to match_array(owned)
+      expect(held(national)).to match_array(owned)
       expect(national.cash).to eq(cash)
       expect(game.national_revenue(national).town_capacity).to eq(3)
     end
@@ -425,7 +452,7 @@ describe 'G18OE National Buy Trains' do
 
       buy!(round, national, five, variant: '5', exchange: two)
 
-      expect(national.trains).to eq([five])
+      expect(held(national)).to eq([five])
       expect(gwr.cash).to eq(cash + (five.price.to_f / 2).floor)
     end
 
@@ -446,7 +473,7 @@ describe 'G18OE National Buy Trains' do
 
       buy!(round, national, four, variant: '4', exchange: second_two)
 
-      expect(national.trains).to contain_exactly(five, four)
+      expect(held(national)).to contain_exactly(five, four)
     end
 
     it 'offers no actions to a major' do

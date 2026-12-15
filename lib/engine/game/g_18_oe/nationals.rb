@@ -77,6 +77,7 @@ module Engine
           major.spend(major.cash, @bank) if major.cash.positive?
           move_corporation_treasury_shares_to_open_market!(major)
           discard_pullman!(major) if pullman(major)
+          give_national_pullman!(major)
           remove_corporation_tokens!(major)
           remove_corporation_port_authorities!(major)
           remove_corporation_orient_express_marker!(major)
@@ -85,6 +86,14 @@ module Engine
           nationalize_swift_metropolitan_train! if major.trains.include?(@swift_metropolitan_train)
           return_corporation_rusted_trains!(major)
           clear_graph
+        end
+
+        def give_national_pullman!(national)
+          index = extended_pullman_count + @corporations.count { |corporation| national?(corporation) }
+          train = G18OE::Train.new(name: self.class::PULLMAN, distance: 0, price: 0, index: index, extra: true)
+          train.owner = national
+          national.trains << train
+          @log << "#{national.name} takes its pre-printed #{self.class::PULLMAN}"
         end
 
         def nationalize_swift_metropolitan_train!

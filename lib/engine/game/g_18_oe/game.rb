@@ -1401,8 +1401,8 @@ module Engine
           corporation.trains.find { |train| pullman?(train) }
         end
 
-        def discard_pullman!(corporation)
-          @depot.reclaim_train(pullman(corporation))
+        def discard_pullman!(corporation, train = pullman(corporation))
+          @depot.reclaim_train(train)
           @log << "#{corporation.name} discards its #{self.class::PULLMAN} to the Open Market"
         end
 
