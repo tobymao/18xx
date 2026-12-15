@@ -58,7 +58,6 @@ module Engine
 
         STATUS_TEXT = Base::STATUS_TEXT.merge(
           'can_buy_trains' => ['Buy trains', 'Can buy trains from other corporations'],
-          'fec_available' => ['FEC available', 'The FEC can be founded'],
         ).freeze
 
         PHASES = [{ name: '2', train_limit: { minor: 2, major: 4 }, tiles: [:yellow], operating_rounds: 1 },
@@ -75,7 +74,7 @@ module Engine
                     on: '4',
                     train_limit: { minor: 2, major: 3 },
                     tiles: %i[yellow green],
-                    status: %w[can_buy_trains fec_available],
+                    status: ['can_buy_trains'],
                     operating_rounds: 2,
                   },
                   {
@@ -83,7 +82,7 @@ module Engine
                     on: '5',
                     train_limit: { minor: 2, major: 2 },
                     tiles: %i[yellow green brown],
-                    status: %w[can_buy_trains fec_available],
+                    status: ['can_buy_trains'],
                     operating_rounds: 3,
                   },
                   {
@@ -91,7 +90,7 @@ module Engine
                     on: '6',
                     train_limit: { minor: 2, major: 2 },
                     tiles: %i[yellow green brown],
-                    status: %w[can_buy_trains fec_available],
+                    status: ['can_buy_trains'],
                     operating_rounds: 3,
                   },
                   {
@@ -99,7 +98,7 @@ module Engine
                     on: '8+',
                     train_limit: { minor: 2, major: 2 },
                     tiles: %i[yellow green brown gray],
-                    status: %w[can_buy_trains fec_available],
+                    status: ['can_buy_trains'],
                     operating_rounds: 3,
                   }].freeze
 
@@ -409,7 +408,7 @@ module Engine
           # FC cannot be parred
           # Minors can only be parred by players with a concession to exchange
           return false if corporation.type == :national
-          return false if corporation.id == 'FEC' && !@phase.status.include?('fec_available')
+          return false if corporation.id == 'FEC' && !@fec_available
           return super unless corporation.type == :minor
 
           entity.companies.any? { |c| abilities(c, :exchange) }
