@@ -142,7 +142,7 @@ module Engine
           },
         ].freeze
 
-        TRAINS = [{ name: '2', distance: 2, price: 100, rusts_on: '4', num: 40 },
+        TRAINS = [{ name: '2', distance: 2, price: 100, rusts_on: '4', num: 'unlimited' },
                   { name: '2+', distance: 2, price: 100, obsolete_on: '4', num: 4 },
                   { name: '3', distance: 3, price: 250, rusts_on: '6', num: 12 },
                   { name: '4', distance: 4, price: 400, rusts_on: '8', num: 8 },
@@ -864,9 +864,9 @@ module Engine
           end
         end
 
-        def remove_train(train)
+        def remove_train(train, exported: false)
           inventor_payout(train)
-          super
+          super(train, exported: exported)
         end
 
         def loan_shark_private

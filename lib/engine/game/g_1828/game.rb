@@ -741,8 +741,8 @@ module Engine
           end
         end
 
-        def remove_train(train)
-          super
+        def remove_train(train, exported: false)
+          super(train, exported: exported)
 
           train.owner.remove_train(train) if train.owner&.system?
         end
@@ -755,6 +755,16 @@ module Engine
 
         def purchasable_companies(entity = nil)
           return [] if entity&.minor?
+
+          super
+        end
+
+        def check_connected(route, corporation)
+          if route_includes_coalfields?(route) && !coal_marker?(corporation)
+            raise GameError, 'route to Virginia Coalfields requires Coal Marker'
+          end
+
+          raise GameError, 'route must include laid tile' if corporation.id == 'C&P' && !route_uses_tile_lay(route)
 
           super
         end
@@ -861,16 +871,6 @@ module Engine
           end
 
           new_market_price
-        end
-
-        def check_connected(route, corporation)
-          if route_includes_coalfields?(route) && !coal_marker?(corporation)
-            raise GameError, 'route to Virginia Coalfields requires Coal Marker'
-          end
-
-          raise GameError, 'route must include laid tile' if corporation.id == 'C&P' && !route_uses_tile_lay(route)
-
-          super
         end
 
         def route_includes_coalfields?(route)

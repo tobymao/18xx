@@ -341,7 +341,8 @@ module View
 
         @corporation.assignments.each do |assignment, _active|
           img = @game.assignment_tokens(assignment)
-          tokens_body << [img, true, assignment]
+          hex = @game.hexes.find { |h| h.assigned?(assignment) }
+          tokens_body << [img, true, hex ? hex.name : assignment]
         end
 
         h(:div, token_list_props, tokens_body.map do |logo, used, text|
@@ -595,7 +596,7 @@ module View
         last_run = @corporation.operating_history[@corporation.operating_history.keys.max]
         revenue = @game.format_revenue_currency(last_run.revenue)
         text, type =
-          case (last_run.routes.empty? ? 'no_run' : last_run.dividend_kind)
+          case (last_run.routes.empty? && last_run.revenue.zero? ? 'no_run' : last_run.dividend_kind)
           when 'no_run'
             ["[#{revenue}]", 'did not run']
           when 'withhold'

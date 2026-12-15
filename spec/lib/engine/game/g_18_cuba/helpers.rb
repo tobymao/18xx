@@ -2,7 +2,7 @@
 
 module G18CubaSpecHelpers
   def act(klass, entity = game.current_entity, **args)
-    game.process_action(klass.new(entity, **args)).maybe_raise!
+    game.process_action(klass.new(entity, **args), add_auto_actions: true).maybe_raise!
   end
 
   def float_major!(corporation)

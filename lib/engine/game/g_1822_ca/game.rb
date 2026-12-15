@@ -18,12 +18,12 @@ module Engine
         CERT_LIMIT = { 2 => 40, 3 => 26, 4 => 20, 5 => 16, 6 => 13, 7 => 11 }.freeze
         STARTING_CASH = { 2 => 1000, 3 => 700, 4 => 525, 5 => 420, 6 => 350, 7 => 300 }.freeze
         BIDDING_TOKENS = {
-          '2': 7,
-          '3': 6,
-          '4': 5,
-          '5': 4,
-          '6': 3,
-          '7': 3,
+          '2' => 7,
+          '3' => 6,
+          '4' => 5,
+          '5' => 4,
+          '6' => 3,
+          '7' => 3,
         }.freeze
 
         DOUBLE_HEX = %w[G13 I15 AB22 AG13 AH10].freeze
@@ -81,7 +81,6 @@ module Engine
         TRACK_RESTRICTION = :permissive
 
         EXTRA_TRAIN_GRAIN = 'G'
-        EXTRA_TRAINS = %w[2P P LP G].freeze
         EXTRA_TRAIN_PULLMAN = 'P'
 
         GRAIN_ELEVATORS = %w[G13 H16 I11 I15 I17 J16 K13 K17 L16 M17].freeze

@@ -290,7 +290,7 @@ module Engine
             end
           end
           transfer_takeover_reservations!(acquirer, target)
-          graph.clear
+          clear_graph
         end
 
         def place_blocking_token(hex, city: nil)

@@ -52,7 +52,7 @@ describe Engine::Game::G1822PNW::Game do
       m6 = game.corporation_by_id('6')
       m18 = game.corporation_by_id('18')
 
-      expect(m6.owner.value).to eq(1920)
+      expect(game.player_value(m6.owner)).to eq(1920)
       expect(game.active_step.valid_par_prices(m6, m18)).to eq([100])
     end
 
@@ -63,7 +63,7 @@ describe Engine::Game::G1822PNW::Game do
       m18 = game.corporation_by_id('18')
       ornc = game.corporation_by_id('ORNC')
 
-      expect(m6.owner.value).to eq(1920)
+      expect(game.player_value(m6.owner)).to eq(1920)
       expect(game.active_step.choice_name).to eq('Choose number of shares to make up minors value of $670')
       expect(game.active_step.choices).to eq({ '6' => 'Player 1 receives 6 shares and $31' })
       expect(m6.cash).to eq(0)
@@ -80,7 +80,7 @@ describe Engine::Game::G1822PNW::Game do
 
       expect(m6.closed?).to eq(true)
       expect(m18.closed?).to eq(true)
-      expect(ornc.owner.value).to eq(1881)
+      expect(game.player_value(ornc.owner)).to eq(1881)
       expect(ornc.cash).to eq(0)
     end
   end
@@ -157,6 +157,42 @@ describe Engine::Game::G1822PNW::Game do
       expect do
         game.check_distance(route, route.stops)
       end.to raise_error(Engine::GameError, 'E-train route must have at least 2 tokened cities')
+    end
+  end
+
+  describe 'no_tokens_left' do
+    it 'P11 counts a token city lay as its tile upgrade' do
+      game = fixture_at_action(510, clear_cache: true)
+
+      p11 = game.company_by_id('P11')
+      portland = game.hex_by_id('O8')
+      special_track = game.round.steps.find { |step| step.is_a?(Engine::Game::G1822PNW::Step::SpecialTrack) }
+
+      allow(special_track).to receive(:lay_tile)
+
+      expect(game.abilities(p11).upgrade_count).to eq(1)
+
+      special_track.process_lay_tile(
+        Engine::Action::LayTile.new(p11, hex: portland, tile: game.tile_by_id('X25-0'), rotation: 0)
+      )
+
+      expect(p11.closed?).to be(true)
+    end
+
+    it 'P11 is closed after laying a yellow tile in a token city' do
+      game = fixture_at_action(510, clear_cache: true)
+
+      p11 = game.company_by_id('P11')
+      portland = game.hex_by_id('O8')
+      special_track = game.round.steps.find { |step| step.is_a?(Engine::Game::G1822PNW::Step::SpecialTrack) }
+
+      allow(special_track).to receive(:lay_tile)
+
+      special_track.process_lay_tile(
+        Engine::Action::LayTile.new(p11, hex: portland, tile: game.tile_by_id('X24-0'), rotation: 0)
+      )
+
+      expect(p11.closed?).to be(true)
     end
   end
 

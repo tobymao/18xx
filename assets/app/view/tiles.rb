@@ -13,6 +13,7 @@ module View
       style: {
         height: '0.9rem',
         padding: '0 0.7rem 0 0.2rem',
+        display: 'flow-root',
       },
     }.freeze
     BOTTOM_LINE_PROPS = {

@@ -179,7 +179,7 @@ module Engine
         }.freeze
 
         ASSIGNMENT_TOKENS = {
-          CNM: '/icons/1849/cnm_token.svg',
+          'CNM' => '/icons/1849/cnm_token.svg',
         }.freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
@@ -207,41 +207,41 @@ module Engine
 
         GRAY_REVENUE_CENTERS =
           {
-            C1:
+            'C1' =>
               {
-                '4H': 20,
-                '6H': 20,
-                '8H': 30,
-                '10H': 30,
-                '12H': 40,
-                '16H': 40,
+                '4H' => 20,
+                '6H' => 20,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 40,
+                '16H' => 40,
               },
-            E1:
+            'E1' =>
               {
-                '4H': 20,
-                '6H': 20,
-                '8H': 30,
-                '10H': 30,
-                '12H': 40,
-                '16H': 40,
+                '4H' => 20,
+                '6H' => 20,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 40,
+                '16H' => 40,
               },
-            C15:
+            'C15' =>
               {
-                '4H': 10,
-                '6H': 10,
-                '8H': 30,
-                '10H': 30,
-                '12H': 90,
-                '16H': 90,
+                '4H' => 10,
+                '6H' => 10,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 90,
+                '16H' => 90,
               },
-            M9:
+            'M9' =>
               {
-                '4H': 20,
-                '6H': 20,
-                '8H': 30,
-                '10H': 30,
-                '12H': 40,
-                '16H': 40,
+                '4H' => 20,
+                '6H' => 20,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 40,
+                '16H' => 40,
               },
           }.freeze
 
@@ -806,7 +806,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value - player.shares_by_corporation.sum do |corp, _|
+          super - player.shares_by_corporation.sum do |corp, _|
             player.num_shares_of(corp) * corp.loans.size * 100
           end
         end

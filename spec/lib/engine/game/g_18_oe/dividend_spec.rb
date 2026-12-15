@@ -167,6 +167,7 @@ describe 'G18OE dividends (§11.4, §4.4)' do
 
       expect(national.operating_history[[game.turn, 1]].dividend.kind).to eq('payout')
       expect(national.operating_history[[game.turn, 1]].revenue).to eq(80)
+      expect(national.operating_history[[game.turn, 1]].routes).to be_empty
       expect(national.owner.cash).to be > before
     end
 

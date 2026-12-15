@@ -228,6 +228,9 @@ TEST_CASES = [
      'stock',
      ['Stock Round 3',
       '10 receives $110 in its Treasury']]]],
+  ['1837',
+   '1837_game_end_bank',
+   [[821, 'exchange_round', 'Exchange Round before Operating Round 8.2']]],
 ].freeze
 
 AUTO_ACTIONS_TEST_CASES = [
@@ -247,12 +250,21 @@ AUTO_ACTIONS_TEST_CASES = [
 ].freeze
 
 describe 'Assets' do
-  before(:all) { @subject = Assets.new }
+  before(:all) do
+    @subject = Assets.new
+    @assets_by_titles = {}
+  end
 
   subject { @subject }
 
-  def render(**needs)
-    subject.html('assets/app/app.rb', **needs)
+  def assets_for(titles)
+    return subject if @assets_by_titles.key?(:all)
+
+    @assets_by_titles[titles] ||= titles == :all ? subject : Assets.new
+  end
+
+  def render(titles: :all, **needs)
+    assets_for(titles).html('assets/app/app.rb', titles: titles, **needs)
   end
 
   describe '#html' do
@@ -303,10 +315,28 @@ describe 'Assets' do
         expect(rendered).to include("#{title} Tile Manifest")
         expect(rendered).not_to include('TODO')
       end
+
+      expect(render(titles: ['18OE'], app_route: '/tiles/18OE/all')).to include('18OE Tile Manifest')
+    end
+
+    it 'renders the 18OE map and market with a supported player count' do
+      expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
+      expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
     end
 
     it 'renders login' do
       expect(render(app_route: '/login')).to include('Login')
+    end
+
+    it 'renders the captcha on the login form of a game card page' do
+      html = render(
+        app_route: '/game/1',
+        turnstile_sitekey: 'site-key',
+        game_data: { id: 1, status: 'new', title: '1889', players: [], actions: [] },
+      )
+
+      expect(html).to include('You need to login before joining a game:')
+      expect(html).to include('class="turnstile"')
     end
 
     it 'renders signup' do
@@ -346,7 +376,7 @@ describe 'Assets' do
       }.each do |game_title, expected_strings|
         context game_title do
           it 'renders map' do
-            rendered = render(app_route: "/map/#{game_title}")
+            rendered = render(titles: [game_title], app_route: "/map/#{game_title}")
 
             aggregate_failures 'expected strings' do
               expected_strings.each { |s| expect(rendered).to include(s) }
@@ -359,6 +389,33 @@ describe 'Assets' do
     it 'renders new_game' do
       expect(render(app_route: '/new_game')).to include('Create New Game')
       expect(render(app_route: '/new_game', title: '1889')).to include('Shikoku 1889')
+    end
+
+    it 'renders Aggressive Game on the 18OE setup form' do
+      html = render(app_route: '/new_game', title: '18OE')
+
+      expect(html).to include('Designs In Creative Entertainment, LLC.', 'Aggressive Game')
+      expect(render(app_route: '/new_game', title: '18OE UK-France Scenario')).not_to include('Aggressive Game')
+    end
+
+    it 'offers Extended Full Game for an eight-player 18OE hotseat game' do
+      script = <<~RUBY
+        standard = View::CreateGame.html(title: '18OE')
+        hotseat = { title: '18OE', mode: :hotseat, min_players: 2, max_players: 8 }
+        extended = View::CreateGame.html(**hotseat, optional_rules: [:extended_full_game])
+        without_rule = View::CreateGame.html(**hotseat)
+        two_players = View::CreateGame.html(**hotseat.merge(max_players: 2))
+        scenario = View::CreateGame.html(title: '18OE UK-France Scenario')
+        [standard, extended, without_rule, two_players, scenario]
+      RUBY
+      standard, extended, without_rule, two_players, scenario = subject.context([]).eval(Opal.compile(script))
+
+      expect(standard).to include('Extended Full Game')
+      expect(extended).to include('Player 8', 'Extended Full Game')
+      expect(extended).to match(%r{<button[^>]*disabled="false"[^>]*>Create</button>})
+      expect(without_rule).to match(%r{<button[^>]*disabled="true"[^>]*>Create</button>})
+      expect(two_players).to match(/<input[^>]*id="extended_full_game"[^>]*disabled="true"/)
+      expect(scenario).not_to include('Extended Full Game')
     end
 
     it 'renders game' do
@@ -389,6 +446,48 @@ describe 'Assets' do
       expect(render(app_route: '/game/1#auto', **needs)).to include('Auto Actions')
     end
 
+    it 'shows remaining track rights chits and removed regionals in the first 18OE stock round' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+        require_tree 'engine/game/g_18_oe_uk_fr'
+
+        def start_stock_round(game)
+          game.instance_variable_set(:@round, game.stock_round)
+        end
+
+        players = { 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }
+        game = Engine::Game::G18OE::Game.new(players, id: 1, seed: 1)
+        start_stock_round(game)
+        initial = View::Game::Help.html(game: game)
+        game.claim_region!(game.corporation_by_id('A'), 'UK')
+        after_claim = View::Game::Help.html(game: game)
+        %w[B C D].zip(%w[UK FR PHS]).each { |id, zone| game.claim_region!(game.corporation_by_id(id), zone) }
+        after_withdrawal = View::Game::Help.html(game: game)
+
+        scenario = Engine::Game::G18OEUKFR::Game.new(players, id: 1, seed: 1)
+        start_stock_round(scenario)
+        short_initial = View::Game::Help.html(game: scenario)
+        scenario.remove_regional!(scenario.corporation_by_id('LNWR'))
+        %w[C H K M].zip(%w[UK UK FR FR]).each { |id, zone| scenario.claim_region!(scenario.corporation_by_id(id), zone) }
+        short_after_removal = View::Game::Help.html(game: scenario)
+
+        scenario.instance_variable_set(:@turn, 2)
+        start_stock_round(scenario)
+        [initial, after_claim, after_withdrawal, short_initial, short_after_removal, View::Game::Help.html(game: scenario)]
+      RUBY
+      initial, after_claim, after_withdrawal, short_initial, short_after_removal, second_round =
+        subject.context(['18OE', '18OE UK-France Scenario']).eval(Opal.compile(script))
+
+      expect(initial).to include('Available track rights zones: UK(2), PHS(2), FR(2), AH(2), IT(2), SP(2), SC(2), RU(2).',
+                                 'Removed regionals: None.')
+      expect(after_claim).to include('Available track rights zones: UK(1), PHS(2), FR(2),')
+      expect(after_withdrawal).to include('Available track rights zones: AH(2), IT(2), SP(2), SC(2), RU(2).')
+      expect(short_initial).to include('Available track rights zones: UK(2), FR(2).')
+      expect(short_after_removal).to include('Available track rights zones: None.',
+                                             'Removed regionals: London and North Western Railway.')
+      expect(second_round).not_to include('Available track rights zones:', 'Removed regionals:')
+    end
+
     it 'renders Minor E track controls with only the blue-terrain point remaining' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'
@@ -405,7 +504,7 @@ describe 'Assets' do
         round.instance_variable_set(:@current_operator, entity)
         game.instance_variable_set(:@round, round)
         step = round.steps.last
-        step.instance_variable_set(:@points_used, 3)
+        step.instance_variable_get(:@round).tile_points_used = 3
         hex = game.hex_by_id('J29')
         hex.lay(Engine::Tile.from_code('J29', :white, 'double_town=revenue:0;upgrade=cost:45,terrain:river'))
         game.graph.clear
@@ -447,7 +546,7 @@ describe 'Assets' do
         round.instance_variable_set(:@current_operator, entity)
         game.instance_variable_set(:@round, round)
         step = round.steps.last
-        step.instance_variable_set(:@points_used, 3)
+        step.instance_variable_get(:@round).tile_points_used = 3
         hex = game.hex_by_id('J29')
         hex.lay(Engine::Tile.from_code('J29', :white, 'double_town=revenue:0;upgrade=cost:45,terrain:mountain'))
         game.graph.clear
@@ -471,7 +570,7 @@ describe 'Assets' do
         round.entities = [major]
         round.instance_variable_set(:@current_operator, major)
         game.instance_variable_set(:@round, round)
-        round.steps.last.instance_variable_set(:@points_used, 6)
+        round.tile_points_used = 6
         major_html = View::GamePage.html(game: game, game_data: data, user: user, app_route: '/game/1')
         [minor_html, major_html]
       RUBY
@@ -507,6 +606,105 @@ describe 'Assets' do
       expect(late_html).not_to include('href="/icons/18_oe/plus_twenty.svg"')
     end
 
+    describe 'Frost 1831' do
+      def frost_game_until_float
+        game = Engine::Game::GFrost1831::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1)
+        100.times do
+          break unless game.round.is_a?(Engine::Round::Auction)
+
+          entity = game.current_entity
+          step = game.round.active_step
+          auctioning = step.auctioning
+          company = step.available.find(&:company?)
+          game.process_action(
+            if auctioning.is_a?(Engine::Corporation)
+              Engine::Action::Par.new(entity, corporation: auctioning,
+                                              share_price: step.get_par_prices(entity, auctioning).first)
+            elsif !auctioning && company
+              Engine::Action::Bid.new(entity, company: company, price: company.value)
+            else
+              Engine::Action::Pass.new(entity)
+            end
+          )
+        end
+        corporation = game.corporation_by_id('CM')
+        player = game.current_entity
+        game.process_action(Engine::Action::Par.new(player, corporation: corporation,
+                                                            share_price: game.stock_market.par_prices.first))
+        20.times do
+          break if corporation.floated?
+
+          entity = game.current_entity
+          game.process_action(
+            if entity == player
+              Engine::Action::BuyShares.new(entity, shares: corporation.ipo_shares.first, percent: 10)
+            else
+              Engine::Action::Pass.new(entity)
+            end
+          )
+        end
+        game
+      end
+
+      it 'renders the Influence Arena below the Faction choice' do
+        game = frost_game_until_float
+        expect(game.round.active_step).to be_a(Engine::Game::GFrost1831::Step::ChooseFactions)
+
+        player = game.current_entity
+        needs = {
+          game_data: {
+            id: 1,
+            user: { id: player.id, name: player.name },
+            players: game.players.map { |p| { id: p.id, name: p.name } },
+            title: 'Frost 1831',
+            actions: game.actions.map(&:to_h),
+            loaded: true,
+          },
+          user: { id: player.id, name: player.name, settings: { consent: true } },
+        }
+
+        expect(render(app_route: '/game/1', **needs)).to include('Choose faction to support for', 'Influence Arena')
+      end
+
+      it 'renders the Influence Arena below the Influence choice' do
+        game = frost_game_until_float
+        corporation = game.corporation_by_id('CM')
+        2.times do
+          game.process_action(Engine::Action::Choose.new(game.current_entity, choice: game.round.active_step.choices.keys.first))
+        end
+        50.times do
+          break if game.round.active_step.is_a?(Engine::Game::GFrost1831::Step::ChooseInfluence)
+
+          entity = game.current_entity
+          step = game.round.active_step
+          share = corporation.ipo_shares.first
+          game.process_action(
+            if share && step.actions(entity).include?('buy_shares') && step.can_buy?(entity, share.to_bundle)
+              Engine::Action::BuyShares.new(entity, shares: share, percent: share.percent)
+            else
+              Engine::Action::Pass.new(entity)
+            end
+          )
+        end
+        expect(game.round.active_step).to be_a(Engine::Game::GFrost1831::Step::ChooseInfluence)
+
+        player = corporation.owner
+        needs = {
+          game_data: {
+            id: 1,
+            user: { id: player.id, name: player.name },
+            players: game.players.map { |p| { id: p.id, name: p.name } },
+            title: 'Frost 1831',
+            actions: game.actions.map(&:to_h),
+            loaded: true,
+          },
+          user: { id: player.id, name: player.name, settings: { consent: true } },
+        }
+
+        expect(render(app_route: '/game/1', **needs)).to include('Allocate Influence for CM (Influence Zone)', 'Influence Arena')
+      end
+    end
+
     def render_game_at_action(data, action_count, string, suffix = '')
       data['actions'] = data['actions'].take(action_count) if action_count
       data[:loaded] = true
@@ -515,7 +713,7 @@ describe 'Assets' do
         user: data['user'].merge(settings: { consent: true }),
       }
 
-      html = render(app_route: "/game/#{needs[:game_data]['id']}#{suffix}", **needs)
+      html = render(titles: [data['title']], app_route: "/game/#{needs[:game_data]['id']}#{suffix}", **needs)
       strings = Array(string)
       strings.each do |str|
         if /^!!/.match?(str)
@@ -558,6 +756,197 @@ describe 'Assets' do
 
     it 'renders tutorial to the end' do
       render_game('public/assets/tutorial.json', nil, 'Good luck and have fun!')
+    end
+  end
+
+  describe 'AutoRouter#compute' do
+    def run_autorouter_script(body)
+      data = File.read('public/fixtures/1889/962.json')
+      script = <<~RUBY
+        # backtick_javascript: true
+        require_tree 'engine/game/g_1889'
+        `globalThis.performance = { now: function() { return Date.now(); } }`
+        `globalThis.pendingFrames = []`
+        `globalThis.requestAnimationFrame = function(callback) { pendingFrames.push(callback); return pendingFrames.length; }`
+        `globalThis.flushFrame = function() { var queued = pendingFrames; pendingFrames = []; queued.forEach(function(callback) { callback(0); }); return queued.length; }`
+
+        def flush_frame
+          raise 'no frame queued' unless `flushFrame()`.positive?
+        end
+
+        def flush_frames
+          count = 0
+          while `flushFrame()`.positive?
+            count += 1
+            raise 'frames never stopped' if count > 1000
+          end
+          count
+        end
+
+        def slow_down_start_nodes(graph, walked_nodes = [])
+          walk_token = graph.method(:walk_token)
+          graph.define_singleton_method(:walk_token) do |node, **opts, &block|
+            if opts[:links]
+              walked_nodes << node
+              `var start = Date.now(); while (Date.now() - start < 40) {}`
+            end
+            walk_token.call(node, **opts, &block)
+          end
+          walked_nodes
+        end
+
+        game = Engine::Game.load(JSON.parse(#{data.inspect}), at_action: 374)
+        corp = game.round.active_step.current_entity
+        trains = game.route_trains(corp).sort_by(&:price)
+        graph = game.graph_for_entity(corp)
+        #{body}
+      RUBY
+      subject.context(['1889']).eval(Opal.compile(script))
+    end
+
+    it 'walks one slow start node per frame after the paint, and finds the same routes as #path' do
+      walks_per_frame, nodes, found, expected = run_autorouter_script(<<~RUBY)
+        summary = lambda do |train_routes|
+          train_routes.map do |train, routes|
+            [train.id, routes.map { |route| [route.revenue, route.bitfield, route.connection_hex_ids] }]
+          end
+        end
+        expected = summary.call(Engine::AutoRouter.new(game).path(trains, corp).first)
+
+        walked_nodes = slow_down_start_nodes(graph)
+        router = Engine::AutoRouter.new(game)
+        found = nil
+        router.define_singleton_method(:route) { |train_routes, _callback| found = train_routes }
+        router.compute(corp)
+        walks_per_frame = [walked_nodes.size]
+        3.times do
+          flush_frame
+          walks_per_frame << walked_nodes.size
+        end
+        flush_frames
+        walks_per_frame << walked_nodes.size
+
+        [walks_per_frame, graph.connected_nodes(corp).size, found && summary.call(found), expected]
+      RUBY
+
+      expect(walks_per_frame).to eq([0, 0, 1, 2, nodes])
+      expect(found).to eq(expected)
+    end
+
+    it 'hands the walked routes to the route phase, which yields between frames and calls back with the best routes' do
+      fixture = JSON.parse(File.read('public/fixtures/1889/962.json'))
+      run_routes = fixture['actions'].find { |action| action['id'] == 375 }
+      expected = run_routes['routes'].map { |route| [route['train'], route['connections'].flatten.sort] }
+
+      callback_result = run_autorouter_script(<<~RUBY)
+        callback_result = `{ routes: null, running: null, running_callbacks: 0, frames: 0, frames_before_route: null }`
+        `var fakeNow = 0`
+        `globalThis.performance = { now: function() { return fakeNow += 31; } }`
+        `globalThis.requestAnimationFrame = function(callback) { callback_result.frames += 1; Promise.resolve().then(function() { callback(0); }); return 0; }`
+
+        router = Engine::AutoRouter.new(game)
+        route = router.method(:route)
+        router.define_singleton_method(:route) do |train_routes, callback|
+          `callback_result.frames_before_route = callback_result.frames`
+          route.call(train_routes, callback)
+        end
+        router.compute(corp, route_timeout: 1_000_000, callback: lambda { |routes|
+          `callback_result.running_callbacks += 1` if router.running
+          `callback_result.routes = \#{routes.map { |route| [route.train.id, route.connection_hex_ids.sort] }}`
+          `callback_result.running = \#{router.running}`
+        })
+        callback_result
+      RUBY
+
+      expect(callback_result['frames_before_route']).not_to be_nil
+      expect(callback_result['frames']).to be > callback_result['frames_before_route']
+      expect(callback_result['running_callbacks']).to be > 0
+      expect(callback_result['routes']).to match_array(expected)
+      expect(callback_result['running']).to be(false)
+    end
+
+    it 'stops walking between frames once stopped mid-walk' do
+      walks_before_stop, walks_after_stop, routed = run_autorouter_script(<<~RUBY)
+        walked_nodes = slow_down_start_nodes(graph)
+        router = Engine::AutoRouter.new(game)
+        routed = false
+        router.define_singleton_method(:route) { |*| routed = true }
+        router.compute(corp)
+        3.times { flush_frame }
+        router.running = false
+        walks_before_stop = walked_nodes.size
+        flush_frames
+        [walks_before_stop, walked_nodes.size, routed]
+      RUBY
+
+      expect(walks_before_stop).to eq(2)
+      expect(walks_after_stop).to eq(2)
+      expect(routed).to be(false)
+    end
+
+    it 'counts only walking time, not the wait between frames, toward the path timeout' do
+      results = run_autorouter_script(<<~RUBY)
+        walked_nodes = slow_down_start_nodes(graph)
+        [2, 0.1].map do |path_timeout|
+          walked_nodes.clear
+          flashes = []
+          router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+          routed = false
+          router.define_singleton_method(:route) { |*| routed = true }
+          router.compute(corp, path_timeout: path_timeout)
+          frames = 0
+          until routed || frames > 100
+            flush_frame
+            frames += 1
+            `var start = Date.now(); while (Date.now() - start < 200) {}`
+          end
+          [flashes.any? { |message| message.include?('PATH TIMEOUT') }, routed, walked_nodes.size]
+        end + [graph.connected_nodes(corp).size]
+      RUBY
+      idle_run, short_run, nodes = results
+
+      expect(idle_run).to eq([false, true, nodes])
+      expect(short_run[0..1]).to eq([true, true])
+      expect(short_run[2]).to be < nodes
+    end
+
+    it 'reports any unexpected error from the path search, stops, and keeps the routes passed in' do
+      failures = run_autorouter_script(<<~RUBY)
+        path_routes = Engine::AutoRouter.new(game).path(trains, corp).first
+        walk_token = graph.method(:walk_token)
+        route_trains = game.method(:route_trains)
+        failure = nil
+        graph.define_singleton_method(:walk_token) do |node, **opts, &block|
+          raise NoMethodError, 'broken title code' if failure == :ruby && opts[:links]
+          `null.foo()` if failure == :native && opts[:links]
+
+          walk_token.call(node, **opts, &block)
+        end
+        game.define_singleton_method(:route_trains) do |entity|
+          raise ArgumentError, 'broken setup' if failure == :setup
+          raise NotImplementedError, 'missing title hook' if failure == :not_standard_error
+
+          route_trains.call(entity)
+        end
+
+        %i[ruby native setup not_standard_error].map do |kind|
+          failure = kind
+          routes = [path_routes[trains.first].first]
+          flashes = []
+          router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+          callback_routes = nil
+          router.compute(corp, routes: routes, callback: ->(passed) { callback_routes = passed })
+          flush_frames
+          [flashes, router.running, callback_routes.equal?(routes)]
+        end
+      RUBY
+
+      expect(failures).to eq([
+        [['Auto route path walk failed to complete (broken title code)'], false, true],
+        [["Auto route path walk failed to complete (Cannot read properties of null (reading 'foo'))"], false, true],
+        [['Auto route path walk failed to complete (broken setup)'], false, true],
+        [['Auto route path walk failed to complete (missing title hook)'], false, true],
+      ])
     end
   end
 end

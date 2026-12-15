@@ -36,6 +36,20 @@ describe 'G18OE lay track (§11.1)' do
     expect(budgets).to eq(minor: 3, regional: 3, major: 6, national: 9)
   end
 
+  it "gives Minor G's ability two extra tile points" do
+    g = start_minor!(game, 'G', player, 'UK')
+
+    expect(game.tile_point_budget(g)).to eq(5)
+  end
+
+  it "keeps Minor G's two extra tile points after merging into a major" do
+    g = start_minor!(game, 'G', player, 'UK')
+    major = start_major!(game, 'LNWR', player)
+    game.add_minor_charter!(g, major)
+
+    expect(game.tile_point_budget(major)).to eq(8)
+  end
+
   it 'gives a regional 3 tile points' do
     start_regional!(game, 'LNWR', player)
     round = operating!
@@ -254,10 +268,29 @@ describe 'G18OE lay track (§11.1)' do
     expect(game.hex_within_national_region?(game.corporation_by_id('PLM'), nancy)).to be(true)
   end
 
-  it 'does not restrict majors to a zone (§11.1.4)' do
+  it 'restricts a major to its zone until the first merger (errata 12)' do
     major = start_major!(game, 'LNWR', player)
 
+    expect(game.hex_within_national_region?(major, game.hex_by_id('J29'))).to be(true)
+    expect(game.hex_within_national_region?(major, game.hex_by_id('Q30'))).to be(false)
+    game.minor_merged
     expect(game.hex_within_national_region?(major, game.hex_by_id('Q30'))).to be(true)
+  end
+
+  it 'keeps regionals in their zone after the release (§11.1.4)' do
+    regional = game.corporation_by_id('GWR')
+    game.minor_merged
+
+    expect(game.hex_within_national_region?(regional, game.hex_by_id('Q30'))).to be(false)
+  end
+
+  it 'keeps a national in its zone after the release (§11.1.4)' do
+    major = start_major!(game, 'PLM', player)
+    game.form_national!(major)
+    game.minor_merged
+
+    expect(game.hex_within_national_region?(major, game.hex_by_id('J29'))).to be(false)
+    expect(game.city_in_track_rights?(major, game.hex_by_id('J29'))).to be(false)
   end
 
   it 'charges full terrain cost outside the discount zones (§11.1.5)' do
@@ -454,7 +487,7 @@ describe 'G18OE lay track (§11.1)' do
       hex.lay(game.tiles.find { |t| t.name == tile_name }) if tile_name
       round = operating!
       step = round.active_step
-      step.instance_variable_set(:@points_used, game.tile_point_budget(entity) - points_left)
+      step.instance_variable_get(:@round).tile_points_used = game.tile_point_budget(entity) - points_left
       [round, step, hex]
     end
 
@@ -515,7 +548,7 @@ describe 'G18OE lay track (§11.1)' do
       round, step, hex = prepared_step(major, 'J29', '7', 1)
 
       expect(step.tracker_available_hex(major, hex)).to be_nil
-      step.instance_variable_set(:@points_used, 3)
+      step.instance_variable_get(:@round).tile_points_used = 3
       upgrade!(round, major, hex, '80')
       expect(step.help).to eq('1 track points')
     end
@@ -525,7 +558,7 @@ describe 'G18OE lay track (§11.1)' do
       round, step, hex = prepared_step(major, 'J27', nil, 1)
 
       expect(step.tracker_available_hex(major, hex)).to be_nil
-      step.instance_variable_set(:@points_used, 3)
+      step.instance_variable_get(:@round).tile_points_used = 3
       upgrade!(round, major, hex, '205')
       expect(step.help).to eq('1 track points')
     end
@@ -552,7 +585,7 @@ describe 'G18OE lay track (§11.1)' do
       _round, step, hex = prepared_step(major, 'J29', '7', 1)
 
       expect(step.tracker_available_hex(major, hex)).not_to be_nil
-      step.instance_variable_set(:@points_used, game.tile_point_budget(other) - 1)
+      step.instance_variable_get(:@round).tile_points_used = game.tile_point_budget(other) - 1
       expect(step.tracker_available_hex(other, hex)).to be_nil
     end
   end

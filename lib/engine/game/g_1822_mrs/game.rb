@@ -33,12 +33,12 @@ module Engine
         STARTING_CASH = { 2 => 750, 3 => 500, 4 => 375, 5 => 300, 6 => 250, 7 => 215 }.freeze
 
         BIDDING_TOKENS = {
-          '2': 7,
-          '3': 6,
-          '4': 5,
-          '5': 4,
-          '6': 3,
-          '7': 3,
+          '2' => 7,
+          '3' => 6,
+          '4' => 5,
+          '5' => 4,
+          '6' => 3,
+          '7' => 3,
         }.freeze
 
         MARKET = [
@@ -145,12 +145,14 @@ module Engine
           },
           {
             name: '2P',
+            extra: true,
             distance: 2,
             num: 2,
             price: 0,
           },
           {
             name: 'LP',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -174,6 +176,7 @@ module Engine
           },
           {
             name: 'P+',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],

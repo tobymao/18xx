@@ -8,6 +8,7 @@ module Engine
       module Step
         class HomeToken < Engine::Step::HomeToken
           def process_place_token(action)
+            check_right_of_way_home!(action) unless @game.loading
             minor = action.entity.type == :minor
             hex = action.city.hex
             if minor
@@ -15,15 +16,39 @@ module Engine
 
               raise GameError, "Region #{region} is not available" unless @game.region_available?(region)
 
-              token.price = @game.track_rights_cost(region)
+              cost = @game.track_rights_cost(region)
+              if cost > action.entity.cash
+                raise GameError, "#{action.entity.name} cannot afford the #{@game.format_currency(cost)} #{region} track rights"
+              end
+
+              token.price = cost
               @game.claim_region!(action.entity, region)
             end
 
             super
 
-            return if !minor || !@game.remove_patronage!(hex)
+            return unless minor
 
-            @game.log << "The #{hex.location_name} patronage tile is removed"
+            @game.fulfill_patronage!(action.entity, hex, lowest: true)
+          end
+
+          private
+
+          def check_right_of_way_home!(action)
+            corporation = token.corporation
+            cities = action.city.hex.tile.cities
+            return unless available_hex(action.entity, action.city.hex)
+            return if token != corporation.tokens.first || cities.size < 2
+            return if @game.right_of_way_home_cities(corporation, cities, right_of_way_points(corporation)).include?(action.city)
+
+            raise GameError, "#{corporation.name} must choose a home station that connects without Right-of-Way"
+          end
+
+          def right_of_way_points(corporation)
+            points = @game.tile_point_budget(corporation)
+            return points if !@round.respond_to?(:tile_points_used) || @round.current_operator != corporation
+
+            points - @round.tile_points_used
           end
         end
       end

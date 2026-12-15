@@ -24,7 +24,6 @@ module Engine
                       :miami_has_been_run, :saved_or_round
 
         CORPORATION_CLASS = G1832::Corporation
-        CORPORATE_BUY_SHARE_ALLOW_BUY_FROM_PRESIDENT = true
         MULTIPLE_BUY_ONLY_FROM_MARKET = true
         MUST_SELL_IN_BLOCKS = true
         EBUY_FROM_OTHERS = :never
@@ -123,7 +122,7 @@ module Engine
         end
 
         def operating_round(round_num)
-          Engine::Round::Operating.new(self, [
+          G1832::Round::Operating.new(self, [
             Engine::Step::Bankrupt,
             G1832::Step::Exchange,
             G1832::Step::BuyCompany,
@@ -233,8 +232,7 @@ module Engine
         end
 
         def event_close_companies!
-          @log << '-- Event: Private companies close --'
-          company.close!
+          super
 
           @coal_company_sold_or_closed = true
         end
@@ -413,6 +411,20 @@ module Engine
           @log << "-- Event: #{fecr_corp.name} loses Key West token --"
         end
 
+        def can_gain_from_player?(entity, _bundle)
+          entity.corporation?
+        end
+
+        def keeps_presidency_after_sale?(president, bundle)
+          return false if bundle.presidents_share
+
+          corporation = bundle.corporation
+          holders = corporation.player_share_holders
+          others = holders.reject { |holder, _| holder == president }.values.max || 0
+
+          holders.fetch(president, 0) - bundle.percent >= others || others < corporation.presidents_percent
+        end
+
         def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
           @sell_queue << [bundle, bundle.corporation.owner]
 
@@ -511,6 +523,40 @@ module Engine
           end
 
           @skip_paths
+        end
+
+        def mergers_allowed?
+          !option_no_mergers? && @phase.status.include?('mergers_allowed')
+        end
+
+        def option_no_mergers?
+          @optional_rules&.include?(:no_mergers)
+        end
+
+        def next_round!
+          @round =
+            case @round
+            when Engine::Round::Stock
+              @operating_rounds = @phase.operating_rounds
+              reorder_players
+              mergers_allowed? ? new_merger_round : new_operating_round
+            when G1832::Round::Merger
+              @saved_or_round || new_operating_round
+            when Engine::Round::Operating
+              # the first 6-train interrupted this OR for a merger round
+              @saved_or_round ? new_merger_round : super
+            else
+              super
+            end
+        end
+
+        def new_merger_round
+          @log << "-- #{round_description('Merger and Takeover')} --"
+          G1832::Round::Merger.new(self, [
+            G1832::Step::Merge,
+            G1832::Step::SellSharesForTakeover,
+            Engine::Step::DiscardTrain,
+          ])
         end
 
         def merge_corporations

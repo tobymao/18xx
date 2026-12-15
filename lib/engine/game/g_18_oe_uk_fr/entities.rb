@@ -100,6 +100,7 @@ module Engine
               },
             ],
           },
+          *%w[CON1 CON2 CON3].map { |sym| G18OE::Entities::COMPANIES.find { |company| company[:sym] == sym } },
           G18OE::Entities::COMPANIES.find { |company| company[:sym] == 'MAIL' },
         ].freeze
 

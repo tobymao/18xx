@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require_relative 'buy_sell_par_shares'
+require_relative 'merge_steps'
 
 module Engine
   module Game
     module G18OE
       module Step
         class Consolidate < G18OE::Step::BuySellParShares
+          include MergeSteps
+
           def description
             'Consolidate regionals into majors'
           end
@@ -76,7 +79,7 @@ module Engine
           def minor_consolidation_help(player, regionals)
             groups = owned_minors(player).group_by do |minor|
               if !@game.merge_targets(player, minor).empty?
-                @game.merge_offer_majors(minor).empty? ? :merge : :offer_or_merge
+                :merge
               else
                 regionals.empty? ? :offer_or_abandon : :convert
               end
@@ -85,12 +88,10 @@ module Engine
               names = minors.map(&:name).join(', ')
               case requirement
               when :merge
-                "Merge into one of their majors: #{names}"
-              when :offer_or_merge
-                "Merge into one of their majors or offer to other players: #{names}. "\
-                'If no one offers, they choose which of their majors it merges into.'
+                "Merge into one of their majors or nationals, or have another player accept a merger: #{names}"
               when :offer_or_abandon
-                "Offer to other players: #{names}. If no one offers, it is abandoned."
+                "Offer to other players, or merge into another player's major or national with their consent: #{names}. " \
+                'If no one offers, it is abandoned.'
               when :convert
                 "Convert a regional, then merge or offer: #{names}"
               end
@@ -99,7 +100,7 @@ module Engine
 
           def offer_request?(action)
             target = action.target
-            %w[offer_or_merge offer_or_abandon].include?(action.choice) && target&.corporation? && target.type == :minor
+            action.choice == 'offer_or_abandon' && target&.corporation? && target.type == :minor
           end
 
           def offer_allowed?(target, choice)
@@ -109,13 +110,9 @@ module Engine
           def offer_choices(player, minor)
             return {} unless @round.current_actions.empty?
 
-            if can_merge?(player, minor)
-              @game.merge_offer_majors(minor).empty? ? {} : { 'offer_or_merge' => 'Offer' }
-            elsif presides_regional?(player)
-              {}
-            else
-              { 'offer_or_abandon' => 'Offer' }
-            end
+            return {} if !@game.merge_targets(player, minor).empty? || presides_regional?(player)
+
+            { 'offer_or_abandon' => 'Offer' }
           end
 
           def owned_minor?(player, corporation)
@@ -128,10 +125,6 @@ module Engine
 
           def presides_regional?(player)
             @game.corporations.any? { |c| c.type == :regional && c.president?(player) }
-          end
-
-          def offer_step
-            @round.steps.find { |step| step.is_a?(G18OE::Step::MergeOffer) }
           end
         end
       end

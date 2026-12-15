@@ -56,14 +56,23 @@ module Engine
             sym: 'BBBT',
             value: 40,
             revenue: 10,
-            desc: 'One marker. Exercise one of three abilities: '\
-                  '(1) During any SR or a controlled RR\'s OR, re-set the par value of one owned regional or major '\
-                  'to any valid par value for that type. '\
-                  '(2) Place one share of any RR into custodianship — reserved for the owner; '\
-                  'place this private\'s marker on the share. '\
-                  '(3) At any time during a SR, prevent one RR\'s share marker from moving DOWN for the rest of that SR; '\
-                  'place this private\'s marker on that share marker. '\
-                  'Exercising ability (2) or (3) closes this private at end of the SR.',
+            desc: 'One marker; exercise one of three abilities, then remove this private from the game. '\
+                  '(1) On your own stock action in any SR, or during a controlled RR\'s OR, re-set the par value of '\
+                  'one regional or major you own that has a par marker, to another valid par value for its type; '\
+                  'the marker moves permanently (a major\'s share value moves with it). '\
+                  '(2) At any time during a SR, reserve one share of a RR you own from its treasury for yourself: '\
+                  'place the marker on that share; no one else may buy it until you buy it or it is exchanged in a '\
+                  'merger. For a regional both secondary shares must still be in its treasury. '\
+                  '(3) At any time during a SR, place the marker on one RR\'s share value marker: it cannot move '\
+                  'DOWN for the rest of that SR. The certificate is removed when the SR ends.',
+            abilities: [
+              {
+                type: 'choose_ability',
+                owner_type: 'player',
+                when: 'owning_player_or_turn',
+                count: 1,
+              },
+            ],
             auction_row: 2,
           },
           # -----------------------------------------------------------------------
@@ -75,12 +84,12 @@ module Engine
             value: 60,
             revenue: 15,
             desc: 'One marker and one token. During a controlled RR\'s Place Token step, place the token in any '\
-                  'port city at no cost (does not consume a token position). '\
+                  'non-Metropolis port city at no cost (does not consume a token position). '\
                   'The owning RR may use this city as a private or public port for sea crossings. '\
                   'The owning RR\'s trains do not count this city toward their city limit or collect revenue there, '\
                   'and other RRs\' tokens in the city do not block them. '\
-                  'The token city need not be reachable but may not serve as the sole token on a route, '\
-                  'nor be used to place further tokens.',
+                  'The token city need not be reachable but may not serve as the sole token on a route. '\
+                  'It may be used to lay track but not to place further tokens.',
             abilities: [
               {
                 type: 'token',
@@ -102,11 +111,11 @@ module Engine
             value: 60,
             revenue: 15,
             desc: 'One marker and one token. During a controlled RR\'s Place Token step, place the token in any '\
-                  'non-port city at no cost (does not consume a token position). '\
+                  'non-Metropolis non-port city at no cost (does not consume a token position). '\
                   'The owning RR\'s trains do not count this city toward their city limit or collect revenue there, '\
                   'and other RRs\' tokens in the city do not block them. '\
-                  'The token city need not be reachable but may not serve as the sole token on a route, '\
-                  'nor be used to place further tokens.',
+                  'The token city need not be reachable but may not serve as the sole token on a route. '\
+                  'It may be used to lay track but not to place further tokens.',
             abilities: [
               {
                 type: 'token',
@@ -133,7 +142,8 @@ module Engine
                   'Place Token step and closes the private. Until then the ferry through Lille stays open to every RR '\
                   'even when Lille is full; afterwards only RRs with a token in Lille (or the Central Circle '\
                   'token) may take the ferry to London or pass through Lille from London. If a national\'s '\
-                  'formation removes the token, Lille is open to every RR for good. See §11.2.2 and §14.7.',
+                  'formation removes the token, the ferry through Lille is open to every RR again. See §11.2.2 and '\
+                  '§14.7.',
             abilities: [
               {
                 type: 'token',
@@ -166,6 +176,15 @@ module Engine
                   'Turn the private face-down to indicate placement. Any RR controlled by the private\'s owner may '\
                   'count the token as a town when running a route through the hex, collecting £10 (Phase 2), '\
                   '£20 (Phase 3–4), £40 (Phase 5–6) or £60 (Phase 7–8).',
+            abilities: [
+              {
+                type: 'assign_hexes',
+                hexes: [],
+                count: 1,
+                when: 'owning_player_track',
+                owner_type: 'player',
+              },
+            ],
             auction_row: 4,
           },
           {
@@ -178,9 +197,23 @@ module Engine
                   'at no terrain cost (tile points are still spent; the tile may be immediately upgraded). '\
                   'Only the owner\'s RRs may use track on hexes bearing these tokens. '\
                   'Turn the private face-down when the last token is placed; it is removed from the game '\
-                  'when no tokens remain on the map. To remove a token, another RR must pay the original terrain '\
-                  'cost and expend one tile point (two for a metropolis), without placing track. '\
+                  'when no tokens remain on the map. To remove a token, another RR must pay the printed terrain '\
+                  'cost (shown on the tile) and expend one tile point (two for a metropolis), without placing track. '\
                   'Nationals skip the terrain cost but still expend tile points.',
+            abilities: [
+              {
+                type: 'tile_lay',
+                owner_type: 'player',
+                when: 'owning_player_track',
+                free: true,
+                reachable: true,
+                special: false,
+                count: 4,
+                count_per_or: 2,
+                tiles: [],
+                hexes: [],
+              },
+            ],
             auction_row: 4,
           },
           {
@@ -193,6 +226,15 @@ module Engine
                   'This train does not count against the train limit, cannot run on track already used by '\
                   'the RR\'s other trains in the same OR, and can never be sold. '\
                   'If held by a minor, the train transfers to the major when the minor merges.',
+            abilities: [
+              {
+                type: 'choose_ability',
+                owner_type: 'player',
+                when: 'owning_player_or_turn',
+                after_phase: '3',
+                choices: { preserve: 'Preserve a rusted 2+2' },
+              },
+            ],
             auction_row: 4,
           },
           # -----------------------------------------------------------------------
@@ -708,6 +750,7 @@ module Engine
                 type: 'train_discount',
                 discount: 0.1,
                 trains: [],
+                round_up: true,
                 description: '10% discount on the purchase price of all trains (including Pullman cars). '\
                              'Minor M still receives the full £15 royalty on Pullman purchases '\
                              'even when this discount applies.',
@@ -774,7 +817,7 @@ module Engine
             name: 'London and North Western Railway',
             logo: '18_oe/LNWR',
             sym: 'LNWR',
-            tokens: [40, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -787,7 +830,7 @@ module Engine
             name: 'Great Western Railway',
             logo: '18_oe/GWR',
             sym: 'GWR',
-            tokens: [40, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -800,7 +843,7 @@ module Engine
             name: 'Great Southern and Western Railway',
             logo: '18_oe/GSWR',
             sym: 'GSWR',
-            tokens: [40, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -816,7 +859,7 @@ module Engine
             name: 'CF Paris a Lyon et a la Mediterranee',
             logo: '18_oe/PLM',
             sym: 'PLM',
-            tokens: [20, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -829,7 +872,7 @@ module Engine
             name: 'CF du Midi',
             logo: '18_oe/MIDI',
             sym: 'MIDI',
-            tokens: [20, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -842,7 +885,7 @@ module Engine
             name: "CF de l'Ouest",
             logo: '18_oe/OU',
             sym: 'OU',
-            tokens: [20, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -855,7 +898,7 @@ module Engine
             name: 'SNCF Belges',
             logo: '18_oe/BEL',
             sym: 'BEL',
-            tokens: [20, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -871,7 +914,7 @@ module Engine
             name: 'Berlin Hamburger Bahn',
             logo: '18_oe/BHB',
             sym: 'BHB',
-            tokens: [40, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -884,7 +927,7 @@ module Engine
             name: 'Preußische Ostbahn',
             logo: '18_oe/POB',
             sym: 'POB',
-            tokens: [40, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -897,7 +940,7 @@ module Engine
             name: 'Königlich Sächsische Staatseisenbahnen',
             logo: '18_oe/KSS',
             sym: 'KSS',
-            tokens: [40, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -910,7 +953,7 @@ module Engine
             name: 'Königlich Bayerische Staatseisenbahnen',
             logo: '18_oe/KBS',
             sym: 'KBS',
-            tokens: [40, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -926,7 +969,7 @@ module Engine
             name: 'Österreichische Südbahn',
             logo: '18_oe/SB',
             sym: 'SB',
-            tokens: [20, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -939,7 +982,7 @@ module Engine
             name: 'Magyar Allamvasutak',
             logo: '18_oe/MAV',
             sym: 'MAV',
-            tokens: [20, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -955,7 +998,7 @@ module Engine
             name: "Societa per le Ferrovie dell'Alta Italia",
             logo: '18_oe/SFAI',
             sym: 'SFAI',
-            tokens: [10, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -968,7 +1011,7 @@ module Engine
             name: 'Societa per le strade ferrate romane',
             logo: '18_oe/SFR',
             sym: 'SFR',
-            tokens: [10, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -984,7 +1027,7 @@ module Engine
             name: 'Caminos de Hierro del Norte de Espana',
             logo: '18_oe/CHN',
             sym: 'CHN',
-            tokens: [10, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -997,7 +1040,7 @@ module Engine
             name: 'Cia de los Ferrocarriles de Madrid a Zaragoza y Alicante',
             logo: '18_oe/MZA',
             sym: 'MZA',
-            tokens: [10, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -1011,7 +1054,7 @@ module Engine
             name: 'Companhia Real dos Caminhos de Ferro Portugueses',
             logo: '18_oe/RCP',
             sym: 'RCP',
-            tokens: [10, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -1027,7 +1070,7 @@ module Engine
             name: 'Petersburgo-Moskovskaya Zheleznaya Doroga',
             logo: '18_oe/MSP',
             sym: 'MSP',
-            tokens: [10, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -1040,7 +1083,7 @@ module Engine
             name: 'Moskovsko-Kiyevo-Voronezhskaya Zheleznaya Doroga',
             logo: '18_oe/MKV',
             sym: 'MKV',
-            tokens: [10, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -1053,7 +1096,7 @@ module Engine
             name: 'Libavo-Romenskaya Zheleznaya Doroga',
             logo: '18_oe/LRZD',
             sym: 'LRZD',
-            tokens: [10, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -1066,7 +1109,7 @@ module Engine
             name: 'Droga Zelazna Warszawsko-Wiedenska',
             logo: '18_oe/WW',
             sym: 'WW',
-            tokens: [10, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -1082,7 +1125,7 @@ module Engine
             name: 'Det Sjaellandske Jernbaneselskab',
             logo: '18_oe/DSJ',
             sym: 'DSJ',
-            tokens: [10, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,
@@ -1095,7 +1138,7 @@ module Engine
             name: 'Bergslagernas Järnvägar',
             logo: '18_oe/BJV',
             sym: 'BJV',
-            tokens: [10, 20],
+            tokens: [0, 20],
             type: 'regional',
             shares: [50, 25, 25],
             float_percent: 50,

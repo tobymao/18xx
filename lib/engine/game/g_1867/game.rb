@@ -391,7 +391,7 @@ module Engine
           minor_min_price = MINIMUM_MINOR_PRICE
           game_corporations.map do |corporation|
             Corporation.new(
-              min_price: corporation[:type] == :major ? major_min_price : minor_min_price,
+              min_price: corporation[:type] == 'major' ? major_min_price : minor_min_price,
               capitalization: self.class::CAPITALIZATION,
               **corporation.merge(corporation_opts),
             )
@@ -750,10 +750,10 @@ module Engine
           postevent_trainless_nationalization! if @trainless_nationalization
         end
 
-        def player_value(player)
+        def player_shares_value(player)
           share_prices = {}
 
-          player.cash + player.companies.sum(&:value) + player.shares.sum do |cert|
+          player.shares.sum do |cert|
             corp = cert.corporation
             next 0 unless corp.ipoed
 

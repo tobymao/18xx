@@ -184,6 +184,70 @@ module Engine
           end
         end
 
+        describe 'concession M4' do
+          let(:player) { game.players.first }
+          let(:fc) { game.fc }
+          let(:m4) { game.company_by_id('M4') }
+
+          def draft_m4(buyer = player)
+            until game.round.is_a?(Engine::Round::Draft)
+              step = game.round.active_step
+              company = step.companies.first
+              next act(Action::Pass) unless step.bids[company].empty?
+
+              act(Action::Bid, company: company, price: 0)
+            end
+            cash_before_bid = nil
+            until game.round.is_a?(Engine::Round::Stock)
+              next act(Action::Pass) if game.current_entity != buyer || m4.owner
+
+              cash_before_bid = buyer.cash
+              act(Action::Bid, company: m4, price: m4.value)
+            end
+            cash_before_bid
+          end
+
+          it 'gives the M4 buyer a free 10% FC share and leaves the FC without president' do
+            cash_before_bid = draft_m4
+
+            expect(player.shares_of(fc).map(&:id)).to eq(['FC_1'])
+            expect(player.cash).to eq(cash_before_bid - m4.value)
+            expect(fc.owner).to be_nil
+            expect(game.log.map(&:message)).not_to include(a_string_matching(/president of FC/))
+          end
+
+          it 'closes M4 when exchanged for a minor' do
+            draft_m4
+            ju = game.corporation_by_id('JU')
+            act(Action::Par, player, corporation: ju, share_price: game.stock_market.par_prices.find { |p| p.price == 70 })
+
+            expect(m4.closed?).to be(true)
+          end
+
+          it 'removes the concessions nobody chose when the draft ends with a buy' do
+            draft_m4(game.players.last)
+            others = game.concessions - [m4]
+            messages = game.log.map(&:message)
+
+            expect(game.actions.last).to be_a(Action::Bid)
+            expect(others).to all(be_closed)
+            expect(m4.closed?).to be(false)
+            others.each do |company|
+              expect(messages.count("#{company.name} is removed from the game")).to eq(1)
+            end
+          end
+
+          it 'closes an unexchanged M4 at the end of the first stock round and leaves the FC share with the player' do
+            draft_m4
+            act(Action::Pass) while game.round.is_a?(Engine::Round::Stock) && game.turn == 1
+
+            expect(m4.closed?).to be(true)
+            expect(player.companies).not_to include(m4)
+            expect(player.shares_of(fc).map(&:id)).to eq(['FC_1'])
+            expect(game.log.map(&:message)).to include("#{m4.name} was not exchanged and closes")
+          end
+        end
+
         describe '#crowded_corps' do
           it 'never includes the FC (no train limit, never discards)' do
             # the FC holds its preprinted train and its train limit is 0 — flagged without the exemption
@@ -351,6 +415,42 @@ module Engine
               end
             end
 
+            context 'with the FC station B11 full in the token step' do
+              let(:step) { game.round.active_step }
+              let(:behind) { game.hex_by_id('D13') }
+
+              before do
+                lay('C12', :green, 5)
+                lay('D13', :yellow, 2)
+                place_cvc('B11')
+                lay('B11', :green)
+                advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Token)
+              end
+
+              it 'rents B11 for 20 and places a station behind it' do
+                expect(step.available_hex(ms, behind)).to be_falsey
+                expect(step.choices).to include(city('B11').id)
+
+                cash = ms.cash
+                act(Action::Choose, choice: city('B11').id)
+                price = ms.next_token.price
+                act(Action::PlaceToken, city: city('D13'), slot: 0)
+
+                expect(city('D13').tokened_by?(ms)).to be(true)
+                expect(ms.cash).to eq(cash - 20 - price)
+                expect(game.fc_rent_revenue).to eq(10)
+                expect(game.log.map(&:message)).to include('MS pays $20 FC station rent for B11')
+              end
+
+              it 'ends the rental with the token step' do
+                act(Action::Choose, choice: city('B11').id)
+                act(Action::Pass)
+
+                expect(game.token_graph_for_entity(ms).connected_nodes(ms)).not_to include(city('D13'))
+                expect(city('B11').tokens.find { |t| t&.corporation == game.fc }.type).to eq(:normal)
+              end
+            end
+
             it 'charges two trains through the same FC station twice' do
               place_cvc('B11')
               lay('B11', :green, 0)
@@ -391,6 +491,30 @@ module Engine
 
               act(Action::RunRoutes, routes: [route(train, 'B9', 'B11', 'C14', 'D15')])
               expect(ms.cash).to eq(cash - 20)
+            end
+          end
+
+          context 'with B9 pointing only to Havana' do
+            it 'offers the rental while loading without consulting the rental graph' do
+              float_major!(ms)
+              advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)
+              game.instance_variable_set(:@loading, true)
+              expect(game).not_to receive(:fc_rentable_cities)
+
+              act(Action::LayTile, tile: game.tiles.find { |t| t.name == '57' }, hex: game.hex_by_id('B9'), rotation: 1)
+
+              expect(game.round.active_step.actions(ms)).to include('choose', 'skip')
+            end
+
+            it 'does not offer a rental that opens nothing' do
+              float_major!(ms)
+              advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)
+              act(Action::LayTile, tile: game.tiles.find { |t| t.name == '57' }, hex: game.hex_by_id('B9'), rotation: 1)
+              cash = ms.cash
+
+              expect(game.round.active_step).not_to be_a(G18Cuba::Step::Token)
+              expect(game.round.active_step.actions(ms)).not_to include('choose')
+              expect(ms.cash).to eq(cash)
             end
           end
         end

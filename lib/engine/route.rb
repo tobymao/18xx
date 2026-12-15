@@ -5,7 +5,7 @@ require_relative 'game_error'
 module Engine
   class Route
     attr_accessor :halts, :routes, :bitfield
-    attr_reader :last_node, :phase, :train, :abilities
+    attr_reader :last_node, :phase, :train, :abilities, :router_cost
 
     def initialize(game, phase, train, **opts)
       @game = game
@@ -30,9 +30,16 @@ module Engine
       @stops = nil
 
       @bitfield = opts[:bitfield] # array of ints used only by auto-routing algorithm
+      @router_cost = opts[:router_cost] # extra connection cost used only by auto-routing algorithm
+    end
+
+    # Scratch cache shared by callers that derive values from this route.
+    def shared_cache
+      @shared_cache ||= {}
     end
 
     def clear_cache!(all: false, only_routes: false)
+      @shared_cache&.clear
       @connection_hexes = nil if all
       @node_signatures = nil if all
       @revenue = nil
@@ -256,7 +263,20 @@ module Engine
 
     def all_hexes
       # All hexes, including those not considered stops (1817 mines)
-      paths.map(&:hex).uniq
+      # collect unique hexes in path order
+      hexes = []
+      seen = {}
+      route_paths = paths
+      index = 0
+      while index < route_paths.size
+        hex = route_paths[index].hex
+        unless seen[hex]
+          seen[hex] = true
+          hexes << hex
+        end
+        index += 1
+      end
+      hexes
     end
 
     def check_cycles!
@@ -297,9 +317,18 @@ module Engine
     end
 
     def check_terminals!
-      return if paths.size < 3
+      route_paths = paths
+      return if route_paths.size < 3
 
-      raise GameError, 'Route cannot pass through terminal' if ordered_paths[1..-2].any?(&:terminal?)
+      ordered = ordered_paths
+      # terminals cannot be in the middle of the route
+      index = 1
+      last = ordered.size - 1
+      while index < last
+        raise GameError, 'Route cannot pass through terminal' if ordered[index].terminal?
+
+        index += 1
+      end
     end
 
     def distance_str
@@ -328,7 +357,17 @@ module Engine
           visited = visited_stops
           raise RouteTooShort, 'Route must have at least 2 stops' if !connection_data.empty? && visited.size < 2 && !@train.local?
 
-          token = visited.find { |stop| @game.city_tokened_by?(stop, corporation) }
+          token = nil
+          visited_index = 0
+          # find the first tokened stop
+          while visited_index < visited.size
+            stop = visited[visited_index]
+            if @game.city_tokened_by?(stop, corporation)
+              token = stop
+              break
+            end
+            visited_index += 1
+          end
           @game.check_route_token(self, token) unless supress_route_token_check
 
           visited.flat_map(&:groups).flatten.group_by(&:itself).each do |key, group|
@@ -450,7 +489,7 @@ module Engine
     end
 
     def read_connection(saved, index, used, previous)
-      hex_ids = saved
+      hex_ids = hex_ids_of(saved)
       if saved.is_a?(Hash)
         from = node_by_signature(saved['from'])
         to = node_by_signature(saved['to'])
@@ -460,7 +499,6 @@ module Engine
           end
           return segment(found, left: from) if found
         end
-        hex_ids = saved['hexes']
       end
 
       candidates = find_matching_chains(hex_ids).reject { |chain| (chain[:paths] & used).any? }
@@ -512,7 +550,8 @@ module Engine
       options.max_by { |option| yield(option).count { |node| @node_signatures.include?(node.signature) } }
     end
 
-    def find_matching_chains(hex_ids)
+    def find_matching_chains(saved)
+      hex_ids = hex_ids_of(saved)
       return [] if !hex_ids || hex_ids.empty?
 
       start_hex = @game.hex_by_id(hex_ids.first.split.first)
