@@ -1652,7 +1652,10 @@ module Engine
           lines << [track_rights_status(corporation)] if corporation.type == :regional
           lines << ["Custodianship: #{bbbt_owner.name}"] if custodial_share(corporation) && bbbt_owner
           lines << ['Share value protected (BBBT)'] if protected_share_value?(corporation)
-          lines << ["National (#{entity_track_rights_zone(corporation)})"] if national?(corporation)
+          if national?(corporation)
+            lines << ["National (#{entity_track_rights_zone(corporation)})"]
+            lines << [national_capacity_text(corporation)]
+          end
           lines << ['Orient Express marker'] if orient_express_marker?(corporation)
           port_authorities(corporation).each { |sea| lines << [port_authority_name(sea)] }
           insolvent_line = insolvency_status_line(corporation)

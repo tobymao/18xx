@@ -510,4 +510,59 @@ describe 'G18OE Nationals' do
       expect(round.orient_express_revenue).to be_nil
     end
   end
+
+  describe 'capacity line on the charter (§11.3.10)' do
+    let(:national) do
+      major = start_major!(game, 'LNWR', player)
+      game.form_national!(major)
+      major
+    end
+
+    def give!(name, variant = nil)
+      train = game.trains.find { |t| t.name == name && !t.owner.is_a?(Engine::Corporation) }
+      game.buy_train(national, train, :free)
+      train.variant = variant if variant
+      train
+    end
+
+    def capacity_line
+      game.status_array(national).find { |line| line.first.start_with?('Capacity') }
+    end
+
+    it 'sums the 4+4, 5 and 4D example with doubled cities' do
+      give!('4', '4+4')
+      give!('5')
+      give!('7+7', '4D')
+
+      expect(capacity_line).to eq(['Capacity: 13 cities (4 doubled), 4 towns'])
+    end
+
+    it 'follows the National line' do
+      lines = game.status_array(national)
+
+      expect(lines.index(['National (UK)']) + 1).to eq(lines.index(capacity_line))
+    end
+
+    it 'shows cities and towns of a 3+3 alone' do
+      give!('3', '3+3')
+
+      expect(capacity_line).to eq(['Capacity: 3 cities, 3 towns'])
+    end
+
+    it 'omits towns for a 5 alone' do
+      give!('5')
+
+      expect(capacity_line).to eq(['Capacity: 5 cities'])
+    end
+
+    it 'reads zero cities with no trains' do
+      expect(capacity_line).to eq(['Capacity: 0 cities'])
+    end
+
+    it 'is absent for a major' do
+      major = start_major!(game, 'GWR', game.players[1])
+
+      expect(game.status_array(major).to_a.flatten.grep(/Capacity/)).to be_empty
+    end
+  end
 end

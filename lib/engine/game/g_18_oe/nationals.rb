@@ -172,6 +172,24 @@ module Engine
           NationalRevenue.new(self, corporation)
         end
 
+        def national_capacity_text(corporation)
+          revenue = national_revenue(corporation)
+          cities = "#{revenue.city_capacity} cities"
+          cities += " (#{revenue.doubled_capacity} doubled)" if revenue.doubled_capacity.positive?
+          towns = revenue.town_capacity
+          text = "Capacity: #{cities}"
+          towns.positive? ? "#{text}, #{towns} towns" : text
+        end
+
+        def national_red_zones(corporation)
+          zone = entity_track_rights_zone(corporation)
+          self.class::NATIONAL_REGION_HEXES[zone]
+            .filter_map { |id| hex_by_id(id) }
+            .select { |hex| region_for_hex(hex) == zone && hex.tile.color == :red }
+            .filter_map(&:location_name)
+            .uniq
+        end
+
         def national_filler_city_revenue
           self.class::NATIONAL_FILLER_CITY_REVENUE
         end

@@ -26,6 +26,34 @@ describe 'G18OE National Track' do
     round
   end
 
+  describe 'red zones help' do
+    let(:french_national) do
+      major = start_major!(game, 'PLM', player)
+      game.phase.next! until game.phase.name == '5'
+      game.national_formation_done!(game.national_formation_player) while game.national_formation_player
+      game.form_national!(major)
+      major
+    end
+
+    def track_step_for(entity)
+      round = enter_round!(game, game.operating_round(1))
+      act!(round, Engine::Action::Pass.new(round.current_entity)) until round.current_entity == entity
+      round.active_step
+    end
+
+    it 'lists the French home-zone red zones after the track points' do
+      french_national
+      expect(game.national_red_zones(french_national)).to eq(['Alger'])
+      expect(track_step_for(french_national).help).to eq(['9 track points', 'Red zones: Alger'])
+    end
+
+    it 'keeps a major help a plain string' do
+      major = start_major!(game, 'GWR', player)
+      fund!(game, major, 100)
+      expect(track_step_for(major).help).to be_a(String)
+    end
+  end
+
   describe 'virtual tokens (§11.3.10)' do
     it 'counts every home-zone city as tokened' do
       expect(game.city_tokened_by?(city_at('G26'), national)).to be true
@@ -96,7 +124,7 @@ describe 'G18OE National Track' do
       step = round.active_step
       expect(step).to be_a(Engine::Game::G18OE::Step::Track)
       expect(step.actions(national)).to include('lay_tile')
-      expect(step.help).to eq('9 track points')
+      expect(step.help).to eq(['9 track points', 'Red zones: Scottish Highlands'])
     end
 
     it 'lays a tile in a zone city' do
