@@ -199,7 +199,7 @@ module Engine
             multi_city_upgrade = new_ctedges.size > 1 && old_ctedges.size > 1
 
             new_exits.all? { |edge| hex.neighbors[edge] } &&
-              new_exits.intersect?(hex_neighbors(entity, hex)) &&
+              new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
               # substituted path check:
               old_paths.all? { |path| new_paths.any? { |p| path_subset?(p, path) } } &&
               (!multi_city_upgrade || old_ctedges.all? { |oldct| new_ctedges.one? { |newct| (oldct & newct) == oldct } })

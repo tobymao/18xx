@@ -104,7 +104,7 @@ module Engine
 
             if color == :red
               return tile.exits.all? { |edge| hex.neighbors[edge] } &&
-                    tile.exits.intersect?(hex_neighbors(entity, hex))
+                    tile.exits.intersect?(hex_neighbors(entity, hex) || [])
             end
 
             super

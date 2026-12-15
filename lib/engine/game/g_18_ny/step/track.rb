@@ -21,7 +21,7 @@ module Engine
             old_tile = hex.tile
             if @game.town_to_city_upgrade?(old_tile, tile)
               return old_tile.paths.all? { |old| tile.paths.any? { |new| old.exits == new.exits } } &&
-                     tile.exits.intersect?(hex_neighbors(entity, hex))
+                     tile.exits.intersect?(hex_neighbors(entity, hex) || [])
             end
 
             super

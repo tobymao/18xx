@@ -176,7 +176,7 @@ module Engine
             new_exits = tile.exits
 
             new_exits.all? { |edge| hex.neighbors[edge] } &&
-              new_exits.intersect?(hex_neighbors(entity, hex)) &&
+              new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
               old_paths_are_preserved(old_paths, new_paths)
           end
 

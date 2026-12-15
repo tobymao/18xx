@@ -1312,7 +1312,7 @@ module Engine
 
           # ICK - remove ASAP
           rval_test = new_exits.all? { |edge| hex.neighbors[edge] } &&
-            new_exits.intersect?(hex_neighbors(entity, hex)) &&
+            new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
             old_paths.all? { |path| new_paths.any? { |p| path <= p } }
 
           raise GameError, 'Logic error. Please file a bug report.' if rval && !rval_test

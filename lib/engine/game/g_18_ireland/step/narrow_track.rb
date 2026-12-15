@@ -74,7 +74,7 @@ module Engine
             extra_cities = [0, new_ctedges.size - old_ctedges.size].max
 
             new_exits.all? { |edge| hex.neighbors[edge] } &&
-              new_exits.intersect?(hex_neighbors(entity, hex)) &&
+              new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
               old_paths.all? { |path| new_paths.any? { |p| path <= p } } &&
               # Count how many cities on the new tile that aren't included by any of the old tile.
               # Make sure this isn't more than the number of new cities added.
