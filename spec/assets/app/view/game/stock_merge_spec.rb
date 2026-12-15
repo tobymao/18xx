@@ -50,7 +50,7 @@ describe View::Game::Round::Stock do
   end
 
   def side_payment
-    panel[2].find { |node| node[0] == View::Game::G18OE::MergeSidePayment }
+    panel[2].find { |node| node[0] == View::Game::MergeSidePayment }
   end
 
   def card_targets
@@ -65,7 +65,7 @@ describe View::Game::Round::Stock do
         component.render
 
         expect(status_text).to eq('Select what to merge into LNWR')
-        expect(side_payment[1][:minor]).to be_nil
+        expect(side_payment[1][:target]).to be_nil
       end
     end
 
@@ -76,7 +76,7 @@ describe View::Game::Round::Stock do
         component.render
 
         expect(status_text).to eq('Merge D into LNWR')
-        expect(side_payment[1][:minor]).to eq(minor_d)
+        expect(side_payment[1][:target]).to eq(minor_d)
       end
     end
 
@@ -84,7 +84,7 @@ describe View::Game::Round::Stock do
       component.render
 
       expect(status_text).to eq('Merge B (b) into LNWR')
-      expect(side_payment[1]).to include(step: round.active_step, major: lnwr, minor: minor_b)
+      expect(side_payment[1]).to include(step: round.active_step, corporation: lnwr, target: minor_b)
     end
 
     context 'when the merging major itself is selected' do
@@ -94,13 +94,13 @@ describe View::Game::Round::Stock do
         component.render
 
         expect(status_text).to eq('Select what to merge into LNWR')
-        expect(side_payment[1][:minor]).to be_nil
+        expect(side_payment[1][:target]).to be_nil
       end
     end
 
-    context 'when the step names no merge terms view' do
+    context 'when the step offers no side payment' do
       it 'shows only the status row' do
-        allow(round.active_step).to receive(:merge_terms_view).and_return(nil)
+        allow(round.active_step).to receive(:merge_side_payment?).and_return(false)
         component.render
 
         expect(panel[2].size).to eq(1)

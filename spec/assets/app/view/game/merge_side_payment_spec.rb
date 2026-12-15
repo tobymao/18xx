@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
-require_relative '../../../../../lib/engine/game/g_18_oe/helpers'
-require 'view/game/g_18_oe/merge_side_payment'
+require_relative '../../../../lib/engine/game/g_18_oe/helpers'
+require 'view/game/merge_side_payment'
 
-describe View::Game::G18OE::MergeSidePayment do
+describe View::Game::MergeSidePayment do
   include G18OESpecHelpers
 
   let(:game) { new_game({ 1 => 'a', 2 => 'b', 3 => 'c' }) }
@@ -18,7 +18,7 @@ describe View::Game::G18OE::MergeSidePayment do
   let(:minor) { minor_b }
   let(:stored) { {} }
   let(:nodes) { [] }
-  let(:component) { described_class.new(nil, game: game, step: step, major: lnwr, minor: minor, **stored) }
+  let(:component) { described_class.new(nil, game: game, step: step, corporation: lnwr, target: minor, **stored) }
 
   before do
     round
@@ -56,12 +56,12 @@ describe View::Game::G18OE::MergeSidePayment do
     { 'target' => { 'value' => value } }
   end
 
-  it 'names the merge terms view only when a candidate belongs to another player' do
-    expect(step.merge_terms_view).to eq('side_payment')
+  it 'offers a side payment only when a candidate belongs to another player' do
+    expect(step.merge_side_payment?).to be(true)
 
     allow(step).to receive(:mergeable_entities).and_return([minor_d])
 
-    expect(step.merge_terms_view).to be_nil
+    expect(step.merge_side_payment?).to be(false)
   end
 
   context 'when no minor is selected' do
