@@ -9,11 +9,22 @@ module Engine
             if action.bundle.owner.player?
               nationalize(action.entity, action.bundle)
               track_action(action, action.bundle.corporation)
+              @round.nationalizations << action
             else
               owner = action.bundle.owner
               super
               @game.maybe_ipo_next_block(action.bundle.corporation) unless owner == @game.share_pool
             end
+          end
+
+          def round_state
+            super.merge(nationalizations: [])
+          end
+
+          def action_is_shenanigan?(entity, other_entity, action, corporation, share_to_buy)
+            return 'Nationalization' if @round.nationalizations.include?(action)
+
+            super
           end
 
           def track_action(action, corporation, player_action = true)

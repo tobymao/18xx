@@ -624,7 +624,7 @@ module Engine
 
         def revenue_for(route, stops)
           if route.corporation.type == :large
-            number_of_stops = route.train.distance[0][:pay]
+            number_of_stops = route.train.distance[0]['pay']
             all_stops = stops.map do |stop|
               stop.route_revenue(route.phase, route.train)
             end.sort.reverse.take(number_of_stops)

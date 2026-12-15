@@ -98,6 +98,28 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       expect(game.double_head_candidates(major)).not_to include(train)
     end
 
+    it "can't be sold to another railroad (§14.10)" do
+      other = start_major!(game, 'GWR', game.players[1])
+      allow(game).to receive(:major_phase?).and_return(true)
+      round = operate_as!(enter_round!(game, game.operating_round(1)), other)
+      buy_step = round_step(round, Engine::Game::G18OE::Step::BuyTrain)
+
+      expect(buy_step.buyable_trains(other)).not_to include(train)
+      expect do
+        buy_step.process_buy_train(Engine::Action::BuyTrain.new(other, train: train, price: 50))
+      end.to raise_error(Engine::GameError, /Not a buyable train/)
+    end
+
+    it 'still offers another railroad an ordinary train (§11.6)' do
+      ordinary = card('3')
+      game.buy_train(major, ordinary, :free)
+      other = start_major!(game, 'GWR', game.players[1])
+      allow(game).to receive(:major_phase?).and_return(true)
+      round = operate_as!(enter_round!(game, game.operating_round(1)), other)
+
+      expect(round_step(round, Engine::Game::G18OE::Step::BuyTrain).buyable_trains(other)).to include(ordinary)
+    end
+
     it "counts toward a national's limit after formation" do
       game.form_national!(major)
 

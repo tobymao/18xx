@@ -19,10 +19,10 @@ module Engine
         CERT_LIMIT_INCREASED = { 3 => 18, 4 => 14, 5 => 11 }.freeze
 
         BIDDING_TOKENS = {
-          '2': 7,
-          '3': 6,
-          '4': 5,
-          '5': 4,
+          '2' => 7,
+          '3' => 6,
+          '4' => 5,
+          '5' => 4,
         }.freeze
 
         EXCHANGE_TOKENS = {

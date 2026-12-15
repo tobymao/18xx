@@ -94,7 +94,7 @@ module Engine
       index &&
         train.unlimited &&
         !exported &&
-        @upcoming[index]&.name != train.name
+        @upcoming[index]&.sym != train.sym
     end
 
     def next_clone_index(train)

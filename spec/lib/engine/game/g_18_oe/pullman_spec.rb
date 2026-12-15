@@ -117,6 +117,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     end
 
     it 'ignores Pullmans when finding the cheapest depot train' do
+      operate_as!(enter_round!(game, game.operating_round(1)), start_minor!(game, 'K', player, 'RU'))
       expect(game.depot.min_depot_train.name).not_to eq('Pullman')
       expect(game.depot.min_depot_price).to eq(game.depot.depot_trains.reject(&:extra).map(&:price).min)
     end
@@ -150,7 +151,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
   describe 'buying' do
     let(:major) { fund!(game, start_major!(game, 'LNWR', player), 500) }
     let(:step) do
-      round = enter_round!(game, game.operating_round(1))
+      round = operate_as!(enter_round!(game, game.operating_round(1)), major)
       round_step(round, Engine::Game::G18OE::Step::BuyTrain)
     end
 

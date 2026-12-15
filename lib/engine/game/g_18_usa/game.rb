@@ -402,7 +402,7 @@ module Engine
             hex = hex_by_id(hex_id)
             @subsidies_by_hex[hex_id] = subsidy
             hex.tile.icons.reject! { |icon| icon.name == 'coins' }
-            hex.tile.icons << Engine::Part::Icon.new("18_usa/#{subsidy['icon']}")
+            hex.tile.icons << Engine::Part::Icon.new("18_usa/#{subsidy[:icon]}")
           end
         end
 
