@@ -4,6 +4,7 @@
 
 require 'view/game/auto_action/auction_bid'
 require 'view/game/auto_action/buy_shares'
+require 'view/game/auto_action/run_and_pay'
 require 'view/game/auto_action/share_pass'
 
 module View
@@ -23,7 +24,8 @@ module View
       def render_content
         children = [
           h(:h2, 'What are Auto Actions?'),
-          h(:p, "You can pre-program share purchases and passes during #{@game.stock_round_name}s."),
+          h(:p, "You can pre-program share purchases and passes during #{@game.stock_round_name}s, "\
+                'and repeat your corporations\' runs during operating rounds.'),
           h(:p, 'Deactivates when players take actions that may affect you (e.g. shares are sold).'),
           h('p.bold', 'Your Auto Actions are not secret from other players.'),
           h(:p, render_wiki),
@@ -38,6 +40,7 @@ module View
             Engine::Action::ProgramMergerPass => ->(settings) { render_merger_pass(settings) },
             Engine::Action::ProgramSharePass => ->(settings) { render_share_pass(settings) },
             Engine::Action::ProgramClosePass => ->(settings) { render_close_pass(settings) },
+            Engine::Action::ProgramRunAndPay => ->(_settings) { render_run_and_pay },
           }.freeze
 
           if !(available = @game.available_programmed_actions).empty?
@@ -181,6 +184,11 @@ module View
 
       def render_close_pass(settings)
         h(AutoAction::ClosePass, game: @game, sender: sender, settings: settings)
+      end
+
+      def render_run_and_pay
+        programs = @game.programmed_actions[sender].select { |a| a.is_a?(Engine::Action::ProgramRunAndPay) }
+        h(AutoAction::RunAndPay, game: @game, sender: sender, settings: programs)
       end
 
       def enable_independent_mines(form)
