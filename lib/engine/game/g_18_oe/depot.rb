@@ -22,6 +22,10 @@ module Engine
           @discarded.select(&:rusted)
         end
 
+        def other_trains(corporation)
+          super.reject { |train| @game.swift_metropolitan_train?(train) }
+        end
+
         def available_upcoming_trains
           general, reserved = @upcoming.partition { |train| train.name != @game.reserved_train_name }
           trains = [general.first, *general.select { |train| @game.phase.available?(train.available_on) }, *reserved]
