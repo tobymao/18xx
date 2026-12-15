@@ -6,6 +6,7 @@ module View
   module Game
     class SpecialBuy < Snabberb::Component
       include Actionable
+
       needs :entity, default: nil
 
       def render

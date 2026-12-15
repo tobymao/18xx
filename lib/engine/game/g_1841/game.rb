@@ -254,10 +254,10 @@ module Engine
         # Per railhead/base (needs special code in track step)
         TILE_LAYS = [
           { lay: true, upgrade: true, cost: 0 },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
         ].freeze
 
         REAL_PHASE_TO_REV_PHASE = {

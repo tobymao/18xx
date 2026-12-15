@@ -47,6 +47,7 @@ module Engine
         include G18OE::Nationals
         include G18OE::FirstRoundInsolvency
         include G18OE::BBBT
+
         attr_accessor :minor_regional_order, :minor_available_regions, :minor_floated_regions,
                       :consolidation_triggered, :consolidation_complete
         attr_reader :fast_start_minors, :concessions, :merged_minors, :wcf_placeholder, :minor_c_ability, :hochberg_token_hex,

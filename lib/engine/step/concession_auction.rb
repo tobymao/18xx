@@ -7,6 +7,7 @@ module Engine
   module Step
     class ConcessionAuction < Base
       include Auctioner
+
       ACTIONS = %w[bid pass].freeze
 
       attr_reader :companies

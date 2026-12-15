@@ -9,6 +9,7 @@ module Engine
       module Step
         class CashCrisis < Engine::Step::Base
           include Engine::Step::EmergencyMoney
+
           # 1856 Has several situations outside of buying trains where
           #  a president is forced to contribute funds (and may even go bankrupt)
           #  so reusing the 1817 CashCrisis makes sense

@@ -7,6 +7,7 @@ module View
     class MapLegend < Snabberb::Component
       include Actionable
       include Lib::Settings
+
       needs :game, store: true
 
       def render

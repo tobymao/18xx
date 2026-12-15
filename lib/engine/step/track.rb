@@ -7,6 +7,7 @@ module Engine
   module Step
     class Track < Base
       include Tracker
+
       ACTIONS = %w[lay_tile pass].freeze
 
       def actions(entity)

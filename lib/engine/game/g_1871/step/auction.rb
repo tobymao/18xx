@@ -9,6 +9,7 @@ module Engine
       module Step
         class Auction < Engine::Step::Base
           include Engine::Step::Auctioner
+
           BID_ACTIONS = %w[bid pass].freeze
           OFFER_ACTIONS = %w[offer].freeze
 

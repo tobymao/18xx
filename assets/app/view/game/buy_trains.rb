@@ -11,6 +11,7 @@ module View
       include EmergencyMoney
       include AlternateCorporations
       include Lib::Settings
+
       needs :show_other_players, default: nil, store: true
       needs :corporation, default: nil
       needs :active_shell, default: nil, store: true

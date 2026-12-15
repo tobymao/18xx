@@ -200,8 +200,8 @@ module Engine
           two_left = two_prices_to_left(price)&.price
 
           chart = [%w[Stars Price]]
-          chart <<  ["#{stars + 2} ★", format_currency(two_right)] if two_right
-          chart <<  ["#{stars + 1} ★", format_currency(one_right)] if one_right
+          chart << ["#{stars + 2} ★", format_currency(two_right)] if two_right
+          chart << ["#{stars + 1} ★", format_currency(one_right)] if one_right
           chart << ["#{[stars - 1, 0].max} ★", format_currency(one_left)] if one_left
           chart << ["#{[stars - 2, 0].max} ★", format_currency(two_left)] if two_left
           chart << ['', ''] while chart.size < 5

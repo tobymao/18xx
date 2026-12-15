@@ -10,6 +10,7 @@ module Engine
       module Step
         class MergeToken < Engine::Step::Base
           include Engine::Step::Tokener
+
           ACTIONS = %w[place_token pass].freeze
           PASS_THROUGH_ACTIONS = %w[choose pass].freeze
           TAKE = 'take'

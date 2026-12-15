@@ -2,25 +2,10 @@
 # files that fail them, so they still check new code; the rest are off. Remove a file or an entry in the PR
 # that fixes its offenses.
 
-Layout/EmptyLinesAfterModuleInclusion:
-  Enabled: false
-
-Layout/EmptyLinesAroundMethodBody:
-  Enabled: false
-
-Layout/ExtraSpacing:
-  Enabled: false
-
 Layout/LineContinuationLeadingSpace:
   Enabled: false
 
 Layout/LineContinuationSpacing:
-  Enabled: false
-
-Layout/SpaceAroundOperators:
-  Enabled: false
-
-Layout/SpaceInsideHashLiteralBraces:
   Enabled: false
 
 Lint/AmbiguousRange:

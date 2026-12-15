@@ -8,6 +8,7 @@ module View
   module Game
     class BuyCompanies < Snabberb::Component
       include Actionable
+
       needs :show_other_players, default: nil, store: true
       needs :selected_company, default: nil, store: true
       needs :limit_width, default: false

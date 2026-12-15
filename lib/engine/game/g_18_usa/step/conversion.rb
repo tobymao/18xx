@@ -8,6 +8,7 @@ module Engine
       module Step
         class Conversion < G1817::Step::Conversion
           include ScrapTrainModule
+
           def actions(entity)
             actions = super
             return actions if actions.empty?

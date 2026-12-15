@@ -8,6 +8,7 @@ module Engine
       module Step
         class SelectionAuction < Engine::Step::SelectionAuction
           include Engine::Step::PassableAuction
+
           ACTIONS = %w[bid pass].freeze
 
           attr_reader :companies

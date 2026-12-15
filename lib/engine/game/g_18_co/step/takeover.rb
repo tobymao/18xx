@@ -9,6 +9,7 @@ module Engine
       module Step
         class Takeover < Engine::Step::Base
           include Engine::Step::Tokener
+
           ACTIONS = %w[place_token pass].freeze
 
           def actions(entity)

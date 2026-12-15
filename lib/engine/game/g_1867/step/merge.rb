@@ -12,6 +12,7 @@ module Engine
         class Merge < Engine::Step::Base
           include Engine::Step::TokenMerger
           include Engine::Step::ProgrammerMergerPass
+
           LIMIT_OWNED_BY_ONE_ENTITY = 6
           LIMIT_MERGE = 10
 

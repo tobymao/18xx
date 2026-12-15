@@ -7,6 +7,7 @@ module View
     module Round
       class BuyToken < Snabberb::Component
         include Actionable
+
         needs :entity
         needs :selected_token, default: nil, store: true
 

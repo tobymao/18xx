@@ -8,6 +8,7 @@ module Engine
       module Step
         class Acquire < G1817::Step::Acquire
           include ScrapTrainModule
+
           def actions(entity)
             actions = super
             if entity == @buyer && can_scrap_train?(entity)

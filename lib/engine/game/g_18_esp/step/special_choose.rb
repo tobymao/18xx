@@ -9,6 +9,7 @@ module Engine
       module Step
         class SpecialChoose < Engine::Step::SpecialChoose
           include Engine::Step::Tokener
+
           def actions(entity)
             return [] unless @game.phase.status.include?('mountain_pass')
             return [] unless mountain_pass_ability_available?(entity)
