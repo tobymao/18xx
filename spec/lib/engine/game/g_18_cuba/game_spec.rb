@@ -284,6 +284,43 @@ module Engine
             expect(offered.any? { |t| !game.wagon?(t) }).to be(true)
           end
         end
+
+        describe 'FEC' do
+          let(:fec) { game.corporation_by_id('FEC') }
+          let(:ms) { game.corporation_by_id('MS') }
+
+          before { float_major!(ms) }
+
+          it 'can be founded only from phase 4' do
+            expect(game.can_par?(fec, game.current_entity)).to be(false)
+            game.export_train_to_fc! until game.phase.name == '4'
+            expect(game.can_par?(fec, game.current_entity)).to be(true)
+          end
+
+          it 'places its free home station in an empty, unreserved city slot at its first turn' do
+            game.export_train_to_fc! until game.phase.name == '4'
+            float_major!(fec)
+            until game.current_entity == fec
+              step = game.round.active_step
+              train = step.actions(game.current_entity).include?('buy_train') && ms.trains.empty? &&
+                      step.buyable_trains(ms).find { |t| t.track_type == :broad && !game.wagon?(t) }
+              train ? act(Engine::Action::BuyTrain, train: train, price: train.price) : act(Engine::Action::Pass)
+            end
+
+            step = game.round.active_step
+            expect(step).to be_a(Engine::Step::HomeToken)
+            hexes = step.pending_token[:hexes]
+            expect(hexes).not_to be_empty
+            expect(hexes.map(&:id)).not_to include(game.corporation_by_id('CVC').coordinates)
+
+            city = hexes.first.tile.cities.first
+            cash = fec.cash
+            act(Engine::Action::PlaceToken, fec, city: city, slot: city.get_slot(fec))
+
+            expect(city.tokened_by?(fec)).to be(true)
+            expect(fec.cash).to eq(cash)
+          end
+        end
       end
     end
   end
