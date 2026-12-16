@@ -72,13 +72,27 @@ module Engine
 
           def mergeable_candidates(corporation)
             @mergeable_[corporation] ||=
-              begin
-                # Mergeable candidates must be connected by track
-                parts = @game.graph.connected_nodes(corporation).keys
-                  .reject { |n| @game.class::LONDON_TOKEN_HEXES.include?(n.hex.id) }
-                mergeable = parts.select(&:city?).flat_map { |c| c.tokens.compact.map(&:corporation) }
-                mergeable.uniq.reject { |c| c == corporation || c.receivership? }
-              end
+              connected_corporations(corporation).uniq.reject { |c| c == corporation || c.receivership? }
+          end
+
+          def connected_corporations(corporation)
+            marker_unplaced?(corporation) ? corporations_reaching_home(corporation) : corporations_on_connected_track(corporation)
+          end
+
+          def marker_unplaced?(corporation)
+            @round.upgrade_before_token.include?(corporation)
+          end
+
+          def corporations_on_connected_track(corporation)
+            parts = @game.graph.connected_nodes(corporation).keys
+              .reject { |n| @game.class::LONDON_TOKEN_HEXES.include?(n.hex.id) }
+            parts.select(&:city?).flat_map { |c| c.tokens.compact.map(&:corporation) }
+          end
+
+          def corporations_reaching_home(corporation)
+            home_city = @game.hex_by_id(corporation.coordinates).tile.cities.first
+            operating = @game.corporations.reject { |c| c.placed_tokens.empty? }
+            operating.select { |c| @game.graph.connected_nodes(c).key?(home_city) }
           end
 
           def mergeable(corporation)
