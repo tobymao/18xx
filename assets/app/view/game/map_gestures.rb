@@ -11,9 +11,9 @@ module View
       COMMIT_DELAY_MS = 250
 
       %x{
-      window.mapGestures = (function() {
+      Opal.global.mapGestures = (function() {
         var EPS = 1e-4;
-        var IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+        function isMac() { return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent); }
         function clamp(z) { return Math.min(#{MAX_ZOOM}, Math.max(#{MIN_ZOOM}, z)); }
         function mid(e) {
           var a = e.touches[0], b = e.touches[1];
@@ -119,7 +119,7 @@ module View
               st.transform = 'translate(-50%, -50%)';
               st.transition = 'opacity 0.3s';
               st.opacity = '0';
-              hint.textContent = IS_MAC ? 'Hold ⌘ and scroll to zoom the map' : 'Hold Ctrl and scroll to zoom the map';
+              hint.textContent = isMac() ? 'Hold ⌘ and scroll to zoom the map' : 'Hold Ctrl and scroll to zoom the map';
               document.body.appendChild(hint);
             }
             var r = el.getBoundingClientRect();
@@ -260,8 +260,8 @@ module View
 
       def self.hooks(zoom, commit)
         {
-          insert: ->(vnode) { `window.mapGestures.attach(#{vnode}.elm, #{commit}, #{zoom})` },
-          postpatch: ->(_old, vnode) { `window.mapGestures.patched(#{vnode}.elm, #{commit}, #{zoom})` },
+          insert: ->(vnode) { `Opal.global.mapGestures.attach(#{vnode}.elm, #{commit}, #{zoom})` },
+          postpatch: ->(_old, vnode) { `Opal.global.mapGestures.patched(#{vnode}.elm, #{commit}, #{zoom})` },
         }
       end
     end
