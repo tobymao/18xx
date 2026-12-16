@@ -57,6 +57,7 @@ module Engine
 
       def initialize(a, b, terminal: nil, lanes: LANES, track: :broad, ignore: nil,
                      ignore_gauge_walk: nil, ignore_gauge_compare: nil, color: nil)
+        super()
         @a = a
         @b = b
         @terminal = terminal
