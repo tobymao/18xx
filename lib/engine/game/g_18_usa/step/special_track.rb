@@ -65,7 +65,7 @@ module Engine
           def p27_available_hex(_entity, hex)
             hex.tile.color == :white &&
               (hex.tile.cities.empty? || hex.tile.cities.none?(&:tokened?)) &&
-              (hex.neighbors.values & @game.active_metropolis_hexes).empty?
+              !hex.neighbors.values.intersect?(@game.active_metropolis_hexes)
           end
 
           def legal_tile_rotation?(entity, hex, tile)
@@ -90,7 +90,7 @@ module Engine
 
           def abilities(entity, **kwargs, &block)
             ability = super
-            return nil if ability&.type == :tile_lay && !(@game.class::RESOURCE_LABELS.values & ability&.tiles).empty?
+            return nil if ability&.type == :tile_lay && @game.class::RESOURCE_LABELS.values.intersect?(ability&.tiles)
 
             ability
           end

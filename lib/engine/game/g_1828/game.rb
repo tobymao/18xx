@@ -881,10 +881,10 @@ module Engine
           stops = route.visited_stops
           tile = @round.laid_hexes.first&.tile
 
-          return !(stops & tile.nodes).empty? unless tile.nodes.empty?
+          return stops.intersect?(tile.nodes) unless tile.nodes.empty?
 
           tile.paths.each do |path|
-            path.walk { |p| return true unless (stops & p.nodes).empty? }
+            path.walk { |p| return true if stops.intersect?(p.nodes) }
           end
 
           false

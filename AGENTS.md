@@ -80,8 +80,7 @@ MRI specs pass even when the browser breaks, so follow these rules in `lib/engin
   `(numerator.to_f / divisor).floor` or `(numerator.to_f / divisor).ceil`, whichever the rules require, wherever an
   integer result matters. Don't use `.round`.
 - **Emptiness checks.** Prefer `!array.empty?` over `array.any?`; `empty?` is much cheaper.
-- **Use the built-in method.** Prefer `start_with?` over manual prefix checks and `a.intersect?(b)` over
-  `!(a & b).empty?`.
+- **Use the built-in method.** Prefer `start_with?` over manual prefix checks.
 
 When a change affects what the UI renders, render the page headlessly (above) at a state that exercises it.
 

@@ -74,7 +74,7 @@ module View
         step = @game.round.active_step
         actions = step&.actions(step&.current_entity) || []
         # Route controls are disabled during dividend and run routes step
-        if (%w[run_routes dividend] & actions).any?
+        if %w[run_routes dividend].intersect?(actions)
           store(:historical_routes, []) if @historical_routes.any?
           return ''
         end

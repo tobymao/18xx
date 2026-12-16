@@ -966,7 +966,7 @@ module Engine
           return false if acquisition_cost > entity.cash
 
           corporation_tokened_cities = corporation.tokens.select(&:used).map(&:city)
-          !(graph.connected_nodes(entity).keys & corporation_tokened_cities).empty?
+          graph.connected_nodes(entity).keys.intersect?(corporation_tokened_cities)
         end
 
         def acquisition_cost(entity, corporation)

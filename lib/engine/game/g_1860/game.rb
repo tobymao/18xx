@@ -934,7 +934,7 @@ module Engine
             actual_routes.each_with_index do |s, is|
               next if ir == is
 
-              intersects[ir] << is if (r.visited_stops & s.visited_stops).any?
+              intersects[ir] << is if r.visited_stops.intersect?(s.visited_stops)
             end
             intersects[ir].uniq!
           end

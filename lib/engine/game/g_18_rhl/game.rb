@@ -1119,11 +1119,11 @@ module Engine
         end
 
         def edge_used?(chain, hex_name, edges_of_interest)
-          chain[:paths].any? { |p| p.hex.name == hex_name && !(p.exits & edges_of_interest).empty? }
+          chain[:paths].any? { |p| p.hex.name == hex_name && p.exits.intersect?(edges_of_interest) }
         end
 
         def tile_has_specified_exits?(hex, specified_exits)
-          !(hex.tile.exits & specified_exits).empty?
+          hex.tile.exits.intersect?(specified_exits)
         end
 
         def remove_trajekt_icon(tile)

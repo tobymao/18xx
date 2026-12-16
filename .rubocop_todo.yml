@@ -125,9 +125,6 @@ Performance/StringInclude:
 Style/ArgumentsForwarding:
   Enabled: false
 
-Style/ArrayIntersect:
-  Enabled: false
-
 Style/BitwisePredicate:
   Enabled: false
 

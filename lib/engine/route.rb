@@ -115,7 +115,7 @@ module Engine
         other_paths.concat(c[:chain][:paths])
       end
 
-      get_node_chains(node, other).select { |c| (c[:paths] & other_paths).empty? }
+      get_node_chains(node, other).reject { |c| c[:paths].intersect?(other_paths) }
     end
 
     # walk paths from start_node, and only keep connections that end at end_node
@@ -495,13 +495,13 @@ module Engine
         to = node_by_signature(saved['to'])
         if from && to
           found = (get_node_chains(from, to) + get_node_chains(to, from)).find do |ch|
-            ch[:id] == saved['hexes'] && (ch[:paths] & used).empty?
+            ch[:id] == saved['hexes'] && !ch[:paths].intersect?(used)
           end
           return segment(found, left: from) if found
         end
       end
 
-      candidates = find_matching_chains(hex_ids).reject { |chain| (chain[:paths] & used).any? }
+      candidates = find_matching_chains(hex_ids).reject { |chain| chain[:paths].intersect?(used) }
       if previous
         picked = prefer_saved_nodes(candidates.select { |ch| ch[:nodes].include?(previous[:right]) }) { |ch| ch[:nodes] }
         picked && segment(picked, left: previous[:right])
@@ -519,11 +519,11 @@ module Engine
     end
 
     def read_first_connection(candidates, next_hex_ids, used)
-      next_candidates = find_matching_chains(next_hex_ids).reject { |chain| (chain[:paths] & used).any? }
+      next_candidates = find_matching_chains(next_hex_ids).reject { |chain| chain[:paths].intersect?(used) }
       triples = candidates.flat_map do |a|
         next_candidates.map do |b|
           shared = a[:nodes] & b[:nodes]
-          next if !shared.one? || (a[:paths] & b[:paths]).any?
+          next if !shared.one? || a[:paths].intersect?(b[:paths])
 
           [a, (a[:nodes] - shared)[0], shared[0], (b[:nodes] - shared)[0]]
         end.compact

@@ -1389,7 +1389,7 @@ module Engine
         def pass_through_hole?(route)
           !@holes.empty? &&
             (@holes & route.all_hexes).size == 2 &&
-            (@holes & route.stops.map { |stop| stop.tile.hex }).size.zero?
+            !@holes.intersect?(route.stops.map { |stop| stop.tile.hex })
         end
 
         def cities_visited(route, visits, check_town)

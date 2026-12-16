@@ -53,9 +53,9 @@ module View
 
           buttons = []
           buttons << render_convert(entity) if actions.include?('convert')
-          buttons << h(Loans, corporation: entity) if (%w[take_loan payoff_loan] & actions).any?
+          buttons << h(Loans, corporation: entity) if %w[take_loan payoff_loan].intersect?(actions)
 
-          corps_actionable = (%w[assign merge] & actions).any?
+          corps_actionable = %w[assign merge].intersect?(actions)
           buttons << render_offer(entity, auctioning_corporation) if actions.include?('assign')
 
           buttons << render_merge(entity) if actions.include?('merge')
