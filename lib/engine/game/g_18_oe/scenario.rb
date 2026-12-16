@@ -61,11 +61,6 @@ module Engine
           self.class::RED_ZONE_TILES[coord] || super
         end
 
-        def location_hexes(names)
-          red_zone = self.class::RED_ZONE_TILES.filter_map { |coord, name| hex_by_id(coord) if names.include?(name) }
-          super + red_zone
-        end
-
         def extra_hexes
           []
         end
