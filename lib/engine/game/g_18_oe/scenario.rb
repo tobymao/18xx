@@ -7,6 +7,7 @@ module Engine
         RED_ZONE_PORTS = {}.freeze
         EXTRA_HEXES = [].freeze
         BALKAN_ZONES = [].freeze
+        RELOCATED_REGIONALS = {}.freeze
 
         def setup
           super
@@ -54,7 +55,7 @@ module Engine
               corporation[:type] == 'regional' && zones.include?(self.class::CORPORATIONS_TRACK_RIGHTS[corporation[:sym]])
             end
           end
-          selected.map { |corporation| corporation[:sym] == 'M' ? with_scenario_pullman_count(corporation) : corporation }
+          selected.map { |corporation| scenario_corporation(corporation) }
         end
 
         def game_hexes
@@ -182,6 +183,12 @@ module Engine
 
         def base_company(sym)
           G18OE::Entities::COMPANIES.find { |company| company[:sym] == sym }
+        end
+
+        def scenario_corporation(corporation)
+          corporation = with_scenario_pullman_count(corporation) if corporation[:sym] == 'M'
+          home = self.class::RELOCATED_REGIONALS[corporation[:sym]]
+          home ? corporation.merge(coordinates: home) : corporation
         end
 
         def with_scenario_pullman_count(corporation)

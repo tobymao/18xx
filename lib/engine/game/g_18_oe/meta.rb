@@ -65,6 +65,12 @@ module Engine
             title: '18OE Russia-Scandinavia Scenario',
             desc: 'Russia-Scandinavia Scenario',
           },
+          {
+            sym: :oe_sp_it,
+            name: 'Spain-Italy Scenario',
+            title: '18OE Spain-Italy Scenario',
+            desc: 'Spain-Italy Scenario',
+          },
         ].freeze
 
         STANDARD_PLAYER_RANGE = [2, 7].freeze
