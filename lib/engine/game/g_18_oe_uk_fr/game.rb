@@ -24,7 +24,7 @@ module Engine
         PORT_AUTHORITIES = { north_sea: 4, mediterranean: 6 }.freeze
         PORT_AUTHORITY_LIMIT = 2
 
-        PATRONAGE_DRAWS = [{ group: :yellow, zone: 'F', count: 2 }, { group: :pink, zone: 'U', count: 2 }].freeze
+        PATRONAGE_DRAWS = [{ group: :yellow, zones: %w[F], count: 2 }, { group: :pink, zones: %w[U], count: 2 }].freeze
       end
     end
   end
