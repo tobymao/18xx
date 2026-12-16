@@ -1611,6 +1611,7 @@ module Engine
         end
 
         def repeat_last_revenue?(entity)
+          return false unless entity.corporation?
           return false unless abbreviated_operating_round?
           return false unless (info = last_revenue_info(entity))
           return true if national?(entity)
