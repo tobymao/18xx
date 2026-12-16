@@ -2,7 +2,6 @@
 
 require_relative '../meta'
 require_relative '../g_18_oe/meta'
-require_relative '../g_18_oe/scenario_meta'
 
 module Engine
   module Game
