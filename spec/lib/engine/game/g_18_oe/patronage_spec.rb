@@ -54,12 +54,12 @@ describe 'G18OE patronage tiles (§2.9, §3.1, §9.1, §11.1.8)' do
     it 'draws only tiles in the listed zones' do
       (1..5).each do |seed|
         klass = Class.new(Engine::Game::G18OE::Game) do
-          const_set(:PATRONAGE_DRAWS, [{ group: :white, zones: %w[B O], count: 3 }].freeze)
+          const_set(:PATRONAGE_DRAWS,
+                    [{ group: :green, zones: %w[S], count: 4 }, { group: :green, zones: %w[N], count: 1 }].freeze)
         end
         tiles = drawn(klass.new(%w[a b c], seed: seed))
 
-        expect(tiles.size).to eq(3)
-        expect(tiles.values.map { |t| t[:zone] } - %w[B O]).to be_empty
+        expect(tiles.values.map { |t| t[:zone] }.tally).to eq('S' => 4, 'N' => 1)
       end
     end
 
