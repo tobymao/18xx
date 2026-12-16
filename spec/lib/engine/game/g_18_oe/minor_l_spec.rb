@@ -91,7 +91,7 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
     end
 
     it 'offers both when the RR has a Pullman and the marker' do
-      give!(major, card('Pullman'))
+      give!(major, card('P'))
       three = give!(major, card('3'))
 
       expect(step.choices).to eq(
@@ -104,7 +104,7 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
     end
 
     it 'shows the marker in the train name' do
-      give!(major, card('Pullman'))
+      give!(major, card('P'))
       three = give!(major, card('3'))
       mark!(three)
       expect(step.train_name(major, three)).to eq('3 (+1+1 marker)')
@@ -114,7 +114,7 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
     end
 
     it 'attaches each add-on independently and names both on the train' do
-      give!(major, card('Pullman'))
+      give!(major, card('P'))
       three = give!(major, card('3'))
       mark!(three)
       step.process_choose(Engine::Action::Choose.new(major, choice: "pullman:#{three.id}"))
@@ -345,7 +345,7 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
         it 'adds exactly the Pullman bonus on top' do
           route = route_for(train, five_cities)
           before = game.revenue_for(route, five_cities)
-          give!(major, card('Pullman'))
+          give!(major, card('P'))
           step.process_choose(Engine::Action::Choose.new(major, choice: "pullman:#{train.id}"))
 
           expect(game.pullman_bonus(route)).to eq(70)
@@ -354,7 +354,7 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
       end
 
       it 'keeps the Pullman level of a marked 3' do
-        give!(major, card('Pullman'))
+        give!(major, card('P'))
         train = run_train('3')
         step.process_choose(Engine::Action::Choose.new(major, choice: "pullman:#{train.id}"))
         mark!(train)

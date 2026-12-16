@@ -110,7 +110,7 @@ module Engine
         ABANDONED_MINOR_PRICE = 60
         TRAIN_CLASS = G18OE::Train
         DEPOT_CLASS = G18OE::Depot
-        PULLMAN = 'Pullman'
+        PULLMAN = 'P'
         PULLMAN_BONUS_PER_LEVEL = 10
         NATIONAL_FILLER_CITY_REVENUE = 60
         NATIONAL_FILLER_TOWN_REVENUE = 10
@@ -1403,7 +1403,7 @@ module Engine
 
         def discard_pullman!(corporation, train = pullman(corporation))
           @depot.reclaim_train(train)
-          @log << "#{corporation.name} discards its #{self.class::PULLMAN} to the Open Market"
+          @log << "#{corporation.name} discards its Pullman to the Open Market"
         end
 
         def trainless?(corporation)
@@ -1431,7 +1431,7 @@ module Engine
           return unless holder
 
           @bank.spend(pullman_royalty, holder)
-          @log << "#{holder.name} receives #{format_currency(pullman_royalty)} #{self.class::PULLMAN} royalty"
+          @log << "#{holder.name} receives #{format_currency(pullman_royalty)} Pullman royalty"
         end
 
         def minor_m
@@ -1456,7 +1456,7 @@ module Engine
           return unless pullman_card
 
           buy_train(holder, pullman_card, :free)
-          @log << "#{holder.name} receives a free #{self.class::PULLMAN}"
+          @log << "#{holder.name} receives a free Pullman"
         end
 
         def remove_rusted_2_plus_2s!

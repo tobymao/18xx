@@ -93,7 +93,7 @@ module Engine
           train = G18OE::Train.new(name: self.class::PULLMAN, distance: 0, price: 0, index: index, extra: true)
           train.owner = national
           national.trains << train
-          @log << "#{national.name} takes its pre-printed #{self.class::PULLMAN}"
+          @log << "#{national.name} takes its pre-printed Pullman"
         end
 
         def nationalize_swift_metropolitan_train!

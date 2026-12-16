@@ -65,7 +65,7 @@ describe 'G18OE national revenue (§11.3.10)' do
 
     it 'does not count the Pullman toward capacity and levels it by the other trains' do
       give!('4', '4+4')
-      give!('Pullman')
+      give!('P')
 
       expect([revenue.city_capacity, revenue.doubled_capacity, revenue.town_capacity]).to eq([4, 0, 4])
       expect(revenue.pullman_revenue).to eq(40)

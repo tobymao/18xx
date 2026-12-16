@@ -148,7 +148,7 @@ describe 'G18OE Nationals' do
       extended.form_national!(national)
 
       depot_ids = extended.depot.trains.map(&:id)
-      expect(depot_ids.count { |id| id.start_with?('Pullman') }).to eq(extended.extended_pullman_count)
+      expect(depot_ids.count { |id| id.start_with?('P-') }).to eq(extended.extended_pullman_count)
       expect(depot_ids).not_to include(extended.pullman(national).id)
     end
 

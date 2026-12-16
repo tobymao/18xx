@@ -152,7 +152,7 @@ describe 'G18OE National Buy Trains' do
           four = train_named('4')
           game.buy_train(gwr, five, :free)
           game.buy_train(gwr, four, :free)
-          game.buy_train(gwr, train_named('Pullman'), :free)
+          game.buy_train(gwr, train_named('P'), :free)
           game.buy_train(other, train_named('6'), :free)
           game.buy_train(regional, train_named('3'), :free)
           rusted = owned_rusted_train!(lnwr, '2+2')
