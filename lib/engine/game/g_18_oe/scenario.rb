@@ -4,6 +4,8 @@ module Engine
   module Game
     module G18OE
       module Scenario
+        RED_ZONE_PORTS = {}.freeze
+
         def setup
           super
           zones = self.class::TRACK_RIGHTS_ZONES
@@ -62,7 +64,10 @@ module Engine
         end
 
         def ports
-          @ports ||= red_zone_ports.reduce(self.class::PORTS) { |all, (hex_id, entry)| all.merge(hex_id => entry) }
+          @ports ||= begin
+            kept = self.class::PORTS.select { |hex_id, _| !self.class::RED_ZONE_TILES.key?(hex_id) }
+            kept.merge(red_zone_tile_ports).merge(red_zone_ports)
+          end
         end
 
         def extra_hexes
@@ -93,10 +98,14 @@ module Engine
         end
 
         def red_zone_ports
+          self.class::RED_ZONE_PORTS
+        end
+
+        def red_zone_tile_ports
           self.class::RED_ZONE_TILES.filter_map do |coord, name|
             tile = G18OE::Map::SCENARIO_RED_ZONE_TILES.fetch(name)
             [coord, { 0 => { port: tile[:port], sea_zones: tile[:sea_zones] } }] if tile[:port]
-          end
+          end.to_h
         end
 
         def red_zone_code(name)
