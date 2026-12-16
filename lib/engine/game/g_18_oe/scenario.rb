@@ -65,8 +65,12 @@ module Engine
 
         def ports
           @ports ||= begin
-            kept = self.class::PORTS.select { |hex_id, _| !self.class::RED_ZONE_TILES.key?(hex_id) }
-            kept.merge(red_zone_tile_ports).merge(red_zone_ports)
+            red_zone = self.class::RED_ZONE_TILES
+            kept = self.class::PORTS.to_h do |hex_id, exits|
+              [hex_id, red_zone.key?(hex_id) ? red_zone_ferries(exits) : exits]
+            end
+            kept = kept.reject { |_, exits| exits.empty? }
+            merge_exit_ports(merge_exit_ports(kept, red_zone_tile_ports), red_zone_ports)
           end
         end
 
@@ -95,6 +99,17 @@ module Engine
           result.group_by(&:first).transform_values do |rows|
             rows.group_by { |row| row[2] }.to_h { |code, group| [group.map { |row| row[1] }, code] }
           end
+        end
+
+        def red_zone_ferries(exits)
+          exits.filter_map do |exit, entry|
+            ferries = entry[:ferries]
+            [exit, { ferries: ferries }] if ferries
+          end.to_h
+        end
+
+        def merge_exit_ports(base, extra)
+          base.merge(extra) { |_, exits, added| exits.merge(added) { |_, entry, more| entry.merge(more) } }
         end
 
         def red_zone_ports
