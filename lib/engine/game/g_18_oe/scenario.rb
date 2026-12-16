@@ -5,6 +5,7 @@ module Engine
     module G18OE
       module Scenario
         RED_ZONE_PORTS = {}.freeze
+        EXTRA_HEXES = [].freeze
 
         def setup
           super
@@ -75,7 +76,21 @@ module Engine
         end
 
         def extra_hexes
-          []
+          self.class::EXTRA_HEXES
+        end
+
+        def can_run_to?(entity, hex)
+          entity.type == :major || !majors_track_rights_restricted? || !extra_hexes.include?(hex.id)
+        end
+
+        def check_other(route)
+          super
+          entity = route.corporation
+          route.visited_stops.each do |stop|
+            next if can_run_to?(entity, stop.hex)
+
+            raise GameError, "#{entity.name} cannot run to #{location_name(stop.hex.id)} before track rights are released"
+          end
         end
 
         private
