@@ -73,6 +73,51 @@ describe 'G18OE floating minors (§9.1)' do
     expect(round.active_step.current_entity).to eq(minor)
   end
 
+  it 'offers every affordable home token location directly (§9.1)' do
+    minor = par_minor!
+    step = round.active_step
+    locations = game.home_token_locations(minor)
+
+    expect(locations).not_to be_empty
+    expect(locations.map { |hex| game.region_for_hex(hex) }.uniq).to match_array(%w[UK PHS FR AH IT SP SC RU])
+    expect(locations.all? { |hex| step.available_hex(minor, hex) }).to be(true)
+  end
+
+  it 'shows the track rights zone table with home token costs and availability (Table 1)' do
+    legend = game.map_legend('#000000')
+
+    expect(legend[1].map { |cell| cell[:text] }).to eq(['Track Rights Zone', 'Home Token', 'Available'])
+    expect(legend.drop(2).map { |row| row.map { |cell| cell[:text] } }).to eq(
+      [
+        ['United Kingdom (UK)', '£40', '2'],
+        ['Prussia, Holland, Switzerland (PHS)', '£40', '2'],
+        ['France, Belgium (FR)', '£20', '2'],
+        ['Austria-Hungary (AH)', '£20', '2'],
+        ['Italy (IT)', '£10', '2'],
+        ['Spain, Portugal (SP)', '£10', '2'],
+        ['Sweden, Norway, Denmark (SC)', '£10', '2'],
+        ['Russia (RU)', '£10', '2'],
+      ]
+    )
+  end
+
+  it 'updates the track rights zone table when a minor claims a zone' do
+    float_in!('FR')
+
+    rows = game.map_legend('#000000').drop(2).to_h { |row| [row.first[:text], row.map { |cell| cell[:text] }] }
+
+    expect(rows['France, Belgium (FR)']).to eq(['France, Belgium (FR)', '£20', '1'])
+  end
+
+  it 'shows the track rights zone table during the Regional/Minor RR Phase (§5.1.3)' do
+    expect(game.major_phase?).to be(false)
+    expect(game.show_map_legend?).to be(true)
+
+    allow(game).to receive(:major_phase?).and_return(true)
+
+    expect(game.show_map_legend?).to be(false)
+  end
+
   it 'charges the home token at the track rights chit cost (Table 1)' do
     game.hexes.each { |hex| hex.tile.patronage = nil }
     costs = { 'UK' => 40, 'PHS' => 40, 'FR' => 20, 'AH' => 20, 'IT' => 10, 'SP' => 10, 'SC' => 10, 'RU' => 10 }

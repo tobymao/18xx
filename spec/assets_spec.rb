@@ -502,6 +502,38 @@ describe 'Assets' do
       expect(second_round).not_to include('Available track rights zones:', 'Removed regionals:')
     end
 
+    it 'renders the track-rights information table below the 18OE map' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+
+        game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+        game.instance_variable_set(:@round, game.stock_round)
+        round = game.round
+        player = round.current_entity
+        minor = game.corporation_by_id('A')
+        company = game.company_by_id('A')
+        company.owner = player
+        player.companies << company
+        game.bank.spend(120, minor)
+        price = round.active_step.get_par_prices(player, minor).first
+        game.process_action(Engine::Action::Par.new(player, corporation: minor, share_price: price))
+        step = game.round.active_step
+        raise 'Expected minor home token prompt' unless step.is_a?(Engine::Game::G18OE::Step::HomeToken)
+
+        user = { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } }
+        data = { 'id' => 1, 'title' => '18OE', 'actions' => game.raw_actions, 'loaded' => true,
+                 'status' => 'active', 'user' => user,
+                 'players' => game.players.map { |p| { 'id' => p.id, 'name' => p.name } } }
+        View::GamePage.html(game: game, game_data: data, user: user, app_route: '/game/1')
+      RUBY
+      html = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(html).to include('Track Rights Zone', 'Home Token', 'Available',
+                              'United Kingdom (UK)', 'Prussia, Holland, Switzerland (PHS)',
+                              'France, Belgium (FR)')
+      expect(html).not_to include('Select a track rights zone for', 'cannot be continued')
+    end
+
     it 'renders Minor E track controls with only the blue-terrain point remaining' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'
