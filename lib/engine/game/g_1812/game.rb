@@ -205,6 +205,7 @@ module Engine
           G1867::Round::Operating.new(self, [
             Engine::Step::BuyCompany,
             G1867::Step::RedeemShares,
+            Engine::Step::SpecialTrack,
             G1867::Step::Track,
             G1867::Step::Token,
             Engine::Step::Route,
@@ -212,9 +213,31 @@ module Engine
             [G1867::Step::BuyCompanyPreloan, { blocks: true }],
             G1812::Step::LoanOperations,
             Engine::Step::DiscardTrain,
+            Engine::Step::SpecialBuyTrain,
             G1812::Step::BuyTrain,
             [Engine::Step::BuyCompany, { blocks: true }],
           ], round_num: round_num)
+        end
+
+        def upgrades_to_correct_color?(from, to, selected_company: nil)
+          ability = private_tile_lay_ability(selected_company)
+          return false if ability && !unlaid_hex_ids(ability).include?(from.hex.id)
+
+          super
+        end
+
+        def ability_usable?(ability)
+          return super unless ability.type == :tile_lay
+
+          !unlaid_hex_ids(ability).empty?
+        end
+
+        def private_tile_lay_ability(company)
+          company&.all_abilities&.find { |ability| ability.type == :tile_lay }
+        end
+
+        def unlaid_hex_ids(ability)
+          ability.hexes.select { |hex_id| hex_by_id(hex_id).tile.preprinted }
         end
 
         EVENTS_TEXT = G1867::Game::EVENTS_TEXT.merge('three_trains_will_convert' => ['Unsold 3/2G will convert to 3+1/2G+1',
