@@ -269,11 +269,15 @@ describe 'Assets' do
 
   describe '#lib_metadata' do
     it 'compiles title views into the title build instead of the app build' do
-      title_view = 'view/game/titles/g_frost_1831/influence_arena.rb'
+      frost_title_view = 'view/game/titles/g_frost_1831/influence_arena.rb'
+      railway_title_view = 'view/game/titles/g_1858/private_railway.rb'
 
-      expect(subject.lib_metadata('', 'assets/app').keys).not_to include(title_view)
+      app_files = subject.lib_metadata('', 'assets/app').keys
+      expect(app_files).not_to include(frost_title_view, railway_title_view)
       expect(subject.lib_metadata(nil, nil, game: 'g_frost_1831').keys)
-        .to include(title_view, 'engine/game/g_frost_1831/game.rb')
+        .to include(frost_title_view, 'engine/game/g_frost_1831/game.rb')
+      expect(subject.lib_metadata(nil, nil, game: 'g_1858').keys)
+        .to include(railway_title_view, 'engine/game/g_1858/game.rb')
     end
   end
 

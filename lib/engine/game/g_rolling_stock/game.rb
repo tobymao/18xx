@@ -912,11 +912,11 @@ module Engine
         end
 
         def corporation_view(_corp)
-          'rs_corporation'
+          'GRollingStock::Corporation'
         end
 
         def company_view(_company)
-          'rs_company'
+          'GRollingStock::Company'
         end
 
         def company_card_only?
