@@ -61,6 +61,10 @@ module Engine
           self.class::RED_ZONE_TILES[coord] || super
         end
 
+        def ports
+          @ports ||= red_zone_ports.reduce(self.class::PORTS) { |all, (hex_id, entry)| all.merge(hex_id => entry) }
+        end
+
         def extra_hexes
           []
         end
@@ -85,6 +89,13 @@ module Engine
           result.concat(red_zone.map { |coord, name| [:red, coord, red_zone_code(name)] })
           result.group_by(&:first).transform_values do |rows|
             rows.group_by { |row| row[2] }.to_h { |code, group| [group.map { |row| row[1] }, code] }
+          end
+        end
+
+        def red_zone_ports
+          self.class::RED_ZONE_TILES.filter_map do |coord, name|
+            tile = G18OE::Map::SCENARIO_RED_ZONE_TILES.fetch(name)
+            [coord, { 0 => { port: tile[:port], sea_zones: tile[:sea_zones] } }] if tile[:port]
           end
         end
 
