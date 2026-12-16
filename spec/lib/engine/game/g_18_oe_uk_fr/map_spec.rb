@@ -32,12 +32,28 @@ module Engine
       expect(other.select { |coord| game.hex_by_id(coord) && game.hex_by_id(coord).tile.color != :red }).to be_empty
     end
 
-    it 'gives every kept hex outside the red zones its base tile code' do
+    def without_borders(code)
+      code.split(';').grep_v(/\Aborder=/).join(';')
+    end
+
+    it 'gives every kept hex outside the red zones its base tile code apart from borders' do
       game.hexes.each do |hex|
         next if red_zone.include?(hex.id)
 
-        expect(code_of(hex.id)).to eq(base_hexes.fetch(hex.id))
+        expect(without_borders(code_of(hex.id))).to eq(without_borders(base_hexes.fetch(hex.id)))
       end
+    end
+
+    it 'keeps a border only where the hex across it is on the map and not a red-zone tile' do
+      game.hexes.each do |hex|
+        hex.tile.borders.each do |border|
+          neighbor = game.hex_neighbor(hex, border.edge)
+          expect(neighbor).not_to be_nil, "#{hex.id} keeps a border on edge #{border.edge} facing no hex"
+          expect(red_zone).not_to include(neighbor.id)
+        end
+      end
+      expect(code_of('N33')).not_to include('border=')
+      expect(code_of('P37')).not_to include('border=edge:4')
     end
 
     it 'puts Madrid, Berlin and Constantinople on the board as red offboards with six exits' do
