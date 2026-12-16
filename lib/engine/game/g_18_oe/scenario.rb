@@ -50,7 +50,7 @@ module Engine
               corporation[:type] == 'regional' && zones.include?(self.class::CORPORATIONS_TRACK_RIGHTS[corporation[:sym]])
             end
           end
-          selected.map { |corporation| corporation[:sym] == 'M' ? pullman_count_for(corporation) : corporation }
+          selected.map { |corporation| corporation[:sym] == 'M' ? with_scenario_pullman_count(corporation) : corporation }
         end
 
         def game_hexes
@@ -118,7 +118,7 @@ module Engine
           G18OE::Entities::COMPANIES.find { |company| company[:sym] == sym }
         end
 
-        def pullman_count_for(corporation)
+        def with_scenario_pullman_count(corporation)
           count = self.class::TRAIN_COUNTS.fetch(self.class::PULLMAN)
           corporation.merge(abilities: corporation[:abilities].map do |ability|
             ability.merge(description: ability[:description].sub('10 Pullman cars', "#{count} Pullman cars"))
