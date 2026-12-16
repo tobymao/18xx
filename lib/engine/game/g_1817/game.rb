@@ -209,6 +209,7 @@ module Engine
         LOAN_INTEREST_INCREMENTS = 5
 
         include InterestOnLoans
+
         attr_accessor :pittsburgh_private
         attr_reader :owner_when_liquidated, :stock_prices_start_merger
 

@@ -6,6 +6,7 @@ module View
   module Game
     class IssueShares < Snabberb::Component
       include Actionable
+
       needs :entity, default: nil
 
       def emergency?

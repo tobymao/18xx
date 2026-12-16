@@ -11,6 +11,7 @@ module Engine
           # Auction which puts up the lowest price item,
           # if nobody buys switches to a dutch auction until a player purchases
           include Engine::Step::PassableAuction
+
           ACTIONS = %w[bid pass].freeze
 
           def actions(entity)

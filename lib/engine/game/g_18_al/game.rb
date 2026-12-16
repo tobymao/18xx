@@ -14,6 +14,7 @@ module Engine
         include CitiesPlusTownsRouteDistanceStr
         include Entities
         include Map
+
         include_meta(G18AL::Meta)
 
         CURRENCY_FORMAT_STR = '$%s'

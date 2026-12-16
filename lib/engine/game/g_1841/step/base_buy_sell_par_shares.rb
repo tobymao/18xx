@@ -12,6 +12,7 @@ module Engine
       module Step
         class BaseBuySellParShares < Engine::Step::BuySellParShares
           include CorpStart
+
           def description
             'Sell then Buy Shares or Concessions'
           end

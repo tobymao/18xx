@@ -130,7 +130,6 @@ module Engine
 
           def place_token(entity, city, token, connected: true, extra_action: false,
                           special_ability: nil, check_tokenable: true, spender: nil)
-
             return super unless entity.receivership?
 
             hex = city.hex

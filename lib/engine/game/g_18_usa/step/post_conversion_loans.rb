@@ -9,6 +9,7 @@ module Engine
       module Step
         class PostConversionLoans < G1817::Step::PostConversionLoans
           include ScrapTrainModule
+
           def actions(entity)
             actions = super
             actions << 'scrap_train' if can_scrap_train?(entity)

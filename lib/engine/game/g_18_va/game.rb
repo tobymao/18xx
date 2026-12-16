@@ -234,6 +234,7 @@ module Engine
         ).freeze
 
         include CompanyPrice50To150Percent
+
         MIN_BID_INCREMENT = 5
         ASSIGNMENT_TOKENS = {
           'P1' => '/icons/18_va/port.svg',

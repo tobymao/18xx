@@ -12,6 +12,7 @@ module Engine
         class BuySellParShares < Engine::Step::BuySellParShares
           include Engine::Step::PassableAuction
           include ShareBuyingWithShorts
+
           TOKEN_COST = 50
           MIN_BID = 100
           MAX_BID = 400

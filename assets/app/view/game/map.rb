@@ -15,6 +15,7 @@ module View
   module Game
     class Map < Snabberb::Component
       include Lib::Settings
+
       needs :game, store: true
       needs :tile_selector, default: nil, store: true
       needs :selected_route, default: nil, store: true

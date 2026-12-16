@@ -22,6 +22,7 @@ module View
       class Stock < Snabberb::Component
         include Lib::Settings
         include Actionable
+
         needs :selected_corporation, default: nil, store: true
         needs :selected_company, default: nil, store: true
         needs :last_player, default: nil, store: true

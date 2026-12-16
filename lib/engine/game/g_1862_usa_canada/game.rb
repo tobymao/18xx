@@ -35,7 +35,7 @@ module Engine
             { hexes: %w[K19],          cash: 200, route_bonus: 60,  name: 'New Orleans' },
           ],
           'CPR' => [
-            { hexes: %w[F14],          cash: 100, route_bonus: 30,  name: 'Omaha'       },
+            { hexes: %w[F14], cash: 100, route_bonus: 30, name: 'Omaha' },
           ],
           'UP' => [
             { hexes: %w[K19],          cash: 100, route_bonus: 30,  name: 'New Orleans' },

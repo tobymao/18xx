@@ -9,6 +9,7 @@ module Engine
       module Step
         class MinorAuction < Engine::Step::Base
           include Engine::Step::PassableAuction
+
           MIN_PRICE = 100
 
           def actions(entity)
