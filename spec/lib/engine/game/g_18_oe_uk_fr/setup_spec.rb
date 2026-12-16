@@ -84,6 +84,12 @@ describe 'G18OE UK-France scenario (PB 6.1, 6.1.5)' do
     expect(three_players.reserved_shares?).to be(true)
   end
 
+  it 'shows only the UK and France rows in the track rights zone table' do
+    rows = game.map_legend('#000000').drop(2)
+
+    expect(rows.map { |row| row.first[:text] }).to eq(['United Kingdom (UK)', 'France, Belgium (FR)'])
+  end
+
   it 'holds £18,000 between the bank and the players' do
     expect(game.bank.cash + game.players.sum(&:cash)).to eq(18_000)
   end

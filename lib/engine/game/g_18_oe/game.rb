@@ -484,6 +484,17 @@ module Engine
           'SC' => 10,
         }.freeze
 
+        TRACK_RIGHTS_ZONE_NAMES = {
+          'UK' => 'United Kingdom',
+          'PHS' => 'Prussia, Holland, Switzerland',
+          'FR' => 'France, Belgium',
+          'AH' => 'Austria-Hungary',
+          'IT' => 'Italy',
+          'SP' => 'Spain, Portugal',
+          'SC' => 'Sweden, Norway, Denmark',
+          'RU' => 'Russia',
+        }.freeze
+
         MAX_FLOATED_REGIONALS = 18
         ORIENT_EXPRESS_ORIGINS = %w[Paris London Berlin Madrid Sankt-Peterburg].freeze
         ORIENT_EXPRESS_DESTINATIONS = %w[Constantinople].freeze
@@ -1020,6 +1031,47 @@ module Engine
 
         def track_rights_cost(region)
           self.class::TRACK_RIGHTS_COST[region] || 0
+        end
+
+        def track_rights_zone_name(region)
+          self.class::TRACK_RIGHTS_ZONE_NAMES.fetch(region, region)
+        end
+
+        def minor_track_rights_zones
+          self.class::TRACK_RIGHTS_ZONE_NAMES.keys.select do |zone|
+            @minor_available_regions.key?(zone) || @minor_floated_regions.value?(zone)
+          end
+        end
+
+        def show_map_legend?
+          !major_phase?
+        end
+
+        def map_legend(font_color, *_extra_colors)
+          cell_style = { border: "1px solid #{font_color}", padding: '0.15rem 0.45rem' }
+          header_style = cell_style.merge('font-weight': 'bold')
+          rows = minor_track_rights_zones.map do |zone|
+            [
+              { text: "#{track_rights_zone_name(zone)} (#{zone})", props: { style: cell_style } },
+              { text: format_currency(track_rights_cost(zone)), props: { style: cell_style } },
+              { text: minor_available_regions[zone].to_i.to_s, props: { style: cell_style } },
+            ]
+          end
+          [
+            {
+              style: {
+                margin: '0.5rem 0',
+                border: "1px solid #{font_color}",
+                borderCollapse: 'collapse',
+              },
+            },
+            [
+              { text: 'Track Rights Zone', props: { style: header_style } },
+              { text: 'Home Token', props: { style: header_style } },
+              { text: 'Available', props: { style: header_style } },
+            ],
+            *rows,
+          ]
         end
 
         def claim_region!(entity, region)
