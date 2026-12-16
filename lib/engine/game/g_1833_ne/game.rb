@@ -691,10 +691,8 @@ module Engine
 
         def bonus_value(connection, route)
           value = connection[:values][self.class::CONNECTION_BONUS_TIERS[route.phase.name]]
-          return value unless ogdensburg_connection?(connection)
-          return value unless ogdensburg_doubling?(route)
-
-          value * 2
+          value *= 2 if ogdensburg_connection?(connection) && ogdensburg_doubling?(route)
+          value
         end
 
         def ogdensburg_connection?(connection)
