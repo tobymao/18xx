@@ -59,6 +59,12 @@ module Engine
             title: '18OE UK-Prussia-Scandinavia Scenario',
             desc: 'UK-Prussia-Scandinavia Scenario',
           },
+          {
+            sym: :oe_ru_sc,
+            name: 'Russia-Scandinavia Scenario',
+            title: '18OE Russia-Scandinavia Scenario',
+            desc: 'Russia-Scandinavia Scenario',
+          },
         ].freeze
 
         STANDARD_PLAYER_RANGE = [2, 7].freeze
