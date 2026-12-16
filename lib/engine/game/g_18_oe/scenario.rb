@@ -87,10 +87,12 @@ module Engine
           kept_coords = kept.map { |_, coord, _| coord }
           reds = entries.select do |color, coord, _|
             color == :red && !kept_coords.include?(coord) && on_board.call(coord) &&
-              hex_neighbor_coords(coord).any? { |neighbor| kept_coords.include?(neighbor) }
+              hex_neighbor_coords(coord).values.any? { |neighbor| kept_coords.include?(neighbor) }
           end
           red_zone = self.class::RED_ZONE_TILES
           result = (kept + reds).select { |_, coord, _| !red_zone.key?(coord) }
+          bordered = result.to_h { |_, coord, _| [coord, true] }
+          result = result.map { |color, coord, code| [color, coord, without_unmatched_borders(coord, code, bordered)] }
           result.concat(red_zone.map { |coord, name| [:red, coord, red_zone_code(name)] })
           result.group_by(&:first).transform_values do |rows|
             rows.group_by { |row| row[2] }.to_h { |code, group| [group.map { |row| row[1] }, code] }
@@ -121,10 +123,18 @@ module Engine
         def hex_neighbor_coords(coord)
           row = Engine::Hex::LETTERS.index(coord.match(Engine::Hex::COORD_LETTER)[1])
           column = hex_column(coord)
-          [[-2, 0], [2, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].filter_map do |dx, dy|
+          Engine::Hex::DIRECTIONS[:pointy].each_with_object({}) do |((dx, dy), edge), neighbors|
             letter = row + dy
-            "#{Engine::Hex::LETTERS[letter]}#{column + dx}" if letter >= 0 && Engine::Hex::LETTERS[letter]
+            neighbors[edge] = "#{Engine::Hex::LETTERS[letter]}#{column + dx}" if letter >= 0 && Engine::Hex::LETTERS[letter]
           end
+        end
+
+        def without_unmatched_borders(coord, code, bordered)
+          neighbors = hex_neighbor_coords(coord)
+          code.split(';').reject do |part|
+            edge = part[/\Aborder=edge:(\d)/, 1]
+            edge && !bordered[neighbors[edge.to_i]]
+          end.join(';')
         end
 
         def concession_rows(first_row)
