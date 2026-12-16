@@ -53,6 +53,12 @@ module Engine
             title: '18OE UK-France-Prussia Scenario',
             desc: 'UK-France-Prussia Scenario',
           },
+          {
+            sym: :oe_uk_pr_sc,
+            name: 'UK-Prussia-Scandinavia Scenario',
+            title: '18OE UK-Prussia-Scandinavia Scenario',
+            desc: 'UK-Prussia-Scandinavia Scenario',
+          },
         ].freeze
 
         STANDARD_PLAYER_RANGE = [2, 7].freeze
