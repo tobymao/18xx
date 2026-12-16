@@ -63,10 +63,10 @@ module Engine
           expect(acl.cash).to eq(cash)
         end
 
-        it 'logs the discount' do
+        it 'tells the players the terrain cost is waived' do
           step.lay_tile(Action::LayTile.new(acl, tile: tile, hex: charleston, rotation: 0))
 
-          expect(game.log.map(&:message)).to include('ACL receives a discount of $60 from ACL')
+          expect(game.log.map(&:message)).to include('ACL lays track on its home hex, so the $60 terrain cost is waived')
         end
 
         it 'takes the terrain cost from another corporation laying there' do
@@ -83,6 +83,7 @@ module Engine
 
           expect(charleston.tile).to eq(tile)
           expect(cg.cash).to eq(cash - 60)
+          expect(game.log.map(&:message).grep(/terrain cost is waived/)).to be_empty
         end
 
         it 'charges no terrain cost to upgrade the tile afterwards' do
