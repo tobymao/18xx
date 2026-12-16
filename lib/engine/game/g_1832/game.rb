@@ -784,9 +784,14 @@ module Engine
             holder.shares_by_corporation[corp].delete(share)
             corp.share_holders[holder] -= share.percent
 
+            @_shares.delete(share.id)
+            index = shares_for_corporation(system).size
+
             share.percent /= 2 # 20% → 10%
             share.instance_variable_set(:@corporation, system)
+            share.instance_variable_set(:@index, index)
             share.instance_variable_set(:@president, false)
+            @_shares[share.id] = share
 
             system.share_holders[holder] += share.percent
             holder.shares_by_corporation[system] << share
