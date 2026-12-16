@@ -85,11 +85,7 @@ module Engine
         private
 
         def zone_hexes
-          @zone_hexes ||= begin
-            zone = @game.entity_track_rights_zone(@corporation)
-            @game.class::NATIONAL_REGION_HEXES[zone].map { |id| @game.hex_by_id(id) }.compact
-              .select { |hex| @game.region_for_hex(hex) == zone }
-          end
+          @zone_hexes ||= @game.national_zone_hexes(@corporation)
         end
 
         def trains

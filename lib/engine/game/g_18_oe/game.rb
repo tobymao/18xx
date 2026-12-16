@@ -110,7 +110,7 @@ module Engine
         ABANDONED_MINOR_PRICE = 60
         TRAIN_CLASS = G18OE::Train
         DEPOT_CLASS = G18OE::Depot
-        PULLMAN = 'Pullman'
+        PULLMAN = 'P'
         PULLMAN_BONUS_PER_LEVEL = 10
         NATIONAL_FILLER_CITY_REVENUE = 60
         NATIONAL_FILLER_TOWN_REVENUE = 10
@@ -1401,9 +1401,9 @@ module Engine
           corporation.trains.find { |train| pullman?(train) }
         end
 
-        def discard_pullman!(corporation)
-          @depot.reclaim_train(pullman(corporation))
-          @log << "#{corporation.name} discards its #{self.class::PULLMAN} to the Open Market"
+        def discard_pullman!(corporation, train = pullman(corporation))
+          @depot.reclaim_train(train)
+          @log << "#{corporation.name} discards its Pullman to the Open Market"
         end
 
         def trainless?(corporation)
@@ -1431,7 +1431,7 @@ module Engine
           return unless holder
 
           @bank.spend(pullman_royalty, holder)
-          @log << "#{holder.name} receives #{format_currency(pullman_royalty)} #{self.class::PULLMAN} royalty"
+          @log << "#{holder.name} receives #{format_currency(pullman_royalty)} Pullman royalty"
         end
 
         def minor_m
@@ -1456,7 +1456,7 @@ module Engine
           return unless pullman_card
 
           buy_train(holder, pullman_card, :free)
-          @log << "#{holder.name} receives a free #{self.class::PULLMAN}"
+          @log << "#{holder.name} receives a free Pullman"
         end
 
         def remove_rusted_2_plus_2s!
@@ -1652,7 +1652,10 @@ module Engine
           lines << [track_rights_status(corporation)] if corporation.type == :regional
           lines << ["Custodianship: #{bbbt_owner.name}"] if custodial_share(corporation) && bbbt_owner
           lines << ['Share value protected (BBBT)'] if protected_share_value?(corporation)
-          lines << ["National (#{entity_track_rights_zone(corporation)})"] if national?(corporation)
+          if national?(corporation)
+            lines << ["National (#{entity_track_rights_zone(corporation)})"]
+            lines << [national_capacity_text(corporation)]
+          end
           lines << ['Orient Express marker'] if orient_express_marker?(corporation)
           port_authorities(corporation).each { |sea| lines << [port_authority_name(sea)] }
           insolvent_line = insolvency_status_line(corporation)

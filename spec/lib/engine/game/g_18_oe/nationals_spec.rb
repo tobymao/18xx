@@ -108,15 +108,48 @@ describe 'G18OE Nationals' do
       expect(player.shares_by_corporation[major]).to eq(player_shares)
     end
 
-    it 'moves its Pullman to the Open Market' do
+    it 'moves its bought Pullman to the Open Market and keeps only the pre-printed one (§9.4)' do
       game.event_pullmans_available!
       pullman = game.depot.upcoming.find { |train| game.pullman?(train) }
       game.buy_train(major, pullman, :free)
 
       game.form_national!(major)
 
-      expect(game.pullman(major)).to be_nil
       expect(game.depot.discarded).to include(pullman)
+      expect(major.trains.select { |train| game.pullman?(train) }).to eq([game.pullman(major)])
+      expect(game.pullman(major)).not_to equal(pullman)
+    end
+
+    it 'gives the national its pre-printed Pullman for nothing (§9.4, §11.3.10)' do
+      bank_pullmans = game.depot.trains.count { |train| game.pullman?(train) }
+
+      game.form_national!(major)
+
+      pullman = game.pullman(major)
+      expect([pullman.extra, pullman.price, pullman.owner]).to eq([true, 0, major])
+      expect(game.depot.trains).not_to include(pullman)
+      expect(game.depot.trains.count { |train| game.pullman?(train) }).to eq(bank_pullmans)
+    end
+
+    it 'gives each national its own Pullman' do
+      other = start_major!(game, 'GWR', game.players[1])
+
+      game.form_national!(major)
+      game.form_national!(other)
+
+      expect(game.pullman(major).id).not_to eq(game.pullman(other).id)
+      expect(game.depot.trains.map(&:id)).not_to include(game.pullman(major).id, game.pullman(other).id)
+    end
+
+    it 'gives the national an id distinct from the extra Pullmans of the Extended Full Game' do
+      extended = new_game(optional_rules: %i[extended_full_game])
+      national = start_major!(extended, 'LNWR', extended.players[0])
+
+      extended.form_national!(national)
+
+      depot_ids = extended.depot.trains.map(&:id)
+      expect(depot_ids.count { |id| id.start_with?('P-') }).to eq(extended.extended_pullman_count)
+      expect(depot_ids).not_to include(extended.pullman(national).id)
     end
 
     it 'removes all its tokens' do
@@ -508,6 +541,61 @@ describe 'G18OE Nationals' do
 
       expect(game.log.map(&:message).grep(/skips run routes/i)).to be_empty
       expect(round.orient_express_revenue).to be_nil
+    end
+  end
+
+  describe 'capacity line on the charter (§11.3.10)' do
+    let(:national) do
+      major = start_major!(game, 'LNWR', player)
+      game.form_national!(major)
+      major
+    end
+
+    def give!(name, variant = nil)
+      train = game.trains.find { |t| t.name == name && !t.owner.is_a?(Engine::Corporation) }
+      game.buy_train(national, train, :free)
+      train.variant = variant if variant
+      train
+    end
+
+    def capacity_line
+      game.status_array(national).find { |line| line.first.start_with?('Capacity') }
+    end
+
+    it 'sums the 4+4, 5 and 4D example with doubled cities' do
+      give!('4', '4+4')
+      give!('5')
+      give!('7+7', '4D')
+
+      expect(capacity_line).to eq(['Capacity: 13 cities (4 doubled), 4 towns'])
+    end
+
+    it 'follows the National line' do
+      lines = game.status_array(national)
+
+      expect(lines.index(['National (UK)']) + 1).to eq(lines.index(capacity_line))
+    end
+
+    it 'shows cities and towns of a 3+3 alone' do
+      give!('3', '3+3')
+
+      expect(capacity_line).to eq(['Capacity: 3 cities, 3 towns'])
+    end
+
+    it 'omits towns for a 5 alone' do
+      give!('5')
+
+      expect(capacity_line).to eq(['Capacity: 5 cities'])
+    end
+
+    it 'reads zero cities with no trains' do
+      expect(capacity_line).to eq(['Capacity: 0 cities'])
+    end
+
+    it 'is absent for a major' do
+      major = start_major!(game, 'GWR', game.players[1])
+
+      expect(game.status_array(major).to_a.flatten.grep(/Capacity/)).to be_empty
     end
   end
 end
