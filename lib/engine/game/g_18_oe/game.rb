@@ -2072,7 +2072,7 @@ module Engine
 
         def orient_express_origin_hexes
           @orient_express_origin_hexes ||=
-            location_hexes(self.class::ORIENT_EXPRESS_ORIGINS).select { |hex| hex.tile.offboards.empty? }
+            location_hexes(self.class::ORIENT_EXPRESS_ORIGINS)
         end
 
         def orient_express_destination_hexes

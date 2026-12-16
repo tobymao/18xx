@@ -55,12 +55,12 @@ describe 'G18OE Orient Express (§12)' do
       expect(game.orient_express_origin_hexes.flat_map { |hex| hex.tile.offboards }).to be_empty
     end
 
-    it 'uses only Paris and London as origins in UK-FR, leaving out the Berlin and Madrid offboards' do
+    it 'uses only Paris and London as origins in UK-FR, with Constantinople as a red-zone destination' do
       uk_fr = Engine::Game::G18OEUKFR::Game.new(%w[a b c])
 
-      expect(Engine::Game::G18OEUKFR::Game::ORIENT_EXPRESS_ORIGINS).to eq(Engine::Game::G18OE::Game::ORIENT_EXPRESS_ORIGINS)
-      expect(uk_fr.orient_express_origin_hexes.map(&:id)).to contain_exactly('Q30', 'M28')
-      expect(uk_fr.orient_express_destination_hexes.map(&:id)).to contain_exactly('AA38')
+      expect(Engine::Game::G18OEUKFR::Game::ORIENT_EXPRESS_ORIGINS).to eq(%w[Paris London])
+      expect(uk_fr.orient_express_origin_hexes.map(&:id)).to contain_exactly('Q30', 'M28', 'M32')
+      expect(uk_fr.orient_express_destination_hexes.map(&:id)).to contain_exactly('AE46')
     end
   end
 
@@ -537,7 +537,7 @@ describe 'G18OE Orient Express (§12)' do
 
     it 'treats a run between Paris and Constantinople as an Orient Express run (PB 6.1.5)' do
       train = train_for(uk_fr_major, '2+2', game: uk_fr)
-      route = route_for(train, [city_at('Q30', game: uk_fr), uk_fr.hex_by_id('AA38').tile.offboards.first], game: uk_fr)
+      route = route_for(train, [city_at('Q30', game: uk_fr), uk_fr.hex_by_id('AE46').tile.offboards.first], game: uk_fr)
 
       expect(uk_fr.orient_express_run?(route)).to be(true)
     end

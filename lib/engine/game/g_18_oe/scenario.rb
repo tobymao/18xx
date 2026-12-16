@@ -53,7 +53,64 @@ module Engine
           selected.map { |corporation| corporation[:sym] == 'M' ? pullman_count_for(corporation) : corporation }
         end
 
+        def game_hexes
+          @scenario_hexes ||= scenario_hexes
+        end
+
+        def location_name(coord)
+          self.class::RED_ZONE_TILES[coord] || super
+        end
+
+        def location_hexes(names)
+          red_zone = self.class::RED_ZONE_TILES.filter_map { |coord, name| hex_by_id(coord) if names.include?(name) }
+          super + red_zone
+        end
+
+        def extra_hexes
+          []
+        end
+
         private
+
+        def scenario_hexes
+          land = self.class::TRACK_RIGHTS_ZONES.flat_map { |zone| self.class::NATIONAL_REGION_HEXES[zone] } + extra_hexes
+          columns = self.class::MAP_BOARDS.map { |board| G18OE::Map::MAP_BOARD_COLUMNS[board] }
+          on_board = ->(coord) { columns.any? { |range| range.include?(hex_column(coord)) } }
+          entries = G18OE::Map::HEXES.flat_map do |color, groups|
+            groups.flat_map { |coords, code| coords.map { |coord| [color, coord, code] } }
+          end
+          kept = entries.select { |color, coord, _| land.include?(coord) || (color == :blue && on_board.call(coord)) }
+          kept_coords = kept.map { |_, coord, _| coord }
+          reds = entries.select do |color, coord, _|
+            color == :red && !kept_coords.include?(coord) && on_board.call(coord) &&
+              hex_neighbor_coords(coord).any? { |neighbor| kept_coords.include?(neighbor) }
+          end
+          red_zone = self.class::RED_ZONE_TILES
+          result = (kept + reds).select { |_, coord, _| !red_zone.key?(coord) }
+          result.concat(red_zone.map { |coord, name| [:red, coord, red_zone_code(name)] })
+          result.group_by(&:first).transform_values do |rows|
+            rows.group_by { |row| row[2] }.to_h { |code, group| [group.map { |row| row[1] }, code] }
+          end
+        end
+
+        def red_zone_code(name)
+          tile = G18OE::Map::SCENARIO_RED_ZONE_TILES.fetch(name)
+          paths = (0..5).map { |edge| "path=a:#{edge},b:_0" }.join(';')
+          "offboard=revenue:#{tile[:revenue]};#{paths};label=#{tile[:label]}"
+        end
+
+        def hex_column(coord)
+          coord.match(Engine::Hex::COORD_NUMBER)[1].to_i
+        end
+
+        def hex_neighbor_coords(coord)
+          row = Engine::Hex::LETTERS.index(coord.match(Engine::Hex::COORD_LETTER)[1])
+          column = hex_column(coord)
+          [[-2, 0], [2, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].filter_map do |dx, dy|
+            letter = row + dy
+            "#{Engine::Hex::LETTERS[letter]}#{column + dx}" if letter >= 0 && Engine::Hex::LETTERS[letter]
+          end
+        end
 
         def concession_rows(first_row)
           first, *rest = self.class::SCENARIO_CONCESSIONS

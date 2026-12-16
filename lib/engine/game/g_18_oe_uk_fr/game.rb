@@ -4,7 +4,6 @@ require_relative '../g_18_oe/game'
 require_relative '../g_18_oe/scenario'
 require_relative '../g_18_oe/short_scenario'
 require_relative 'meta'
-require_relative 'map'
 
 module Engine
   module Game
@@ -13,7 +12,11 @@ module Engine
         include_meta(G18OEUKFR::Meta)
         include G18OE::Scenario
         include G18OE::ShortScenario
-        include G18OEUKFR::Map
+
+        MAP_BOARDS = %i[west].freeze
+        RED_ZONE_TILES = { 'X23' => 'Madrid', 'P39' => 'Berlin', 'AE46' => 'Constantinople' }.freeze
+        ORIENT_EXPRESS_ORIGINS = %w[Paris London].freeze
+        ORIENT_EXPRESS_DESTINATIONS = %w[Constantinople].freeze
 
         TRACK_RIGHTS_ZONES = %w[UK FR].freeze
         OPENING_PACKET = [%w[PeC], %w[SHTC], %w[CCTC], %w[WCF], %w[C H], %w[K M]].freeze
