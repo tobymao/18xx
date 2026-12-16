@@ -136,8 +136,9 @@ module Engine
             zone = data[:port] && usable?(hex_id, exit) && @game.port_sea_zone(hex_id, exit)
             next unless zone
 
-            @edges[key] << [zone, SEA_ZONE_WATER_DISTANCE, @game.sea(zone)]
-            @edges[zone] << [key, 0]
+            extra = (data[:sea_zones] || 1) - 1
+            @edges[key] << [zone, SEA_ZONE_WATER_DISTANCE * (1 + extra), @game.sea(zone)]
+            @edges[zone] << [key, SEA_ZONE_WATER_DISTANCE * extra]
           end
           @game.sea_zone_neighbors.each do |zone, others|
             others.each { |other| @edges[zone] << [other, SEA_ZONE_WATER_DISTANCE, @game.sea(other)] }
@@ -258,7 +259,7 @@ module Engine
 
         def build_anchors!
           @anchors = {}
-          @game.class::PORTS.each do |hex_id, exits|
+          @game.ports.each do |hex_id, exits|
             next unless @game.hex_by_id(hex_id)
 
             exits.each do |exit, data|

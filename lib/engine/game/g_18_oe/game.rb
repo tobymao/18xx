@@ -635,7 +635,7 @@ module Engine
         end
 
         def port_hex?(hex)
-          (self.class::PORTS[hex.id] || {}).values.any? { |entry| entry[:port] }
+          (ports[hex.id] || {}).values.any? { |entry| entry[:port] }
         end
 
         def pass_through_token_company?(company)
@@ -2547,7 +2547,7 @@ module Engine
         end
 
         def wcf_path?(path)
-          path.exits.include?(self.class::PORTS['N31'].keys.first)
+          path.exits.include?(ports['N31'].keys.first)
         end
 
         def wcf_restricted?(corporation)
@@ -2571,7 +2571,7 @@ module Engine
         end
 
         def port_sea_zone(hex_id, exit)
-          return sea_zone(self.class::PORTS[hex_id][:offshore][:hex]) if exit == :offshore
+          return sea_zone(ports[hex_id][:offshore][:hex]) if exit == :offshore
 
           neighbor = hex_by_id(hex_id).all_neighbors[exit]
           neighbor && sea_zone(neighbor.id)
@@ -2617,8 +2617,17 @@ module Engine
           @sea_zone_distances[from_zone][to_zone]
         end
 
+        def ports
+          self.class::PORTS
+        end
+
+        def port_sea_zones(port)
+          ports.dig(*port)&.dig(:sea_zones) || 1
+        end
+
         def port_distance(from_port, to_port)
-          sea_zone_distance(port_sea_zone(*from_port), port_sea_zone(*to_port))
+          distance = sea_zone_distance(port_sea_zone(*from_port), port_sea_zone(*to_port))
+          distance && (distance + port_sea_zones(from_port) + port_sea_zones(to_port) - 2)
         end
 
         def token_string(corporation)

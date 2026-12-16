@@ -610,7 +610,9 @@ module Engine
           'Berlin' => { revenue: 'yellow_30|green_60|brown_90|gray_120', label: 'B' },
           'Sankt-Peterburg' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'S' },
           'Napoli' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'N' },
-          'Constantinople' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'C' },
+          'Constantinople' => {
+            revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'C', port: :public, sea_zones: 2
+          },
         }.freeze
 
         PATRONAGE_TILES = {
