@@ -9,7 +9,7 @@ module View
         include Lib::Settings
 
         needs :game
-        needs :scale, default: 1.0
+        needs :scale, default: 0.67
         BASE_CELL_SIZE = 45
         BASE_BORDER_WIDTH = 3
         BASE_PANEL_WIDTH = 130

@@ -164,7 +164,7 @@ module Engine
           private
 
           def in_auction?
-            @bids.any?
+            !@bids.empty?
           end
 
           def highest_player_bid
@@ -184,7 +184,6 @@ module Engine
             @first_player = current_entity
             start_idx = entity_index
             size = entities.size
-            # initialize bids to preserve player order starting with current player
             entities.each_index do |idx|
               @bids[entities[idx]] = -size + ((idx - start_idx) % size)
             end
@@ -195,12 +194,12 @@ module Engine
             return if @bids.size > 1
             return if @bids.one? && highest_bid.negative?
 
-            if @bids.any?
-              player, price = @bids.first
-              player.spend(price, @game.bank) if price.positive?
-            else
+            if @bids.empty?
               player = @first_player
               price = 0
+            else
+              player, price = @bids.first
+              player.spend(price, @game.bank) if price.positive?
             end
             @log << "#{player.name} wins auction for #{@game.format_currency(price)}"
             @bids.clear

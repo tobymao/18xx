@@ -26,6 +26,7 @@ module GameClassLoader
 
     game_meta = Engine.meta_by_title(title)
     require_tree "engine/game/#{game_meta.fs_name}"
+    require_tree "view/game/titles/#{game_meta.fs_name}"
 
     if (dep_title = game_meta::DEPENDS_ON)
       load_game_class(dep_title, -> { load_game_class(title, callback) }, skip: true)
@@ -40,6 +41,7 @@ module GameClassLoader
 
     onload = lambda do
       require_tree "engine/game/#{game_meta.fs_name}"
+      require_tree "view/game/titles/#{game_meta.fs_name}"
 
       if Engine.game_by_title(title)
         @game_classes_loaded[title] = game_class

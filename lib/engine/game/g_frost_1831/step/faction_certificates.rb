@@ -9,7 +9,7 @@ module Engine
 
           def can_gain?(entity, bundle, exchange: false)
             faction = bundle&.corporation
-            return super if faction&.type != :faction
+            return super unless @game.faction?(faction)
 
             bundle = bundle.to_bundle
 
