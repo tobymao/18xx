@@ -861,8 +861,7 @@ module Engine
           if city.tokenable?(corporation, free: true)
             # still a slot, use it
             token = corporation.find_token_by_type
-            city.place_token(corporation, token)
-            record_token_placement!(token)
+            place_token!(city, corporation, token)
             remove_marker(corporation)
             graph.clear
             @log << "#{corporation.name} places home token on #{hex.name}"
@@ -874,10 +873,9 @@ module Engine
           else
             # displace existing token
             old_token = most_recently_placed_token(city)
-            old_token.remove!
+            remove_token!(old_token)
             new_token = corporation.find_token_by_type
-            city.exchange_token(new_token)
-            record_token_placement!(new_token)
+            exchange_token!(city, new_token)
             remove_marker(corporation)
             graph.clear
             @log << "#{corporation.name} replaces #{old_token.corporation.name} token on #{hex.name} "\
@@ -885,9 +883,27 @@ module Engine
           end
         end
 
-        def record_token_placement!(token, swapped_for: nil)
-          @token_placement_order.select!(&:used)
+        def place_token!(city, corporation, token, **options)
+          city.place_token(corporation, token, **options)
+          record_token_placement!(token)
+        end
+
+        def exchange_token!(city, token)
+          city.exchange_token(token)
+          record_token_placement!(token)
+        end
+
+        def remove_token!(token)
           @token_placement_order.delete(token)
+          token.remove!
+        end
+
+        def destroy_token!(token)
+          @token_placement_order.delete(token)
+          token.destroy!
+        end
+
+        def record_token_placement!(token, swapped_for: nil)
           return @token_placement_order << token unless swapped_for
 
           @token_placement_order[@token_placement_order.index(swapped_for)] = token
@@ -1130,7 +1146,7 @@ module Engine
           corp.spend(corp.cash, @bank) if corp.cash.positive?
 
           # remove tokens from map
-          corp.tokens.each(&:remove!)
+          corp.tokens.each { |token| remove_token!(token) }
 
           # make it available to restart
           restart_corporation!(corp)
@@ -2224,7 +2240,7 @@ module Engine
                   !(city.tokened_by?(nonsurvivor) && london_link?(survivor) && LONDON_TOKEN_HEXES.include?(hex.id))
 
               token = city.tokens.find { |t| t&.corporation == nonsurvivor }
-              token.destroy!
+              destroy_token!(token)
               @log << "Removed co-located #{nonsurvivor.name} token in #{hex.id} (#{hex.location_name})"
             end
           end

@@ -59,7 +59,7 @@ module Engine
             raise GameError, "Cannot remove #{token.corporation.name} token" unless can_replace_token?(entity, token)
 
             @log << "#{entity.name} removes token from #{hex.name} (#{hex.location_name})"
-            token.destroy!
+            @game.destroy_token!(token)
 
             count = @round.pending_removals[0][:count] - 1
             @round.pending_removals[0][:count] = count

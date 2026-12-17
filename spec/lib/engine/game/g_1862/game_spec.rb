@@ -21,8 +21,7 @@ module Engine
 
       def place_station_token(corporation)
         token = corporation.next_token
-        home_city.place_token(corporation, token, check_tokenable: false)
-        game.record_token_placement!(token)
+        game.place_token!(home_city, corporation, token, check_tokenable: false)
         token
       end
 
@@ -33,7 +32,7 @@ module Engine
       it 'removes the most recently placed token, even when it fills an earlier slot' do
         earliest_token = place_station_token(earliest_corporation)
         earlier_token = place_station_token(earlier_corporation)
-        earliest_token.destroy!
+        game.destroy_token!(earliest_token)
         latest_token = place_station_token(latest_corporation)
 
         expect(home_city.tokens).to eq([latest_token, earlier_token])

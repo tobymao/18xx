@@ -41,11 +41,9 @@ module Engine
 
           def place_token(entity, city, token, connected: true, extra_action: false,
                           special_ability: nil, check_tokenable: true)
-            if london_hex?(city.hex)
-              place_london_link(entity, city, token, check_tokenable)
-            else
-              super
-            end
+            return place_london_link(entity, city, token, check_tokenable) if london_hex?(city.hex)
+
+            super
             @game.record_token_placement!(token)
           end
 
@@ -57,7 +55,7 @@ module Engine
             raise GameError, 'Already built rail link to London' if @game.london_link?(entity)
             raise GameError, 'Token is already used' if token.used
 
-            city.place_token(entity, token, free: true, check_tokenable: check_tokenable)
+            @game.place_token!(city, entity, token, free: true, check_tokenable: check_tokenable)
 
             @log << "#{entity.name} builds a rail link (token) to London"
 

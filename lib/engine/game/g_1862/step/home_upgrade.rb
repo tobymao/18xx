@@ -43,8 +43,7 @@ module Engine
 
           def add_token(hex, entity)
             token = entity.find_token_by_type
-            hex.tile.cities.first.place_token(entity, token)
-            @game.record_token_placement!(token)
+            @game.place_token!(hex.tile.cities.first, entity, token)
             @game.remove_marker(entity)
             @log << "#{entity.name} places home token on #{hex.name}"
           end
