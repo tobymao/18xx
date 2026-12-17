@@ -2040,6 +2040,10 @@ module Engine
           end
         end
 
+        def out_of_play_edge?(_hex, _edge)
+          false
+        end
+
         def legal_tile_rotation?(_entity, hex, tile)
           return false unless super
           return true unless %i[brown gray].include?(tile.color)

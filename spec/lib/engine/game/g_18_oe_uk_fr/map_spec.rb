@@ -44,10 +44,12 @@ module Engine
       end
     end
 
-    it 'keeps a border only where the hex across it is on the map and not a red-zone tile' do
+    it 'keeps a non-impassable border only where the hex across it is on the map and not a red-zone tile' do
       game.hexes.each do |hex|
         hex.tile.borders.each do |border|
           neighbor = game.hex_neighbor(hex, border.edge)
+          next if border.type == :impassable && neighbor.nil?
+
           expect(neighbor).not_to be_nil, "#{hex.id} keeps a border on edge #{border.edge} facing no hex"
           expect(red_zone).not_to include(neighbor.id)
         end
