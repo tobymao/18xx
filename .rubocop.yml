@@ -152,6 +152,10 @@ Style/Documentation:
 Style/DoubleNegation:
   Enabled: false
 
+# models/base.rb needs Class.new: with the class keyword, Sequel gives Base its own dataset, which every model would inherit
+Style/EmptyClassDefinition:
+  Enabled: false
+
 # unsafe, problems with 1860
 Style/HashEachMethods:
   Enabled: false
@@ -178,10 +182,6 @@ Style/OptionalBooleanParameter:
 
 # conflicts with Style/MutableConstant
 Style/RedundantFreeze:
-  Enabled: false
-
-# returning false instead of nil changes the result of 159 predicates for no gain
-Style/ReturnNilInPredicateMethodDefinition:
   Enabled: false
 
 # enabling would break compiling deps!

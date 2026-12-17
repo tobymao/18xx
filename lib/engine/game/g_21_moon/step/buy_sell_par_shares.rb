@@ -48,8 +48,8 @@ module Engine
           end
 
           def can_trade_shares?(entity, shares)
-            return if shares.empty? || bought?
-            return if shares.all? { |s| @round.traded_shares[s] }
+            return false if shares.empty? || bought?
+            return false if shares.all? { |s| @round.traded_shares[s] }
 
             !@round.players_sold[entity][shares.first.corporation]
           end
@@ -73,10 +73,10 @@ module Engine
           end
 
           def can_get_in_trade?(entity, bundle)
-            return unless bundle&.buyable
-            return if @round.traded_shares[bundle.shares[0]]
-            return unless bundle.owner.owner == entity
-            return unless can_trade_for_share_from?(entity)
+            return false unless bundle&.buyable
+            return false if @round.traded_shares[bundle.shares[0]]
+            return false unless bundle.owner.owner == entity
+            return false unless can_trade_for_share_from?(entity)
 
             # ignore holding percent limit on trades
             corporation = bundle.corporation

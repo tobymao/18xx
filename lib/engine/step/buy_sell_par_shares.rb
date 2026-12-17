@@ -93,7 +93,7 @@ module Engine
       # If a player has sold shares they cannot buy in many 18xx games
       # Some 18xx games can only buy one share per turn.
       def can_buy?(entity, bundle)
-        return unless bundle&.buyable
+        return false unless bundle&.buyable
         return false if entity == bundle.owner
 
         corporation = bundle.corporation
@@ -115,7 +115,7 @@ module Engine
       end
 
       def can_sell?(entity, bundle)
-        return unless bundle
+        return false unless bundle
         return false if entity != bundle.owner
 
         corporation = bundle.corporation
@@ -250,7 +250,7 @@ module Engine
         end
 
         bundle = min_share&.to_bundle
-        return unless bundle
+        return false unless bundle
 
         available_cash(entity) >= modify_purchase_price(bundle) && can_gain?(entity, bundle)
       end
@@ -273,7 +273,7 @@ module Engine
       end
 
       def can_buy_any_from_player?(entity)
-        return unless @game.class::BUY_SHARE_FROM_OTHER_PLAYER
+        return false unless @game.class::BUY_SHARE_FROM_OTHER_PLAYER
 
         @game.players.reject { |p| p == entity }.any? { |p| can_buy_shares?(entity, p.shares) }
       end
@@ -394,7 +394,7 @@ module Engine
           return "#{corporation.name} redeemed a share." if action.entity == corporation
 
           if corporation.owner == entity
-            return if corporation_secure?(corporation) # Don't care...
+            return false if corporation_secure?(corporation) # Don't care...
 
             unless corporation == corp_buying
               return "#{other_entity.name} bought on corporation #{corporation.name} and is unsecure"
@@ -402,7 +402,7 @@ module Engine
 
             percentage = corporation.owner.percent_of(corporation) + share_to_buy.percent
             # If next share is bought, is the corp secure? Then it's safe to buy...
-            return if percentage > corporation_secure_percent
+            return false if percentage > corporation_secure_percent
 
             # 1849: Don't automatically buy if shares that could potentially be purchased
             # Owner has 20% and buys 10%, Other Entity 20% and could buy the 20% becoming president

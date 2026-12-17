@@ -73,8 +73,8 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle
-            return unless bundle.buyable
+            return false unless bundle
+            return false unless bundle.buyable
 
             if entity.corporation?
               entity.cash >= bundle.price && redeemable_shares(entity).include?(bundle)

@@ -14,7 +14,7 @@ module Engine
 
         # Train delivery
         def train_with_goods?(train)
-          return unless train
+          return false unless train
 
           @pickup_hex_for_train.key?(train.id)
         end

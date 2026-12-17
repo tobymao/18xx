@@ -56,7 +56,7 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle
+            return false unless bundle
             return false if entity.debt.positive?
             return false unless super
 
@@ -89,7 +89,7 @@ module Engine
           # 2. Exchange of mountain railway
           # 3. Rule VI.7, bullet 4: Exchange can take you over 60%
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
+            return false if !bundle || !entity
             return false if bundle.owner.player? && !@game.can_gain_from_player?(entity, bundle)
 
             corporation = bundle.corporation

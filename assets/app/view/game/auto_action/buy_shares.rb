@@ -187,7 +187,7 @@ module View
           return :from_market if corp_settings&.from_market
           return :from_ipo if corp_settings
 
-          nil
+          false
         end
 
         def selected

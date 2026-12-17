@@ -65,9 +65,9 @@ module Engine
           end
 
           def can_bid_any?(entity)
-            return unless entity.corporation?
-            return if same_president(entity)
-            return if @bids[@auctioning].any? { |b| b.entity == entity }
+            return false unless entity.corporation?
+            return false if same_president(entity)
+            return false if @bids[@auctioning].any? { |b| b.entity == entity }
 
             min_bid(@auctioning) < max_bid(entity, @auctioning)
           end

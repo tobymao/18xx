@@ -122,9 +122,6 @@ Style/DigChain:
 Style/DirectiveScope:
   Enabled: false
 
-Style/EmptyClassDefinition:
-  Enabled: false
-
 Style/EmptyStringInsideInterpolation:
   Enabled: false
 

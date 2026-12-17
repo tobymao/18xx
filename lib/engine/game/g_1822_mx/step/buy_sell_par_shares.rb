@@ -20,7 +20,7 @@ module Engine
 
           def can_sell?(entity, bundle)
             return super unless bundle.corporation.id == 'NDEM'
-            return unless bundle
+            return false unless bundle
             return false if entity != bundle.owner
 
             corporation = bundle.corporation
