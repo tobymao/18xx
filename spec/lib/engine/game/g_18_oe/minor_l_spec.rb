@@ -49,8 +49,8 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
 
       expect(step.actions(major)).to include('choose')
       expect(step.choices).to eq(
-        "one_plus_one_marker:#{two.id}" => '+1+1 marker on 2+2 train',
-        "one_plus_one_marker:#{three.id}" => '+1+1 marker on 3 train',
+        "one_plus_one_marker:#{two.id}" => 'Attach +1+1 marker to 2+2 train',
+        "one_plus_one_marker:#{three.id}" => 'Attach +1+1 marker to 3 train',
       )
       expect(step.choice_name).to eq('Attach to a train')
     end
@@ -59,17 +59,22 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
       two = give!(major, card('2+2'))
       three = give!(major, card('3'))
       mark!(two)
+      expect(two.name).to eq('3+3')
       mark!(three)
 
+      expect(two.name).to eq('2+2')
+      expect(three.name).to eq('4+1')
       expect(game.add_on_train?(:one_plus_one_marker, three)).to be(true)
       expect(game.add_on_train?(:one_plus_one_marker, two)).to be(false)
       expect(step.choices.keys).to eq(["one_plus_one_marker:#{two.id}"])
     end
 
     it 'resets the marker each OR' do
-      mark!(give!(major, card('3')))
+      three = give!(major, card('3'))
+      mark!(three)
       step.setup
 
+      expect(three.name).to eq('3')
       expect(round.add_on_trains).to eq({})
     end
 
@@ -79,6 +84,8 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
       mark!(two)
       combined = combine!(two, three)
 
+      expect(two.name).to eq('2+2')
+      expect(combined.name).to eq('6+3C')
       expect(game.add_on_train?(:one_plus_one_marker, combined)).to be(true)
     end
 
@@ -95,8 +102,8 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
       three = give!(major, card('3'))
 
       expect(step.choices).to eq(
-        "pullman:#{three.id}" => 'Pullman on 3 train',
-        "one_plus_one_marker:#{three.id}" => '+1+1 marker on 3 train',
+        "pullman:#{three.id}" => 'Attach Pullman to 3 train',
+        "one_plus_one_marker:#{three.id}" => 'Attach +1+1 marker to 3 train',
       )
       expect(step.choice_name).to eq('Attach to a train')
       step.process_choose(Engine::Action::Choose.new(major, choice: "pullman:#{three.id}"))
@@ -107,10 +114,10 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
       give!(major, card('P'))
       three = give!(major, card('3'))
       mark!(three)
-      expect(step.train_name(major, three)).to eq('3 (+1+1 marker)')
+      expect(three.name).to eq('4+1')
 
       step.process_choose(Engine::Action::Choose.new(major, choice: "pullman:#{three.id}"))
-      expect(step.train_name(major, three)).to eq('3 (Pullman, +1+1 marker)')
+      expect(three.name).to eq('4+1P')
     end
 
     it 'attaches each add-on independently and names both on the train' do
@@ -121,7 +128,7 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
 
       expect(game.add_on_train?(:pullman, three)).to be(true)
       expect(game.add_on_train?(:one_plus_one_marker, three)).to be(true)
-      expect(step.train_name(major, three)).to eq('3 (Pullman, +1+1 marker)')
+      expect(three.name).to eq('4+1P')
     end
 
     it 'rejects a marker choice for an operated train' do
@@ -169,7 +176,7 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
     end
 
     def rows(train)
-      game.train_distance(train).to_h { |row| [row['nodes'].include?('city') ? :city : :town, row] }
+      train.distance.to_h { |row| [row['nodes'].include?('city') ? :city : :town, row] }
     end
 
     let(:five_cities) { cities('M28', 'N31', 'G26', 'K46', 'X33') }
@@ -207,25 +214,32 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
         expect(rows(train)[:town]['pay']).to eq(1)
       end
 
-      it 'leaves the train distance untouched' do
+      it 'mutates the train name and distance while attached and restores both on detach' do
         train = run_train('2+2')
-        original = train.distance.map(&:dup)
+        original_distance = train.distance
         mark!(train)
-        game.train_distance(train)
 
-        expect(train.distance).to eq(original)
+        expect(train.name).to eq('3+3')
+        expect(train.distance).not_to equal(original_distance)
+
+        step.process_run_routes(Engine::Action::RunRoutes.new(major, routes: []))
+
+        expect(train.name).to eq('2+2')
+        expect(train.distance).to equal(original_distance)
       end
 
-      it 'returns the train distance itself for an unmarked train' do
-        train = run_train('2+2')
+      it 'extends the auto-router city limit for a marked train' do
+        train = run_train('5')
+        mark!(train)
 
-        expect(game.train_distance(train)).to equal(train.distance)
+        expect(game.max_route_stops(train)[:city]).to eq(6)
       end
 
       it 'adds the marker to the stops of a combined train (§12.1)' do
         combined = combine!(run_train('2+2'), run_train('3'))
         mark!(combined)
 
+        expect(combined.name).to eq('6+3C')
         expect(rows(combined)[:city]['pay']).to eq(6)
         expect(rows(combined)[:town]['pay']).to eq(3)
       end
@@ -371,10 +385,11 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
         expect(game.send(:city_limit_level, train)).to eq(4)
       end
 
-      it 'raises the largest city limit by one with the marker' do
+      it 'raises the largest city limit by one for a marked train' do
         other = start_major!(game, 'GWR', player)
-        give!(major, card('3'))
+        train = give!(major, card('3'))
         give!(other, card('3'))
+        mark!(train)
 
         expect(game.largest_city_limit(major)).to eq(game.largest_city_limit(other) + 1)
       end

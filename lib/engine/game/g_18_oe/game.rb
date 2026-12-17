@@ -1055,19 +1055,13 @@ module Engine
         end
 
         def show_map_legend?
-          !major_phase?
+          true
         end
 
         def map_legend(font_color, *_extra_colors)
           cell_style = { border: "1px solid #{font_color}", padding: '0.15rem 0.45rem' }
           header_style = cell_style.merge('font-weight': 'bold')
-          rows = minor_track_rights_zones.map do |zone|
-            [
-              { text: "#{track_rights_zone_name(zone)} (#{zone})", props: { style: cell_style } },
-              { text: format_currency(track_rights_cost(zone)), props: { style: cell_style } },
-              { text: minor_available_regions[zone].to_i.to_s, props: { style: cell_style } },
-            ]
-          end
+          header, rows = major_phase? ? limited_assets_legend_rows : track_rights_legend_rows
           [
             {
               style: {
@@ -1076,13 +1070,29 @@ module Engine
                 borderCollapse: 'collapse',
               },
             },
-            [
-              { text: 'Track Rights Zone', props: { style: header_style } },
-              { text: 'Home Token', props: { style: header_style } },
-              { text: 'Available', props: { style: header_style } },
-            ],
-            *rows,
+            header.map { |text| { text: text, props: { style: header_style } } },
+            *rows.map { |row| row.map { |text| { text: text, props: { style: cell_style } } } },
           ]
+        end
+
+        def track_rights_legend_rows
+          header = ['Track Rights Zone', 'Home Token', 'Available']
+          rows = minor_track_rights_zones.map do |zone|
+            [
+              "#{track_rights_zone_name(zone)} (#{zone})",
+              format_currency(track_rights_cost(zone)),
+              minor_available_regions[zone].to_i.to_s,
+            ]
+          end
+          [header, rows]
+        end
+
+        def limited_assets_legend_rows
+          rows = port_authority_seas.select { |sea| port_authority_count(sea).positive? }.map do |sea|
+            [port_authority_name(sea), port_authorities_left(sea).to_s]
+          end
+          rows << ['Pullmans', pullmans_left.to_s]
+          [['Limited Asset', 'Remaining'], rows]
         end
 
         def claim_region!(entity, region)
@@ -1450,6 +1460,14 @@ module Engine
 
         def pullman?(train)
           train.name == self.class::PULLMAN
+        end
+
+        def pullman_suffix
+          self.class::PULLMAN
+        end
+
+        def pullmans_left
+          @depot.trains.count { |train| pullman?(train) && train.owner == @depot }
         end
 
         def standard_pullman_count
@@ -2457,10 +2475,6 @@ module Engine
           self.class::TRAIN_ADD_ONS[type]
         end
 
-        def train_add_on_names(train)
-          self.class::TRAIN_ADD_ONS.keys.select { |type| add_on_train?(type, train) }.map { |type| train_add_on_name(type) }
-        end
-
         def add_on_train(type)
           @round.add_on_trains[type] if @round.respond_to?(:add_on_trains)
         end
@@ -2470,29 +2484,13 @@ module Engine
         end
 
         def max_route_stops(train)
-          distance = train_distance(train)
+          distance = train.distance
           return { city: nil, town: nil } if distance.is_a?(Numeric)
 
           city_limit = distance.sum do |row|
             row['nodes'].include?('city') || row['nodes'].include?('offboard') ? row['pay'] : 0
           end
           { city: city_limit, town: nil }
-        end
-
-        def train_distance(train)
-          distance = train.distance
-          return distance if distance.is_a?(Numeric) || !add_on_train?(:one_plus_one_marker, train)
-
-          distance.map do |row|
-            extended = row.dup
-            if row['nodes'].include?('city')
-              extended['visit'] = (row['visit'] || row['pay']) + 1
-              extended['pay'] = row['pay'] + 1
-            elsif row['nodes'] == ['town']
-              extended['pay'] = row['pay'] + 1
-            end
-            extended
-          end
         end
 
         def one_plus_one_marker_undoubled_revenue(route, stops)
@@ -2525,8 +2523,7 @@ module Engine
 
         def revenue_str(route)
           str = super
-          str = "#{str} + Orient Express" if orient_express_bonus_route?(route)
-          add_on_train?(:pullman, route.train) ? "#{str} + Pullman" : str
+          orient_express_bonus_route?(route) ? "#{str} + Orient Express" : str
         end
 
         def check_connected(route, corporation)

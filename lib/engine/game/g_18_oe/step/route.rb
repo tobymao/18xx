@@ -41,7 +41,7 @@ module Engine
             @game.train_add_ons(current_entity).flat_map do |type|
               name = @game.train_add_on_name(type)
               add_on_choices(current_entity, type).map do |train|
-                ["#{type}#{ADD_ON_CHOICE_SEPARATOR}#{train.id}", "#{name} on #{train.name} train"]
+                ["#{type}#{ADD_ON_CHOICE_SEPARATOR}#{train.id}", "Attach #{name} to #{train.name} train"]
               end
             end.to_h
           end
@@ -61,13 +61,8 @@ module Engine
             train = add_on_choices(entity, type).find { |t| t.id == train_id }
             raise GameError, "Cannot attach the #{name} to that train" unless train
 
-            @round.add_on_trains[type] = train
             @log << "#{entity.name} attaches the #{name} to the #{train.name} train"
-          end
-
-          def train_name(_corporation, train)
-            names = @game.train_add_on_names(train)
-            names.empty? ? train.name : "#{train.name} (#{names.join(', ')})"
+            attach_add_on!(train, type)
           end
 
           def log_skip(entity)
@@ -106,6 +101,7 @@ module Engine
 
           def setup
             super
+            detach_add_ons!
             @round.combined_trains = {}
             @round.orient_express_revenue = nil
             @round.add_on_trains = {}
@@ -114,6 +110,8 @@ module Engine
           def process_run_routes(action)
             super
             @round.orient_express_revenue = @game.orient_express_train_revenue(@round.routes)
+            detach_add_ons!
+            @round.add_on_trains = {}
             remove_combined_trains!
           end
 
@@ -129,13 +127,19 @@ module Engine
               raise GameError, "Cannot combine train #{train.id}" unless candidates.include?(train)
             end
 
+            carried = @round.add_on_trains.keys.select { |type| trains.include?(@round.add_on_trains[type]) }
+            carried.each do |type|
+              previous = @round.add_on_trains.delete(type)
+              refresh_add_on_train!(previous)
+            end
+
             trains.each { |train| train.operated = true }
 
             train = combined_train!(trains)
             train.owner = corporation
             corporation.trains << train
             @round.combined_trains[train] = trains
-            @round.add_on_trains.each { |type, add_on_train| @round.add_on_trains[type] = train if trains.include?(add_on_train) }
+            carried.each { |type| attach_add_on!(train, type) }
 
             @log << "#{corporation.name} combines #{trains.map(&:name).sort.join(', ')} into "\
                     "#{an(train.distance[1]['pay'])} #{train.name} train for the Orient Express"
@@ -151,6 +155,77 @@ module Engine
           end
 
           private
+
+          def attach_add_on!(train, type)
+            save_original_train!(train)
+            previous = @round.add_on_trains[type]
+            @round.add_on_trains[type] = train
+            refresh_add_on_train!(previous) if previous && previous != train
+            refresh_add_on_train!(train)
+          end
+
+          def save_original_train!(train)
+            @attached_originals ||= {}
+            @attached_originals[train] ||= { name: train.name, distance: train.distance }
+          end
+
+          def refresh_add_on_train!(train)
+            original = (@attached_originals ||= {})[train]
+            return unless original
+
+            types = @round.add_on_trains.keys.select { |type| @round.add_on_trains[type] == train }
+            if types.empty?
+              train.name = original[:name]
+              train.distance = original[:distance]
+              @attached_originals.delete(train)
+              return
+            end
+
+            name = original[:name]
+            distance = original[:distance]
+            if types.include?(:one_plus_one_marker)
+              name = one_plus_one_train_name(name)
+              distance = one_plus_one_distance(distance)
+            end
+            name = "#{name}#{@game.pullman_suffix}" if types.include?(:pullman)
+            train.name = name
+            train.distance = distance
+          end
+
+          def detach_add_ons!
+            (@attached_originals || {}).each do |train, original|
+              train.name = original[:name]
+              train.distance = original[:distance]
+            end
+            @attached_originals = {}
+          end
+
+          def one_plus_one_train_name(name)
+            if (match = name.match(/\A(\d+)\+(\d+)(C?)\z/))
+              "#{match[1].to_i + 1}+#{match[2].to_i + 1}#{match[3]}"
+            elsif (match = name.match(/\A(\d+)D\z/))
+              "#{match[1].to_i + 1}D+1"
+            elsif (match = name.match(/\A(\d+)\z/))
+              "#{match[1].to_i + 1}+1"
+            else
+              name
+            end
+          end
+
+          def one_plus_one_distance(distance)
+            return distance if distance.is_a?(Numeric)
+
+            distance.map do |row|
+              extended = row.dup
+              if row['nodes'].include?('city')
+                extended['visit'] = (row['visit'] || row['pay']) + 1
+                extended['pay'] = row['pay'] + 1
+              elsif row['nodes'] == ['town']
+                extended['pay'] = row['pay'] + 1
+              end
+              extended
+            end
+          end
 
           def remove_combined_trains!
             @round.combined_trains.each_key do |train|
