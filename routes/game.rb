@@ -127,7 +127,7 @@ class Api
                 game.save
               else
                 engine = Engine::Game.load(game, actions: actions_h(game))
-                prev = acting_users(engine, users)
+                prev = game.acting_users(engine, users)
 
                 r.params['user'] = user.id
 
@@ -279,11 +279,6 @@ class Api
 
     game.save
     acting
-  end
-
-  def acting_users(engine, users)
-    active_players = engine.active_players_id
-    users.select { |u| active_players.include?(u.id) }
   end
 
   def publish_turn(user_ids, game, url, type, force)
