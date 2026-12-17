@@ -47,7 +47,7 @@ module Engine
             end
 
             super
-            @game.remove_wcf_placeholder! if action.entity.id == 'WCF'
+            @game.remove_private!(action.entity) if action.entity.company? && action.entity.closed?
           ensure
             action.token.price = charter_price if charter_price
           end
@@ -84,8 +84,11 @@ module Engine
               raise GameError, "#{company.name} cannot place its token on #{hex.name}"
             end
 
+            special_ability = ability(company)
+            raise GameError, "#{company.name} cannot place its token" unless special_ability
+
             @game.place_pass_through_token!(company, @game.token_owner(company), city)
-            ability(company).use!
+            special_ability.use!
           end
 
           def connected_ability?(entity)

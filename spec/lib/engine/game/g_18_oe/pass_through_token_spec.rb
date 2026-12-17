@@ -63,6 +63,7 @@ describe 'G18OE Star Harbor and Central Circle pass-through tokens (§14.5, §14
         expect(port_city.extra_tokens.map(&:type)).to eq([:pass_through])
         expect(shtc.owner).to eq(owner)
         expect(shtc).not_to be_closed
+        expect(game.face_down_private?(shtc)).to be(false)
         expect(shtc.revenue).to eq(15)
         expect(special_token(round).actions(shtc)).to eq([])
       end

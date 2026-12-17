@@ -194,6 +194,7 @@ describe 'G18OE Nationals' do
       hex = city.hex
       removal = "The #{shtc.name} token on #{hex.name} (#{hex.location_name}) is removed from the game"
       expect(game.log.map(&:message)).to include(removal)
+      expect(shtc.closed?).to be(false)
       expect(shtc.owner).to eq(player)
     end
 
