@@ -41,6 +41,36 @@ module Engine
             title: '18OE UK-France-Spain Scenario',
             desc: 'UK-France-Spain Scenario',
           },
+          {
+            sym: :oe_fr_pr,
+            name: 'France-Prussia Scenario',
+            title: '18OE France-Prussia Scenario',
+            desc: 'France-Prussia Scenario',
+          },
+          {
+            sym: :oe_uk_fr_pr,
+            name: 'UK-France-Prussia Scenario',
+            title: '18OE UK-France-Prussia Scenario',
+            desc: 'UK-France-Prussia Scenario',
+          },
+          {
+            sym: :oe_uk_pr_sc,
+            name: 'UK-Prussia-Scandinavia Scenario',
+            title: '18OE UK-Prussia-Scandinavia Scenario',
+            desc: 'UK-Prussia-Scandinavia Scenario',
+          },
+          {
+            sym: :oe_ru_sc,
+            name: 'Russia-Scandinavia Scenario',
+            title: '18OE Russia-Scandinavia Scenario',
+            desc: 'Russia-Scandinavia Scenario',
+          },
+          {
+            sym: :oe_sp_it,
+            name: 'Spain-Italy Scenario',
+            title: '18OE Spain-Italy Scenario',
+            desc: 'Spain-Italy Scenario',
+          },
         ].freeze
 
         STANDARD_PLAYER_RANGE = [2, 7].freeze
