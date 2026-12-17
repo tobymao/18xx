@@ -558,6 +558,7 @@ module Engine
 
         def setup
           super
+          setup_remainder_cash!
           setup_first_round_insolvency
           @minor_regional_order = []
           @minor_available_regions = self.class::MINOR_TRACK_RIGHTS_CHITS.transform_values(&:itself)
@@ -600,6 +601,11 @@ module Engine
           @minor_l_ability = corporation_by_id('L')&.abilities&.first
           @minor_d_ability = minor_d_private&.abilities&.first
           @minor_d_token = self.class::MINOR_D_20_TOKEN
+        end
+
+        def setup_remainder_cash!
+          @remainder_cash_holder = Engine::Player.new(-1, 'Remainder Cash')
+          @bank.spend(self.class::REMAINDER_CASH, @remainder_cash_holder)
         end
 
         def setup_minor_k!
@@ -864,7 +870,11 @@ module Engine
 
         def bank_starting_cash
           cash = extended_full_game? ? self.class::EXTENDED_BANK_CASH : super
-          @remainder_cash_added ? cash + self.class::REMAINDER_CASH : cash
+          cash + self.class::REMAINDER_CASH
+        end
+
+        def spending_entities
+          [super, @remainder_cash_holder]
         end
 
         def game_cert_limit
@@ -1535,7 +1545,7 @@ module Engine
 
           @remainder_cash_added = true
           remainder = self.class::REMAINDER_CASH
-          @bank.add_cash(remainder)
+          @remainder_cash_holder.spend(remainder, @bank)
           @log << "-- Event: #{format_currency(remainder)} remainder cash added to bank;" \
                   ' game ends after one more full OR set (sooner if bank breaks) --'
         end
