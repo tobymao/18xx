@@ -96,6 +96,49 @@ module Engine
           },
         ].map(&:freeze).freeze
 
+        INTERCONNECTION_BONUSES = [
+          {
+            label: 'Albany/Troy to Boston interconnection bonus',
+            pair: %w[Albany Boston],
+            values: { i_ii: 50, iii_iv: 0, v: 0 },
+          },
+          {
+            label: 'Albany/Troy to Boston interconnection bonus',
+            pair: %w[Troy Boston],
+            values: { i_ii: 50, iii_iv: 0, v: 0 },
+          },
+          {
+            label: 'Boston to Montreal interconnection bonus',
+            pair: %w[Boston Montreal],
+            values: { i_ii: 30, iii_iv: 50, v: 0 },
+          },
+          {
+            label: 'Montreal to Boston interconnection bonus',
+            pair: %w[Montreal Boston],
+            values: { i_ii: 70, iii_iv: 90, v: 0 },
+          },
+          {
+            label: 'Boston to Ogdensburg interconnection bonus',
+            pair: ['Boston', 'Ogdensburg RR'],
+            values: { i_ii: 30, iii_iv: 50, v: 0 },
+          },
+          {
+            label: 'Ogdensburg to Boston interconnection bonus',
+            pair: ['Ogdensburg RR', 'Boston'],
+            values: { i_ii: 40, iii_iv: 70, v: 0 },
+          },
+          {
+            label: 'Montreal to Portland interconnection bonus',
+            pair: %w[Montreal Portland],
+            values: { i_ii: 30, iii_iv: 60, v: 40 },
+          },
+          {
+            label: 'Portland to Montreal interconnection bonus',
+            pair: %w[Portland Montreal],
+            values: { i_ii: 30, iii_iv: 60, v: 40 },
+          },
+        ].map(&:freeze).freeze
+
         BANKRUPTCY_ENDS_GAME_AFTER = :all_but_one
         GAME_END_CHECK = {
           bankrupt: :immediate,
@@ -273,7 +316,7 @@ module Engine
             G1833NE::Step::BuyCompany,
             G1846::Step::IssueShares,
             G1833NE::Step::TrackAndToken,
-            Engine::Step::Route,
+            G1833NE::Step::Route,
             G1846::Step::Dividend,
             Engine::Step::DiscardTrain,
             G1833NE::Step::BuyTrain,
@@ -525,6 +568,15 @@ module Engine
               { text: '50', props: { style: { border: '1px solid', textAlign: 'center' } } },
               { text: '-', props: { style: { border: '1px solid', textAlign: 'center' } } },
             ],
+            [
+              {
+                text: 'Boston to Ogdensburg',
+                props: { style: { border: "1px solid #{font_color}" } },
+              },
+              { text: '30', props: { style: { border: '1px solid', textAlign: 'center' } } },
+              { text: '50', props: { style: { border: '1px solid', textAlign: 'center' } } },
+              { text: '-', props: { style: { border: '1px solid', textAlign: 'center' } } },
+            ],
           ]
         end
 
@@ -621,9 +673,24 @@ module Engine
           @token_graph ||= Engine::Graph.new(self)
         end
 
+        def extension_graph
+          @extension_graph ||= G1833NE::Graph.new(self, no_blocking: true)
+        end
+
         def clear_graph
           super
           @token_graph&.clear
+          @extension_graph&.clear
+        end
+
+        def clear_graph_for_entity(entity)
+          super
+          @extension_graph&.clear
+        end
+
+        def clear_route_graphs_for(corporation)
+          @graph.clear_graph_for(corporation)
+          extension_graph.clear_graph_for(corporation)
         end
 
         def offboard_token_nodes(corporation)
@@ -641,14 +708,14 @@ module Engine
 
         # P4/P6 change which off-boards act as tokens for the buyer
         def company_bought(company, buyer)
-          @graph.clear_graph_for(buyer) if OFFBOARD_TOKEN_COMPANIES.key?(company.id)
+          clear_route_graphs_for(buyer) if OFFBOARD_TOKEN_COMPANIES.key?(company.id)
         end
 
         # P4 closing removes A6 as a token for its owner
         def event_close_companies!
           owner = ogdensburg_company.owner
           super
-          @graph.clear_graph_for(owner) if owner&.corporation?
+          clear_route_graphs_for(owner) if owner&.corporation?
         end
 
         def check_other(route)
@@ -659,17 +726,122 @@ module Engine
           raise GameError, "Only the owner of the D&H RR may run to #{DH_HEX}"
         end
 
+        alias check_train_distance check_distance
+
+        def check_distance(route, _visits, _train = nil)
+          raise RouteTooLong, 'Route is too long for its train' if main_run(route).empty?
+          return if extension(route).empty?
+          return unless interconnection_bonuses(route).empty?
+
+          raise RouteTooLong, 'An interconnection extension must end at a location that earns an interconnection bonus'
+        end
+
+        def check_connected(route, corporation)
+          return super if extension(route).empty?
+
+          extension_with_start = [main_run(route).last] + extension(route)
+          unconnected = route.ordered_paths.each_cons(2).reject { |a, b| a.connects_to?(b, corporation) }
+          return if unconnected.all? { |a, b| (a.nodes & b.nodes).intersect?(extension_with_start) }
+
+          raise GameError, 'Route is not connected'
+        end
+
+        def main_run(route)
+          route_split(route).first
+        end
+
+        def extension(route)
+          route_split(route).last
+        end
+
+        def route_split(route)
+          route.shared_cache[:route_split] ||= find_route_split(route)
+        end
+
+        def find_route_split(route)
+          stops = running_stops(route)
+          forward = split_at_main_run(route, stops)
+          return forward if forward.last.empty?
+
+          backward = split_at_main_run(route, stops.reverse)
+          return forward if backward.first.empty?
+          return backward if forward.first.empty?
+
+          interconnection_value(route, *backward) > interconnection_value(route, *forward) ? backward : forward
+        end
+
+        def split_at_main_run(route, ordered_stops)
+          main_run = longest_main_run(route, ordered_stops)
+          [main_run, ordered_stops.drop(main_run.size)]
+        end
+
+        def running_stops(route)
+          connections = route.connection_data
+          return [] if connections.empty?
+
+          nodes = [start_node(connections)]
+          connections.each do |connection|
+            nodes << (connection[:left] == nodes.last ? connection[:right] : connection[:left])
+          end
+          nodes.flat_map(&:stops)
+        end
+
+        def start_node(connections)
+          first, second = connections
+          return first[:left] unless second
+
+          [second[:left], second[:right]].include?(first[:left]) ? first[:right] : first[:left]
+        end
+
+        def longest_main_run(route, ordered_stops)
+          size = ordered_stops.size
+          size -= 1 while size >= 2 && !main_run?(route, ordered_stops.first(size))
+          size >= 2 ? ordered_stops.first(size) : []
+        end
+
+        def main_run?(route, stops)
+          corporation = route.corporation
+          stops.any? { |stop| city_tokened_by?(stop, corporation) } &&
+            stops[1..-2].none? { |stop| stop.blocks?(corporation) } &&
+            fits_train?(route, stops)
+        end
+
+        def fits_train?(route, stops)
+          check_train_distance(route, stops)
+          true
+        rescue RouteTooLong
+          false
+        end
+
+        def revenue_stops(route)
+          main_run(route)
+        end
+
+        def route_distance(route)
+          main_run(route).sum(&:visit_cost)
+        end
+
         # A12 is worth $0 unless the route goes to or through Montreal
         def revenue_for(route, stops)
-          revenue = super + direct_connection_bonuses(route).sum(&:last)
+          revenue = super + route_bonuses(route).sum(&:last)
           return revenue if route.all_hexes.any? { |hex| hex.id == MONTREAL_HEX }
 
           revenue - stops.sum { |stop| stop.hex.id == DH_HEX ? stop.route_revenue(route.phase, route.train) : 0 }
         end
 
         def revenue_str(route)
-          bonuses = direct_connection_bonuses(route).map { |label, value| "#{label} #{format_currency(value)}" }
-          bonuses.empty? ? super : "#{super} (#{bonuses.join(', ')})"
+          stop_names = extension(route).empty? ? super : stop_names_with_extension(route)
+          bonuses = route_bonuses(route).map { |label, value| "#{label} #{format_currency(value)}" }
+          bonuses.empty? ? stop_names : "#{stop_names} (#{bonuses.join(', ')})"
+        end
+
+        def stop_names_with_extension(route)
+          names = main_run(route).map { |stop| stop.hex.name } + extension(route).map { |stop| "(#{stop.hex.name})" }
+          names.join('-')
+        end
+
+        def route_bonuses(route)
+          direct_connection_bonuses(route) + interconnection_bonuses(route)
         end
 
         def direct_connection_bonuses(route)
@@ -677,26 +849,58 @@ module Engine
         end
 
         def find_direct_connection_bonuses(route)
-          locations = route.visited_stops.map { |stop| stop.tile.location_name }
+          locations = location_names(main_run(route))
 
           connections = self.class::DIRECT_CONNECTION_BONUSES.select do |connection|
             (connection[:pair] & locations) == connection[:pair]
           end
+          earned_bonuses(connections, route)
+        end
 
+        def interconnection_bonuses(route)
+          route.shared_cache[:interconnection_bonuses] ||=
+            find_interconnection_bonuses(route, main_run(route), extension(route))
+        end
+
+        def interconnection_value(route, main_run, extension)
+          find_interconnection_bonuses(route, main_run, extension).sum(&:last)
+        end
+
+        def find_interconnection_bonuses(route, main_run, extension)
+          return [] if main_run.empty? || extension.empty?
+
+          origins = interconnection_origins(main_run)
+          destination = extension.last.tile.location_name
+          connections = self.class::INTERCONNECTION_BONUSES.select do |connection|
+            from, to = connection[:pair]
+            to == destination && origins.include?(from)
+          end
+          [earned_bonuses(connections, route).max_by(&:last)].compact
+        end
+
+        def earned_bonuses(connections, route)
           connections.uniq { |connection| connection[:label] }.filter_map do |connection|
             value = bonus_value(connection, route)
             [connection[:label], value] if value.positive?
           end
         end
 
+        def interconnection_origins(main_run)
+          location_names(main_run.first(main_run.size - 1))
+        end
+
+        def location_names(stops)
+          stops.map { |stop| stop.tile.location_name }
+        end
+
         def bonus_value(connection, route)
           value = connection[:values][self.class::CONNECTION_BONUS_TIERS[route.phase.name]]
-          value *= 2 if ogdensburg_connection?(connection) && ogdensburg_doubling?(route)
+          value *= 2 if starts_at_ogdensburg?(connection) && ogdensburg_doubling?(route)
           value
         end
 
-        def ogdensburg_connection?(connection)
-          connection[:pair].include?(ogdensburg_hex.location_name)
+        def starts_at_ogdensburg?(connection)
+          connection[:pair].first == ogdensburg_hex.location_name
         end
 
         def ogdensburg_hex
