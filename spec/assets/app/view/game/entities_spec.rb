@@ -17,6 +17,7 @@ describe View::Game::Entities do
       allow(game).to receive(:bank_sort) { |corporations| corporations }
       allow(game).to receive(:show_ipo_rows?).and_return(false)
       allow(game).to receive(:respond_to?).with(:unstarted_corporation_summary).and_return(false)
+      allow(game).to receive(:respond_to?).with(:tranches).and_return(false)
       allow(game).to receive(:unowned_purchasable_companies).and_return([])
       allow(game).to receive(:receivership_corporations).and_return([corporation])
     end
@@ -38,5 +39,19 @@ describe View::Game::Entities do
     rendered = nodes.select { |tag, _props, _children| tag == View::Game::Corporation }
     expect(rendered.size).to eq(1)
     expect(rendered.first[1][:corporation]).to eq(corporation)
+  end
+
+  it 'does not render tranches for games without them' do
+    component.render
+
+    expect(nodes.map(&:first)).not_to include(View::Game::Tranches)
+  end
+
+  it 'renders tranches in the Bank column for games with them' do
+    allow(game).to receive(:respond_to?).with(:tranches).and_return(true)
+
+    component.render
+
+    expect(nodes.map(&:first)).to include(View::Game::Tranches)
   end
 end
