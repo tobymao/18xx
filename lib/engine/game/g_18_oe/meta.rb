@@ -77,6 +77,12 @@ module Engine
             title: '18OE Russia-Austria-Hungary Scenario',
             desc: 'Russia-Austria-Hungary Scenario',
           },
+          {
+            sym: :oe_ru_ah_it,
+            name: 'Russia-Austria-Hungary-Italy Scenario',
+            title: '18OE Russia-Austria-Hungary-Italy Scenario',
+            desc: 'Russia-Austria-Hungary-Italy Scenario',
+          },
         ].freeze
 
         STANDARD_PLAYER_RANGE = [2, 7].freeze
