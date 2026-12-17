@@ -140,6 +140,7 @@ module Engine
               declined: [],
               converted: [],
               prussian_exchange_pending: false,
+              payout_companies_done: false,
             }
           end
 
@@ -159,14 +160,14 @@ module Engine
           end
 
           def process_after_last_choice!
-            if @game.conversion_choice_during_or
-              if pr_formed_this_round?
-                if pr_should_operate_this_or?
-                  insert_prussian!
-                else
-                  @log << 'Companies/Minors that were converted into PR shares have already paid out/acted this round. '\
-                          'PR will therefore be skipped this OR.'
-                end
+            if @game.conversion_choice_during_or || @round.payout_companies_done
+              return unless pr_formed_this_round?
+
+              if pr_should_operate_this_or?
+                insert_prussian!
+              else
+                @log << 'Companies/Minors that were converted into PR shares have already paid out/acted this round. '\
+                        'PR will therefore be skipped this OR.'
               end
             else
               insert_prussian! if pr_formed_this_round?

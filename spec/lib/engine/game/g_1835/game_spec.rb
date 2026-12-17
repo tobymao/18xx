@@ -638,6 +638,41 @@ describe Engine::Game::G1835::Game do
       expect(player_3.cash).to eq(player_3_cash + 30 + 20)
     end
 
+    it 'should not pay out PR privates again when PR is formed automatically after declining' do
+      bring_game_to_start_of_or_after_pr_conversion_became_possible
+      player_2_cash = player_2.cash
+      player_3_cash = player_3.cash
+
+      game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline')).maybe_raise!
+      expect(player_2.cash).to eq(player_2_cash + 25)
+      expect(player_3.cash).to eq(player_3_cash + 30 + 20)
+
+      player_2_cash = player_2.cash
+      player_3_cash = player_3.cash
+
+      minor_2 = game.minor_by_id('2')
+      minor_2.set_cash(3000, game.bank)
+      pass(game.current_entity) # minor 1 skips track
+      pass(game.current_entity) # minor 2 skips track
+      train = game.depot.depot_trains.first
+      game.process_action(Engine::Action::BuyTrain.new(minor_2, train: train, price: train.price)).maybe_raise!
+
+      by.set_cash(3000, game.bank)
+      pass(game.current_entity) until game.current_entity == by && game.round.active_step.actions(by).include?('buy_train')
+
+      train = game.depot.depot_trains.first
+      game.process_action(Engine::Action::BuyTrain.new(by, train: train, price: train.price)).maybe_raise!
+
+      while game.round.active_step.is_a?(Engine::Game::G1835::Step::MinorExchange)
+        game.process_action(Engine::Action::Choose.new(game.current_entity, choice: 'decline')).maybe_raise!
+      end
+
+      expect(player_2.cash).to eq(player_2_cash)
+      expect(player_3.cash).to eq(player_3_cash)
+      expect(game.prussian.floated?).to be true
+      expect(game.round.entities).not_to include(game.prussian)
+    end
+
     it 'should pay out PR privates if they are not folded in' do
       bring_game_to_start_of_or_after_pr_conversion_became_possible
       player_2_cash = player_2.cash

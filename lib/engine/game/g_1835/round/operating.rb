@@ -20,6 +20,7 @@ module Engine
 
           def setup
             @game.conversion_choice_during_or = false
+            self.payout_companies_done = false
             super
           end
 

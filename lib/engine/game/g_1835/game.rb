@@ -484,9 +484,13 @@ module Engine
         end
 
         def payout_companies
+          return if @round.respond_to?(:payout_companies_done) && @round.payout_companies_done
           # omit paying out companies if any Prussian conversion could happen. Payout is then handled by MinorExchange
           # after all choices have been made
-          super unless before_first_possible_conversion_choice?
+          return if before_first_possible_conversion_choice?
+
+          super
+          @round.payout_companies_done = true if @round.respond_to?(:payout_companies_done=)
         end
 
         def can_buy_train_from_others?
