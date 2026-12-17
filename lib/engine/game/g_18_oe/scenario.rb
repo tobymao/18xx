@@ -6,6 +6,7 @@ module Engine
       module Scenario
         RED_ZONE_PORTS = {}.freeze
         EXTRA_HEXES = [].freeze
+        BALKAN_ZONES = [].freeze
 
         def setup
           super
@@ -79,6 +80,10 @@ module Engine
           self.class::EXTRA_HEXES
         end
 
+        def balkan_zones
+          self.class::BALKAN_ZONES
+        end
+
         def can_run_to?(entity, hex)
           entity.type == :major || !majors_track_rights_restricted? || !extra_hexes.include?(hex.id)
         end
@@ -97,6 +102,7 @@ module Engine
 
         def scenario_hexes
           land = self.class::TRACK_RIGHTS_ZONES.flat_map { |zone| self.class::NATIONAL_REGION_HEXES[zone] } + extra_hexes
+          land += balkan_zones.flat_map { |zone| G18OE::Map::BALKAN_REGION_HEXES.fetch(zone) }
           columns = self.class::MAP_BOARDS.map { |board| G18OE::Map::MAP_BOARD_COLUMNS[board] }
           on_board = ->(coord) { columns.any? { |range| range.include?(hex_column(coord)) } }
           entries = G18OE::Map::HEXES.flat_map do |color, groups|
