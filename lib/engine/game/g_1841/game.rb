@@ -994,7 +994,7 @@ module Engine
         end
 
         def operated?(entity)
-          return nil unless entity&.corporation?
+          return false unless entity&.corporation?
 
           @corporation_info[entity][:operated]
         end

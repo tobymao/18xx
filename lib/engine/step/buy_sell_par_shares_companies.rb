@@ -88,7 +88,7 @@ module Engine
       # If a player has sold shares they cannot buy in many 18xx games
       def can_buy?(entity, bundle)
         return super unless @game.class::PRESIDENT_SALES_TO_MARKET
-        return unless bundle&.buyable
+        return false unless bundle&.buyable
 
         corporation = bundle.corporation
         entity.cash >= bundle.price && can_gain?(entity, bundle) &&
@@ -110,7 +110,7 @@ module Engine
 
       def can_sell?(entity, bundle)
         return super unless @game.class::PRESIDENT_SALES_TO_MARKET
-        return unless bundle
+        return false unless bundle
 
         corporation = bundle.corporation
 
