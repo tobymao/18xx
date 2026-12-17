@@ -119,7 +119,7 @@ module Engine
           result = (kept + reds).select { |_, coord, _| !red_zone.key?(coord) }
           bordered = result.to_h { |_, coord, _| [coord, true] }
           result = result.map { |color, coord, code| [color, coord, without_unmatched_borders(coord, code, bordered)] }
-          result.concat(red_zone.map { |coord, name| [:red, coord, red_zone_code(name)] })
+          result.concat(red_zone.map { |coord, name| red_zone_entry(coord, name) })
           result.group_by(&:first).transform_values do |rows|
             rows.group_by { |row| row[2] }.to_h { |code, group| [group.map { |row| row[1] }, code] }
           end
@@ -147,8 +147,12 @@ module Engine
           end.to_h
         end
 
-        def red_zone_code(name)
+        def red_zone_entry(coord, name)
           tile = G18OE::Map::SCENARIO_RED_ZONE_TILES.fetch(name)
+          tile[:code] ? [tile[:color], coord, tile[:code]] : [:red, coord, red_zone_code(tile)]
+        end
+
+        def red_zone_code(tile)
           paths = (0..5).map { |edge| "path=a:#{edge},b:_0" }.join(';')
           "offboard=revenue:#{tile[:revenue]};#{paths};label=#{tile[:label]}"
         end

@@ -619,6 +619,10 @@ module Engine
           'Berlin' => { revenue: 'yellow_30|green_60|brown_90|gray_120', label: 'B' },
           'Sankt-Peterburg' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'S' },
           'Napoli' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'N' },
+          'München' => {
+            color: :yellow,
+            code: 'city=revenue:30;path=a:0,b:_0;path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y',
+          },
           'Constantinople' => {
             revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'C', port: :public, sea_zones: 2
           },
