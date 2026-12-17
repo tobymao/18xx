@@ -50,7 +50,7 @@ module Engine
               super
             end
             @log << "#{action.entity.name} executes the #{concession.name}"
-            concession.close!
+            @game.remove_private!(concession)
             pass!
           end
 

@@ -97,8 +97,11 @@ module Engine
         end
 
         def nationalize_swift_metropolitan_train!
-          @swift_metropolitan_train.extra = false
-          @swift_metropolitan_train = nil
+          return unless @swift_metropolitan_train
+
+          remove_swift_metropolitan_marker!
+          company = company_by_id('SML')
+          resolve_private_state!(company) if company
         end
 
         def move_corporation_treasury_shares_to_open_market!(corporation)

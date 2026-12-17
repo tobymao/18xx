@@ -26,7 +26,8 @@ module Engine
             return start_bbbt(action) if action.entity == @game.bbbt_private
 
             @game.acquire_swift_metropolitan_train!(@round.current_operator)
-            @game.remove_private!(action.entity)
+            ability = @game.abilities(action.entity, :choose_ability)
+            action.entity.remove_ability(ability) if ability
           end
 
           private

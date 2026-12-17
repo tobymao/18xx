@@ -301,6 +301,7 @@ module Engine
             if action.choice == 'flip_private'
               @log << "#{player.name} turns #{company.name} face down"
               @game.flip_private!(company)
+              @log << "#{company.name} is removed from the game" if company.closed?
             else
               @log << "#{player.name} removes #{company.name} from the game"
               @game.remove_private!(company)
@@ -588,7 +589,7 @@ module Engine
               company.owner = corporation
               corporation.companies << company
             else
-              company.close!
+              @game.remove_private!(company)
             end
             track_action(action, action.corporation)
           end

@@ -196,6 +196,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
 
       game.share_pool.buy_shares(player, reserved)
       expect(game.custodial_share(regional)).to be_nil
+      expect(bbbt).to be_closed
     end
 
     it 'keeps the reservation at the ownership cap' do
@@ -318,7 +319,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       choose!(player, 'protect', major)
     end
 
-    it 'protects the share value and closes the private immediately' do
+    it 'protects the share value, turns the private face down, and removes it when the SR ends' do
       protect!
 
       expect(game.protected_share_value?(major)).to be(true)
@@ -329,6 +330,8 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       game.next_round!
 
       expect(game.protected_share_value?(major)).to be(false)
+      expect(bbbt).to be_closed
+      expect(player.companies).not_to include(bbbt)
     end
 
     it 'stops every DOWN move for the rest of the SR' do
