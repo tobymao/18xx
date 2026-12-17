@@ -182,6 +182,14 @@ describe 'G18OE ending the game (§13)' do
       round
     end
 
+    it 'can be asked for the actions of a private in the abbreviated final OR' do
+      give_train!(game, major)
+      final_turn!
+      round = operate!(game, 2)
+
+      expect { round.actions_for(game.companies.first) }.not_to raise_error
+    end
+
     it 'offers no track, token, train buying or share actions in the abbreviated final OR' do
       give_train!(game, major)
       final_turn!
