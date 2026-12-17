@@ -92,4 +92,27 @@ module Engine
       end
     end
   end
+
+  describe 'the first 6-train with the no mergers option' do
+    let(:game) { Game::G1832::Game.new(%w[a b c], optional_rules: [:no_mergers]) }
+    let(:corporations) { game.corporations.first(3) }
+
+    before do
+      corporations.each { |corp| corp.owner = game.players.first }
+      allow(game).to receive(:operating_order).and_return(corporations)
+      game.instance_variable_set(:@operating_rounds, 2)
+      game.instance_variable_set(:@round, game.send(:new_operating_round))
+    end
+
+    it 'does not interrupt the operating round for a merger round' do
+      round = game.round
+
+      game.event_final_merger_chance!
+      round.next_entity!
+
+      expect(game.final_merger_triggered?).to be(false)
+      expect(round).not_to be_finished
+      expect(round.current_entity).to eq(corporations[1])
+    end
+  end
 end

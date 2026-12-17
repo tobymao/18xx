@@ -76,13 +76,7 @@ Lint/Void:
     - 'assets/app/view/game/part/track_node_path.rb'
     - 'lib/engine/game/g_18_uruguay/goods.rb'
 
-Metrics/CollectionLiteralLength:
-  Enabled: false
-
 Naming/MethodName:
-  Enabled: false
-
-Naming/PredicateMethod:
   Enabled: false
 
 Performance/MapMethodChain:
@@ -111,9 +105,6 @@ Style/ArgumentsForwarding:
   Enabled: false
 
 Style/BitwisePredicate:
-  Enabled: false
-
-Style/CollectionQuerying:
   Enabled: false
 
 Style/ComparableBetween:
@@ -164,9 +155,6 @@ Style/MapJoin:
 Style/MinMaxComparison:
   Enabled: false
 
-Style/MultipleComparison:
-  Enabled: false
-
 Style/PartitionInsteadOfDoubleSelect:
   Enabled: false
 
@@ -198,9 +186,6 @@ Style/RedundantRegexpArgument:
   Enabled: false
 
 Style/RedundantSelf:
-  Enabled: false
-
-Style/ReturnNilInPredicateMethodDefinition:
   Enabled: false
 
 Style/SafeNavigation:

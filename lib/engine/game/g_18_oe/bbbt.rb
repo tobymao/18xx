@@ -10,7 +10,8 @@ module Engine
         end
 
         def bbbt_available?
-          !!bbbt_owner && @bbbt_private.abilities.first&.type == :choose_ability
+          !!bbbt_owner && !face_down_private?(@bbbt_private) &&
+            @bbbt_private.abilities.first&.type == :choose_ability
         end
 
         def bbbt_choices(player, company)
@@ -91,6 +92,7 @@ module Engine
         end
 
         def custodial_share(corporation)
+          release_custodial_share! if @custodial_share && !custodial_share_active?
           share = @custodial_share
           return unless share
           return unless share.corporation == corporation
@@ -101,7 +103,17 @@ module Engine
 
         def custodial_share_active?
           share = @custodial_share
-          !!share && share.owner == share.corporation.ipo_owner
+          return false unless share
+          return true if share.owner == share.corporation.ipo_owner
+
+          @custodial_share = nil
+          resolve_private_state!(@bbbt_private) if @bbbt_private
+          false
+        end
+
+        def release_custodial_share!
+          @custodial_share = nil
+          resolve_private_state!(@bbbt_private) if @bbbt_private
         end
 
         def custodial_share_reserved_for?(player, bundle)

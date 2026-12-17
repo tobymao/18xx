@@ -250,6 +250,8 @@ module Engine
         end
 
         def event_final_merger_chance!
+          return if option_no_mergers?
+
           @log << '-- Event: Final merger and takeover opportunity --'
           @final_merger_triggered = true
         end

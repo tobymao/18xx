@@ -59,6 +59,10 @@ Metrics/BlockNesting:
 Metrics/ClassLength:
   Enabled: false
 
+# map.rb and entities.rb hold game data as constants by design
+Metrics/CollectionLiteralLength:
+  Enabled: false
+
 Metrics/CyclomaticComplexity:
   Enabled: false
 
@@ -82,6 +86,10 @@ Naming/MemoizedInstanceVariableName:
   Enabled: false
 
 Naming/MethodParameterName:
+  Enabled: false
+
+# renaming would change core methods that titles override, such as Step#available_hex and #show_other_players
+Naming/PredicateMethod:
   Enabled: false
 
 # numbered symbols such as 18ZOO's :base_2 are stored in saved games, and bid_box_1 reads better than bid_box1
@@ -126,6 +134,10 @@ Style/ClassVars:
 Style/CollectionCompact:
   Enabled: false
 
+# Ability#count is an Integer, so ability.count.positive? would be rewritten to ability.any?
+Style/CollectionQuerying:
+  Enabled: false
+
 # all (6) duplicated loops are used on purpose and for good reason
 Style/CombinableLoops:
   Enabled: false
@@ -153,6 +165,10 @@ Style/HashSyntax:
   EnforcedStyle: no_mixed_keys
   EnforcedShorthandSyntax: never
 
+# [a, b].include?(x) allocates an array on every call, which Opal doesn't optimize away
+Style/MultipleComparison:
+  Enabled: false
+
 Style/NegatedIfElseCondition:
   Enabled: false
 
@@ -162,6 +178,10 @@ Style/OptionalBooleanParameter:
 
 # conflicts with Style/MutableConstant
 Style/RedundantFreeze:
+  Enabled: false
+
+# returning false instead of nil changes the result of 159 predicates for no gain
+Style/ReturnNilInPredicateMethodDefinition:
   Enabled: false
 
 # enabling would break compiling deps!

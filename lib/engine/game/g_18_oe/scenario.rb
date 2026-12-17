@@ -5,6 +5,9 @@ module Engine
     module G18OE
       module Scenario
         RED_ZONE_PORTS = {}.freeze
+        EXTRA_HEXES = [].freeze
+        BALKAN_ZONES = [].freeze
+        RELOCATED_REGIONALS = {}.freeze
 
         def setup
           super
@@ -52,7 +55,7 @@ module Engine
               corporation[:type] == 'regional' && zones.include?(self.class::CORPORATIONS_TRACK_RIGHTS[corporation[:sym]])
             end
           end
-          selected.map { |corporation| corporation[:sym] == 'M' ? with_scenario_pullman_count(corporation) : corporation }
+          selected.map { |corporation| scenario_corporation(corporation) }
         end
 
         def game_hexes
@@ -75,13 +78,32 @@ module Engine
         end
 
         def extra_hexes
-          []
+          self.class::EXTRA_HEXES
+        end
+
+        def balkan_zones
+          self.class::BALKAN_ZONES
+        end
+
+        def can_run_to?(entity, hex)
+          entity.type == :major || !majors_track_rights_restricted? || !extra_hexes.include?(hex.id)
+        end
+
+        def check_other(route)
+          super
+          entity = route.corporation
+          route.visited_stops.each do |stop|
+            next if can_run_to?(entity, stop.hex)
+
+            raise GameError, "#{entity.name} cannot run to #{location_name(stop.hex.id)} before track rights are released"
+          end
         end
 
         private
 
         def scenario_hexes
           land = self.class::TRACK_RIGHTS_ZONES.flat_map { |zone| self.class::NATIONAL_REGION_HEXES[zone] } + extra_hexes
+          land += balkan_zones.flat_map { |zone| G18OE::Map::BALKAN_REGION_HEXES.fetch(zone) }
           columns = self.class::MAP_BOARDS.map { |board| G18OE::Map::MAP_BOARD_COLUMNS[board] }
           on_board = ->(coord) { columns.any? { |range| range.include?(hex_column(coord)) } }
           entries = G18OE::Map::HEXES.flat_map do |color, groups|
@@ -97,7 +119,7 @@ module Engine
           result = (kept + reds).select { |_, coord, _| !red_zone.key?(coord) }
           bordered = result.to_h { |_, coord, _| [coord, true] }
           result = result.map { |color, coord, code| [color, coord, without_unmatched_borders(coord, code, bordered)] }
-          result.concat(red_zone.map { |coord, name| [:red, coord, red_zone_code(name)] })
+          result.concat(red_zone.map { |coord, name| red_zone_entry(coord, name) })
           result.group_by(&:first).transform_values do |rows|
             rows.group_by { |row| row[2] }.to_h { |code, group| [group.map { |row| row[1] }, code] }
           end
@@ -125,8 +147,12 @@ module Engine
           end.to_h
         end
 
-        def red_zone_code(name)
+        def red_zone_entry(coord, name)
           tile = G18OE::Map::SCENARIO_RED_ZONE_TILES.fetch(name)
+          tile[:code] ? [tile[:color], coord, tile[:code]] : [:red, coord, red_zone_code(tile)]
+        end
+
+        def red_zone_code(tile)
           paths = (0..5).map { |edge| "path=a:#{edge},b:_0" }.join(';')
           "offboard=revenue:#{tile[:revenue]};#{paths};label=#{tile[:label]}"
         end
@@ -161,6 +187,12 @@ module Engine
 
         def base_company(sym)
           G18OE::Entities::COMPANIES.find { |company| company[:sym] == sym }
+        end
+
+        def scenario_corporation(corporation)
+          corporation = with_scenario_pullman_count(corporation) if corporation[:sym] == 'M'
+          home = self.class::RELOCATED_REGIONALS[corporation[:sym]]
+          home ? corporation.merge(coordinates: home) : corporation
         end
 
         def with_scenario_pullman_count(corporation)

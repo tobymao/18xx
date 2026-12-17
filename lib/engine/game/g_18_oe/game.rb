@@ -392,6 +392,8 @@ module Engine
           'BJV' => 'SC',
         }.freeze
 
+        NATIONAL_SERVICE_ZONES = {}.freeze
+
         NATIONAL_REGION_HEXES = {
           # United Kingdom / Ireland
           'UK' => %w[D25 E24 E26 E28 F23 F25 F27 F29 G16 G18 G20 G24 G26 G28
@@ -582,6 +584,9 @@ module Engine
           @custodial_share = nil
           @hochberg_token_hex = nil
           @hochberg_printed_revenue = {}
+          @hochberg_original_tile = nil
+          @hochberg_replacement_tile = nil
+          @hochberg_added_town = nil
           setup_nationals
 
           corporations.each do |corp|
@@ -619,7 +624,8 @@ module Engine
         def companies_to_payout(ignore: [])
           super.reject do |company|
             owner = company.owner
-            owner.corporation? && (!owner.floated? || abandoned_minor?(owner))
+            (owner.corporation? && (!owner.floated? || abandoned_minor?(owner))) ||
+              face_down_private?(company)
           end
         end
 
@@ -773,10 +779,12 @@ module Engine
         def remove_token_from_play!(token)
           return token.remove! unless token.type == :pass_through
 
+          company = pass_through_company(token)
           hex = token.city.hex
-          @log << "The #{pass_through_company(token).name} token on #{hex.name} (#{hex.location_name}) "\
+          @log << "The #{company.name} token on #{hex.name} (#{hex.location_name}) "\
                   'is removed from the game'
           token.destroy!
+          resolve_private_state!(company)
         end
 
         def setup_fast_start!
@@ -950,8 +958,11 @@ module Engine
         end
 
         def flip_private!(company)
+          return if company.closed? || face_down_private?(company)
+
           @face_down_privates << company
           company.revenue = 0
+          resolve_private_state!(company)
         end
 
         def company_status_str(company)
@@ -966,8 +977,89 @@ module Engine
         end
 
         def remove_private!(company)
+          return unless company
+
           @face_down_privates.delete(company)
-          company.close!
+          remove_private_board_items!(company)
+          company.revenue = 0
+          company.close! unless company.closed?
+        end
+
+        def resolve_private_state!(company)
+          return if !company || company.closed? || !face_down_private?(company)
+          return if private_board_items?(company)
+
+          remove_private!(company)
+        end
+
+        def resolve_private_states!
+          @face_down_privates.dup.each { |company| resolve_private_state!(company) }
+        end
+
+        def private_board_items?(company)
+          case company.sym
+          when 'SHTC', 'CCTC'
+            !pass_through_tokens_for_company(company).empty?
+          when 'BBE'
+            !brandt_hexes.empty?
+          when 'HMLC'
+            !hochberg_token_hex.nil?
+          when 'BBBT'
+            share = @custodial_share
+            (!!share && share.owner == share.corporation.ipo_owner) || !protected_corporation.nil?
+          when 'SML'
+            !@swift_metropolitan_train.nil?
+          when 'WCF'
+            !@wcf_placeholder.nil?
+          when 'D'
+            !minor_d_token_hex.nil?
+          else
+            false
+          end
+        end
+
+        def remove_private_board_items!(company)
+          case company.sym
+          when 'SHTC', 'CCTC'
+            tokens = pass_through_tokens_for_company(company)
+            tokens.each { |token| remove_token_from_play!(token) }
+            clear_graph unless tokens.empty?
+          when 'BBE'
+            hexes = brandt_hexes.dup
+            hexes.each do |hex|
+              clear_brandt_token!(hex)
+              @log << "The #{company.name} token on #{hex.name} is removed from the game"
+            end
+            clear_graph unless hexes.empty?
+          when 'HMLC'
+            remove_hochberg_token!
+          when 'BBBT'
+            @custodial_share = nil
+            @round.protected_corporation = nil if @round.respond_to?(:protected_corporation=)
+          when 'SML'
+            remove_swift_metropolitan_marker!
+          when 'WCF'
+            remove_wcf_placeholder!
+          when 'D'
+            remove_minor_d_token!
+          end
+        end
+
+        def pass_through_tokens_for_company(company)
+          corporations.flat_map(&:tokens).select do |token|
+            token.type == :pass_through && pass_through_company(token) == company
+          end
+        end
+
+        def ability_right_owner?(entity, ability)
+          return false if entity&.company? && face_down_private?(entity)
+
+          super
+        end
+
+        def action_processed(action)
+          super
+          resolve_private_states!
         end
 
         def init_stock_market
@@ -1428,6 +1520,13 @@ module Engine
           @log << "#{corporation.name} acquires an extra #{train.name} from the Swift Metropolitan Line"
         end
 
+        def remove_swift_metropolitan_marker!
+          return unless @swift_metropolitan_train
+
+          @swift_metropolitan_train.extra = false
+          @swift_metropolitan_train = nil
+        end
+
         def swift_metropolitan_train?(train)
           train.equal?(@swift_metropolitan_train)
         end
@@ -1556,6 +1655,14 @@ module Engine
           %i[major national].include?(corporation.type)
         end
 
+        def finish_bbbt_protection!
+          return unless @round.respond_to?(:protected_corporation)
+          return unless @round.protected_corporation
+
+          @round.protected_corporation = nil
+          resolve_private_state!(@bbbt_private) if @bbbt_private
+        end
+
         def event_consolidation_triggered!
           @consolidation_triggered = true
           @log << '-- Event: Consolidation phase triggered --'
@@ -1567,6 +1674,7 @@ module Engine
         end
 
         def next_round!
+          finish_bbbt_protection!
           @round =
             case @round
             when Engine::Round::Operating
@@ -2274,6 +2382,11 @@ module Engine
           @log << "#{company.owner.name} places a Brandt & Brandau token in #{hex.name}"
         end
 
+        def clear_brandt_token!(hex)
+          hex.remove_assignment!(self.class::BRANDT_TOKEN)
+          hex.tile.upgrades = []
+        end
+
         def copy_brandt_terrain!(from_tile, to_tile)
           to_tile.upgrades = from_tile.upgrades.map do |upgrade|
             copy = Engine::Part::Upgrade.new(upgrade.cost, upgrade.terrains, upgrade.size, loc: upgrade.loc)
@@ -2296,8 +2409,7 @@ module Engine
           company = brandt_private
           cost = brandt_removal_cost(corporation, hex)
           corporation.spend(cost, bank) if cost.positive?
-          hex.remove_assignment!(self.class::BRANDT_TOKEN)
-          hex.tile.upgrades = []
+          clear_brandt_token!(hex)
           @log << "#{corporation.name} removes the Brandt & Brandau token from #{hex.name}" \
                   "#{cost.positive? ? " for #{format_currency(cost)}" : ''}"
           remove_private!(company) if face_down_private?(company) && brandt_hexes.empty?
@@ -2324,6 +2436,9 @@ module Engine
 
         def place_hochberg_token!(hex)
           @hochberg_token_hex = hex
+          @hochberg_original_tile = nil
+          @hochberg_replacement_tile = nil
+          @hochberg_added_town = nil
           tile = hex.tile
           if tile.towns.one?
             zero_hochberg_town!(tile)
@@ -2332,8 +2447,11 @@ module Engine
             town.tile = tile
             tile.towns << town
             tile.city_towns << town
+            @hochberg_added_town = town
           else
             replacement, turn = hochberg_town_tile(tile)
+            @hochberg_original_tile = tile
+            @hochberg_replacement_tile = replacement
             replacement.rotate!(turn)
             update_tile_lists(replacement, tile)
             hex.lay(replacement)
@@ -2343,6 +2461,34 @@ module Engine
           flip_private!(hochberg_private) unless face_down_private?(hochberg_private)
           clear_graph
           @log << "#{hochberg_private.owner.name} places the Hochberg Mining and Lumber Company token in #{hex.name}"
+        end
+
+        def remove_hochberg_token!
+          hex = hochberg_token_hex
+          return unless hex
+
+          tile = hex.tile
+          @hochberg_token_hex = nil
+          hex.remove_assignment!(self.class::HOCHBERG_TOKEN)
+          restore_printed_revenue!(tile)
+          if @hochberg_replacement_tile == tile && @hochberg_original_tile
+            original = @hochberg_original_tile
+            update_tile_lists(original, tile)
+            hex.lay(original)
+          elsif @hochberg_added_town && tile.towns.include?(@hochberg_added_town)
+            tile.towns.delete(@hochberg_added_town)
+            tile.city_towns.delete(@hochberg_added_town)
+          end
+          @hochberg_original_tile = nil
+          @hochberg_replacement_tile = nil
+          @hochberg_added_town = nil
+          clear_graph
+          @log << "The #{hochberg_private.name} token in #{hex.name} is removed from the game"
+        end
+
+        def restore_printed_revenue!(tile)
+          printed = @hochberg_printed_revenue.delete(tile.id)
+          tile.towns.first.revenue = tile.towns.first.parse_revenue(printed) if printed && tile.towns.first
         end
 
         def update_tile_lists(tile, old_tile)
@@ -2562,8 +2708,9 @@ module Engine
         end
 
         def remove_wcf_placeholder!
-          @wcf_placeholder.remove!
+          @wcf_placeholder&.remove!
           @wcf_placeholder = nil
+          resolve_private_state!(company_by_id('WCF'))
         end
 
         def sea_zone(hex_id)

@@ -600,6 +600,15 @@ module Engine
           'AH87' => 'Alexandria & Suez',
         }.freeze
 
+        BALKAN_REGION_HEXES = {
+          'BRS' => %w[S76 T75 T77 U74 U76 U78 U80 V69 V71 V73 V75 V77 V79 W62 W64 W66 W68 W70 W72 W74 W76 W78
+                      X63 X65 X67 X69 X71 X73 X75 X77 Y64 Y66 Y68 Y70 Y72 Y74 Y76 Y78 Z65 Z67 Z69 Z71 Z73 Z75],
+          'OTT' => %w[Z63 Z65 Z67 Z73 Z75 Z77 Z79 AA62 AA64 AA66 AA68 AA70 AA72 AA74 AA76 AA78 AA80 AA82 AA84 AA86
+                      AB63 AB65 AB67 AB69 AB71 AB77 AB83 AB85 AC64 AC66 AC68 AC76 AC78 AC80 AC82 AC84 AC86
+                      AD65 AD79 AD81 AD83 AD85 AD87 AE80 AE82 AE84 AE86 AF81 AF83 AF85 AF87],
+          'GR' => %w[AC68 AD65 AD67 AD69 AD71 AE68 AE70 AE72 AF67 AF69 AG68 AG70],
+        }.freeze
+
         MAP_BOARD_COLUMNS = { west: 0..46, east: 46..88 }.freeze
 
         SCENARIO_RED_ZONE_TILES = {
@@ -610,6 +619,10 @@ module Engine
           'Berlin' => { revenue: 'yellow_30|green_60|brown_90|gray_120', label: 'B' },
           'Sankt-Peterburg' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'S' },
           'Napoli' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'N' },
+          'München' => {
+            color: :yellow,
+            code: 'city=revenue:30;path=a:0,b:_0;path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y',
+          },
           'Constantinople' => {
             revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'C', port: :public, sea_zones: 2
           },

@@ -744,6 +744,24 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect { game.check_other(route) }.to raise_error(Engine::GameError, /land hex side/)
     end
 
+    it 'does not let ferry track separate two sea crossings (§11.3.4)' do
+      lay_code!('D57', 'city=revenue:20;path=a:4,b:_0;path=a:0,b:_0')
+      lay_code!('C64', 'city=revenue:20;path=a:1,b:_0')
+      token!('D57', corp)
+      stockholm = city('D57')
+      turku = city('C64')
+      route = Engine::Route.new(game, game.phase, buy_train!('7+7'), routes: [])
+      route.routes = [route]
+      outbound = route.select(town('K60'), stockholm).find { |c| c[:crossing]&.kind == :crossing }
+      route.connection_data << route.segment(outbound, left: town('K60'))
+      ferry = route.select(stockholm, turku).find { |c| !c[:crossing] }
+      route.connection_data << route.segment(ferry, left: stockholm)
+      inbound = route.select(turku, town('H55')).find { |c| c[:crossing]&.kind == :crossing }
+      route.connection_data << route.segment(inbound, left: turku)
+
+      expect { game.check_other(route) }.to raise_error(Engine::GameError, /land hex side/)
+    end
+
     it 'allows a ferry next to a single crossing (§11.3.7)' do
       lay_code!('D41', 'town=revenue:10;path=a:0,b:_0;path=a:3,b:_0')
       token!('G26', corp)
