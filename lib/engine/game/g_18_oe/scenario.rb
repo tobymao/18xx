@@ -58,6 +58,15 @@ module Engine
           selected.map { |corporation| scenario_corporation(corporation) }
         end
 
+        def game_tiles
+          @scenario_tiles ||= begin
+            on_map = map_metropolis_letters
+            super.reject do |name, tile|
+              metropolis_tile_name?(name) && !label_letters(tile['code']).intersect?(on_map)
+            end
+          end
+        end
+
         def game_hexes
           @scenario_hexes ||= scenario_hexes
         end
@@ -100,6 +109,17 @@ module Engine
         end
 
         private
+
+        def map_metropolis_letters
+          metropolis = self.class::TILES.select { |name, _| metropolis_tile_name?(name) }
+                           .flat_map { |_, tile| label_letters(tile['code']) }
+          on_map = game_hexes.except(:red).values.flat_map(&:values).flat_map { |code| label_letters(code) }
+          metropolis & on_map
+        end
+
+        def label_letters(code)
+          code[/label=(\w+)/, 1].to_s.chars
+        end
 
         def scenario_hexes
           land = self.class::TRACK_RIGHTS_ZONES.flat_map { |zone| self.class::NATIONAL_REGION_HEXES[zone] } + extra_hexes

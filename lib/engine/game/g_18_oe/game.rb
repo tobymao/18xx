@@ -1126,8 +1126,12 @@ module Engine
         end
 
         def metropolis_tile?(tile)
+          metropolis_tile_name?(tile.name.to_s)
+        end
+
+        def metropolis_tile_name?(name)
           %w[OE4 OE5 OE6 OE7 OE8 OE12 OE13 OE14 OE15 OE16 OE17
-             OE18 OE26 OE27 OE28 OE29 OE30 OE37 OE38 OE39 OE40 OE41].include?(tile.name.to_s)
+             OE18 OE26 OE27 OE28 OE29 OE30 OE37 OE38 OE39 OE40 OE41].include?(name)
         end
 
         def right_of_way_open?(entity, points)
