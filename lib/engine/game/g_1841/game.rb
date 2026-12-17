@@ -1890,7 +1890,7 @@ module Engine
           title = if @secession_state
                     'Ferdinandea Secession: '
                   else
-                    "#{@transform_tuscan ? 'Tuscan Merge - ' : ''}Transforming #{@transform_corp.name}: "
+                    "#{'Tuscan Merge - ' if @transform_tuscan}Transforming #{@transform_corp.name}: "
                   end
 
           @round.pending_options << {
@@ -2498,7 +2498,7 @@ module Engine
 
         def tuscan_merge_finish
           @done_this_round[@tuscan_merge_sfli] = !@tuscan_merge_run
-          @log << "#{@tuscan_merge_sfli.name} will #{@tuscan_merge_run ? '' : 'not '} run this OR"
+          @log << "#{@tuscan_merge_sfli.name} will #{'not ' unless @tuscan_merge_run} run this OR"
           if @tuscan_merge_run
             @round.entities << @tuscan_merge_sfli
             @round.recalculate_order

@@ -197,7 +197,7 @@ module Engine
 
             opts = self.class::STARTING_COMPANIES_OVERRIDE[company[:sym]] || {}
             company = init_private_company_color(company)
-            Company.new(**company.merge(opts))
+            Company.new(**company, **opts)
           end.compact
         end
 

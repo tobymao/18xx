@@ -63,7 +63,7 @@ module Engine
               extra_cost += 10 * (Engine::Tile::COLORS.index(tile.color) - Engine::Tile::COLORS.index(previous_tile.color) - 1)
             end
 
-            super(action, extra_cost: extra_cost, entity: entity, spender: spender)
+            super
 
             if @game.metro_denver && @game.hex_by_id('E11').tile.name == 'X04s' &&
                 hex.neighbors.any? { |exit, h| hex.tile.exits.include?(exit) && h.name == 'E11' }

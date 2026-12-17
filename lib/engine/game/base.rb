@@ -1412,7 +1412,7 @@ module Engine
 
         jumps = ''
         if steps && ((steps > 1) || log_steps)
-          jumps = " (#{steps} step#{steps == 1 ? '' : 's'})"
+          jumps = " (#{steps} step#{'s' unless steps == 1})"
         end
 
         r1, c1 = from.coordinates
@@ -2414,8 +2414,8 @@ module Engine
             ability_right_time?(ability,
                                 time,
                                 on_phase,
-                                passive_ok.nil? ? true : passive_ok,
-                                strict_time.nil? ? true : strict_time) &&
+                                passive_ok.nil? || passive_ok,
+                                strict_time.nil? || strict_time) &&
             ability_usable?(ability)
         end
 
@@ -2879,8 +2879,8 @@ module Engine
         spending_entities.flatten.compact.map { |e| e.spender || e }.uniq
       end
 
-      def to_json(*args)
-        to_h.to_json(*args)
+      def to_json(*)
+        to_h.to_json(*)
       end
 
       private
@@ -3937,7 +3937,7 @@ module Engine
         return if (player_count = @players.size).between?(min_players, max_players)
 
         rules = optional_rules.empty? ? '' : " (#{optional_rules.join(',')})"
-        player_s = "player#{player_count == 1 ? '' : 's'}"
+        player_s = "player#{'s' unless player_count == 1}"
         raise GameError, "#{self.class.title}#{rules} does not support #{player_count} #{player_s}"
       end
     end

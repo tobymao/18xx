@@ -389,7 +389,7 @@ module Engine
         # The buy companies view calls this without an argument, hence the current_entity default.
         def purchasable_companies(entity = nil)
           entity ||= current_entity
-          companies = super(entity)
+          companies = super
           return companies unless entity&.corporation?
 
           companies.select { |company| company.owner == entity.owner }

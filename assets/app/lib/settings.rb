@@ -76,10 +76,10 @@ module Lib
     end
 
     def change_favicon(active)
-      `document.getElementById('favicon_svg').href = '/images/icon' + #{active ? '_red' : ''} + '.svg'`
-      `document.getElementById('favicon_16').href = '/images/favicon-16x16' + #{active ? '_red' : ''} + '.png'`
-      `document.getElementById('favicon_32').href = '/images/favicon-32x32' + #{active ? '_red' : ''} + '.png'`
-      `document.getElementById('favicon_apple').href = '/apple-touch-icon' + #{active ? '_red' : ''} + '.png'`
+      `document.getElementById('favicon_svg').href = '/images/icon' + #{'_red' if active} + '.svg'`
+      `document.getElementById('favicon_16').href = '/images/favicon-16x16' + #{'_red' if active} + '.png'`
+      `document.getElementById('favicon_32').href = '/images/favicon-32x32' + #{'_red' if active} + '.png'`
+      `document.getElementById('favicon_apple').href = '/apple-touch-icon' + #{'_red' if active} + '.png'`
     end
 
     def change_tab_color(active)

@@ -1048,7 +1048,7 @@ module Engine
 
           links = @eastern_ruhr_connections.size
           bonus[:revenue] = 10 * links
-          bonus[:description] = "#{links} link#{links > 1 ? 's' : ''} (=+#{bonus[:revenue]}M)"
+          bonus[:description] = "#{links} link#{'s' if links > 1} (=+#{bonus[:revenue]}M)"
           bonus
         end
 

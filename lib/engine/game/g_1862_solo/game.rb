@@ -228,7 +228,7 @@ module Engine
             corporation[:max_ownership_percent] = 70
             corporation[:min_price] = 1
             initiated_corp = G1862Solo::Corporation.new(
-              **corporation.merge(corporation_opts),
+              **corporation, **corporation_opts,
             )
             initiated_corp.presidents_share.buyable = false
             initiated_corp

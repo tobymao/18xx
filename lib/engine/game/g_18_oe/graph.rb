@@ -44,11 +44,11 @@ module Engine
           result
         end
 
-        def walk_token(node, skip_paths:, corporation:, links: false, **opts, &block)
+        def walk_token(node, skip_paths:, corporation:, links: false, **, &block)
           ports = links && corporation ? corporation_ports(corporation) : []
-          return walk_track(node, skip_paths: skip_paths, corporation: corporation, **opts, &block) if ports.empty?
+          return walk_track(node, skip_paths: skip_paths, corporation: corporation, **, &block) if ports.empty?
 
-          walk_with_sea_links(node, ports, skip_paths: skip_paths, corporation: corporation, **opts, &block)
+          walk_with_sea_links(node, ports, skip_paths: skip_paths, corporation: corporation, **, &block)
         end
 
         def can_token?(corporation, **opts)

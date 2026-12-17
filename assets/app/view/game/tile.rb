@@ -25,8 +25,8 @@ module View
       needs :show_tiles, default: nil
 
       # helper method to pass @tile and @region_use to every part
-      def render_tile_part(part_class, **kwargs)
-        h(part_class, region_use: @region_use, tile: @tile, **kwargs)
+      def render_tile_part(part_class, **)
+        h(part_class, region_use: @region_use, tile: @tile, **)
       end
 
       def render_tile_parts_by_loc(part_class, parts: nil, **kwargs)
@@ -135,9 +135,9 @@ module View
 
       def bottom_corner(left: false)
         if @tile.hex.layout == :pointy
-          "rotate(-30) translate(#{left ? '-' : ''}62 40.5)"
+          "rotate(-30) translate(#{'-' if left}62 40.5)"
         else
-          "rotate(0) translate(#{left ? '-' : ''}32 70.02)"
+          "rotate(0) translate(#{'-' if left}32 70.02)"
         end
       end
 

@@ -69,7 +69,7 @@ module Engine
             restore_original_variants unless @original_variants.empty?
 
             if @game.coal_creek_mines&.owner&.corporation? &&
-               (route = action.routes.find { |r| r.hexes.any? { |h| h.id == @game.class::COAL_CREEK_MINES_HEX } })
+               action.routes.find { |r| r.hexes.any? { |h| h.id == @game.class::COAL_CREEK_MINES_HEX } }
               @game.move_coal_creek_mines_cube!(action.entity)
             end
 
@@ -118,7 +118,7 @@ module Engine
                 cubes = [MAX_COAL_CUBES, coal_cube_ability(@choose_state).count].min
                 (1..cubes).each do |num_cubes|
                   obj["#{@choose_state}/#{train.id}/#{num_cubes}"] =
-                    "Spend #{num_cubes} coal cube#{num_cubes == 1 ? '' : 's'} on #{train.name} train"
+                    "Spend #{num_cubes} coal cube#{'s' unless num_cubes == 1} on #{train.name} train"
                 end
               end
             end
@@ -196,7 +196,7 @@ module Engine
                 if @choose_state == :engineer
                   'extends'
                 else
-                  "spends #{amount} coal cube#{amount == 1 ? '' : 's'} to extend"
+                  "spends #{amount} coal cube#{'s' unless amount == 1} to extend"
                 end
               @log << "#{@choose_companies[@choose_state].owner.name} "\
                       "(#{@choose_companies[@choose_state].name}) #{extend_str} a "\

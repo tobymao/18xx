@@ -227,7 +227,7 @@ module Engine
               @round.current_actions.clear
               @game.place_home_token(action.corporation)
             end
-            super(action)
+            super
 
             resolve_bids
           end

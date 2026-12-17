@@ -41,8 +41,8 @@ class Assets
       @current_line += file_contents.lines.count + 1
     end
 
-    def to_json(*args)
-      @source_map.to_json(*args)
+    def to_json(*)
+      @source_map.to_json(*)
     end
   end
 

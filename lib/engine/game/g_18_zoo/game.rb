@@ -1121,7 +1121,7 @@ module Engine
           bonus_share = bonus_payout_for_share(share_price)
           bonus_president = bonus_payout_for_president(share_price)
           "#{format_currency(bonus_share)}"\
-            "#{bonus_president.positive? ? '+' + format_currency(bonus_president) : ''}"
+            "#{'+' + format_currency(bonus_president) if bonus_president.positive?}"
         end
 
         def threshold_help

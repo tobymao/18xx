@@ -182,7 +182,7 @@ module Engine
             transferred = @game.transfer(:trains, source, destination)
 
             @game.log << "#{destination.name} takes #{transferred.map(&:name).join(', ')}"\
-                         " train#{transferred.one? ? '' : 's'} from #{source.name}"
+                         " train#{'s' unless transferred.one?} from #{source.name}"
           end
 
           def transfer_mines(source, destination)

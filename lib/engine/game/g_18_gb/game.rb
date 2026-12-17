@@ -311,11 +311,11 @@ module Engine
         end
 
         def init_optional_rules(optional_rules)
-          optional_rules = super(optional_rules)
-          optional_rules.delete(:two_player_ew) if @players.size != 2
-          optional_rules.delete(:four_player_alt) if @players.size != 4
-          @scenario = init_scenario(optional_rules)
-          optional_rules
+          rules = super
+          rules.delete(:two_player_ew) if @players.size != 2
+          rules.delete(:four_player_alt) if @players.size != 4
+          @scenario = init_scenario(rules)
+          rules
         end
 
         def trigger_end_game_restrictions

@@ -728,7 +728,7 @@ module Engine
           corporation = route.corporation
           if token && pass_through_cities(corporation).empty? &&
              !(hochberg_token_hex && hochberg_owner_route?(route) && token == hochberg_town)
-            return super(route, token)
+            return super
           end
 
           super(route, counted_stops(route).find { |stop| city_tokened_by?(stop, corporation) })
@@ -2415,7 +2415,7 @@ module Engine
           corporation.spend(cost, bank) if cost.positive?
           clear_brandt_token!(hex)
           @log << "#{corporation.name} removes the Brandt & Brandau token from #{hex.name}" \
-                  "#{cost.positive? ? " for #{format_currency(cost)}" : ''}"
+                  "#{" for #{format_currency(cost)}" if cost.positive?}"
           remove_private!(company) if face_down_private?(company) && brandt_hexes.empty?
           clear_graph
         end
