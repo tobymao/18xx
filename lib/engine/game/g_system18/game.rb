@@ -366,7 +366,7 @@ module Engine
 
           custom_depot = send("map_#{map_name}_custom_depot")
           trains = game_trains.flat_map do |train|
-            Array.new((train[:num] || num_trains(train))) do |index|
+            Array.new(train[:num] || num_trains(train)) do |index|
               Train.new(**train, index: index)
             end
           end

@@ -160,9 +160,11 @@ module Engine
             distance: 99,
             price: 1000,
             variants: [
-              name: '5DE',
-              distance: [{ 'nodes' => %w[city offboard town], 'pay' => 5, 'visit' => 99, 'multiplier' => 2 }],
-              price: 1000,
+              {
+                name: '5DE',
+                distance: [{ 'nodes' => %w[city offboard town], 'pay' => 5, 'visit' => 99, 'multiplier' => 2 }],
+                price: 1000,
+              },
             ],
           },
         ].freeze

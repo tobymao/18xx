@@ -71,7 +71,7 @@ module Engine
       end
 
       def route_base_revenue(phase, train)
-        return (@revenue[:diesel]) if train.name.upcase == 'D' && @revenue[:diesel]
+        return @revenue[:diesel] if train.name.upcase == 'D' && @revenue[:diesel]
 
         # use the latest phase with revenue
         tiles = phase.tiles

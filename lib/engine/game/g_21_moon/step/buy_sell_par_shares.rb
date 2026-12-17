@@ -20,9 +20,9 @@ module Engine
           end
 
           def can_buy_any?(entity)
-            (can_buy_any_from_market?(entity) ||
+            can_buy_any_from_market?(entity) ||
              can_buy_any_from_ipo?(entity) ||
-             can_trade_any?(entity))
+             can_trade_any?(entity)
           end
 
           def can_buy_any_from_ipo?(entity)
@@ -138,7 +138,8 @@ module Engine
           def share_flags(shares)
             return if shares.empty?
             return 'T' if shares.all? { |s| @round.traded_shares[s] }
-            return 't' if shares.any? { |s| @round.traded_shares[s] }
+
+            't' if shares.any? { |s| @round.traded_shares[s] }
           end
 
           def pool_shares(corporation)

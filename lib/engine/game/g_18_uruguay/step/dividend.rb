@@ -30,7 +30,7 @@ module Engine
           end
 
           def missing_revenue(_entity)
-            (total_revenue.zero? && total_subsidy.zero?)
+            total_revenue.zero? && total_subsidy.zero?
           end
 
           def auto_actions(entity)

@@ -367,7 +367,7 @@ module Engine
           return super unless two_player?
           return super unless bond_railway?(corporation)
 
-          shares = (shares || share_holder.shares_of(corporation))
+          shares = shares || share_holder.shares_of(corporation)
 
           bundles = (1..shares.size).flat_map do |n|
             shares.combination(n).to_a.map { |ss| Engine::ShareBundle.new(ss) }

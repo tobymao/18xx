@@ -47,7 +47,7 @@ module Lib
       end
 
       def to_query_string
-        @native&.toString() || ''
+        @native&.toString || ''
       end
     end
   end

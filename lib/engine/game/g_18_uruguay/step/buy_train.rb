@@ -137,7 +137,8 @@ module Engine
 
           def buyable_trains(entity)
             return buyable_trains_others(super) unless entity == @game.rptla
-            return buyable_ships(entity) if entity == @game.rptla
+
+            buyable_ships(entity) if entity == @game.rptla
           end
 
           def buyable_train_variants(train, entity)

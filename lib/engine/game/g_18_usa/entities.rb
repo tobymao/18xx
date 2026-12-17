@@ -384,14 +384,16 @@ module Engine
                   'placement. A company may use this to place two station tokens in the same round.',
             sym: 'P20',
             abilities: [
-              type: 'token',
-              when: 'track',
-              hexes: [], # Determined in special_token step
-              price: 0,
-              extra_action: true,
-              from_owner: true,
-              special_only: true,
-              cheater: true,
+              {
+                type: 'token',
+                when: 'track',
+                hexes: [], # Determined in special_token step
+                price: 0,
+                extra_action: true,
+                from_owner: true,
+                special_only: true,
+                cheater: true,
+              },
             ],
           },
           # P21

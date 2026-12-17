@@ -72,7 +72,7 @@ module JaroWinkler
         right = len2 - 1 if right > len2 - 1
         j = left
         while j <= right
-          if (flags2[j]).zero? && codes1[i] == codes2[j]
+          if flags2[j].zero? && codes1[i] == codes2[j]
             flags1 |= (1 << i)
             flags2 |= (1 << j)
             match_count += 1
@@ -108,10 +108,10 @@ module JaroWinkler
       if options[:adj_table] && len1 > match_count
         i = 0
         while i < len1
-          if (flags1[i]).zero?
+          if flags1[i].zero?
             j = 0
             while j < len2
-              if (flags2[j]).zero? && DEFAULT_ADJ_TABLE[codes1[i].chr(Encoding::UTF_8)][codes2[j].chr(Encoding::UTF_8)]
+              if flags2[j].zero? && DEFAULT_ADJ_TABLE[codes1[i].chr(Encoding::UTF_8)][codes2[j].chr(Encoding::UTF_8)]
                 similar_count += 3
                 break
               end

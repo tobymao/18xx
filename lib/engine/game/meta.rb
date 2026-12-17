@@ -66,7 +66,7 @@ module Engine
         end
 
         def display_title
-          @display_title ||= (self::GAME_DISPLAY_TITLE || title)
+          @display_title ||= self::GAME_DISPLAY_TITLE || title
         end
 
         def full_title

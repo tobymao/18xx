@@ -364,7 +364,7 @@ module Engine
         end
 
         def next_round!
-          @skip_track_and_token ||= (@last_or_set_triggered && (@round.instance_of? G1894::Round::Stock))
+          @skip_track_and_token ||= @last_or_set_triggered && (@round.instance_of? G1894::Round::Stock)
 
           super
         end
@@ -638,7 +638,7 @@ module Engine
         end
 
         def get_current_revenue(revenue)
-          phase.tiles.reverse_each { |color| return (revenue[color]) if revenue[color] }
+          phase.tiles.reverse_each { |color| return revenue[color] if revenue[color] }
 
           0
         end

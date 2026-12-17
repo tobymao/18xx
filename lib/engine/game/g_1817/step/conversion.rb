@@ -174,7 +174,7 @@ module Engine
 
           def merged_max_share_holder(corporation, target)
             corporation.player_share_holders
-            .merge(target.player_share_holders) { |_key, corp, other| (corp + other) }
+            .merge(target.player_share_holders) { |_key, corp, other| corp + other }
             .values.max
           end
 

@@ -653,7 +653,7 @@ module Engine
             'End of OR 1.2: All unsold 2+ trains are exported.',
             'End of OR 2.1: No trains are exported',
             'End of OR 2.2: All unsold 3 trains are exported',
-            'End of each subsequent OR: The next available train is exported', \
+            'End of each subsequent OR: The next available train is exported',
             '*Exported trains are removed from the game and can trigger phase changes as if purchased',
           ].freeze
         end

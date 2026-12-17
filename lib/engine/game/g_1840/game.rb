@@ -656,7 +656,7 @@ module Engine
         def status_str(corporation)
           return "Maintenance: #{format_currency(maintenance_costs(corporation))}" if corporation.type == :minor
 
-          return 'Revenue' if corporation.type == :major
+          'Revenue' if corporation.type == :major
         end
 
         def status_array(corporation)

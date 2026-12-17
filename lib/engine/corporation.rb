@@ -102,7 +102,7 @@ module Engine
     def sort_order_key
       return unless (sp = share_price)
 
-      [-sp.price, -sp.coordinates.last, sp.coordinates.first, (sp.corporations.find_index(self) || 0), name]
+      [-sp.price, -sp.coordinates.last, sp.coordinates.first, sp.corporations.find_index(self) || 0, name]
     end
 
     def counts_for_limit

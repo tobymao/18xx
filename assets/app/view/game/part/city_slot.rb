@@ -186,9 +186,9 @@ module View
           buy_token_step = @game.round.step_for(entity, 'buy_token')
           return if !remove_token_step && !place_token_step && !buy_token_step
           return if @token &&
-                    (!remove_token_step&.can_replace_token?(entity, @token) &&
+                    !remove_token_step&.can_replace_token?(entity, @token) &&
                      !place_token_step&.can_replace_token?(entity, @token) &&
-                     !buy_token_step&.can_replace_token?(entity, @token)) &&
+                     !buy_token_step&.can_replace_token?(entity, @token) &&
                     !(cheater = @game.abilities(entity, :token)&.cheater) &&
                     !@game.abilities(entity, :token)&.extra_slot
           return if !@token && buy_token_step
