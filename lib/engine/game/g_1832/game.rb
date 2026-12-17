@@ -469,6 +469,14 @@ module Engine
           true
         end
 
+        def consenter_for_choice(entity, choice, label)
+          merging = round.merging if round.respond_to?(:merging)
+          return super unless merging
+
+          president = merging[:target].owner
+          president if president != entity.owner
+        end
+
         def legal_tile_rotation?(_entity, _hex, _tile)
           true
         end

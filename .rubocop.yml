@@ -40,18 +40,12 @@ Lint/Debugger:
   DebuggerMethods:
     Engine: debug!
 
-Lint/MissingSuper: # TODO enable & check offenses
-  Enabled: false
-
 Lint/UnexpectedBlockArity:
   Enabled: false
 
 Lint/UnusedMethodArgument:
   Enabled: true
   AllowUnusedKeywordArguments: true
-
-Lint/UselessMethodDefinition: # TODO enable & check offenses
-  Enabled: false
 
 Metrics/AbcSize:
   Enabled: false
@@ -98,9 +92,9 @@ Naming/MethodParameterName:
 Naming/PredicateMethod:
   Enabled: false
 
-Naming/VariableNumber: # TODO enable & check offenses, default or snake_case?
+# numbered symbols such as 18ZOO's :base_2 are stored in saved games, and bid_box_1 reads better than bid_box1
+Naming/VariableNumber:
   Enabled: false
-  # EnforcedStyle: snake_case
 
 Performance/AncestorsInclude:
   Enabled: false
@@ -178,7 +172,8 @@ Style/MultipleComparison:
 Style/NegatedIfElseCondition:
   Enabled: false
 
-Style/OptionalBooleanParameter: # TODO enable & check offenses
+# keyword arguments would change Game::Base signatures that titles override and call positionally
+Style/OptionalBooleanParameter:
   Enabled: false
 
 # conflicts with Style/MutableConstant

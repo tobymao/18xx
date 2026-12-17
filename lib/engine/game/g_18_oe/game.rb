@@ -55,6 +55,7 @@ module Engine
 
         PATRONAGE_DRAWS = [{ group: :pink, count: 3 }, { group: :yellow, count: 3 },
                            { group: :white, count: 3 }, { group: :green, count: 8 }].freeze
+        PATRONAGE_EXCLUDED = [].freeze
 
         MARKET = [
           ['', '', '', '110,arrow:down|right', '120C,arrow:right', '135,arrow:right', '150,arrow:right', '165,arrow:right',
@@ -605,6 +606,8 @@ module Engine
         def setup_minor_k!
           mail = company_by_id('MAIL')
           minor_k = corporation_by_id('K')
+          return if mail.nil? || minor_k.nil?
+
           mail.owner = minor_k
           minor_k.companies << mail
         end
@@ -621,12 +624,14 @@ module Engine
         end
 
         def place_wcf_placeholder!
+          return unless lille_city
+
           @wcf_placeholder = Engine::Token.new(nil, price: 0, logo: '/logos/18_oe/wcf_reserved.svg', type: :neutral)
           lille_city.exchange_token(@wcf_placeholder, extra_slot: true)
         end
 
         def wcf_position_token?(corporation)
-          lille_city.extra_tokens.any? { |token| token.corporation == corporation && token.type != :pass_through }
+          lille_city&.extra_tokens&.any? { |token| token.corporation == corporation && token.type != :pass_through }
         end
 
         def pass_through_token_definitions
@@ -634,7 +639,7 @@ module Engine
         end
 
         def port_hex?(hex)
-          (self.class::PORTS[hex.id] || {}).values.any? { |entry| entry[:port] }
+          (ports[hex.id] || {}).values.any? { |entry| entry[:port] }
         end
 
         def pass_through_token_company?(company)
@@ -813,8 +818,9 @@ module Engine
 
         def setup_patronage_tiles!
           drawn = self.class::PATRONAGE_DRAWS.flat_map do |draw|
-            candidates = self.class::PATRONAGE_TILES.select do |_hex_id, data|
-              data[:group] == draw[:group] && (draw[:zone].nil? || data[:zone] == draw[:zone])
+            candidates = self.class::PATRONAGE_TILES.select do |hex_id, data|
+              data[:group] == draw[:group] && (draw[:zones].nil? || draw[:zones].include?(data[:zone])) &&
+                !patronage_excluded_hexes.include?(hex_id) && hex_by_id(hex_id)
             end
             candidates.keys.sort_by { rand }.take(draw[:count])
           end
@@ -824,6 +830,10 @@ module Engine
             "#{hex_by_id(id).location_name} (#{id}) #{self.class::PATRONAGE_TILES[id][:payouts].values.join('/')}"
           end
           @log << "Patronage tiles: #{entries.join(', ')}"
+        end
+
+        def patronage_excluded_hexes
+          self.class::PATRONAGE_EXCLUDED
         end
 
         def place_patronage_tile!(hex_id)
@@ -1493,6 +1503,8 @@ module Engine
 
         def minor_m_holder
           m = minor_m
+          return unless m
+
           merged_into = @merged_minors.find { |_major, minors| minors.include?(m) }&.first
           return merged_into if merged_into
 
@@ -1611,6 +1623,7 @@ module Engine
         end
 
         def repeat_last_revenue?(entity)
+          return false unless entity.corporation?
           return false unless abbreviated_operating_round?
           return false unless (info = last_revenue_info(entity))
           return true if national?(entity)
@@ -2125,7 +2138,7 @@ module Engine
 
         def orient_express_origin_hexes
           @orient_express_origin_hexes ||=
-            location_hexes(self.class::ORIENT_EXPRESS_ORIGINS).select { |hex| hex.tile.offboards.empty? }
+            location_hexes(self.class::ORIENT_EXPRESS_ORIGINS)
         end
 
         def orient_express_destination_hexes
@@ -2537,11 +2550,11 @@ module Engine
         end
 
         def lille_city
-          hex_by_id('N31').tile.cities.first
+          hex_by_id('N31')&.tile&.cities&.first
         end
 
         def wcf_path?(path)
-          path.exits.include?(self.class::PORTS['N31'].keys.first)
+          path.exits.include?(ports['N31'].keys.first)
         end
 
         def wcf_restricted?(corporation)
@@ -2565,7 +2578,7 @@ module Engine
         end
 
         def port_sea_zone(hex_id, exit)
-          return sea_zone(self.class::PORTS[hex_id][:offshore][:hex]) if exit == :offshore
+          return sea_zone(ports[hex_id][:offshore][:hex]) if exit == :offshore
 
           neighbor = hex_by_id(hex_id).all_neighbors[exit]
           neighbor && sea_zone(neighbor.id)
@@ -2611,8 +2624,17 @@ module Engine
           @sea_zone_distances[from_zone][to_zone]
         end
 
+        def ports
+          self.class::PORTS
+        end
+
+        def port_sea_zones(port)
+          ports.dig(*port)&.dig(:sea_zones) || 1
+        end
+
         def port_distance(from_port, to_port)
-          sea_zone_distance(port_sea_zone(*from_port), port_sea_zone(*to_port))
+          distance = sea_zone_distance(port_sea_zone(*from_port), port_sea_zone(*to_port))
+          distance && (distance + port_sea_zones(from_port) + port_sea_zones(to_port) - 2)
         end
 
         def token_string(corporation)
@@ -2635,7 +2657,7 @@ module Engine
         end
 
         def location_hexes(names)
-          self.class::LOCATION_NAMES.filter_map { |id, name| hex_by_id(id) if names.include?(name) }
+          hexes.select { |hex| names.include?(location_name(hex.id)) }
         end
 
         def orient_express_bonus_route?(route)

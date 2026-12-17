@@ -14,7 +14,7 @@ module Engine
         end
 
         def sea_exit?(hex_id, exit)
-          entry = self.class::PORTS.dig(hex_id, exit)
+          entry = ports.dig(hex_id, exit)
           exit.is_a?(Integer) && !entry.nil? && !entry[:dead_end]
         end
 
@@ -46,7 +46,7 @@ module Engine
         end
 
         def ferry_links(hex_id, exit)
-          ferries = self.class::PORTS.dig(hex_id, exit)&.dig(:ferries) || []
+          ferries = ports.dig(hex_id, exit)&.dig(:ferries) || []
           ferries.select { |ferry| hex_by_id(ferry[:hex]) }
             .map { |ferry| [[ferry[:hex], ferry[:exit]], ferry[:distance]] }
         end
@@ -60,11 +60,11 @@ module Engine
         end
 
         def port_marker_hex(hex_id, exit)
-          ports = self.class::PORTS[hex_id]
-          return unless ports
+          hex_ports = ports[hex_id]
+          return unless hex_ports
 
           if exit == :offshore
-            hex_by_id(ports.dig(:offshore, :hex))
+            hex_by_id(hex_ports.dig(:offshore, :hex))
           else
             hex_by_id(hex_id)&.all_neighbors&.[](exit)
           end
@@ -81,7 +81,7 @@ module Engine
         end
 
         def port_usable?(hex_id, exit, corporation)
-          entry = self.class::PORTS.dig(hex_id, exit)
+          entry = ports.dig(hex_id, exit)
           hex = hex_by_id(hex_id)
           return false if !entry || !entry[:port] || entry[:dead_end] || !hex
 
@@ -90,7 +90,7 @@ module Engine
 
         def usable_ports(node, corporation)
           hex_id = node.hex.id
-          exits = (self.class::PORTS[hex_id] || {}).keys.select do |exit|
+          exits = (ports[hex_id] || {}).keys.select do |exit|
             port_usable?(hex_id, exit, corporation) && anchor_attaches?(node, [hex_id, exit])
           end
           exits.map { |exit| [hex_id, exit] }
@@ -112,7 +112,7 @@ module Engine
             sea_crossing(:crossing, from, to, [from_node, to_node])
           end
           crossings = crossings.select(&:units).sort_by { |crossing| [crossing.units, crossing.id] }
-          ferries = (self.class::PORTS[from_node.hex.id] || {}).keys.filter_map do |exit|
+          ferries = (ports[from_node.hex.id] || {}).keys.filter_map do |exit|
             from = [from_node.hex.id, exit]
             next unless anchor_attaches?(from_node, from)
 

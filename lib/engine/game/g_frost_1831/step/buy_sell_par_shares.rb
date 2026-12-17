@@ -10,6 +10,14 @@ module Engine
         class BuySellParShares < Engine::Step::BuySellParShares
           include FactionCertificates
 
+          def can_gain?(entity, bundle, exchange: false)
+            return true if super
+
+            bundle &&
+              super(entity, bundle, exchange: true) &&
+              @game.num_certs(entity) - @game.certs_returned_for_presidency(entity, bundle) < @game.cert_limit(entity)
+          end
+
           def can_buy?(entity, bundle)
             faction = bundle.corporation
             return super unless @game.faction?(faction)
