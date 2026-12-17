@@ -71,7 +71,7 @@ module Engine
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
+            return false if !bundle || !entity
             return false if bundle.owner.player? && !@game.can_gain_from_player?(entity, bundle)
 
             corporation = bundle.corporation

@@ -570,24 +570,40 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         expect(game.pullman_bonus(route_for(three))).to eq(0)
       end
 
-      it 'appends Pullman to the revenue string and train name of the attached train' do
+      it 'appends P to the attached train name and restores it when it runs' do
         three = run_train('3')
         attach!(three)
 
-        expect(game.revenue_str(route_for(three))).to end_with(' + Pullman')
-        expect(game.revenue_str(route_for(run_train('2+2')))).not_to include('Pullman')
-        expect(step.train_name(major, three)).to eq('3 (Pullman)')
-        expect(step.train_name(major, run_train('2+2'))).to eq('2+2')
+        expect(three.name).to eq('3P')
+        expect(game.send(:trains_str, major).join(' ')).to include('3P')
+
+        step.process_run_routes(Engine::Action::RunRoutes.new(major, routes: []))
+
+        expect(three.name).to eq('3')
       end
 
-      it 'moves the Pullman when another train is chosen' do
+      it 'labels the attached train by name without appending Pullman to the revenue string' do
+        three = run_train('3')
+        two = run_train('2+2')
+        attach!(three)
+
+        expect(game.revenue_str(route_for(three))).not_to include('Pullman')
+        expect(game.revenue_str(route_for(two))).not_to include('Pullman')
+        expect(three.name).to eq('3P')
+        expect(two.name).to eq('2+2')
+      end
+
+      it 'moves the Pullman when another train is chosen and restores the previous train' do
         two = run_train('2+2')
         three = run_train('3')
         attach!(two)
 
+        expect(two.name).to eq('2+2P')
         expect(step.choices.keys).to eq(["pullman:#{three.id}"])
         attach!(three)
 
+        expect(two.name).to eq('2+2')
+        expect(three.name).to eq('3P')
         expect(game.pullman_bonus(route_for(two))).to eq(0)
         expect(game.pullman_bonus(route_for(three))).to eq(30)
       end
@@ -598,6 +614,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         combined = combine!(two, three)
         attach!(combined)
 
+        expect(combined.name).to eq('5+2CP')
         expect(game.pullman_bonus(route_for(combined))).to eq(30)
       end
 
@@ -615,6 +632,8 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         attach!(three)
         combined = combine!(two, three)
 
+        expect(three.name).to eq('3')
+        expect(combined.name).to eq('5+2CP')
         expect(game.pullman_bonus(route_for(combined))).to eq(30)
       end
     end

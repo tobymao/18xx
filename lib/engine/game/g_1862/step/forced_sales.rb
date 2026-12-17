@@ -42,7 +42,7 @@ module Engine
           end
 
           def can_sell?(entity, bundle)
-            return unless bundle
+            return false unless bundle
 
             can_dump?(entity, bundle)
           end

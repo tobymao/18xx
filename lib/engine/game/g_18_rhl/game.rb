@@ -861,8 +861,8 @@ module Engine
         end
 
         def aachen_duren_cologne_link_established?
-          return unless aachen_duren_cologne_link_checkable?
-          return if loading
+          return false unless aachen_duren_cologne_link_checkable?
+          return false if loading
 
           duren_aachen = false
           duren_cologne = false

@@ -166,11 +166,11 @@ module Engine
 
           # modified to allow buying self from market
           def can_buy?(entity, bundle)
-            return if bought?(entity)
-            return unless bundle
-            return unless bundle.buyable
-            return unless bundle.corporation.ipoed
-            return if bundle.presidents_share
+            return false if bought?(entity)
+            return false unless bundle
+            return false unless bundle.buyable
+            return false unless bundle.corporation.ipoed
+            return false if bundle.presidents_share
 
             entity.cash >= bundle.price
           end

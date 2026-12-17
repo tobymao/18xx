@@ -36,17 +36,17 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle
-            return unless bundle.buyable
-            return if bundle.owner.corporation? && bundle.owner != bundle.corporation # can't buy non-IPO shares in treasury
-            return if bundle.owner.player? && entity.player? && !@game.allow_player2player_sales?
-            return if bundle.owner.player? && entity.corporation?
+            return false unless bundle
+            return false unless bundle.buyable
+            return false if bundle.owner.corporation? && bundle.owner != bundle.corporation # can't buy non-IPO shares in treasury
+            return false if bundle.owner.player? && entity.player? && !@game.allow_player2player_sales?
+            return false if bundle.owner.player? && entity.corporation?
 
             super
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
+            return false if !bundle || !entity
 
             corporation = bundle.corporation
 

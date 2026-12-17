@@ -112,10 +112,13 @@ describe 'G18OE floating minors (§9.1)' do
   it 'shows the track rights zone table during the Regional/Minor RR Phase (§5.1.3)' do
     expect(game.major_phase?).to be(false)
     expect(game.show_map_legend?).to be(true)
+    expect(game.map_legend('#000000')[1].map { |cell| cell[:text] })
+      .to eq(['Track Rights Zone', 'Home Token', 'Available'])
 
     allow(game).to receive(:major_phase?).and_return(true)
 
-    expect(game.show_map_legend?).to be(false)
+    expect(game.show_map_legend?).to be(true)
+    expect(game.map_legend('#000000')[1].map { |cell| cell[:text] }).to eq(['Limited Asset', 'Remaining'])
   end
 
   it 'charges the home token at the track rights chit cost (Table 1)' do

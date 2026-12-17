@@ -15,9 +15,9 @@ module Engine
           end
 
           def can_ipo?(entity)
-            return unless entity.company?
-            return if @game.corporations.all?(&:ipoed)
-            return if (par_prices = @game.available_par_prices(entity)).empty?
+            return false unless entity.company?
+            return false if @game.corporations.all?(&:ipoed)
+            return false if (par_prices = @game.available_par_prices(entity)).empty?
 
             par_prices.any? { |p| (p.price - entity.value) <= entity.owner.cash }
           end

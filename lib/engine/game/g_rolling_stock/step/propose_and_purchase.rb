@@ -37,7 +37,7 @@ module Engine
           # is there a company that a corporation run by this player can afford and isn't
           # currently in a offers?
           def can_offer_any?(entity)
-            return unless can_pass?(entity)
+            return false unless can_pass?(entity)
 
             @game.corporations.any? do |corp|
               next unless corp.owner == entity
@@ -55,12 +55,12 @@ module Engine
           end
 
           def can_offer?(entity, corporation, company)
-            return unless entity
-            return if @round.transacted_companies[company]
-            return unless corporation&.owner
-            return unless company.owner
-            return if company.owner.corporation? && company.owner.companies.one?
-            return if existing_offers?(corporation, company)
+            return false unless entity
+            return false if @round.transacted_companies[company]
+            return false unless corporation&.owner
+            return false unless company.owner
+            return false if company.owner.corporation? && company.owner.companies.one?
+            return false if existing_offers?(corporation, company)
 
             min, = price_minmax(corporation, company)
             company.owner != corporation && (corporation.cash - @round.transacted_cash[corporation]) >= min

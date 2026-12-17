@@ -245,7 +245,7 @@ module Engine
       end
 
       def must_pay_face_value?(train, entity, price)
-        return if train.from_depot? || !must_buy_at_face_value?(train, entity)
+        return false if train.from_depot? || !must_buy_at_face_value?(train, entity)
 
         train.price != price
       end

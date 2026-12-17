@@ -845,7 +845,7 @@ module Engine
         end
 
         def first_column?(entity)
-          return unless entity.corporation?
+          return false unless entity.corporation?
 
           _r, c = entity.share_price.coordinates
           c == 1

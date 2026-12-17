@@ -88,7 +88,7 @@ module Engine
         end
 
         def can_gain?(entity, bundle, exchange: false)
-          return if !bundle || !entity
+          return false if !bundle || !entity
           return true if exchange
 
           super

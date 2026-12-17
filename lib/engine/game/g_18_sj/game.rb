@@ -907,7 +907,7 @@ module Engine
         end
 
         def connects_main_line?(hex)
-          return unless (orientation = MAIN_LINE_ORIENTATION[hex.name])
+          return false unless (orientation = MAIN_LINE_ORIENTATION[hex.name])
 
           paths = hex.tile.paths
           exits = [orientation[0], orientation[1]]

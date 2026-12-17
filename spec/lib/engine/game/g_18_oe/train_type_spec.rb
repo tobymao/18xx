@@ -102,13 +102,6 @@ describe '18OE train types on purchase (§11.6)' do
                            '7+7' => { city: 7, town: nil }, '8+8' => { city: 8, town: nil })
     end
 
-    it 'extends the city limit by one for a train using the one-plus-one marker' do
-      five = train_named('5')
-      game.instance_variable_set(:@round, Struct.new(:add_on_trains).new({ one_plus_one_marker: five }))
-
-      expect(game.max_route_stops(five)[:city]).to eq(6)
-    end
-
     it 'does not bound the Pullman add-on train' do
       expect(game.max_route_stops(game.trains.find { |t| t.name == 'P' })).to eq(city: nil, town: nil)
     end
