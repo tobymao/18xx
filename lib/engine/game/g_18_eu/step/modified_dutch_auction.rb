@@ -10,6 +10,7 @@ module Engine
         class ModifiedDutchAuction < Engine::Step::Base
           include Engine::Step::PassableAuction
           include Engine::Step::ProgrammerAuctionBid
+
           ACTIONS = %w[bid pass].freeze
 
           def description

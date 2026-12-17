@@ -9,6 +9,7 @@ module Engine
       module Step
         class BuySellParShares < Engine::Game::G1822::Step::BuySellParShares
           include Conversion
+
           PURCHASE_ACTIONS = Engine::Step::BuySellParShares::PURCHASE_ACTIONS + [Action::Par]
 
           def actions(entity)

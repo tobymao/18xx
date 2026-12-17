@@ -99,7 +99,7 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle&.buyable
+            return false unless bundle&.buyable
 
             bundle.corporation == @finish_corporation &&
               entity.cash >= bundle.price / 2 &&

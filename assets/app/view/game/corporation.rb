@@ -2,14 +2,12 @@
 
 require 'lib/settings'
 require 'view/game/actionable'
-require 'view/game/alternate_corporations'
 require 'view/game/companies'
 
 module View
   module Game
     class Corporation < Snabberb::Component
       include Actionable
-      include AlternateCorporations
       include Lib::Settings
 
       needs :user, default: nil, store: true
@@ -24,9 +22,10 @@ module View
       needs :show_companies, default: true
 
       def render
-        # use alternate view of corporation if needed
         if @game.respond_to?(:corporation_view) && (view = @game.corporation_view(@corporation))
-          return send("render_#{view}")
+          return h(View::Game.const_get(view), game: @game, corporation: @corporation, bids: @bids, display: @display,
+                                               selectable: @selectable, interactive: @interactive,
+                                               show_companies: @show_companies)
         end
 
         @hidden_divs = {}
@@ -596,7 +595,7 @@ module View
         last_run = @corporation.operating_history[@corporation.operating_history.keys.max]
         revenue = @game.format_revenue_currency(last_run.revenue)
         text, type =
-          case (last_run.routes.empty? ? 'no_run' : last_run.dividend_kind)
+          case (last_run.routes.empty? && last_run.revenue.zero? ? 'no_run' : last_run.dividend_kind)
           when 'no_run'
             ["[#{revenue}]", 'did not run']
           when 'withhold'

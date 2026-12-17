@@ -58,13 +58,13 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle
+            return false unless bundle
 
             # can't buy from own IPO
-            return if entity == bundle.corporation && bundle.owner == bundle.corporation.ipo_owner
+            return false if entity == bundle.corporation && bundle.owner == bundle.corporation.ipo_owner
 
             # can't buy from other corporations
-            return if bundle.owner.corporation?
+            return false if bundle.owner.corporation?
 
             super
           end

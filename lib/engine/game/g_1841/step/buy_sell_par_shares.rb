@@ -40,7 +40,7 @@ module Engine
           end
 
           def can_sell_to_player?(buyer, owner, bundle)
-            return unless bundle
+            return false unless bundle
             return false if owner != bundle.owner
             return true unless (pres = bundle.presidents_share)
             return true if bundle.percent >= pres.percent # new owner can take presidency

@@ -426,7 +426,7 @@ module Engine
         return false unless all_new_exits_valid
 
         neighbors = hex_neighbors(entity, hex) || []
-        entity_reaches_a_new_exit = !(new_exits & neighbors).empty?
+        entity_reaches_a_new_exit = new_exits.intersect?(neighbors)
         return false unless entity_reaches_a_new_exit
 
         return false unless old_paths_maintained?(hex, tile)
@@ -434,8 +434,8 @@ module Engine
         # Count how many cities on the new tile that aren't included by any of the old tile.
         # Make sure this isn't more than the number of new cities added.
         # 1836jr30 D6 -> 54 adds more cities
-        valid_added_city_count = added_cities >= new_ctedges.count { |newct| old_ctedges.all? { |oldct| (newct & oldct).none? } }
-        return false unless valid_added_city_count
+        new_city_count = new_ctedges.count { |newct| old_ctedges.none? { |oldct| newct.intersect?(oldct) } }
+        return false unless added_cities >= new_city_count
 
         # 1867: Does every old city correspond to exactly one new city?
         old_cities_map_to_new =

@@ -115,7 +115,7 @@ module Engine
         other_paths.concat(c[:chain][:paths])
       end
 
-      get_node_chains(node, other).select { |c| (c[:paths] & other_paths).empty? }
+      get_node_chains(node, other).reject { |c| c[:paths].intersect?(other_paths) }
     end
 
     # walk paths from start_node, and only keep connections that end at end_node
@@ -263,7 +263,20 @@ module Engine
 
     def all_hexes
       # All hexes, including those not considered stops (1817 mines)
-      paths.map(&:hex).uniq
+      # collect unique hexes in path order
+      hexes = []
+      seen = {}
+      route_paths = paths
+      index = 0
+      while index < route_paths.size
+        hex = route_paths[index].hex
+        unless seen[hex]
+          seen[hex] = true
+          hexes << hex
+        end
+        index += 1
+      end
+      hexes
     end
 
     def check_cycles!
@@ -304,9 +317,18 @@ module Engine
     end
 
     def check_terminals!
-      return if paths.size < 3
+      route_paths = paths
+      return if route_paths.size < 3
 
-      raise GameError, 'Route cannot pass through terminal' if ordered_paths[1..-2].any?(&:terminal?)
+      ordered = ordered_paths
+      # terminals cannot be in the middle of the route
+      index = 1
+      last = ordered.size - 1
+      while index < last
+        raise GameError, 'Route cannot pass through terminal' if ordered[index].terminal?
+
+        index += 1
+      end
     end
 
     def distance_str
@@ -335,7 +357,17 @@ module Engine
           visited = visited_stops
           raise RouteTooShort, 'Route must have at least 2 stops' if !connection_data.empty? && visited.size < 2 && !@train.local?
 
-          token = visited.find { |stop| @game.city_tokened_by?(stop, corporation) }
+          token = nil
+          visited_index = 0
+          # find the first tokened stop
+          while visited_index < visited.size
+            stop = visited[visited_index]
+            if @game.city_tokened_by?(stop, corporation)
+              token = stop
+              break
+            end
+            visited_index += 1
+          end
           @game.check_route_token(self, token) unless supress_route_token_check
 
           visited.flat_map(&:groups).flatten.group_by(&:itself).each do |key, group|
@@ -463,13 +495,13 @@ module Engine
         to = node_by_signature(saved['to'])
         if from && to
           found = (get_node_chains(from, to) + get_node_chains(to, from)).find do |ch|
-            ch[:id] == saved['hexes'] && (ch[:paths] & used).empty?
+            ch[:id] == saved['hexes'] && !ch[:paths].intersect?(used)
           end
           return segment(found, left: from) if found
         end
       end
 
-      candidates = find_matching_chains(hex_ids).reject { |chain| (chain[:paths] & used).any? }
+      candidates = find_matching_chains(hex_ids).reject { |chain| chain[:paths].intersect?(used) }
       if previous
         picked = prefer_saved_nodes(candidates.select { |ch| ch[:nodes].include?(previous[:right]) }) { |ch| ch[:nodes] }
         picked && segment(picked, left: previous[:right])
@@ -487,11 +519,11 @@ module Engine
     end
 
     def read_first_connection(candidates, next_hex_ids, used)
-      next_candidates = find_matching_chains(next_hex_ids).reject { |chain| (chain[:paths] & used).any? }
+      next_candidates = find_matching_chains(next_hex_ids).reject { |chain| chain[:paths].intersect?(used) }
       triples = candidates.flat_map do |a|
         next_candidates.map do |b|
           shared = a[:nodes] & b[:nodes]
-          next if !shared.one? || (a[:paths] & b[:paths]).any?
+          next if !shared.one? || a[:paths].intersect?(b[:paths])
 
           [a, (a[:nodes] - shared)[0], shared[0], (b[:nodes] - shared)[0]]
         end.compact

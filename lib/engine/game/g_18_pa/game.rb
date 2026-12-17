@@ -132,7 +132,7 @@ module Engine
 
         def new_auction_round
           Engine::Round::Auction.new(self, [
-            Engine::Step::SelectionAuction,
+            G18PA::Step::PrivateAuction,
           ])
         end
 
@@ -141,7 +141,7 @@ module Engine
             Engine::Step::DiscardTrain,
             Engine::Step::Exchange,
             Engine::Step::SpecialTrack,
-            Engine::Step::BuySellParShares,
+            G18PA::Step::BuySellParShares,
           ])
         end
 
@@ -190,6 +190,18 @@ module Engine
           minor = minor_for(company)
           minor.owner = player
           minor.float!
+        end
+
+        def buyable_bank_owned_companies
+          @companies.reject { |company| company.closed? || company.owner }
+        end
+
+        def reorder_players(order = nil, **kwargs)
+          super(@round.auction? ? :most_cash : order, **kwargs)
+        end
+
+        def cert_limit(_player = nil)
+          self.class::CERT_LIMIT.fetch(@players.size).fetch(0)
         end
 
         def scranton_marker_available?

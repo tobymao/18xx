@@ -10,9 +10,17 @@ module Engine
         class BuySellParShares < Engine::Step::BuySellParShares
           include FactionCertificates
 
+          def can_gain?(entity, bundle, exchange: false)
+            return true if super
+
+            bundle &&
+              super(entity, bundle, exchange: true) &&
+              @game.num_certs(entity) - @game.certs_returned_for_presidency(entity, bundle) < @game.cert_limit(entity)
+          end
+
           def can_buy?(entity, bundle)
             faction = bundle.corporation
-            return super unless faction.type == :faction
+            return super unless @game.faction?(faction)
 
             can_gain_faction_certificate?(entity, faction) &&
               bundle.owner == faction.ipo_owner &&
@@ -24,7 +32,7 @@ module Engine
           def buy_shares(entity, shares, exchange: nil, swap: nil, allow_president_change: true, borrow_from: nil,
                          discounter: nil, silent: nil)
             faction = shares.corporation
-            return super unless faction.type == :faction
+            return super unless @game.faction?(faction)
 
             bundle = shares.is_a?(ShareBundle) ? shares : ShareBundle.new(shares)
             price = @game.faction_share_price(faction)
@@ -35,7 +43,7 @@ module Engine
 
           def can_sell?(entity, bundle)
             faction = bundle.corporation
-            return super unless faction.type == :faction
+            return super unless @game.faction?(faction)
 
             @game.parliament_open? &&
               entity.percent_of(faction) >= bundle.percent &&
@@ -47,7 +55,7 @@ module Engine
 
           def sell_shares(entity, shares, swap: nil)
             faction = shares.corporation
-            return super unless faction.type == :faction
+            return super unless @game.faction?(faction)
 
             bundle = shares.is_a?(ShareBundle) ? shares : ShareBundle.new(shares)
             price = @game.faction_share_price(faction) * bundle.num_shares

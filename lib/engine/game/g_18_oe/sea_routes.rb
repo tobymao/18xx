@@ -14,12 +14,23 @@ module Engine
         end
 
         def sea_exit?(hex_id, exit)
-          entry = self.class::PORTS.dig(hex_id, exit)
+          entry = ports.dig(hex_id, exit)
           exit.is_a?(Integer) && !entry.nil? && !entry[:dead_end]
         end
 
         def sea_traffic?(path)
-          ferry_track?(path) || path.exits.any? { |exit| sea_exit?(path.hex.id, exit) }
+          return true if ferry_track?(path)
+
+          # ferry track or sea exit means sea traffic
+          hex_id = path.hex.id
+          exits = path.exits
+          index = 0
+          while index < exits.size
+            return true if sea_exit?(hex_id, exits[index])
+
+            index += 1
+          end
+          false
         end
 
         def shared_track?(path)
@@ -35,17 +46,25 @@ module Engine
         end
 
         def ferry_links(hex_id, exit)
-          ferries = self.class::PORTS.dig(hex_id, exit)&.dig(:ferries) || []
+          ferries = ports.dig(hex_id, exit)&.dig(:ferries) || []
           ferries.select { |ferry| hex_by_id(ferry[:hex]) }
             .map { |ferry| [[ferry[:hex], ferry[:exit]], ferry[:distance]] }
         end
 
+        def land_or_ferry_neighbors(hex, exit)
+          ferries = ferry_links(hex.id, exit).map { |(hex_id, edge), _distance| [hex_by_id(hex_id), edge] }
+          neighbor = hex.neighbors[exit]
+          return ferries if !neighbor || sea_exit?(hex.id, exit)
+
+          ferries << [neighbor, Engine::Hex.invert(exit)]
+        end
+
         def port_marker_hex(hex_id, exit)
-          ports = self.class::PORTS[hex_id]
-          return unless ports
+          hex_ports = ports[hex_id]
+          return unless hex_ports
 
           if exit == :offshore
-            hex_by_id(ports.dig(:offshore, :hex))
+            hex_by_id(hex_ports.dig(:offshore, :hex))
           else
             hex_by_id(hex_id)&.all_neighbors&.[](exit)
           end
@@ -53,7 +72,7 @@ module Engine
 
         def sea_crossing(kind, from, to, nodes)
           units = if kind == :ferry
-                    ferry_links(*from).find { |anchor, _distance| anchor == to }&.last
+                    ferry_link(ferry_links(*from), to)&.last
                   else
                     port_distance(from, to)
                   end
@@ -62,7 +81,7 @@ module Engine
         end
 
         def port_usable?(hex_id, exit, corporation)
-          entry = self.class::PORTS.dig(hex_id, exit)
+          entry = ports.dig(hex_id, exit)
           hex = hex_by_id(hex_id)
           return false if !entry || !entry[:port] || entry[:dead_end] || !hex
 
@@ -71,7 +90,7 @@ module Engine
 
         def usable_ports(node, corporation)
           hex_id = node.hex.id
-          exits = (self.class::PORTS[hex_id] || {}).keys.select do |exit|
+          exits = (ports[hex_id] || {}).keys.select do |exit|
             port_usable?(hex_id, exit, corporation) && anchor_attaches?(node, [hex_id, exit])
           end
           exits.map { |exit| [hex_id, exit] }
@@ -93,7 +112,7 @@ module Engine
             sea_crossing(:crossing, from, to, [from_node, to_node])
           end
           crossings = crossings.select(&:units).sort_by { |crossing| [crossing.units, crossing.id] }
-          ferries = (self.class::PORTS[from_node.hex.id] || {}).keys.filter_map do |exit|
+          ferries = (ports[from_node.hex.id] || {}).keys.filter_map do |exit|
             from = [from_node.hex.id, exit]
             next unless anchor_attaches?(from_node, from)
 
@@ -177,10 +196,7 @@ module Engine
           pool = sea_pool(needy.first.corporation, needy.first.phase)
           return routes.to_h { |route| [route, true] } if sea_pool_coverable?(needy.map { |route| needs[route] }, pool)
 
-          values = needy.to_h { |route| [route, covered_sea_pool_revenue(route, needs[route])] }
-          best = (0..needy.size).flat_map { |size| needy.combination(size).to_a }
-            .select { |subset| sea_pool_coverable?(subset.map { |route| needs[route] }, pool) }
-            .min_by { |subset| [-subset.sum { |route| values[route] }, -subset.size, subset.map { |route| needy.index(route) }] }
+          best = best_covered_sea_pool_set(needy, needs, pool)
           routes.to_h { |route| [route, !needy.include?(route) || best.include?(route)] }
         end
 
@@ -218,7 +234,7 @@ module Engine
         end
 
         def route_train_distance(route, train)
-          distance = train_distance(train)
+          distance = train.distance
           return distance if distance.is_a?(Numeric)
 
           cost = sea_distance(route)
@@ -245,8 +261,7 @@ module Engine
         end
 
         def largest_city_limit(corporation)
-          limit = route_trains(corporation).map { |train| distance(train).first }.max || 0
-          one_plus_one_marker?(corporation) ? limit + 1 : limit
+          route_trains(corporation).map { |train| distance(train).first }.max || 0
         end
 
         def sea_boundary_zones(from_sea, to_sea)
@@ -284,6 +299,18 @@ module Engine
 
         private
 
+        def best_covered_sea_pool_set(needy, needs, pool)
+          covered = (0..needy.size).flat_map { |size| needy.combination(size).to_a }
+            .select { |subset| sea_pool_coverable?(subset.map { |route| needs[route] }, pool) }
+          maximal = covered.reject { |subset| covered.any? { |other| other.size > subset.size && (subset - other).empty? } }
+          return maximal.first if maximal.size == 1
+
+          values = maximal.flatten.uniq.to_h { |route| [route, covered_sea_pool_revenue(route, needs[route])] }
+          maximal.min_by do |subset|
+            [-subset.sum { |route| values[route] }, -subset.size, subset.map { |route| needy.index(route) }]
+          end
+        end
+
         def covered_sea_pool_revenue(route, need)
           previous = @sea_pool_covered
           @sea_pool_covered = { route => need }
@@ -303,13 +330,38 @@ module Engine
 
         def cheapest_sea_cost(route, legs)
           reduction = sea_reduction(route.phase) || 0
-          sea_leg_assignments(route, legs).map do |assignment, tokens|
-            legs.each_with_index.sum do |leg, index|
-              at_leg = tokens.each_index.select { |token_index| assignment[token_index] == index }.map { |i| tokens[i] }
-              zones = remaining_leg_zones(leg, at_leg, reduction)
-              zones.is_a?(Array) ? zones.size : zones
+          best = nil
+          sea_leg_assignments(route, legs).each do |assignment, tokens|
+            cost = 0
+            leg_index = 0
+            while leg_index < legs.size
+              cost += remaining_leg_zone_count(legs[leg_index], tokens, assignment, leg_index, reduction)
+              leg_index += 1
             end
-          end.min
+            best = cost if best.nil? || cost < best
+          end
+          best
+        end
+
+        def remaining_leg_zone_count(leg, tokens, assignment, leg_index, reduction)
+          count = 0
+          front = false
+          back = false
+          token_index = 0
+          while token_index < tokens.size
+            if assignment[token_index] == leg_index
+              count += 1
+              token = tokens[token_index]
+              front = true if token == leg.nodes[0]
+              back = true if token == leg.nodes[1]
+            end
+            token_index += 1
+          end
+
+          areas = leg.areas
+          return [leg.units - (reduction * count), 0].max unless areas
+
+          [areas.size - (front ? reduction : 0) - (back ? reduction : 0), 0].max
         end
 
         def assigned_sea_pool_need(route, legs, tokens, assignment, reduction, pool)
@@ -339,7 +391,7 @@ module Engine
         end
 
         def city_limit_level(train)
-          distance = train_distance(train)
+          distance = train.distance
           return distance if distance.is_a?(Numeric)
 
           (distance.find { |row| row['nodes'].include?('city') } || distance.first)['pay']
@@ -349,10 +401,15 @@ module Engine
           chains = route.chains
           crossings = chains.each_index.select { |index| chains[index][:crossing]&.kind == :crossing }
           crossings.each_cons(2) do |first, second|
-            between = chains[(first + 1)...second]
-            next if between.any? { |chain| chain[:paths].map(&:hex).uniq.size > 1 }
+            next if chains[(first + 1)...second].any? { |chain| crosses_land_hex_side?(chain[:paths]) }
 
             raise GameError, 'Sea crossings must be separated by a land hex side'
+          end
+        end
+
+        def crosses_land_hex_side?(paths)
+          paths.each_cons(2).any? do |before, after|
+            before.hex != after.hex && !ferry_track?(before) && !ferry_track?(after)
           end
         end
 
@@ -403,11 +460,17 @@ module Engine
         def ferry_anchor(land, ferry_path)
           return unless land
 
-          land.exits.each do |exit|
-            next unless land.hex.all_neighbors[exit]&.id == ferry_path.hex.id
-
-            anchor = [land.hex.id, exit]
-            return anchor unless ferry_links(*anchor).empty?
+          hex = land.hex
+          ferry_hex_id = ferry_path.hex.id
+          exits = land.exits
+          index = 0
+          while index < exits.size
+            exit = exits[index]
+            if hex.all_neighbors[exit]&.id == ferry_hex_id
+              anchor = [hex.id, exit]
+              return anchor unless ferry_links(*anchor).empty?
+            end
+            index += 1
           end
           nil
         end
@@ -417,7 +480,7 @@ module Engine
           to = ferry_anchor(after, run.last)
           entry =
             if from && to
-              ferry_links(*from).find { |anchor, _distance| anchor == to }
+              ferry_link(ferry_links(*from), to)
             elsif from
               single_ferry_entry(ferry_links(*from), run.last)
             elsif to
@@ -433,7 +496,23 @@ module Engine
 
         def single_ferry_entry(links, ferry_path)
           adjacent = ferry_path.hex.all_neighbors.values.map(&:id) + [ferry_path.hex.id]
-          links.find { |anchor, _distance| adjacent.include?(anchor[0]) } || links.first
+          index = 0
+          while index < links.size
+            return links[index] if adjacent.include?(links[index][0])
+
+            index += 1
+          end
+          links.first
+        end
+
+        def ferry_link(links, anchor)
+          index = 0
+          while index < links.size
+            return links[index] if links[index][0] == anchor
+
+            index += 1
+          end
+          nil
         end
 
         def anchor_attaches?(node, anchor)

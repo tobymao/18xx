@@ -451,7 +451,7 @@ module Engine
 
           # Remove full cap event as all corporations are full cap
           @depot.trains.each do |t|
-            t.events = t.events.reject { |e| e[:type] == 'full_cap' }
+            t.events = t.events.reject { |e| e['type'] == 'full_cap' }
           end
         end
 
@@ -881,12 +881,12 @@ module Engine
 
         def operator_for_edelsward_corporation
           # The player to act as bot during OR has the highest value (with nearest to PD as tie breaker)
-          @players.reject { |p| bot_player?(p) }.min_by { |p| [-p.value, @players.index(p)] }
+          @players.reject { |p| bot_player?(p) }.min_by { |p| [-player_value(p), @players.index(p)] }
         end
 
         def operator_for_edelsward_requisition
           # The player to select requisition has the lowest value (with nearest to PD as tie breaker)
-          @players.reject { |p| bot_player?(p) }.min_by { |p| [p.value, @players.index(p)] }
+          @players.reject { |p| bot_player?(p) }.min_by { |p| [player_value(p), @players.index(p)] }
         end
 
         def gkb_bonuses_details(route)
@@ -907,7 +907,7 @@ module Engine
         end
 
         def connects_main_line?(hex)
-          return unless (orientation = MAIN_LINE_ORIENTATION[hex.name])
+          return false unless (orientation = MAIN_LINE_ORIENTATION[hex.name])
 
           paths = hex.tile.paths
           exits = [orientation[0], orientation[1]]

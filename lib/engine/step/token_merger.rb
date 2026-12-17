@@ -6,7 +6,7 @@ module Engine
       def tokens_in_same_hex(surviving, others)
         # Are there tokens in the same hex?
         # Most will be released by remove_duplicate_tokens, but NY style tiles need to be solved by the user
-        (surviving.tokens.map(&:hex) & others_tokens(others).map(&:hex)).any?
+        surviving.tokens.filter_map(&:hex).intersect?(others_tokens(others).filter_map(&:hex))
       end
 
       def tokens_above_limits?(surviving, others)

@@ -22,9 +22,9 @@ module Engine
         STARTING_CASH = { 3 => 500, 4 => 375, 5 => 300 }.freeze
 
         BIDDING_TOKENS = {
-          '3': 5,
-          '4': 4,
-          '5': 4,
+          '3' => 5,
+          '4' => 4,
+          '5' => 4,
         }.freeze
 
         # Rule 7.1.8: "If another end condition is triggered after the first
@@ -908,7 +908,7 @@ module Engine
         end
 
         def company_made_choice(company, choice, _time)
-          return company_made_choice_p21(company, choice) if company.id == 'P21'
+          company_made_choice_p21(company, choice) if company.id == 'P21'
         end
 
         def company_made_choice_p21(company, choice)
@@ -1081,7 +1081,7 @@ module Engine
           str = super
 
           mill_bonus = mill_bonus(route.routes)
-          if mill_bonus && mill_bonus[:route] == route && (mill_bonus[:revenue]).positive?
+          if mill_bonus && mill_bonus[:route] == route && mill_bonus[:revenue].positive?
             str += " (+#{format_currency(mill_bonus[:revenue])} Mill) "
           end
 

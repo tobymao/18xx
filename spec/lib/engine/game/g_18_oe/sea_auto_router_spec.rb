@@ -72,6 +72,26 @@ describe 'G18OE auto-router over sea (§11.3.4, §11.3.8)' do
     expect(routes.first.bitfield).to eq([0])
   end
 
+  it 'keeps a link that the walk appends after bare track, as 1812 mine links are yielded (core link assembly)' do
+    token!('I50', corp)
+    token!('I52', corp)
+    link = game.sea_links(city('I50'), city('I52'), corp).first[:crossing]
+    bare_track = game.hex_by_id('H53').tile.paths.first
+    allow(game.graph).to receive(:walk_token).and_wrap_original do |original, node, **opts, &block|
+      if opts[:links]
+        block.call(bare_track, { bare_track => true }, {})
+        block.call(bare_track, { bare_track => true, link => true }, {})
+      else
+        original.call(node, **opts, &block)
+      end
+    end
+    routes = routes_for(three)
+
+    expect(bare_track.nodes).to be_empty
+    expect(routes.size).to eq(1)
+    expect(routes.first.chains).to eq([link.chain])
+  end
+
   it 'gives a ferry-only route an empty bitfield so it conflicts with nothing' do
     token!('I52', corp)
     route = explicit_route(three, town('H55'), town('K60'))

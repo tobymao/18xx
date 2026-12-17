@@ -86,6 +86,11 @@ module G18OESpecHelpers
     tile
   end
 
+  def operate_as!(round, entity)
+    round.instance_variable_set(:@current_operator, entity)
+    round
+  end
+
   def enter_round!(game, round)
     game.instance_variable_set(:@round, round)
     round

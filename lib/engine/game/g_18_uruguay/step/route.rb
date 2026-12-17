@@ -49,10 +49,10 @@ module Engine
             choices = {}
             goods_train_choices(current_entity).each_with_index do |train, _index|
               hex = train['hex']
-              index_str = "train\##{train['train_index']}"
+              index_str = "train##{train['train_index']}"
               index_str += "_#{train['hex'].id}" unless hex.nil?
-              choices[index_str] = "#{train['train'].name} train\##{train['train_index']} (#{train['hex'].id})" unless hex.nil?
-              choices[index_str] = "#{train['train'].name} train\##{train['train_index']} unload" if hex.nil?
+              choices[index_str] = "#{train['train'].name} train##{train['train_index']} (#{train['hex'].id})" unless hex.nil?
+              choices[index_str] = "#{train['train'].name} train##{train['train_index']} unload" if hex.nil?
             end
             choices
           end

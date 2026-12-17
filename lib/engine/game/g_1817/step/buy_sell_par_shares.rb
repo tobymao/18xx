@@ -12,6 +12,7 @@ module Engine
         class BuySellParShares < Engine::Step::BuySellParShares
           include Engine::Step::PassableAuction
           include ShareBuyingWithShorts
+
           TOKEN_COST = 50
           MIN_BID = 100
           MAX_BID = 400
@@ -72,8 +73,8 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle
-            return unless bundle.buyable
+            return false unless bundle
+            return false unless bundle.buyable
 
             if entity.corporation?
               entity.cash >= bundle.price && redeemable_shares(entity).include?(bundle)

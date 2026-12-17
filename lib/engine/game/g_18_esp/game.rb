@@ -1320,7 +1320,7 @@ module Engine
         end
 
         def can_only_run_narrow?(entity)
-          return unless entity.corporation?
+          return false unless entity.corporation?
           return false if entity.type == :minor
           return false unless north_corp?(entity)
 
@@ -1328,7 +1328,7 @@ module Engine
         end
 
         def can_only_run_broad?(entity)
-          return unless entity.corporation?
+          return false unless entity.corporation?
           return true if entity.type == :minor
           return false if north_corp?(entity)
 
@@ -1336,7 +1336,7 @@ module Engine
         end
 
         def combined_train_blocked?(entity)
-          return if entity.trains.none? { |t| t.track_type == :all }
+          return false if entity.trains.none? { |t| t.track_type == :all }
 
           graph_for_entity(entity).connected_nodes(entity).keys.none? do |n|
             mountain_pass_token_hex?(n.hex) && !n.blocks?(entity)
@@ -1367,9 +1367,9 @@ module Engine
         end
 
         def other_bank_info
-          return unless (@luxury_carriages['bank']).positive?
+          return unless @luxury_carriages['bank'].positive?
 
-          ['Tenders', (@luxury_carriages['bank']).to_s]
+          ['Tenders', @luxury_carriages['bank'].to_s]
         end
       end
     end

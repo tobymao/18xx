@@ -93,8 +93,8 @@ module Engine
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
-            return if bundle.owner&.player?
+            return false if !bundle || !entity
+            return false if bundle.owner&.player?
 
             corporation = bundle.corporation
 
@@ -192,7 +192,7 @@ module Engine
           def activate_program_buy_shares(entity, program)
             corporation = program.corporation
             if actions(entity).include?('buy_shares') &&
-                (program.until_condition == 'float' && !@game.phase.status.include?('facing_6')) && corporation.floatable?
+                program.until_condition == 'float' && !@game.phase.status.include?('facing_6') && corporation.floatable?
               return [Action::ProgramDisable.new(
                 entity, reason: "#{corporation.name} has enough shares sold to operate next OR"\
                                 " unless all of the #{train_to_operate} trains are sold out"

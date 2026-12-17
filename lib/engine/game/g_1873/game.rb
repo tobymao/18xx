@@ -1029,12 +1029,12 @@ module Engine
           return false unless (exits = CONCESSION_ROUTE_EXITS[hex.id])
           return false unless concession_incomplete?(@concession_route_corporations[hex.id])
           # take care of OO tile. Only care about city along concession route
-          return false if (city.exits & exits).empty?
+          return false unless city.exits.intersect?(exits)
 
           # if there is a reserved tile that has a city with the same connections
           # and with more slots than this tile, it doesn't block
           unless @reserved_tiles[hex.id].empty?
-            r_city = @reserved_tiles[hex.id][:tile].cities.find { |c| !(c.exits & exits).empty? }
+            r_city = @reserved_tiles[hex.id][:tile].cities.find { |c| c.exits.intersect?(exits) }
             return false if r_city && r_city.slots > city.slots
           end
 
@@ -1312,7 +1312,7 @@ module Engine
 
           # ICK - remove ASAP
           rval_test = new_exits.all? { |edge| hex.neighbors[edge] } &&
-            !(new_exits & hex_neighbors(entity, hex)).empty? &&
+            new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
             old_paths.all? { |path| new_paths.any? { |p| path <= p } }
 
           raise GameError, 'Logic error. Please file a bug report.' if rval && !rval_test
@@ -1674,6 +1674,10 @@ module Engine
           route.visited_stops
         end
 
+        def skip_route_track_type(_train)
+          :broad
+        end
+
         def check_connected(route, corporation)
           # special case: don't check on concession route(s)
           con_route = @corporation_info[train_owner(route.train)][:concession_routes].any? do |c_r|
@@ -1809,7 +1813,7 @@ module Engine
               next if ir == is
 
               # cannot intersect at a tokened-out city
-              intersects[ir] << is if (untokened_stops(owner, r.visited_stops) & untokened_stops(owner, s.visited_stops)).any?
+              intersects[ir] << is if untokened_stops(owner, r.visited_stops).intersect?(untokened_stops(owner, s.visited_stops))
             end
             intersects[ir].uniq!
           end
@@ -2009,9 +2013,9 @@ module Engine
 
         def corporation_view(corporation)
           if corporation.minor?
-            'independent_mine'
+            'G1873::IndependentMine'
           elsif public_mine?(corporation)
-            'public_mine'
+            'G1873::PublicMine'
           end
         end
 
@@ -2028,7 +2032,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value +
+          super +
             @minors.select { |m| m.owner == player }.sum { |m| mine_face_value(m) }
         end
 

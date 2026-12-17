@@ -3,14 +3,12 @@
 require 'lib/settings'
 require 'lib/truncate'
 require 'view/game/actionable'
-require 'view/game/alternate_companies'
 
 module View
   module Game
     class Company < Snabberb::Component
       include Actionable
       include Lib::Settings
-      include AlternateCompanies
 
       needs :company
       needs :bids, default: nil
@@ -89,9 +87,9 @@ module View
 
       def render
         @step = @game.round.active_step
-        # use alternate view of corporation if needed
         if @game.respond_to?(:company_view) && (view = @game.company_view(@company))
-          return send("render_#{view}")
+          return h(View::Game.const_get(view), game: @game, company: @company, bids: @bids, display: @display,
+                                               layout: @layout, interactive: @interactive)
         end
 
         if @layout == :table

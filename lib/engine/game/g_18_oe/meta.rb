@@ -23,6 +23,66 @@ module Engine
             title: '18OE UK-France Scenario',
             desc: 'UK-France Scenario',
           },
+          {
+            sym: :oe_uk_sp,
+            name: 'UK-Spain Scenario',
+            title: '18OE UK-Spain Scenario',
+            desc: 'UK-Spain Scenario',
+          },
+          {
+            sym: :oe_fr_sp,
+            name: 'France-Spain Scenario',
+            title: '18OE France-Spain Scenario',
+            desc: 'France-Spain Scenario',
+          },
+          {
+            sym: :oe_uk_fr_sp,
+            name: 'UK-France-Spain Scenario',
+            title: '18OE UK-France-Spain Scenario',
+            desc: 'UK-France-Spain Scenario',
+          },
+          {
+            sym: :oe_fr_pr,
+            name: 'France-Prussia Scenario',
+            title: '18OE France-Prussia Scenario',
+            desc: 'France-Prussia Scenario',
+          },
+          {
+            sym: :oe_uk_fr_pr,
+            name: 'UK-France-Prussia Scenario',
+            title: '18OE UK-France-Prussia Scenario',
+            desc: 'UK-France-Prussia Scenario',
+          },
+          {
+            sym: :oe_uk_pr_sc,
+            name: 'UK-Prussia-Scandinavia Scenario',
+            title: '18OE UK-Prussia-Scandinavia Scenario',
+            desc: 'UK-Prussia-Scandinavia Scenario',
+          },
+          {
+            sym: :oe_ru_sc,
+            name: 'Russia-Scandinavia Scenario',
+            title: '18OE Russia-Scandinavia Scenario',
+            desc: 'Russia-Scandinavia Scenario',
+          },
+          {
+            sym: :oe_sp_it,
+            name: 'Spain-Italy Scenario',
+            title: '18OE Spain-Italy Scenario',
+            desc: 'Spain-Italy Scenario',
+          },
+          {
+            sym: :oe_ru_ah,
+            name: 'Russia-Austria-Hungary Scenario',
+            title: '18OE Russia-Austria-Hungary Scenario',
+            desc: 'Russia-Austria-Hungary Scenario',
+          },
+          {
+            sym: :oe_ru_ah_it,
+            name: 'Russia-Austria-Hungary-Italy Scenario',
+            title: '18OE Russia-Austria-Hungary-Italy Scenario',
+            desc: 'Russia-Austria-Hungary-Italy Scenario',
+          },
         ].freeze
 
         STANDARD_PLAYER_RANGE = [2, 7].freeze
@@ -84,6 +144,24 @@ module Engine
           elsif max_players && max_players > STANDARD_PLAYER_RANGE.last
             { error: 'Playing with 8 players requires Extended Full Game' }
           end
+        end
+      end
+
+      module ScenarioMeta
+        DEPENDS_ON = '18OE'
+        GAME_IS_VARIANT_OF = G18OE::Meta
+        GAME_ISSUE_LABEL = '18OE'
+
+        def self.optional_rules(player_range)
+          [
+            G18OE::Meta::OPTIONAL_RULES.find { |rule| rule[:sym] == :long_endgame },
+            {
+              sym: :concessions,
+              short_name: 'Concessions',
+              desc: 'Add the scenario\'s concession cards to the opening packet (PB 6.1, 6.2)',
+              players: (player_range.first..player_range.last).to_a,
+            },
+          ].freeze
         end
       end
     end

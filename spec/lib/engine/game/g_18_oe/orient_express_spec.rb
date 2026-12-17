@@ -28,10 +28,16 @@ describe 'G18OE Orient Express (§12)' do
 
   def route_for(train, stops, phase: phase_named('3'), game: self.game)
     route = Engine::Route.new(game, phase, train)
+    allow(game).to receive(:visited_stops).with(route).and_return(stops)
     allow(route).to receive(:visited_stops).and_return(stops)
     allow(route).to receive(:stops).and_return(stops)
     allow(route).to receive(:hexes).and_return(stops.map(&:hex))
+    allow(route).to receive(:chains).and_return([{ paths: [path_on('N31', game: game)] }])
     route
+  end
+
+  def path_on(hex_id, color: nil, game: self.game)
+    double('path', hex: game.hex_by_id(hex_id), color: color)
   end
 
   def route_set(*routes)
@@ -49,12 +55,12 @@ describe 'G18OE Orient Express (§12)' do
       expect(game.orient_express_origin_hexes.flat_map { |hex| hex.tile.offboards }).to be_empty
     end
 
-    it 'uses only Paris and London as origins in UK-FR, leaving out the Berlin and Madrid offboards' do
+    it 'uses only Paris and London as origins in UK-FR, with Constantinople as a red-zone destination' do
       uk_fr = Engine::Game::G18OEUKFR::Game.new(%w[a b c])
 
-      expect(Engine::Game::G18OEUKFR::Game::ORIENT_EXPRESS_ORIGINS).to eq(Engine::Game::G18OE::Game::ORIENT_EXPRESS_ORIGINS)
-      expect(uk_fr.orient_express_origin_hexes.map(&:id)).to contain_exactly('Q30', 'M28')
-      expect(uk_fr.orient_express_destination_hexes.map(&:id)).to contain_exactly('AA38')
+      expect(Engine::Game::G18OEUKFR::Game::ORIENT_EXPRESS_ORIGINS).to eq(%w[Paris London])
+      expect(uk_fr.orient_express_origin_hexes.map(&:id)).to contain_exactly('Q30', 'M28', 'M32')
+      expect(uk_fr.orient_express_destination_hexes.map(&:id)).to contain_exactly('AE46')
     end
   end
 
@@ -104,13 +110,21 @@ describe 'G18OE Orient Express (§12)' do
       expect(game.orient_express_run?(route)).to be(false)
     end
 
-    it 'rejects an Orient Express run made only of sea crossings (§12, row 15)' do
+    it 'does not count a run of sea crossings only (§12)' do
       route = route_for(train_for(major, '5'), [city_at('M28'), city_at('AA82')])
       allow(route).to receive(:chains).and_return([{ paths: [] }])
-      expect { game.check_other(route) }.to raise_error(Engine::GameError, /sea crossings/)
 
-      allow(route).to receive(:chains).and_return([{ paths: [] }, { paths: [double('path')] }])
+      expect(game.orient_express_run?(route)).to be(false)
       expect { game.check_other(route) }.not_to raise_error
+    end
+
+    it 'does not count ferry track or track in the end cities as land track (§12)' do
+      route = route_for(train_for(major, '5'), [city_at('M28'), city_at('AA82')])
+      ferry = path_on('Y80', color: game.class::FERRY_TRACK_COLOR)
+      end_city = path_on('AA82')
+      allow(route).to receive(:chains).and_return([{ paths: [] }, { paths: [ferry, end_city] }])
+
+      expect(game.orient_express_run?(route)).to be(false)
     end
   end
 
@@ -192,6 +206,7 @@ describe 'G18OE Orient Express (§12)' do
       visits = { route_a => [city_at('AA82'), city_at('M50')], route_b => [city_at('AA82'), city_at('C74')] }
       visits.each do |route, stops|
         allow(route).to receive(:stops).and_call_original
+        allow(game).to receive(:visited_stops).with(route).and_return(stops)
         allow(route).to receive(:visited_stops).and_return(stops)
         allow(route.train).to receive(:requires_token).and_return(false)
       end
@@ -522,7 +537,7 @@ describe 'G18OE Orient Express (§12)' do
 
     it 'treats a run between Paris and Constantinople as an Orient Express run (PB 6.1.5)' do
       train = train_for(uk_fr_major, '2+2', game: uk_fr)
-      route = route_for(train, [city_at('Q30', game: uk_fr), uk_fr.hex_by_id('AA38').tile.offboards.first], game: uk_fr)
+      route = route_for(train, [city_at('Q30', game: uk_fr), uk_fr.hex_by_id('AE46').tile.offboards.first], game: uk_fr)
 
       expect(uk_fr.orient_express_run?(route)).to be(true)
     end

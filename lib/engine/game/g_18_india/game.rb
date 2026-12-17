@@ -313,7 +313,7 @@ module Engine
             sym: 'GW',
             name: 'Guaranty Warrant',
             value: 0,
-            desc: "Warrant pays 5\% of share value when company doesn't pay dividend. Closes at start of Phase IV",
+            desc: "Warrant pays 5% of share value when company doesn't pay dividend. Closes at start of Phase IV",
             type: :warrant
           )
           warrant.owner = corporation
@@ -365,7 +365,7 @@ module Engine
 
         # create a placeholder 'company' for shares in IPO or Player Hands
         def convert_share_to_company(share)
-          discription = "Certificate for #{share.percent}\% of #{share.corporation.full_name}."
+          discription = "Certificate for #{share.percent}% of #{share.corporation.full_name}."
           discription += "\nConverts to DIRECTED company and Floats." if share.percent == 20
           discription += "\nHas a Guaranty Warrant." if share.corporation.guaranty_warrant?
           Company.new(
@@ -1001,7 +1001,7 @@ module Engine
           stops.sum { |stop| stop.route_revenue(route.phase, route.train) } +
             variable_city_revenue(route, stops) +
             connection_bonus(route, stops) +
-            commodity_bonus(route, stops)
+            commodity_bonus(route)
         end
 
         def revenue_str(route)
@@ -1009,7 +1009,7 @@ module Engine
           str += ' Gauge:' + border_crossings(route).to_s if border_crossings(route).positive?
           str += ' ?+' + variable_city_revenue(route, route.stops).to_s if variable_city_revenue(route, route.stops).positive?
           str += ' R+' + connection_bonus(route, route.stops).to_s if connection_bonus(route, route.stops).positive?
-          str += ' C+' + commodity_bonus(route, route.stops).to_s if commodity_bonus(route, route.stops).positive?
+          str += ' C+' + commodity_bonus(route).to_s if commodity_bonus(route).positive?
           str
         end
 
@@ -1020,7 +1020,7 @@ module Engine
 
         # calculate addional revenue if non-variable city base value > 20
         def variable_city_revenue(route, stops)
-          non_variable_stops = route.visited_stops.reject { |stop| stop.revenue_to_render.zero? || stop.tile.color == 'red' }
+          non_variable_stops = route.visited_stops.reject { |stop| stop.revenue_to_render.zero? || stop.tile.color == :red }
           return 0 if non_variable_stops.empty?
 
           max_non_variable_value = non_variable_stops.map { |e| e.revenue_to_render - 20 }.max
@@ -1032,8 +1032,8 @@ module Engine
           variable_city_stops.count * [max_non_variable_value, 0].max * train_multiplier
         end
 
-        def connection_bonus(route, _stops)
-          visited_location_names = route.visited_stops.map { |stop| stop.tile.location_name }.compact
+        def connection_bonus(_route, stops)
+          visited_location_names = stops.map { |stop| stop.tile.location_name }.compact
           return 0 if visited_location_names.count < 2
 
           # Delhi, Kochi => 100 [G8, G36]
@@ -1178,7 +1178,7 @@ module Engine
 
         # Modified to include Book Value (assets) of corporations
         def player_value(player)
-          player.shares.sum(player.value) { |s| s.corporation.book_value_per_share * s.num_shares }
+          super + player.shares.sum { |s| s.corporation.book_value_per_share * s.num_shares }
         end
 
         def company_header(company)

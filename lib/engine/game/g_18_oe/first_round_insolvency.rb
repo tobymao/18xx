@@ -115,13 +115,21 @@ module Engine
           @log << "#{entity.name} is dormant until a player buys it (§11.6.5)"
         end
 
+        def can_spend_without_first_round_insolvency?(entity, cost)
+          return true unless cost.positive?
+          return false if cost > entity.cash
+
+          !reserved_train_due?(entity) ||
+            total_emr_buying_power(entity.owner, entity) - cost >= @depot.min_depot_price(entity)
+        end
+
         def check_reserved_train_funds!(entity, cost)
-          return if !cost.positive? || !reserved_train_due?(entity)
+          return if can_spend_without_first_round_insolvency?(entity, cost)
+          raise GameError, "#{entity.name} cannot afford #{format_currency(cost)}" if cost > entity.cash
 
           remaining = entity.cash - cost
           president_cash = entity.owner.cash
-          price = reserved_train_price
-          return if remaining + president_cash >= price
+          price = @depot.min_depot_price(entity)
 
           raise GameError, "#{entity.name} cannot spend #{format_currency(cost)}: it would leave " \
                            "#{format_currency(remaining)} plus its president's #{format_currency(president_cash)}, " \

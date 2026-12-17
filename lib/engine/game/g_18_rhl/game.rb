@@ -45,6 +45,8 @@ module Engine
         # Cannot buy other corp trains during emergency buy (rule 13.2)
         EBUY_FROM_OTHERS = :never
 
+        PLAYER_VALUE_INCLUDES_COMPANIES = false
+
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
           'remove_tile_block' => ['Remove tile block', 'Hex E12 can now be upgraded to yellow'],
         ).freeze
@@ -859,8 +861,8 @@ module Engine
         end
 
         def aachen_duren_cologne_link_established?
-          return unless aachen_duren_cologne_link_checkable?
-          return if loading
+          return false unless aachen_duren_cologne_link_checkable?
+          return false if loading
 
           duren_aachen = false
           duren_cologne = false
@@ -906,11 +908,6 @@ module Engine
           return [twenty_percent] if shares.size <= num_shares && twenty_percent
 
           super(shares - [twenty_percent], num_shares)
-        end
-
-        def player_value(player)
-          # Do not include companies in valuation, as they cannot be sold
-          super - player.companies.sum(&:value)
         end
 
         def reset_all_token_blocking
@@ -1122,11 +1119,11 @@ module Engine
         end
 
         def edge_used?(chain, hex_name, edges_of_interest)
-          chain[:paths].any? { |p| p.hex.name == hex_name && !(p.exits & edges_of_interest).empty? }
+          chain[:paths].any? { |p| p.hex.name == hex_name && p.exits.intersect?(edges_of_interest) }
         end
 
         def tile_has_specified_exits?(hex, specified_exits)
-          !(hex.tile.exits & specified_exits).empty?
+          hex.tile.exits.intersect?(specified_exits)
         end
 
         def remove_trajekt_icon(tile)

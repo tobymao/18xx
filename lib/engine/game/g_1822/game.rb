@@ -347,12 +347,12 @@ module Engine
         TWO_HOME_CORPORATION = 'LNWR'
 
         BIDDING_TOKENS = {
-          '2': 8,
-          '3': 6,
-          '4': 5,
-          '5': 4,
-          '6': 3,
-          '7': 3,
+          '2' => 8,
+          '3' => 6,
+          '4' => 5,
+          '5' => 4,
+          '6' => 3,
+          '7' => 3,
         }.freeze
 
         BIDDING_TOKENS_PER_ACTION = 3
@@ -564,11 +564,12 @@ module Engine
           entity.trains.any? { |t| self.class::LOCAL_TRAINS.include?(t.name) } || super
         end
 
-        def check_distance(route, visits)
-          raise GameError, 'Cannot run Pullman train' if pullman_train?(route.train)
+        def check_distance(route, visits, train = nil)
+          train ||= route.train
+          raise GameError, 'Cannot run Pullman train' if pullman_train?(train)
 
           if (english_channel_visits = english_channel_visit(visits)).positive?
-            if self.class::LOCAL_TRAINS.include?(route.train.name)
+            if self.class::LOCAL_TRAINS.include?(train.name)
               raise GameError, 'LP train cannot have a route over the English Channel'
             end
 
@@ -582,7 +583,7 @@ module Engine
             end
           end
 
-          if train_type(route.train) == :etrain
+          if train_type(train) == :etrain
             tokened_city = ->(visit) { visit.city? && visit.tokened_by?(route.corporation, types: %i[normal destination]) }
 
             tokens_visited = visits.count(&tokened_city)
@@ -701,7 +702,7 @@ module Engine
             return "(#{format_currency(@phase_revenue[company.sym].cash)})"
           end
 
-          if company.sym == self.class::COMPANY_OSTH && company.owner&.player? && @tax_haven.value.positive?
+          if company.sym == self.class::COMPANY_OSTH && company.owner&.player? && player_value(@tax_haven).positive?
             cash = format_currency(@tax_haven.cash)
             shares = @tax_haven.shares.map { |s| s.corporation.name }.join(',')
             return "(#{cash},#{shares})"
@@ -824,13 +825,12 @@ module Engine
 
           return 0 unless company
           return 0 if company.owner != player
-          return 0 unless @tax_haven.value.positive?
 
-          @tax_haven.value
+          [player_value(@tax_haven), 0].max
         end
 
         def company_value(company)
-          company.id == self.class::COMPANY_OSTH ? @tax_haven.value : company.value
+          company.id == self.class::COMPANY_OSTH ? player_value(@tax_haven) : company.value
         end
 
         def entity_can_use_company?(entity, company)
@@ -1130,7 +1130,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value + tax_haven_value(player)
+          super + tax_haven_value(player)
         end
 
         def purchasable_companies(entity = nil)
@@ -1604,7 +1604,7 @@ module Engine
         end
 
         def company_choices_osth(company, time)
-          return {} if @tax_haven.value.positive? && !company_tax_haven_can_own_multiple?
+          return {} if player_value(@tax_haven).positive? && !company_tax_haven_can_own_multiple?
           return {} if !company.owner&.player? || time != :stock_round || @round.tax_haven_bought
 
           choices = {}
@@ -1722,7 +1722,7 @@ module Engine
         end
 
         def tax_haven_spender(company)
-          return company.owner if !company_tax_haven_can_own_multiple? || @tax_haven.value.zero?
+          return company.owner if !company_tax_haven_can_own_multiple? || player_value(@tax_haven).zero?
 
           @tax_haven
         end
@@ -1735,7 +1735,7 @@ module Engine
         end
 
         def company_tax_haven_payout(entity, per_share)
-          return unless @tax_haven.value.positive?
+          return unless player_value(@tax_haven).positive?
 
           amount = @tax_haven.num_shares_of(entity) * per_share
           return unless amount.positive?
@@ -2091,6 +2091,13 @@ module Engine
           end
         end
 
+        def route_distance_str(route)
+          return pullman_route_distance_str(route) if route.train.name[-1] == '+'
+          return e_route_distance_str(route) if route.train.name == 'E'
+
+          super(route)
+        end
+
         private
 
         def find_and_remove_train_by_id(train_id, buyable: true)
@@ -2278,13 +2285,6 @@ module Engine
           total_laid_tokens = corp.tokens.count { |t| t.used && %i[normal destination].include?(t.type) }
           paying_stops = route.visited_stops.count { |stop| stop.tokened_by?(corp, types: %i[normal destination]) }
           "#{paying_stops}/#{total_laid_tokens}"
-        end
-
-        def route_distance_str(route)
-          return pullman_route_distance_str(route) if route.train.name[-1] == '+'
-          return e_route_distance_str(route) if route.train.name == 'E'
-
-          super(route)
         end
       end
     end

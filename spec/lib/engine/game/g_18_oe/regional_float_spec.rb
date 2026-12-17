@@ -23,7 +23,7 @@ describe 'G18OE regionals (§8.2, §9.2)' do
     expect(step.get_par_prices(player, game.corporation_by_id('LNWR')).map(&:price).sort).to eq([60, 65, 70, 75])
   end
 
-  it 'funds the treasury with twice par less the home token cost' do
+  it 'funds the treasury with twice par less the track rights cost' do
     cash = [par!('LNWR').cash]
     act!(round, Engine::Action::Pass.new(round.current_entity))
     cash << par!('PLM').cash
@@ -33,7 +33,7 @@ describe 'G18OE regionals (§8.2, §9.2)' do
     expect(cash).to eq([80, 100, 170])
   end
 
-  it 'places the home token and charges it once' do
+  it 'places the home token and charges track rights once' do
     lnwr = par!('LNWR')
 
     expect(lnwr.tokens.first.used).to be(true)
@@ -191,7 +191,7 @@ describe 'G18OE regionals (§8.2, §9.2)' do
     end
 
     it "opens the removed regional's home city to minors" do
-      minor = regional('A')
+      minor = fund!(game, regional('A'), 120)
       expect(game.home_token_locations(minor).map(&:id)).not_to include('U34')
 
       remove!('PLM')

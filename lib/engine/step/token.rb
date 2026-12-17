@@ -7,6 +7,7 @@ module Engine
   module Step
     class Token < Base
       include Tokener
+
       ACTIONS = %w[place_token pass].freeze
 
       def actions(entity)

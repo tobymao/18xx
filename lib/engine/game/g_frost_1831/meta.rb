@@ -16,7 +16,7 @@ module Engine
         GAME_DESIGNER = 'Alexandre Madu'.freeze
         GAME_IMPLEMENTER = 'Lucas Leite'.freeze
 
-        GAME_INFO_URL = nil
+        GAME_INFO_URL = 'https://github.com/tobymao/18xx/wiki/Frost-1831'
         GAME_LOCATION = 'New London'.freeze
         GAME_PUBLISHER = nil
         GAME_RULES_URL = 'https://boardgamegeek.com/filepage/331178/rulebook-v0933'

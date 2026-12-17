@@ -133,7 +133,7 @@ def validate(**kwargs)
     process_slices(slices, page_size, desc, strict, quiet, trace, fork_retries, index_delta: first_process,
                                                                                 validate_result: validate_result)
 
-    data = combine_forked_data!(data, desc, (first_process..last_process))
+    data = combine_forked_data!(data, desc, first_process..last_process)
 
     loop_id_counts << ids.size
     ids = data.except('processes').filter_map { |id, g| g.empty? && id.to_i }

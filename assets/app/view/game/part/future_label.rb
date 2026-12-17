@@ -32,7 +32,7 @@ module View
           dx = LARGE_RADIUS.round(2)
           dy = LARGE_RADIUS.round(2)
 
-          color = color_for(@future_label.color) || (Lib::Hex::COLOR[@future_label.color || 'white'])
+          color = color_for(@future_label.color) || Lib::Hex::COLOR[@future_label.color || 'white']
           children = [h(:g, [
             h(:polygon,
               attrs: { points: hex_points(LARGE_RADIUS, dx, dy), fill: color }),

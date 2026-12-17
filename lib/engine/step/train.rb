@@ -90,8 +90,10 @@ module Engine
           if borrow_from && player.cash < remaining
             current_cash = player.cash
             extra_needed = remaining - current_cash
-            player.spend(current_cash, entity)
-            @log << "#{player.name} contributes #{@game.format_currency(current_cash)}"
+            if current_cash.positive? # guard for games where owned entities can own corps themselves
+              player.spend(current_cash, entity)
+              @log << "#{player.name} contributes #{@game.format_currency(current_cash)}"
+            end
             borrow_from.spend(extra_needed, entity)
             @log << "#{borrow_from.name} contributes #{@game.format_currency(extra_needed)}"
           else
@@ -243,7 +245,7 @@ module Engine
       end
 
       def must_pay_face_value?(train, entity, price)
-        return if train.from_depot? || !must_buy_at_face_value?(train, entity)
+        return false if train.from_depot? || !must_buy_at_face_value?(train, entity)
 
         train.price != price
       end

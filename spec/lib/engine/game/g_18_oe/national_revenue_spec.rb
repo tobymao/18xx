@@ -53,9 +53,19 @@ describe 'G18OE national revenue (§11.3.10)' do
       expect([revenue.city_capacity, revenue.town_capacity]).to eq([16, 4])
     end
 
+    it 'keeps the total unchanged by the pre-printed Pullman' do
+      give!('4', '4+4')
+
+      with_pullman = revenue.total
+      national.trains.delete(game.pullman(national))
+
+      expect(game.pullman(national)).to be_nil
+      expect(game.national_revenue(national).total).to eq(with_pullman)
+    end
+
     it 'does not count the Pullman toward capacity and levels it by the other trains' do
       give!('4', '4+4')
-      give!('Pullman')
+      give!('P')
 
       expect([revenue.city_capacity, revenue.doubled_capacity, revenue.town_capacity]).to eq([4, 0, 4])
       expect(revenue.pullman_revenue).to eq(40)

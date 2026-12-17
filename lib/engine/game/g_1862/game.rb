@@ -846,7 +846,7 @@ module Engine
 
         def purchase_tokens!(corporation, count)
           (count - 2).times { corporation.tokens << Token.new(corporation, price: 0) }
-          corporation.spend((cost = UNCHARTERED_TOKEN_COST * count), @bank)
+          corporation.spend(cost = UNCHARTERED_TOKEN_COST * count, @bank)
           @log << "#{corporation.name} buys #{count} tokens for #{format_currency(cost)}"
         end
 
@@ -868,7 +868,7 @@ module Engine
           elsif upgrade_tokenable?(hex)
             # wait for upgrade
             @log << "#{corporation.name} must upgrade #{hex.name} in order to place home token"
-            @round.upgrade_before_token << corporation
+            @round.upgrade_before_token << corporation unless @round.upgrade_before_token.include?(corporation)
             @round.clear_cache!
           else
             # displace existing token
@@ -1019,10 +1019,10 @@ module Engine
 
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
-            G1862::Step::HomeUpgrade,
             G1862::Step::OptionShare,
             G1862::Step::RemoveTokens,
             G1862::Step::Merge,
+            G1862::Step::HomeUpgrade,
             G1862::Step::Track,
             G1862::Step::Token,
             G1862::Step::Route,
@@ -1291,7 +1291,7 @@ module Engine
             actual_routes.each_with_index do |s, is|
               next if ir == is
 
-              intersects[ir] << is if (r.visited_stops & s.visited_stops).any?
+              intersects[ir] << is if r.visited_stops.intersect?(s.visited_stops)
             end
             intersects[ir].uniq!
           end
@@ -1367,7 +1367,7 @@ module Engine
           max_stops
         end
 
-        def optimize_stops(route, _num_pay, _total_stops)
+        def optimize_stops(route)
           return [] if route.routes.empty?
 
           @global_stops ||= global_optimize(route.routes)
@@ -1620,7 +1620,7 @@ module Engine
 
             other_stops = r.stops
             return true if other_stops.include?(stop)
-            return true unless (other_stops.flat_map(&:groups) & stop.groups).empty?
+            return true if other_stops.flat_map(&:groups).intersect?(stop.groups)
           end
           false
         end
@@ -2222,7 +2222,7 @@ module Engine
           adjust_president(@merge_data[:corps].first, @merge_data[:holders])
 
           if @merge_data[:type] == :refinance
-            @bank.spend((payment = @merge_data[:corps].first.original_par_price.price * 10), @merge_data[:corps].first)
+            @bank.spend(payment = @merge_data[:corps].first.original_par_price.price * 10, @merge_data[:corps].first)
             @log << "#{@merge_data[:corps].first.name} is reorganized and receives #{format_currency(payment)}"
             return
           end
@@ -2346,6 +2346,7 @@ module Engine
           ns_placed.each { |t| swap_token(survivor, nonsurvivor, t) }
 
           # allow the nonsurvivor to restart later
+          @round.upgrade_before_token.delete(nonsurvivor)
           restart_corporation!(nonsurvivor)
 
           # finally done with Merge/Acquire step

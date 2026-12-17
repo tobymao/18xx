@@ -9,6 +9,7 @@ module Engine
       module Step
         class MajorAuction < Engine::Step::Base
           include Engine::Step::Auctioner
+
           ACTIONS = %w[bid pass].freeze
 
           # Minimum bid on a concession.

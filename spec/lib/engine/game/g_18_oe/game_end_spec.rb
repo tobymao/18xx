@@ -51,6 +51,15 @@ describe 'G18OE ending the game (§13)' do
     expect(game.round).to be_a(Engine::Round::Stock)
   end
 
+  it 'adds the remainder cash to the bank during the event without changing the starting cash' do
+    bank_starting_cash = game.bank_starting_cash
+
+    expect(bank_starting_cash).to eq(54_000)
+    expect { game.event_remainder_cash_added! }
+      .to change { game.bank.cash }.by(game.class::REMAINDER_CASH)
+    expect(game.bank_starting_cash).to eq(bank_starting_cash)
+  end
+
   it 'adds the remainder cash once, on the first level 8 train' do
     bank = game.bank.cash
     2.times { game.event_remainder_cash_added! }
@@ -180,6 +189,14 @@ describe 'G18OE ending the game (§13)' do
       round = enter_round!(game, game.operating_round(round_num))
       round.setup
       round
+    end
+
+    it 'can be asked for the actions of a private in the abbreviated final OR' do
+      give_train!(game, major)
+      final_turn!
+      round = operate!(game, 2)
+
+      expect { round.actions_for(game.companies.first) }.not_to raise_error
     end
 
     it 'offers no track, token, train buying or share actions in the abbreviated final OR' do

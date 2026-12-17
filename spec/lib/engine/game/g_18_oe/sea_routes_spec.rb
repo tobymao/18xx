@@ -131,11 +131,11 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       southampton = uk_fr.hex_by_id('O28').tile.cities.first
       expect { uk_fr.sea_links(london, lille, lnwr) }.not_to raise_error
       expect(uk_fr.port_marker_hex('I50', :offshore)).to be_nil
-      expect(uk_fr.port_marker_hex('M28', :offshore)).to be_nil
+      expect(uk_fr.port_marker_hex('M28', :offshore).id).to eq('M32')
 
       chains = uk_fr.sea_links(london, southampton, lnwr)
       expect(chains.map { |c| c[:crossing].units }).to eq([1])
-      expect(chains.first[:crossing].hexes.map(&:id)).to eq(%w[M28 O26])
+      expect(chains.first[:crossing].hexes.map(&:id)).to eq(%w[M32 O26])
     end
 
     it 'reads private port usability from tokens without building a sea network' do
@@ -404,6 +404,18 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect { game.check_distance(route, route.visited_stops) }.to raise_error(Engine::RouteTooLong)
     end
 
+    it 'reduces a pathless ferry with a port authority in its sea' do
+      buy_pa!(:north_sea)
+
+      expect(game.sea_distance(explicit_route(two_plus_two, city('B41'), city('G26')))).to eq(0)
+    end
+
+    it 'ignores a port authority for the other sea on a pathless ferry' do
+      buy_pa!(:mediterranean)
+
+      expect(game.sea_distance(explicit_route(two_plus_two, city('B41'), city('G26')))).to eq(1)
+    end
+
     it 'reduces with Minor H on ferries' do
       two_plus_two.owner = minor_h
 
@@ -448,6 +460,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(forward.areas).to eq(%i[north_sea mediterranean mediterranean])
       expect(backward.areas).to eq(%i[mediterranean mediterranean north_sea])
       expect(forward.areas.size).to eq(forward.units)
+      expect(forward.sea).to be_nil
     end
 
     it 'has no areas for a ferry crossing' do
@@ -591,6 +604,38 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect { game.routes_revenue(routes) }.to raise_error(Engine::GameError, /do not cover every train/)
     end
 
+    def need!(route, zones)
+      need = Engine::Game::G18OE::SeaPoolNeed.new(zones, zones, { north_sea: zones, mediterranean: 0 }, 0)
+      allow(game).to receive(:sea_pool_need).with(route, anything).and_return(need)
+    end
+
+    it 'computes no revenue for a single train the pool cannot cover' do
+      route, = share(long_crossing(first_train))
+      need!(route, 3)
+
+      expect(game).not_to receive(:compute_stops)
+      expect(game.sea_pool_allocation([route])).to eq(route => false)
+    end
+
+    it 'computes no revenue when only one largest set of trains is covered' do
+      long, short = share(long_crossing(first_train), land_then_crossing(second_train))
+      need!(long, 3)
+      need!(short, 1)
+
+      expect(game).not_to receive(:compute_stops)
+      expect(game.sea_pool_allocation([long, short])).to eq(long => false, short => true)
+    end
+
+    it 'gives the pool to one train earning more than two others together' do
+      long, *short = share(long_crossing(first_train), land_then_crossing(second_train),
+                           land_then_crossing(buy_train!('2+2')))
+      need!(long, 2)
+      short.each { |route| need!(route, 1) }
+      allow(game).to receive(:covered_sea_pool_revenue) { |route, _| route == long ? 70 : 10 }
+
+      expect(game.sea_pool_allocation([long, *short])).to eq(long => true, short[0] => false, short[1] => false)
+    end
+
     it 'recomputes coverage when another train’s route changes' do
       rich, poor = share(long_crossing(first_train), land_then_crossing(second_train))
       rich.revenue
@@ -696,6 +741,24 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       route.connection_data << route.segment(route.select(city('G26'), city('C48')).first, left: city('G26'))
 
       expect(route.chains.map { |c| c[:crossing].kind }).to eq(%i[crossing ferry crossing])
+      expect { game.check_other(route) }.to raise_error(Engine::GameError, /land hex side/)
+    end
+
+    it 'does not let ferry track separate two sea crossings (§11.3.4)' do
+      lay_code!('D57', 'city=revenue:20;path=a:4,b:_0;path=a:0,b:_0')
+      lay_code!('C64', 'city=revenue:20;path=a:1,b:_0')
+      token!('D57', corp)
+      stockholm = city('D57')
+      turku = city('C64')
+      route = Engine::Route.new(game, game.phase, buy_train!('7+7'), routes: [])
+      route.routes = [route]
+      outbound = route.select(town('K60'), stockholm).find { |c| c[:crossing]&.kind == :crossing }
+      route.connection_data << route.segment(outbound, left: town('K60'))
+      ferry = route.select(stockholm, turku).find { |c| !c[:crossing] }
+      route.connection_data << route.segment(ferry, left: stockholm)
+      inbound = route.select(turku, town('H55')).find { |c| c[:crossing]&.kind == :crossing }
+      route.connection_data << route.segment(inbound, left: turku)
+
       expect { game.check_other(route) }.to raise_error(Engine::GameError, /land hex side/)
     end
 

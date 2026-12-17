@@ -49,13 +49,14 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(step.choice_companies(game.players[1])).to eq([])
   end
 
-  it 'keeps a face-down private owned, open, and usable (§6.1)' do
+  it 'keeps a face-down private owned and open but makes its ability unusable (§6.1)' do
     flip!(wcf)
 
     expect(wcf.owner).to eq(player)
     expect(wcf.closed?).to be(false)
     expect(game.company_status_str(wcf)).to eq('Face down')
     expect(wcf.abilities.map(&:type)).to include(:token)
+    expect(game.abilities(wcf, :token)).to be_nil
   end
 
   it 'frees a certificate slot when a private is turned face down (§4.1, §6.1)' do
@@ -107,6 +108,25 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(step.entity_choices(wcf)).to include('flip_private')
   end
 
+  it 'allows closing privates until back under the certificate limit, then a stock action (§4.1)' do
+    start_regional!(game, 'PLM', player)
+    wcf
+    rsc
+    pec = give_company!(player, game.company_by_id('PeC'))
+    allow(game).to receive(:cert_limit).and_return(game.num_certs(player) - 2)
+
+    flip!(wcf)
+
+    expect(step.actions(player)).to eq(%w[choose])
+    expect(step.entity_choices(rsc)).to include('flip_private')
+
+    flip!(rsc)
+
+    expect(step.entity_choices(pec)).to eq({})
+    expect(step.choice_companies(player)).to be_empty
+    expect(step.actions(player)).to include('pass')
+  end
+
   it 'does not offer a face-down private during forced certificate correction (§4.1)' do
     start_regional!(game, 'PLM', player)
     wcf
@@ -127,14 +147,14 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     let(:minor) { game.corporation_by_id('K') }
     let(:remove_regional_action) { Engine::Action::Choose.new(player, choice: 'remove', target: regional) }
     let(:reserve_regional_action) { Engine::Action::Choose.new(player, choice: 'reserve', target: regional) }
-    let(:merge_minor_action) { Engine::Action::Choose.new(player, choice: minor.id) }
+    let(:merge_minor_action) { Engine::Action::Choose.new(player, choice: regional.id) }
 
     before do
       start_regional!(game, 'PLM', player)
       wcf
       allow(game).to receive(:removable_regional?).and_return(true)
       allow(game).to receive(:can_reserve_regional?).and_return(true)
-      allow(game).to receive(:merge_targets).and_return([regional])
+      allow(game).to receive(:merge_minors).and_return([minor])
     end
 
     it 'rejects corporation choices while over the certificate limit (§4.1)' do
@@ -151,7 +171,7 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
 
     it 'keeps corporation choices when not over the certificate limit (§10)' do
       expect(step.entity_choices(regional)).to eq('remove' => 'Remove from game', 'reserve' => 'Reserve share')
-      expect(step.can_merge?(player, minor)).to be(true)
+      expect(step.can_merge?(player, regional)).to be(true)
     end
   end
 

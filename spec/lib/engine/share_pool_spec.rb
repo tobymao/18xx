@@ -181,6 +181,33 @@ module Engine
       end
     end
 
+    describe '#transfer_shares of the whole presidents share to another player' do
+      before :each do
+        subject.buy_shares(player_1, corporation.presidents_share)
+      end
+
+      it 'makes the receiver president when they tie a third player' do
+        2.times { subject.buy_shares(player_3, corporation.shares.first) }
+
+        subject.transfer_shares(corporation.presidents_share.to_bundle, player_2)
+
+        expect(corporation.owner).to eq(player_2)
+        expect(player_2.percent_of(corporation)).to eq(20)
+        expect(player_3.percent_of(corporation)).to eq(20)
+        expect(subject.percent_of(corporation)).to eq(0)
+      end
+
+      it 'makes the receiver president when they tie the previous president' do
+        2.times { subject.buy_shares(player_1, corporation.shares.first) }
+
+        subject.transfer_shares(corporation.presidents_share.to_bundle, player_2)
+
+        expect(corporation.owner).to eq(player_2)
+        expect(player_2.percent_of(corporation)).to eq(20)
+        expect(player_1.percent_of(corporation)).to eq(20)
+      end
+    end
+
     describe '1846' do
       context 'receivership' do
         let(:game) { Game::G1846::Game.new(%w[a b c]) }

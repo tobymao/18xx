@@ -24,7 +24,7 @@ module Engine
           end
 
           def ability_lancashire_union_railway?(entity)
-            return unless entity.corporation?
+            return false unless entity.corporation?
 
             # Special case if corporation is sold out and have LUR. Make sure we are stopping on this step
             entity.companies.any? { |c| c.id == @game.class::COMPANY_LUR }

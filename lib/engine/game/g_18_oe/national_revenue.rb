@@ -85,11 +85,7 @@ module Engine
         private
 
         def zone_hexes
-          @zone_hexes ||= begin
-            zone = @game.entity_track_rights_zone(@corporation)
-            @game.class::NATIONAL_REGION_HEXES[zone].map { |id| @game.hex_by_id(id) }.compact
-              .select { |hex| @game.region_for_hex(hex) == zone }
-          end
+          @zone_hexes ||= @game.national_zone_hexes(@corporation)
         end
 
         def trains
@@ -136,7 +132,7 @@ module Engine
         end
 
         def sea_linked?(hex)
-          return false if hex.tile.color != :red || !(ports = @game.class::PORTS[hex.id])
+          return false if hex.tile.color != :red || !(ports = @game.ports[hex.id])
 
           exits = hex.tile.paths.flat_map(&:exits).uniq
           return false if exits.empty? || !exits.all? { |exit| ports.key?(exit) }
@@ -162,12 +158,12 @@ module Engine
         end
 
         def arrow_seas(path)
-          ports = @game.class::PORTS[path.hex.id] || {}
+          ports = @game.ports[path.hex.id] || {}
           path.exits.select { |exit| ports.dig(exit, :port) }.map { |exit| [path.hex.id, @game.port_sea_zone(path.hex.id, exit)] }
         end
 
         def offshore_sea(hex)
-          return unless @game.class::PORTS.dig(hex.id, :offshore, :port)
+          return unless @game.ports.dig(hex.id, :offshore, :port)
 
           [hex.id, @game.port_sea_zone(hex.id, :offshore)]
         end

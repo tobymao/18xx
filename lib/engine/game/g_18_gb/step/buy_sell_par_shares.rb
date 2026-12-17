@@ -95,12 +95,12 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle&.buyable
+            return false unless bundle&.buyable
 
             corporation = bundle.corporation
 
             can_only_buy = @game.married_to_lnwr(entity) ? 'LNWR' : converted_which
-            return if can_only_buy && corporation.id != can_only_buy
+            return false if can_only_buy && corporation.id != can_only_buy
 
             entity.cash >= bundle.price &&
               !@round.players_sold[entity][corporation] &&
@@ -129,7 +129,7 @@ module Engine
           end
 
           def can_convert_any?(entity)
-            return if bought? || converted? || sold?
+            return false if bought? || converted? || sold?
 
             @game.corporations.any? { |corp| can_convert?(entity, corp) }
           end
@@ -139,9 +139,9 @@ module Engine
           end
 
           def can_sell?(entity, bundle)
-            return if converted?
+            return false if converted?
             return super unless @game.class::PRESIDENT_SALES_TO_MARKET
-            return unless bundle
+            return false unless bundle
 
             corporation = bundle.corporation
 

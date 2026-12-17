@@ -41,7 +41,7 @@ shared_context 'with 18OE route helpers' do
   def lay_code!(hex_id, code)
     game.hex_by_id(hex_id).lay(Engine::Tile.from_code("X#{hex_id}", :green, code,
                                                       revisitable_nodes: game.class::REVISITABLE_NODES))
-    game.graph.clear
+    game.clear_graph
   end
 
   def rebuild(route)
@@ -61,7 +61,7 @@ shared_context 'with 18OE route helpers' do
   def token!(hex_id, corporation)
     node = game.hex_by_id(hex_id).tile.cities.first
     node.place_token(corporation, Engine::Token.new(corporation), free: true, check_tokenable: false)
-    game.graph.clear
+    game.clear_graph
   end
 
   def city(hex_id) = game.hex_by_id(hex_id).tile.cities.first

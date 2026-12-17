@@ -89,7 +89,7 @@ module Engine
           def pass_description
             if @acted
               'Done (Trains)'
-            elsif must_ebuy?(current_entity) && can_sell_stock?(current_entity, (delta = delta_cash(current_entity)))
+            elsif must_ebuy?(current_entity) && can_sell_stock?(current_entity, delta = delta_cash(current_entity))
               'Sell Stock for Forced Purchase'
             elsif must_ebuy?(current_entity) && can_refinance?(current_entity, delta)
               'Refinance for Forced Purchase'

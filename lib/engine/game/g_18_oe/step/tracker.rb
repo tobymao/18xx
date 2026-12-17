@@ -9,12 +9,13 @@ module Engine
         include Engine::Step::Tracker
 
         def round_state
-          super.merge(tile_points_used: 0)
+          super.merge(tile_points_used: 0, home_connectable_at_start: false)
         end
 
         def setup
           super
           @round.tile_points_used = 0
+          @round.home_connectable_at_start = false
         end
 
         def lay_tile_action(action, entity: nil, spender: nil)
@@ -26,6 +27,7 @@ module Engine
           raise GameError, 'Cannot lay an upgrade now' if tile.color != :yellow && points_cost > points_available
           raise GameError, 'Cannot lay a yellow now' if tile.color == :yellow && points_cost > points_available
 
+          @round.home_connectable_at_start = home_connectable?(operator) if @round.laid_hexes.empty?
           tile.rotate!(action.rotation)
           action.extra_cost = cross_water_fee(action, operator) unless @game.loading
           lay_tile(action, extra_cost: action.extra_cost || 0, entity: entity, spender: spender)
@@ -61,31 +63,7 @@ module Engine
           return false unless super(entity_or_entities, hex, tile)
           return true if @game.phase.tiles.include?(tile.color)
 
-          home_connectable?(Array(entity_or_entities).first, 0, hex => tile)
-        end
-
-        def home_connectable?(entity, points, laid = {})
-          return false unless (home = entity.tokens.first&.city)
-
-          cheapest = {}
-          queue = home.exits.map { |exit| [home.hex, exit, 0] } + yellow_lay_ends(entity, home.hex, home.tile, 0, points)
-          until queue.empty?
-            hex, exit, cost = queue.shift
-            next if cheapest[[hex.id, exit]] && cheapest[[hex.id, exit]] <= cost
-
-            cheapest[[hex.id, exit]] = cost
-            crossings(hex, exit).each do |neighbor, edge|
-              tile = laid[neighbor] || neighbor.tile
-              paths = tile.paths.select { |path| path.exits.include?(edge) }.flat_map { |path| path.junction&.paths || [path] }
-              return true if paths.any? { |path| path.nodes.any? { |node| node != home } }
-
-              lay_ends = yellow_lay_ends(entity, neighbor, tile, cost, points)
-              return true if !lay_ends.empty? && !tile.city_towns.empty?
-
-              queue.concat(paths.flat_map(&:exits).map { |track_exit| [neighbor, track_exit, cost] }, lay_ends)
-            end
-          end
-          false
+          @game.home_connectable?(Array(entity_or_entities).first, 0, laid: { hex => tile })
         end
 
         def get_tile_lay(entity)
@@ -110,38 +88,21 @@ module Engine
 
         private
 
+        def home_connectable?(entity)
+          points = remaining_tile_points(entity)
+          @game.right_of_way_open?(entity, points) && @game.home_connectable?(entity, points)
+        end
+
         def tile_lay_operator(entity_or_entities)
           entity = Array(entity_or_entities).first
           entity.company? ? @round.current_operator : entity_or_entities
         end
 
         def right_of_way?(entity, hex)
-          points = remaining_tile_points(entity)
-          !@game.aggressive_game? &&
-            !@game.phase.tiles.include?(:green) &&
-            !entity.operated? &&
+          @game.right_of_way_open?(entity, remaining_tile_points(entity)) &&
             hex.tile.color == :yellow &&
             hex.tile.cities.empty? &&
-            points.positive? &&
-            (@game.loading || !home_connectable?(entity, points))
-        end
-
-        def yellow_lay_ends(entity, hex, tile, cost, points)
-          return [] if tile.color != :white || !@game.hex_within_national_region?(entity, hex)
-
-          cost += @game.tile_point_cost(entity, old_tile: tile)
-          return [] if cost > points
-          return [] unless @game.tiles.any? { |yellow| yellow.color == :yellow && @game.upgrades_to?(tile, yellow) }
-
-          (0..5).map { |exit| [hex, exit, cost] }
-        end
-
-        def crossings(hex, exit)
-          ferries = @game.ferry_links(hex.id, exit).map { |(hex_id, edge), _distance| [@game.hex_by_id(hex_id), edge] }
-          neighbor = hex.neighbors[exit]
-          return ferries if !neighbor || @game.sea_exit?(hex.id, exit)
-
-          ferries << [neighbor, Engine::Hex.invert(exit)]
+            (@game.loading || (!@round.home_connectable_at_start && !home_connectable?(entity)))
         end
 
         def remaining_tile_points(entity)

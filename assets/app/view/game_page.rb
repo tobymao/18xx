@@ -237,7 +237,7 @@ module View
     end
 
     def button_click(id)
-      Native(`document.getElementById(#{id})`)&.click()
+      Native(`document.getElementById(#{id})`)&.click
     end
 
     def hotkey_check(event)
@@ -444,7 +444,7 @@ module View
 
       case @round
       when Engine::Round::Stock
-        if !(%w[place_token lay_tile remove_token] & current_entity_actions).empty?
+        if %w[place_token lay_tile remove_token].intersect?(current_entity_actions)
           h(Game::Map, game: @game)
         else
           h(Game::Round::Stock, game: @game)
@@ -465,7 +465,7 @@ module View
            Engine::Round::Draft
         h(Game::Round::Auction, game: @game, user: @user)
       when Engine::Round::Merger
-        if !(%w[buy_train scrap_train reassign_trains] & current_entity_actions).empty? &&
+        if %w[buy_train scrap_train reassign_trains].intersect?(current_entity_actions) &&
               @game.train_actions_always_use_operating_round_view?
           h(Game::Round::Operating, game: @game)
         else

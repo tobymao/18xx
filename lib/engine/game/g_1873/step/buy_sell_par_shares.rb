@@ -31,13 +31,13 @@ module Engine
 
           def can_buy?(entity, bundle)
             corp = bundle.corporation
-            return if corp.receivership? && !@game.can_restart?(corp, entity)
+            return false if corp.receivership? && !@game.can_restart?(corp, entity)
 
             super
           end
 
           def can_buy_multiple?(entity, corporation, _owner)
-            return unless corporation.corporation?
+            return false unless corporation.corporation?
 
             if @reopened == corporation
               entity.percent_of(corporation) < 40
@@ -50,7 +50,7 @@ module Engine
           end
 
           def can_sell?(entity, bundle)
-            return unless bundle
+            return false unless bundle
 
             corporation = bundle.corporation
 

@@ -31,6 +31,14 @@ module View
         peach: '#ffe5b4',
       }.freeze
 
+      ARROW_STYLE = { color: '#00000060', position: 'absolute', 'font-size': '110%' }.freeze
+      ARROWS = {
+        'down' => { style: { left: '2px', bottom: '1px' }, glyph: '↓' },
+        'up' => { style: { right: '2px', top: '1px' }, glyph: '↑' },
+        'left' => { style: { left: '2px', bottom: '1px' }, glyph: '←' },
+        'right' => { style: { right: '2px', top: '1px' }, glyph: '→' },
+      }.freeze
+
       # All markets
       PAD = 4                                     # between box contents and border
       BORDER = 1
@@ -111,7 +119,7 @@ module View
         color = @game.class::STOCKMARKET_COLORS[normal_types&.first]
         color_to_use = color ? COLOR_MAP[color] : color_for(:bg2)
 
-        style = if !(normal_types & CROSSHATCH_TYPES).empty? && normal_types.size > 1
+        style = if normal_types.intersect?(CROSSHATCH_TYPES) && normal_types.size > 1
                   secondary = @game.class::STOCKMARKET_COLORS[(normal_types & CROSSHATCH_TYPES).first]
                   secondary_color = secondary ? COLOR_MAP[secondary] : color_for(:bg2)
                   box_style.merge(background: "repeating-linear-gradient(45deg, #{color_to_use}, #{color_to_use} 10px,
@@ -120,7 +128,7 @@ module View
                   box_style.merge(backgroundColor: color_to_use)
                 end
 
-        unless (types & BORDER_TYPES).empty?
+        if types.intersect?(BORDER_TYPES)
           style[:borderRightWidth] = "#{BORDER * 4}px"
           style[:borderRightColor] = @game.class::STOCKMARKET_COLORS[(types & BORDER_TYPES).first]
           style[:width] = "#{WIDTH_TOTAL - (2 * PAD) - (2 * BORDER) - 3}px"
@@ -144,7 +152,7 @@ module View
       end
 
       def operated?(corporation)
-        return unless @game.round.operating?
+        return false unless @game.round.operating?
 
         order = @game.round.entities.index(corporation)
         idx = @game.round.entities.index(@game.round.current_entity)
@@ -411,45 +419,30 @@ module View
               spacing = num > 1 ? (RIGHT_TOKEN_POS - LEFT_TOKEN_POS) / (num - 1) : 0
               tokens = corporations.map.with_index { |corp, index| h(:img, token_props(corp, index, num, spacing)) }
 
-              # first cell on left, not on bottom row, has price in cell below
-              if first_price && !next_row.empty? && next_row[col_i]
-                align = { left: 0, bottom: 0 }
-                arrow = '⭣'
-              # last cell on right, not top row
-              elsif !row_i.zero? && @game.stock_market.right_ledge?([row_i, col_i])
-                align = { right: 0, top: 0 }
-                arrow = '⭡'
-              else
-                align = {}
-                arrow = ''
-              end
-
-              if price.arrow
-                case price.arrow
-                when 'down'
-                  align = { left: 0, bottom: 0 }
-                  arrow = '⭣'
-                when 'up'
-                  align = { right: 0, top: 0 }
-                  arrow = '⭡'
-                when 'left'
-                  align = { left: 0, bottom: 0 }
-                  arrow = '⭠'
-                when 'right'
-                  align = { right: 0, bottom: 0 }
-                  arrow = '⭢'
-                when 'none'
-                  align = {}
-                  arrow = ''
+              directions =
+                if price.arrow
+                  price.arrow.split('|')
+                # first cell on left, not on bottom row, has price in cell below
+                elsif first_price && !next_row.empty? && next_row[col_i]
+                  ['down']
+                # last cell on right, not top row
+                elsif !row_i.zero? && @game.stock_market.right_ledge?([row_i, col_i])
+                  ['up']
+                else
+                  []
                 end
-              end
+              arrows = directions.map do |direction|
+                next unless (arrow = ARROWS[direction])
+
+                h(:div, { style: ARROW_STYLE.merge(arrow[:style]) }, arrow[:glyph])
+              end.compact
 
               first_price = false
               h(:div, { style: cell_style(@box_style_2d, price.types) },
                 [
                   h('div.xsmall_font', price.price),
                   h(:div, tokens),
-                  h(:div, { style: { color: '#00000060', position: 'absolute', 'font-size': '170%' }.merge(align) }, arrow),
+                  *arrows,
                   price.info ? h(:div, { style: PRICE_STYLE_INFO }, price.info) : nil,
                 ].compact)
             else

@@ -9,6 +9,7 @@ module Engine
       module Step
         class MergerVote < Engine::Step::Base
           include MergerCommon
+
           def actions(entity)
             return [] if !entity.player? || @round.to_vote.empty?
 

@@ -9,11 +9,22 @@ module Engine
             if action.bundle.owner.player?
               nationalize(action.entity, action.bundle)
               track_action(action, action.bundle.corporation)
+              @round.nationalizations << action
             else
               owner = action.bundle.owner
               super
               @game.maybe_ipo_next_block(action.bundle.corporation) unless owner == @game.share_pool
             end
+          end
+
+          def round_state
+            super.merge(nationalizations: [])
+          end
+
+          def action_is_shenanigan?(entity, other_entity, action, corporation, share_to_buy)
+            return 'Nationalization' if @round.nationalizations.include?(action)
+
+            super
           end
 
           def track_action(action, corporation, player_action = true)
@@ -50,7 +61,7 @@ module Engine
             # bundles containing the pres share can only be sold if another player would become the president and thus
             # receive the pres share from the market
             sh = bundle.corporation.player_share_holders(corporate: true)
-            next_highest = (sh.reject { |k, _| k == entity }.values.max || 0)
+            next_highest = sh.reject { |k, _| k == entity }.values.max || 0
             next_highest > (entity.percent_of(bundle.corporation) - bundle.percent) && next_highest >= president_share.percent
           end
 
@@ -60,7 +71,7 @@ module Engine
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
+            return false if !bundle || !entity
             return false if bundle.owner.player? && !@game.can_gain_from_player?(entity, bundle)
 
             corporation = bundle.corporation

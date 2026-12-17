@@ -23,8 +23,9 @@ describe 'G18OE merging a minor into a national (§10.5)' do
   end
 
   def merge!(target = national, from: round, merging: minor)
-    act!(from, Engine::Action::Choose.new(from.current_entity, choice: merging.id))
-    act!(from, Engine::Action::Merge.new(merging, corporation: target))
+    actor = from.current_entity
+    act!(from, Engine::Action::Choose.new(actor, choice: target.id))
+    act!(from, Engine::Action::Merge.new(actor, corporation: merging))
   end
 
   def empty_open_market!
@@ -140,12 +141,13 @@ describe 'G18OE merging a minor into a national (§10.5)' do
 
     it 'forces a discard down to the national train limit (§10.5)' do
       limit = game.train_limit(national)
+      held = -> { national.trains.reject { |t| game.pullman?(t) } }
       limit.times { game.buy_train(national, game.depot.upcoming.first, :free) }
       merge!
-      expect(national.trains.size).to eq(limit + 1)
+      expect(held.call.size).to eq(limit + 1)
       expect(round.active_step).to be_a(Engine::Step::DiscardTrain)
       act!(round, Engine::Action::DiscardTrain.new(national, train: train))
-      expect(national.trains.size).to eq(limit)
+      expect(held.call.size).to eq(limit)
       expect(round.active_step).not_to be_a(Engine::Step::DiscardTrain)
     end
 
@@ -206,15 +208,18 @@ describe 'G18OE merging a minor into a national (§10.5)' do
     expect(national.cash).to eq(cash_before)
   end
 
-  it 'sends the Pullman of M to the Open Market (R40)' do
+  it 'sends the Pullman of M to the Open Market and keeps the national own Pullman (R40)' do
     national
+    own = game.pullman(national)
     m = start_minor!(game, 'M', player, 'SP')
     card = game.depot.upcoming.find { |t| game.pullman?(t) }
     game.buy_train(m, card, :free)
     merge!(merging: m)
-    expect(game.pullman(national)).to be_nil
+    expect(game.pullman(national)).to equal(own)
+    expect(national.trains.count { |t| game.pullman?(t) }).to eq(1)
     expect(game.pullman(m)).to be_nil
     expect(game.depot.discarded).to include(card)
+    expect(game.depot.discarded).not_to include(own)
     expect(game.log.map(&:message)).to include("#{national.name} discards its Pullman to the Open Market")
   end
 
@@ -222,7 +227,8 @@ describe 'G18OE merging a minor into a national (§10.5)' do
     national
     minor
     consolidation = enter_round!(game, game.new_consolidation_round)
-    expect(consolidation.active_step.help).to include('Merge into one of their majors or nationals: B')
+    expect(consolidation.active_step.help)
+      .to include('Merge into one of their majors or nationals, or have another player accept a merger: B')
   end
 
   it 'offers the skip action for a no-share national while loading (§10.5)' do
@@ -241,8 +247,9 @@ describe 'G18OE merging a minor into a national (§10.5)' do
 
   it 'names nationals in the merge prompt' do
     national
-    act!(round, Engine::Action::Choose.new(player, choice: minor.id))
-    expect(round.active_step.description).to eq('Merge B into a major or national')
-    expect(round.active_step.mergeable_type(minor)).to eq('Majors and nationals that can absorb B')
+    minor
+    act!(round, Engine::Action::Choose.new(player, choice: national.id))
+    expect(round.active_step.description).to eq("Merge a minor into #{national.name}")
+    expect(round.active_step.mergeable_type(national)).to eq("Minors that can merge into #{national.name}")
   end
 end

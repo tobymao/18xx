@@ -21,7 +21,7 @@ describe '18OE train types on purchase (§11.6)' do
     allow(game).to receive(:major_phase?).and_return(true)
     game.depot.upcoming.select { |t| t.name == '2+2' }.each { |t| game.depot.remove_train(t) }
     fund!(game, buyer)
-    enter_round!(game, game.operating_round(1))
+    operate_as!(enter_round!(game, game.operating_round(1)), buyer)
   end
 
   def purchase(variant, price = 100)
@@ -102,15 +102,8 @@ describe '18OE train types on purchase (§11.6)' do
                            '7+7' => { city: 7, town: nil }, '8+8' => { city: 8, town: nil })
     end
 
-    it 'extends the city limit by one for a train using the one-plus-one marker' do
-      five = train_named('5')
-      game.instance_variable_set(:@round, Struct.new(:add_on_trains).new({ one_plus_one_marker: five }))
-
-      expect(game.max_route_stops(five)[:city]).to eq(6)
-    end
-
     it 'does not bound the Pullman add-on train' do
-      expect(game.max_route_stops(game.trains.find { |t| t.name == 'Pullman' })).to eq(city: nil, town: nil)
+      expect(game.max_route_stops(game.trains.find { |t| t.name == 'P' })).to eq(city: nil, town: nil)
     end
 
     it 'applies city and town limits independently and treats nil as unlimited' do

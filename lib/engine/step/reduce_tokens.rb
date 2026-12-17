@@ -7,6 +7,7 @@ module Engine
   module Step
     class ReduceTokens < Base
       include TokenMerger
+
       REMOVE_TOKEN_ACTIONS = %w[remove_token].freeze
 
       def description

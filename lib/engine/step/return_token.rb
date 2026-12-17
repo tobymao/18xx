@@ -57,7 +57,7 @@ module Engine
 
       def can_replace_token?(company, token)
         corporation = company.owner
-        return unless corporation.corporation?
+        return false unless corporation.corporation?
 
         available_tokens(corporation).any? && corporation.tokens.find { |t| t.city == token.city }
       end

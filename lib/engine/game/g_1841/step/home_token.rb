@@ -9,6 +9,7 @@ module Engine
       module Step
         class HomeToken < Engine::Step::HomeToken
           include CorpStart
+
           def actions(entity)
             return [] unless entity == pending_entity
             return %w[place_token pass] if can_pass?

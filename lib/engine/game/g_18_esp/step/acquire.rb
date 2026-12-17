@@ -34,7 +34,7 @@ module Engine
           end
 
           def can_merge?(entity)
-            return unless @game.can_acquire_minors
+            return false unless @game.can_acquire_minors
 
             entity.type != :minor &&
             !@game.north_corp?(entity) &&

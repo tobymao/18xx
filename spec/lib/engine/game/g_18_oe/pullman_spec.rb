@@ -32,7 +32,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
   end
 
   it 'marks Pullmans as extra trains that do not count against the train limit' do
-    expect(card('Pullman').extra).to be(true)
+    expect(card('P').extra).to be(true)
     expect(card('4').extra).to be(false)
   end
 
@@ -75,7 +75,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     minor = start_minor!(game, 'K', player, 'RU')
     advance_to_phase!(game, '4')
     give!(minor, card('4'))
-    give!(minor, card('Pullman'))
+    give!(minor, card('P'))
 
     expect(game.num_corp_trains(minor)).to eq(1)
     expect(game.crowded_corps).not_to include(minor)
@@ -83,7 +83,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
 
   it 'does not let a Pullman satisfy must-own-a-train' do
     major = start_major!(game, 'LNWR', player)
-    give!(major, card('Pullman'))
+    give!(major, card('P'))
     round = enter_round!(game, game.operating_round(1))
     step = round_step(round, Engine::Game::G18OE::Step::BuyTrain)
 
@@ -94,7 +94,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
   it 'keeps the Pullman when the other trains rust' do
     major = start_major!(game, 'LNWR', player)
     two = give!(major, card('2+2'))
-    give!(major, card('Pullman'))
+    give!(major, card('P'))
 
     game.rust(two)
 
@@ -104,7 +104,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
 
   it 'does not offer a Pullman for phase-change discard' do
     minor = start_minor!(game, 'K', player, 'RU')
-    give!(minor, card('Pullman'))
+    give!(minor, card('P'))
     step = Engine::Step::DiscardTrain.new(game, [])
 
     expect(step.trains(minor)).to be_empty
@@ -117,7 +117,8 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     end
 
     it 'ignores Pullmans when finding the cheapest depot train' do
-      expect(game.depot.min_depot_train.name).not_to eq('Pullman')
+      operate_as!(enter_round!(game, game.operating_round(1)), start_minor!(game, 'K', player, 'RU'))
+      expect(game.depot.min_depot_train.name).not_to eq('P')
       expect(game.depot.min_depot_price).to eq(game.depot.depot_trains.reject(&:extra).map(&:price).min)
     end
 
@@ -127,7 +128,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       round = enter_round!(game, game.operating_round(1))
       step = round_step(round, Engine::Game::G18OE::Step::BuyTrain)
 
-      expect(step.buyable_trains(major).map(&:name)).not_to include('Pullman')
+      expect(step.buyable_trains(major).map(&:name)).not_to include('P')
     end
   end
 
@@ -143,14 +144,14 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       step = round_step(round, Engine::Game::G18OE::Step::BuyTrain)
 
       expect(game.depot.min_depot_price).to be > 200
-      expect(step.buyable_trains(major).map(&:name)).to include('Pullman')
+      expect(step.buyable_trains(major).map(&:name)).to include('P')
     end
   end
 
   describe 'buying' do
     let(:major) { fund!(game, start_major!(game, 'LNWR', player), 500) }
     let(:step) do
-      round = enter_round!(game, game.operating_round(1))
+      round = operate_as!(enter_round!(game, game.operating_round(1)), major)
       round_step(round, Engine::Game::G18OE::Step::BuyTrain)
     end
 
@@ -169,14 +170,14 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     it 'offers no Pullman before Phase 4' do
       major
 
-      expect(names(major)).not_to include('Pullman')
+      expect(names(major)).not_to include('P')
     end
 
     it 'offers a Pullman in Phase 4' do
       major
       advance_to_phase!(game, '4')
 
-      expect(names(major)).to include('Pullman')
+      expect(names(major)).to include('P')
     end
 
     it 'offers no second Pullman' do
@@ -184,7 +185,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       advance_to_phase!(game, '4')
       give!(major, pullman_card)
 
-      expect(names(major)).not_to include('Pullman')
+      expect(names(major)).not_to include('P')
     end
 
     it 'offers a Pullman at the train limit but no other train' do
@@ -193,7 +194,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       game.train_limit(major).times { give!(major, game.depot.upcoming.find { |t| %w[4 3 2+2].include?(t.name) }) }
 
       expect(game.num_corp_trains(major)).to eq(game.train_limit(major))
-      expect(names(major)).to eq(['Pullman'])
+      expect(names(major)).to eq(['P'])
     end
 
     it 'refuses a non-Pullman train at the train limit' do
@@ -277,7 +278,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       buy!(major, four, four.price)
 
       expect(game.phase.name).to eq('4')
-      expect(step.buyable_trains(major).map(&:name)).to include('Pullman')
+      expect(step.buyable_trains(major).map(&:name)).to include('P')
       expect(step.actions(major)).to include('buy_train')
     end
 
@@ -410,7 +411,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect(game.pullman(m)).to eq(held)
       expect(game.depot.discarded).not_to include(held)
       expect(offered).not_to include(held)
-      expect(offered.map(&:name)).to include('Pullman')
+      expect(offered.map(&:name)).to include('P')
     end
 
     it 'has no room for a RR at its train limit without a Pullman when only abandoned M holds one' do
@@ -439,7 +440,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
 
       game.add_minor_charter!(m, major)
 
-      expect(game.log.map(&:message)).to include("#{major.name} takes Pullman from #{m.name}")
+      expect(game.log.map(&:message)).to include("#{major.name} takes P from #{m.name}")
     end
 
     it 'does not log a train transfer for a minor without trains' do
@@ -509,7 +510,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     end
 
     context 'with a Pullman' do
-      before { give!(major, card('Pullman')) }
+      before { give!(major, card('P')) }
 
       it "offers the RR's runnable trains for the Pullman" do
         two = run_train('2+2')
@@ -569,24 +570,40 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         expect(game.pullman_bonus(route_for(three))).to eq(0)
       end
 
-      it 'appends Pullman to the revenue string and train name of the attached train' do
+      it 'appends P to the attached train name and restores it when it runs' do
         three = run_train('3')
         attach!(three)
 
-        expect(game.revenue_str(route_for(three))).to end_with(' + Pullman')
-        expect(game.revenue_str(route_for(run_train('2+2')))).not_to include('Pullman')
-        expect(step.train_name(major, three)).to eq('3 (Pullman)')
-        expect(step.train_name(major, run_train('2+2'))).to eq('2+2')
+        expect(three.name).to eq('3P')
+        expect(game.send(:trains_str, major).join(' ')).to include('3P')
+
+        step.process_run_routes(Engine::Action::RunRoutes.new(major, routes: []))
+
+        expect(three.name).to eq('3')
       end
 
-      it 'moves the Pullman when another train is chosen' do
+      it 'labels the attached train by name without appending Pullman to the revenue string' do
+        three = run_train('3')
+        two = run_train('2+2')
+        attach!(three)
+
+        expect(game.revenue_str(route_for(three))).not_to include('Pullman')
+        expect(game.revenue_str(route_for(two))).not_to include('Pullman')
+        expect(three.name).to eq('3P')
+        expect(two.name).to eq('2+2')
+      end
+
+      it 'moves the Pullman when another train is chosen and restores the previous train' do
         two = run_train('2+2')
         three = run_train('3')
         attach!(two)
 
+        expect(two.name).to eq('2+2P')
         expect(step.choices.keys).to eq(["pullman:#{three.id}"])
         attach!(three)
 
+        expect(two.name).to eq('2+2')
+        expect(three.name).to eq('3P')
         expect(game.pullman_bonus(route_for(two))).to eq(0)
         expect(game.pullman_bonus(route_for(three))).to eq(30)
       end
@@ -597,6 +614,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         combined = combine!(two, three)
         attach!(combined)
 
+        expect(combined.name).to eq('5+2CP')
         expect(game.pullman_bonus(route_for(combined))).to eq(30)
       end
 
@@ -614,6 +632,8 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         attach!(three)
         combined = combine!(two, three)
 
+        expect(three.name).to eq('3')
+        expect(combined.name).to eq('5+2CP')
         expect(game.pullman_bonus(route_for(combined))).to eq(30)
       end
     end
@@ -625,7 +645,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     end
 
     it 'offers no choice with a Pullman but no runnable train' do
-      give!(major, card('Pullman'))
+      give!(major, card('P'))
 
       expect(step.actions(major)).not_to include('choose')
     end

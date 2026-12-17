@@ -107,7 +107,7 @@ module Engine
             'code' => 'city=revenue:50;city=revenue:50;label=MV'\
                       ';city=revenue:50;city=revenue:50'\
                       ';path=a:1,b:_0;path=a:2,b:_1;path=a:3,b:_2;path=a:4,b:_3'\
-                      ';path=a:6,b:_0;path=a:6,b:_1;path=a:5,b:_2;path=a:5,b:_3',\
+                      ';path=a:6,b:_0;path=a:6,b:_1;path=a:5,b:_2;path=a:5,b:_3',
           },
           'URU02' => {
             'count' => 1,

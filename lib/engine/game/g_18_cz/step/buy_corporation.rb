@@ -139,7 +139,7 @@ module Engine
           end
 
           def tokens_in_same_hex(surviving, others)
-            (surviving.tokens.map { |t| t.city&.hex } & others_tokens(others).map { |t| t.city&.hex }).any?
+            surviving.tokens.filter_map { |t| t.city&.hex }.intersect?(others_tokens(others).filter_map { |t| t.city&.hex })
           end
 
           def remove_duplicate_tokens(surviving, others)

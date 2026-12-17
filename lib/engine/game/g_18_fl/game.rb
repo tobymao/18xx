@@ -232,7 +232,7 @@ module Engine
 
           raise GameError, 'Route visits same hex twice' if route.hexes.size != route.hexes.uniq.size
 
-          raise GameError, '3E must visit at least two paying revenue centers' if route.train.variant['name'] == '3E' &&
+          raise GameError, '3E must visit at least two paying revenue centers' if route.train.variant[:name] == '3E' &&
              stops.count { |h| !h.town? } <= 1
 
           revenue += 20 if route.corporation.assigned?(steamboat.id) && stops.find { |s| s.hex.assigned?(steamboat.id) }
@@ -240,7 +240,7 @@ module Engine
           hotels = stops.count { |h| h.tile.icons.any? { |i| i.name == route.corporation.id } }
 
           # 3E doesn't count hotels.
-          route.train.variant['name'] == '3E' ? revenue : revenue + (hotels * hotel_value)
+          route.train.variant[:name] == '3E' ? revenue : revenue + (hotels * hotel_value)
         end
 
         def setup

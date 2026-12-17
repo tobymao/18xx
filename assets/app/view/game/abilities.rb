@@ -92,7 +92,7 @@ module View
         views << render_ability_combos(@selected_company) if actions.include?('lay_tile')
         views << h(Exchange) if actions.include?('buy_shares')
         views << h(Map, game: @game) if !@game.round.is_a?(Engine::Round::Operating) &&
-          (actions & %w[lay_tile place_token]).any?
+          actions.intersect?(%w[lay_tile place_token])
         if actions.include?('buy_train') && !@game.round.active_step.respond_to?(:buyable_trains)
           views << h(BuyTrains, show_other_players: false, corporation: @selected_company.owner)
         end

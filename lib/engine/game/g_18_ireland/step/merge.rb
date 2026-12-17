@@ -12,6 +12,7 @@ module Engine
         class Merge < Engine::Step::Base
           include Engine::Step::TokenMerger
           include MergerCommon
+
           LIMIT_MERGE = 3
 
           def actions(entity)

@@ -18,9 +18,9 @@ module Engine
         CERT_LIMIT = { 2 => 99, 3 => 99, 4 => 99 }.freeze
 
         BIDDING_TOKENS = {
-          '2': 3,
-          '3': 2,
-          '4': 2,
+          '2' => 3,
+          '3' => 2,
+          '4' => 2,
         }.freeze
 
         EXCHANGE_TOKENS = {
@@ -60,7 +60,7 @@ module Engine
         ).freeze
 
         ASSIGNMENT_TOKENS = {
-          P15: '/icons/1822_africa/coffee.svg',
+          'P15' => '/icons/1822_africa/coffee.svg',
         }.freeze
 
         TOKEN_PRICE = 100

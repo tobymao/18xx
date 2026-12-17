@@ -8,6 +8,7 @@ module Engine
     class Base
       include Helper::Type
       include Passer
+
       attr_accessor :acted
 
       ACTIONS = [].freeze

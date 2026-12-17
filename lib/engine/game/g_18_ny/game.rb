@@ -160,9 +160,11 @@ module Engine
             distance: 99,
             price: 1000,
             variants: [
-              name: '5DE',
-              distance: [{ 'nodes' => %w[city offboard town], 'pay' => 5, 'visit' => 99, 'multiplier' => 2 }],
-              price: 1000,
+              {
+                name: '5DE',
+                distance: [{ 'nodes' => %w[city offboard town], 'pay' => 5, 'visit' => 99, 'multiplier' => 2 }],
+                price: 1000,
+              },
             ],
           },
         ].freeze
@@ -842,9 +844,9 @@ module Engine
           super
         end
 
-        def remove_train(train)
+        def remove_train(train, exported: false)
           owner = train.owner
-          super
+          super(train, exported: exported)
           return unless owner&.corporation?
 
           remove_connection_bonus_ability(owner) if owner.trains.size.zero? && current_entity != owner
@@ -966,7 +968,7 @@ module Engine
           return false if acquisition_cost > entity.cash
 
           corporation_tokened_cities = corporation.tokens.select(&:used).map(&:city)
-          !(graph.connected_nodes(entity).keys & corporation_tokened_cities).empty?
+          graph.connected_nodes(entity).keys.intersect?(corporation_tokened_cities)
         end
 
         def acquisition_cost(entity, corporation)

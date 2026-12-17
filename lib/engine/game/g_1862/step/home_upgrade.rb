@@ -27,7 +27,7 @@ module Engine
           def actions(entity)
             return [] unless entity == current_entity
             return [] if !entity || !@round.upgrade_before_token.include?(entity)
-            return [] if entity.company?
+            return [] if entity.company? || @game.skip_round[entity]
 
             %w[lay_tile]
           end

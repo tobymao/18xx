@@ -254,10 +254,10 @@ module Engine
         # Per railhead/base (needs special code in track step)
         TILE_LAYS = [
           { lay: true, upgrade: true, cost: 0 },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
         ].freeze
 
         REAL_PHASE_TO_REV_PHASE = {
@@ -473,7 +473,7 @@ module Engine
             next if hex_border_edges.empty?
 
             hex.tile.paths.each do |path|
-              b_paths[path] = true unless (path.edges.map(&:num) & hex_border_edges).empty?
+              b_paths[path] = true if path.edges.map(&:num).intersect?(hex_border_edges)
             end
           end
           b_paths
@@ -994,7 +994,7 @@ module Engine
         end
 
         def operated?(entity)
-          return nil unless entity&.corporation?
+          return false unless entity&.corporation?
 
           @corporation_info[entity][:operated]
         end
@@ -1741,7 +1741,7 @@ module Engine
           @round.clear_cache!
           @merger_state = nil
 
-          return tuscan_merge_post_merge if @merger_tuscan
+          tuscan_merge_post_merge if @merger_tuscan
         end
 
         def restart_corporation!(corporation)
@@ -1972,7 +1972,7 @@ module Engine
           @round.clear_cache!
           @transform_state = nil
 
-          return tuscan_merge_post_transform if @transform_tuscan
+          tuscan_merge_post_transform if @transform_tuscan
         end
 
         def secession_replace_price_tokens(old, newa, newb)
@@ -2693,7 +2693,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value - @loans[player]
+          super - @loans[player]
         end
 
         # Firenze is off limits for tokens until either SFMA starts or phase 4

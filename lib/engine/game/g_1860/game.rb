@@ -262,7 +262,7 @@ module Engine
 
         TILE_LAYS = [{ lay: true, upgrade: true }, { lay: :not_if_upgraded_or_city, upgrade: false }].freeze
 
-        GAME_END_CHECK = { stock_market: :current_or, bank: :current_or, nationalization: :immediate }.freeze
+        GAME_END_CHECK = { stock_market: :current_or, bank: :current_or, nationalization: :current_or }.freeze
         GAME_END_REASONS_TEXT = Base::GAME_END_REASONS_TEXT.merge(
           nationalization: 'Nationalization complete'
         )
@@ -934,7 +934,7 @@ module Engine
             actual_routes.each_with_index do |s, is|
               next if ir == is
 
-              intersects[ir] << is if (r.visited_stops & s.visited_stops).any?
+              intersects[ir] << is if r.visited_stops.intersect?(s.visited_stops)
             end
             intersects[ir].uniq!
           end
@@ -1091,7 +1091,7 @@ module Engine
           route.halts = nil if halts.empty? || ignore_halts? || ignore_halt_subsidies?(route) || halt_max.zero?
           route.halts = nil if route.halts && route.halts > halt_max
 
-          num_halts = [halts.size, (route.halts || 0)].min
+          num_halts = [halts.size, route.halts || 0].min
           if num_halts.positive?
             stops.concat(halts.take(num_halts))
             th_allowance -= num_halts

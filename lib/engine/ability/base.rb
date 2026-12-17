@@ -60,7 +60,7 @@ module Engine
       def teardown; end
 
       def when?(*times)
-        !(@when & times).empty?
+        @when.intersect?(times)
       end
 
       def add_count!(amount)

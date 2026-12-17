@@ -4,6 +4,7 @@ require '../lib/storage'
 require '../lib/settings'
 require 'view/game/axis'
 require 'view/game/hex'
+require 'view/game/map_gestures'
 require 'view/game/map_legend'
 require 'view/game/sea_crossings'
 require 'view/game/tile_confirmation'
@@ -14,6 +15,7 @@ module View
   module Game
     class Map < Snabberb::Component
       include Lib::Settings
+
       needs :game, store: true
       needs :tile_selector, default: nil, store: true
       needs :selected_route, default: nil, store: true
@@ -143,12 +145,20 @@ module View
           children.unshift(h(:div, props, [selector]))
         end
 
+        commit_zoom = lambda do |zoom|
+          Lib::Storage['map_zoom'] = zoom
+          store(:map_zoom, zoom)
+        end
+
         props = {
+          key: 'map_viewport',
           style: {
             overflow: 'auto',
             margin: '0.5rem 0 0 0',
             position: 'relative',
+            touchAction: 'pan-x pan-y',
           },
+          hook: MapGestures.hooks(map_zoom, commit_zoom),
         }
 
         map_elements = [h(MapZoom, map_zoom: map_zoom), h(:div, props, children), h(MapControls)]

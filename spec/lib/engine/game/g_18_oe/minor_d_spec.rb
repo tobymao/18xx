@@ -116,6 +116,13 @@ describe 'G18OE Minor D bonus token (§15.4)' do
     expect { assign!(step, major, offboard) }.to raise_error(Engine::GameError)
   end
 
+  it 'refuses a red zone city' do
+    merge_d!
+    step = assign_step(operating_round_for(major))
+
+    expect { assign!(step, major, game.hex_by_id('N87')) }.to raise_error(Engine::GameError)
+  end
+
   it 'refuses a hex without a city' do
     merge_d!
     step = assign_step(operating_round_for(major))

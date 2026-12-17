@@ -57,7 +57,7 @@ Related docs:
 | --- | --- | --- |
 | Full suite (compile, specs, rubocop) | `docker compose exec rack rake` | `bundle exec rake` |
 | One spec file | `docker compose exec rack rspec <path>` | `bundle exec rspec <path>` |
-| One title's fixtures | `docker compose exec rack rspec spec/lib/engine/game/fixtures_spec.rb -e '<title>'` | `bundle exec rspec spec/lib/engine/game/fixtures_spec.rb -e '<title>'` |
+| One title's fixtures | `docker compose exec rack rspec spec/lib/engine/game/fixtures -e '<title>'` | `bundle exec rspec spec/lib/engine/game/fixtures -e '<title>'` |
 | One fixture | `... -e '<title> <fixture id>'` | `... -e '<title> <fixture id>'` |
 | Lint and autocorrect | `docker compose exec rack rubocop -a` | `bundle exec rubocop -a` |
 
@@ -80,10 +80,24 @@ MRI specs pass even when the browser breaks, so follow these rules in `lib/engin
   `(numerator.to_f / divisor).floor` or `(numerator.to_f / divisor).ceil`, whichever the rules require, wherever an
   integer result matters. Don't use `.round`.
 - **Emptiness checks.** Prefer `!array.empty?` over `array.any?`; `empty?` is much cheaper.
-- **Use the built-in method.** Prefer `start_with?` over manual prefix checks and `a.intersect?(b)` over
-  `!(a & b).empty?`.
+- **Use the built-in method.** Prefer `start_with?` over manual prefix checks.
 
 When a change affects what the UI renders, render the page headlessly (above) at a state that exercises it.
+
+## Writing performant auto-routing code
+
+Real games run the auto-router in Opal. Benchmark `AutoRouter#path` in the browser on real fixture positions; MRI is
+for StackProf diagnosis only. Compare the same phase and warm/cold regime, and check route counts and revenue.
+
+- **Avoid non-local returns.** Opal implements `return` from `Enumerable` blocks (`each`, `any?`, `none?`, `detect`,
+  `reverse_each`) with `$throw` exceptions, as it does `break` from a block. Use indexed `while` loops in hot paths.
+- **Cut allocations.** GC dominates browser profiles. Avoid `flat_map`/`map`/`select`/`uniq`/`compact` chains, reuse
+  buffers, precompute `stop_type`/`tokened_by?`/`visit_cost`, and encode overlap keys instead of allocating arrays.
+- **Prune stop searches.** In `compute_stops`, drop stops that cannot fit a row, try the largest stop sets first, and
+  preserve combination order and first-max ties. Use token-aware or incremental search for large sets.
+- **Profile `$throw` callers.** Chrome CPU profiles point at `$throw`; the hot Ruby method is the caller.
+- **Keep one source of truth.** Optimize shared engine methods rather than copying title rules.
+- **Comment only long performance loops.** A short hint is enough; don't comment the surrounding code.
 
 ## Writing game code
 
@@ -110,7 +124,9 @@ When a change affects what the UI renders, render the page headlessly (above) at
 - **Use one name for each concept.** Use the rulebook's term and the same name across code, logs and UI (don't call
   one thing `union_pacific` in one place and `national` in another). Group multi-step setup into `setup_<thing>`
   helpers called from `setup`.
-- **Don't add code comments.** Make the code clear through naming and structure instead.
+- **Don't add code comments.** Make the code clear through naming and structure instead. The exception is a short hint
+  on a verbose loop introduced only for performance (see
+  [Writing performant auto-routing code](#writing-performant-auto-routing-code)).
 - **Keep display in the views.** The engine exposes game state and data (e.g. a game method that returns a status
   string); views in `assets/app/view` decide layout, widths and formatting. Don't put layout concerns in
   `lib/engine` or game rules in views.
@@ -144,7 +160,7 @@ When a change affects what the UI renders, render the page headlessly (above) at
 - Title specs live in `spec/lib/engine/game/g_<title>/`. View specs live in `spec/assets/app/view/`, and rendered-page
   assertions against fixtures go in `spec/assets_spec.rb`.
 - Fixtures live in `public/fixtures/<fixture dir>/` (`spec/fixtures` is a symlink) and run automatically in
-  `spec/lib/engine/game/fixtures_spec.rb`. See `public/fixtures/README.md` for the required fields and formatting
+  the shards under `spec/lib/engine/game/fixtures/`. See `public/fixtures/README.md` for the required fields and formatting
   (`make fixture_format`).
 
 ## Investigating a reported game
