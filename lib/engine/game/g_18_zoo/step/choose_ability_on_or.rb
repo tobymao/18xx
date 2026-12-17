@@ -25,16 +25,16 @@ module Engine
           return choices_for_zoo_ticket(company, corporation) if @game.zoo_ticket?(company)
 
           return choices_for_two_barrels(company.owner) if company == @game.two_barrels
-          return @game.choices_for_bandage?(corporation) if company == @game.patch
+          return @game.choices_for_bandage(corporation) if company == @game.patch
 
           {}
         end
 
         def process_choose_ability(action)
           process_choose_zoo_ticket(action) if action.choice['type'] == 'sell'
-          process_choose_two_barrels?(action) if action.choice['type'] == 'two_barrels'
-          @game.process_choose_bandage?(action) if action.choice['type'] == 'patch'
-          @game.process_remove_bandage?(action) if action.choice['type'] == 'remove_bandage'
+          process_choose_two_barrels(action) if action.choice['type'] == 'two_barrels'
+          @game.process_choose_bandage(action) if action.choice['type'] == 'patch'
+          @game.process_remove_bandage(action) if action.choice['type'] == 'remove_bandage'
         end
 
         private
@@ -75,7 +75,7 @@ module Engine
           company.close!
         end
 
-        def process_choose_two_barrels?(_action)
+        def process_choose_two_barrels(_action)
           @game.two_barrels.all_abilities[0].use!
           @log << "#{@game.two_barrels.owner.name} uses '#{@game.two_barrels.name}' for this round"
 

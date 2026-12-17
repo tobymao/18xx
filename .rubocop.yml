@@ -88,15 +88,14 @@ Naming/MemoizedInstanceVariableName:
 Naming/MethodParameterName:
   Enabled: false
 
-# these hooks return a value (connected hexes, companies, corporations) or mirror an attribute, so a boolean override
-# in one title doesn't make them predicates; bang methods mutate and may report success
+# core versions of these hooks return a truthy value (a hex's edges, companies, corporations) or mirror an attribute,
+# so a title override that returns a boolean doesn't make them predicates; bang methods mutate and may report success
 Naming/PredicateMethod:
   AllowBangMethods: true
   AllowedMethods:
     - available_hex
     - buyable
     - call
-    - companies_pending_par
     - counts_for_limit
     - floatable
     - hex_neighbors

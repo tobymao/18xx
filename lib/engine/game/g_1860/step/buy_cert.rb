@@ -149,10 +149,6 @@ module Engine
             company.value
           end
 
-          def companies_pending_par
-            false
-          end
-
           def committed_cash(player, _show_hidden = false)
             if @bids[player] && !@bids[player].negative?
               @bids[player] + cheapest_price

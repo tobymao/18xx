@@ -110,10 +110,6 @@ module Engine
             company.min_price
           end
 
-          def companies_pending_par
-            false
-          end
-
           def committed_cash(_player, _show_hidden = false)
             0
           end

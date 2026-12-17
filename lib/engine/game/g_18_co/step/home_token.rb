@@ -8,10 +8,10 @@ module Engine
       module Step
         class HomeToken < Engine::Step::HomeToken
           def active?
-            pending_entity && multiple_home_slot?(pending_entity)
+            pending_entity && multiple_home_slot!(pending_entity)
           end
 
-          def multiple_home_slot?(entity)
+          def multiple_home_slot!(entity)
             return false unless entity.corporation?
 
             tile = @game.hex_by_id(entity.coordinates).tile

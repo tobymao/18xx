@@ -593,9 +593,9 @@ module Engine
         end
 
         def upgrade_ignore_num_cities?(from)
-          return false unless respond_to?("map_#{cmap_name}_upgrade_ignore_num_cities")
+          return false unless respond_to?("map_#{cmap_name}_upgrade_ignore_num_cities?")
 
-          send("map_#{cmap_name}_upgrade_ignore_num_cities", from)
+          send("map_#{cmap_name}_upgrade_ignore_num_cities?", from)
         end
 
         def or_round_finished
@@ -686,7 +686,7 @@ module Engine
           send("map_#{cmap_name}_tokener_check_connected", entity, city, hex)
         end
 
-        def tokener_available_hex(entity, hex)
+        def tokener_available_hex?(entity, hex)
           return true unless respond_to?("map_#{cmap_name}_tokener_available_hex?")
 
           send("map_#{cmap_name}_tokener_available_hex?", entity, hex)

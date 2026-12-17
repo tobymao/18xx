@@ -45,7 +45,7 @@ module Engine
             return p9_available_hex(entity, hex) if entity.id == 'P9'
             return p16_available_hex?(entity, hex) if entity.id == 'P16'
             return p26_available_hex?(entity, hex) if entity.id == 'P26'
-            return p27_available_hex(entity, hex) if entity.id == 'P27'
+            return p27_available_hex?(entity, hex) if entity.id == 'P27'
 
             true
           end
@@ -62,7 +62,7 @@ module Engine
             hex.tile.color == :white && @game.home_hex_for(entity.owner) != hex
           end
 
-          def p27_available_hex(_entity, hex)
+          def p27_available_hex?(_entity, hex)
             hex.tile.color == :white &&
               (hex.tile.cities.empty? || hex.tile.cities.none?(&:tokened?)) &&
               !hex.neighbors.values.intersect?(@game.active_metropolis_hexes)
