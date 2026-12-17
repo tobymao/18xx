@@ -1741,7 +1741,7 @@ module Engine
           @round.clear_cache!
           @merger_state = nil
 
-          return tuscan_merge_post_merge if @merger_tuscan
+          tuscan_merge_post_merge if @merger_tuscan
         end
 
         def restart_corporation!(corporation)
@@ -1972,7 +1972,7 @@ module Engine
           @round.clear_cache!
           @transform_state = nil
 
-          return tuscan_merge_post_transform if @transform_tuscan
+          tuscan_merge_post_transform if @transform_tuscan
         end
 
         def secession_replace_price_tokens(old, newa, newb)

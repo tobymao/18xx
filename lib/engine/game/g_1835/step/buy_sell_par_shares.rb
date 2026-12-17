@@ -61,7 +61,7 @@ module Engine
             # bundles containing the pres share can only be sold if another player would become the president and thus
             # receive the pres share from the market
             sh = bundle.corporation.player_share_holders(corporate: true)
-            next_highest = (sh.reject { |k, _| k == entity }.values.max || 0)
+            next_highest = sh.reject { |k, _| k == entity }.values.max || 0
             next_highest > (entity.percent_of(bundle.corporation) - bundle.percent) && next_highest >= president_share.percent
           end
 

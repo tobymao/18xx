@@ -237,7 +237,7 @@ module View
     end
 
     def button_click(id)
-      Native(`document.getElementById(#{id})`)&.click()
+      Native(`document.getElementById(#{id})`)&.click
     end
 
     def hotkey_check(event)

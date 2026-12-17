@@ -272,7 +272,7 @@ module Engine
           return unless route.stops.any? do |stop|
                           stop.route_revenue(route.phase, route.train).zero? &&
                           !stop.hex.assigned?('GLS') &&
-                          (!stop.hex.assigned?('FC') && !route.corporation.assigned?('FC'))
+                          !stop.hex.assigned?('FC') && !route.corporation.assigned?('FC')
                         end
 
           raise GameError,

@@ -3361,7 +3361,7 @@ module Engine
 
         final_or_in_set = final_or_in_set?(@round)
 
-        return (@turn == @final_turn) if final_or_in_set && (after == :one_more_full_or_set)
+        return @turn == @final_turn if final_or_in_set && (after == :one_more_full_or_set)
 
         final_or_in_set
       end

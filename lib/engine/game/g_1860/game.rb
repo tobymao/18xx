@@ -1091,7 +1091,7 @@ module Engine
           route.halts = nil if halts.empty? || ignore_halts? || ignore_halt_subsidies?(route) || halt_max.zero?
           route.halts = nil if route.halts && route.halts > halt_max
 
-          num_halts = [halts.size, (route.halts || 0)].min
+          num_halts = [halts.size, route.halts || 0].min
           if num_halts.positive?
             stops.concat(halts.take(num_halts))
             th_allowance -= num_halts

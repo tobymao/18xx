@@ -300,8 +300,8 @@ module Engine
 
         def or_set_finished
           depot.export_all!('2') if @phase.name.to_i == 2 &&
-                                    (@depot.upcoming.first != train_by_id('2-0') &&
-                                     @depot.upcoming.first != train_by_id('3-0'))
+                                    @depot.upcoming.first != train_by_id('2-0') &&
+                                     @depot.upcoming.first != train_by_id('3-0')
 
           return unless @convert_3s == true
 

@@ -107,7 +107,7 @@ module View
           key: @hex.id,
           attrs: {
             transform: transform,
-            fill: color_for(@tile&.color) || (Lib::Hex::COLOR[@tile&.color || 'white']),
+            fill: color_for(@tile&.color) || Lib::Hex::COLOR[@tile&.color || 'white'],
             stroke: 'black',
           },
         }

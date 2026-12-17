@@ -82,7 +82,7 @@ module View
         def render_market(form, checked)
           return if @game.share_pool.shares_by_corporation[selected].empty? && checked? != :from_market
 
-          checked = (corp_settings&.until_condition != 'float' && corp_settings&.from_market) if corp_settings
+          checked = corp_settings&.until_condition != 'float' && corp_settings&.from_market if corp_settings
 
           render_share_choice(form,
                               @game.share_pool.shares_by_corporation[selected],

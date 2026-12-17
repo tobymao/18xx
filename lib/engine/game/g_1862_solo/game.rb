@@ -96,7 +96,7 @@ module Engine
 
         # create a placeholder 'company' for shares in IPO
         def convert_share_to_company(share)
-          description = "Certificate for #{share.percent}\% of #{share.corporation.full_name}."
+          description = "Certificate for #{share.percent}% of #{share.corporation.full_name}."
           presidency_share = share.corporation.presidents_share.id
           ability = Engine::Ability::Shares.new(type: 'shares', shares: presidency_share)
           company = Company.new(

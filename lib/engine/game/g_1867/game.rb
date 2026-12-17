@@ -743,7 +743,7 @@ module Engine
 
           revenue ||= 0
 
-          return stops if revenue.positive?
+          stops if revenue.positive?
         end
 
         def post_train_buy

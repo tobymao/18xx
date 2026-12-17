@@ -559,7 +559,7 @@ module View
         end
 
         def render_stock_market
-          show = (@step.respond_to?(:show_stock_market?) && @step.show_stock_market?)
+          show = @step.respond_to?(:show_stock_market?) && @step.show_stock_market?
           return nil unless show
 
           h(StockMarket, game: @game, show_bank: false)

@@ -128,9 +128,6 @@ Style/EmptyStringInsideInterpolation:
 Style/FetchEnvVar:
   Enabled: false
 
-Style/HashAsLastArrayItem:
-  Enabled: false
-
 Style/HashExcept:
   Enabled: false
 
@@ -150,9 +147,6 @@ Style/MapIntoArray:
   Enabled: false
 
 Style/MapJoin:
-  Enabled: false
-
-Style/MethodCallWithoutArgsParentheses:
   Enabled: false
 
 Style/MinMaxComparison:
@@ -185,22 +179,10 @@ Style/RedundantEach:
 Style/RedundantFilterChain:
   Enabled: false
 
-Style/RedundantLineContinuation:
-  Enabled: false
-
-Style/RedundantParentheses:
-  Enabled: false
-
 Style/RedundantRegexpArgument:
   Enabled: false
 
-Style/RedundantReturn:
-  Enabled: false
-
 Style/RedundantSelf:
-  Enabled: false
-
-Style/RedundantStringEscape:
   Enabled: false
 
 Style/SafeNavigation:
@@ -216,9 +198,6 @@ Style/SelfAssignment:
   Enabled: false
 
 Style/SuperArguments:
-  Enabled: false
-
-Style/SuperWithArgsParentheses:
   Enabled: false
 
 Style/SymbolProc:

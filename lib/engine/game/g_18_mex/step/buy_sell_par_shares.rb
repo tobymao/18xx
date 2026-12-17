@@ -31,7 +31,7 @@ module Engine
             # If all we can do is swap, ensure we're given the opportunity for it
             ndm = @game.ndm
             valid_pool_shares = @game.share_pool.shares_by_corporation[ndm].select { |s| s.percent == 10 }
-            return true if !valid_pool_shares.empty? && swap_buy(entity, ndm, valid_pool_shares[0])
+            true if !valid_pool_shares.empty? && swap_buy(entity, ndm, valid_pool_shares[0])
           end
 
           private

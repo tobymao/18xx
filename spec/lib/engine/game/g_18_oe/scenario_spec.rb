@@ -61,4 +61,37 @@ describe 'G18OE scenario framework' do
       expect(train.events.map { |event| event['type'] }).to include('level_8_available')
     end
   end
+
+  describe 'metropolis tiles (PB 6.1 Tiles)' do
+    def tile_names(klass)
+      new_game(%w[a b], klass: klass).all_tiles.map(&:name).uniq
+    end
+
+    it 'drops metropolis tiles for metropolises off the UK-France map' do
+      expect(tile_names(Engine::Game::G18OEUKFR::Game)).not_to include(
+        'OE5', 'OE7', 'OE8', 'OE13', 'OE14', 'OE16', 'OE18', 'OE27', 'OE29', 'OE38', 'OE39', 'OE41'
+      )
+    end
+
+    it 'keeps metropolis tiles that serve a metropolis on the UK-France map' do
+      expect(tile_names(Engine::Game::G18OEUKFR::Game)).to include(
+        'OE4', 'OE6', 'OE12', 'OE15', 'OE17', 'OE26', 'OE28', 'OE30', 'OE37', 'OE40'
+      )
+    end
+
+    it 'does not count red-zone tiles as metropolises (France/Prussia: Madrid and Wien are red zones)' do
+      expect(tile_names(Engine::Game::G18OEFRPR::Game)).not_to include('OE12', 'OE26')
+      expect(tile_names(Engine::Game::G18OEFRPR::Game)).to include('OE4', 'OE13', 'OE37')
+    end
+
+    it 'keeps every non-metropolis tile' do
+      base = new_game(%w[a b c]).all_tiles.map(&:name).uniq
+      game = new_game(%w[a b], klass: Engine::Game::G18OEUKFR::Game)
+      expect(tile_names(Engine::Game::G18OEUKFR::Game)).to include(*base.reject { |name| game.metropolis_tile_name?(name) })
+    end
+
+    it 'keeps every metropolis tile in the full game' do
+      expect(new_game(%w[a b c]).all_tiles.count { |tile| tile.name == 'OE5' }).to eq(1)
+    end
+  end
 end

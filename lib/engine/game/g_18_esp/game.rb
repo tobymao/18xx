@@ -1367,9 +1367,9 @@ module Engine
         end
 
         def other_bank_info
-          return unless (@luxury_carriages['bank']).positive?
+          return unless @luxury_carriages['bank'].positive?
 
-          ['Tenders', (@luxury_carriages['bank']).to_s]
+          ['Tenders', @luxury_carriages['bank'].to_s]
         end
       end
     end
