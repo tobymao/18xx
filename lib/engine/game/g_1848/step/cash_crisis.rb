@@ -62,10 +62,6 @@ module Engine
             entity.shares.any? { |share| can_sell?(entity, share.to_bundle) }
           end
 
-          def can_sell?(entity, bundle)
-            super
-          end
-
           def swap_sell(_player, _corporation, _bundle, _pool_share); end
         end
       end

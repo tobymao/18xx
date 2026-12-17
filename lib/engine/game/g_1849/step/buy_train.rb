@@ -8,10 +8,6 @@ module Engine
     module G1849
       module Step
         class BuyTrain < Engine::Step::BuyTrain
-          def setup
-            super
-          end
-
           def process_sell_shares(action)
             price_before = action.bundle.shares.first.price
             super
