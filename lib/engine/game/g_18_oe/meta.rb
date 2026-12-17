@@ -29,6 +29,18 @@ module Engine
             title: '18OE UK-Spain Scenario',
             desc: 'UK-Spain Scenario',
           },
+          {
+            sym: :oe_fr_sp,
+            name: 'France-Spain Scenario',
+            title: '18OE France-Spain Scenario',
+            desc: 'France-Spain Scenario',
+          },
+          {
+            sym: :oe_uk_fr_sp,
+            name: 'UK-France-Spain Scenario',
+            title: '18OE UK-France-Spain Scenario',
+            desc: 'UK-France-Spain Scenario',
+          },
         ].freeze
 
         STANDARD_PLAYER_RANGE = [2, 7].freeze
