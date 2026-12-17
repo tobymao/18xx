@@ -604,8 +604,8 @@ module Engine
         end
 
         def setup_remainder_cash!
-          @remainder_cash_holder = Engine::Player.new(-1, 'Remainder Cash')
-          @bank.spend(self.class::REMAINDER_CASH, @remainder_cash_holder)
+          @remainder = Engine::Player.new(-1, 'Remainder Cash')
+          @bank.spend(self.class::REMAINDER_CASH, @remainder)
         end
 
         def setup_minor_k!
@@ -874,7 +874,7 @@ module Engine
         end
 
         def spending_entities
-          [super, @remainder_cash_holder]
+          [super, @remainder]
         end
 
         def game_cert_limit
@@ -1541,11 +1541,10 @@ module Engine
         end
 
         def event_remainder_cash_added!
-          return if @remainder_cash_added
+          remainder = @remainder.cash
+          return if remainder.zero?
 
-          @remainder_cash_added = true
-          remainder = self.class::REMAINDER_CASH
-          @remainder_cash_holder.spend(remainder, @bank)
+          @remainder.spend(remainder, @bank)
           @log << "-- Event: #{format_currency(remainder)} remainder cash added to bank;" \
                   ' game ends after one more full OR set (sooner if bank breaks) --'
         end
