@@ -479,6 +479,12 @@ module Engine
           president if president != entity.owner
         end
 
+        def log_cost_discount(spender, _abilities, discount)
+          return unless discount.positive?
+
+          @log << "#{spender.name} lays track on its home hex, so the #{format_currency(discount)} terrain cost is waived"
+        end
+
         def legal_tile_rotation?(_entity, _hex, _tile)
           true
         end
