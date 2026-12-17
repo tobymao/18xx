@@ -197,7 +197,7 @@ module Engine
           end
         end
 
-        def company_sellable(company)
+        def company_sellable?(company)
           !private_railway?(company) && super
         end
 

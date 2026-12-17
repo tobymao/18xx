@@ -83,7 +83,7 @@ module Engine
             end
           end
 
-          def show_map
+          def show_map?
             @split == SPLIT_PICK_TOKENS
           end
 

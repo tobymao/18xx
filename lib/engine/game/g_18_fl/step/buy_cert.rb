@@ -114,10 +114,6 @@ module Engine
             false
           end
 
-          def visible
-            true
-          end
-
           def committed_cash(_player, _show_hidden = false)
             0
           end

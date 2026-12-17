@@ -583,7 +583,7 @@ module Engine
           end
 
           @corporation_influence[corporation.id][faction_sym] += 1
-          faction_influence_gain(faction_sym)
+          faction_influence_gain!(faction_sym)
           move_government(faction_sym)
         end
 
@@ -662,7 +662,7 @@ module Engine
           spend_player_influence!(player)
 
           if target == self.class::FACTION_CHOICE
-            faction_influence_gain(faction)
+            faction_influence_gain!(faction)
             @log << "#{player.name} allocates Influence directly to #{faction_display_name(faction)}"
           else
             corporation = corporation_by_id(target)
@@ -818,7 +818,7 @@ module Engine
           self.class::FACTION_INFLUENCE_LIMITS[@phase.name]
         end
 
-        def faction_influence_gain(faction_sym)
+        def faction_influence_gain!(faction_sym)
           limit = faction_influence_limit
           if @faction_influence[faction_sym] >= limit
             @log << "#{faction_display_name(faction_sym)} has reached the limit of #{limit} "\
@@ -830,7 +830,7 @@ module Engine
           true
         end
 
-        def faction_influence_lose(faction_sym)
+        def faction_influence_lose!(faction_sym)
           return false unless @faction_influence[faction_sym].positive?
 
           @faction_influence[faction_sym] -= 1
@@ -899,8 +899,8 @@ module Engine
           @log << "Opposition: #{faction_display_name(opposition)}"
           return if level < self.class::TURMOIL_INFLUENCE_LEVEL
 
-          @log << "#{faction_display_name(governing)} gains 1 Influence in Parliament" if faction_influence_gain(governing)
-          return unless faction_influence_lose(opposition)
+          @log << "#{faction_display_name(governing)} gains 1 Influence in Parliament" if faction_influence_gain!(governing)
+          return unless faction_influence_lose!(opposition)
 
           @log << "#{faction_display_name(opposition)} loses 1 Influence in Parliament"
         end

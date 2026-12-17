@@ -11,7 +11,7 @@ module Engine
             super && !@game.pending_rusting_event
           end
 
-          def should_buy_train?(entity)
+          def train_buy_obligation(entity)
             :liquidation if entity.trains.reject { |t| @game.pullman_train?(t) }.empty?
           end
 

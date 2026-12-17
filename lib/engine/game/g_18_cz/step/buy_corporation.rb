@@ -70,7 +70,7 @@ module Engine
             end
 
             remove_duplicate_tokens(entity, corporation)
-            tokens_to_clear = tokens_in_same_hex(entity, corporation)
+            tokens_to_clear = tokens_in_same_hex?(entity, corporation)
             if tokens_to_clear
               @round.corporations_removing_tokens = [entity, corporation]
             else
@@ -108,7 +108,7 @@ module Engine
             false
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 
@@ -138,7 +138,7 @@ module Engine
             [min_price, max_price]
           end
 
-          def tokens_in_same_hex(surviving, others)
+          def tokens_in_same_hex?(surviving, others)
             surviving.tokens.filter_map { |t| t.city&.hex }.intersect?(others_tokens(others).filter_map { |t| t.city&.hex })
           end
 

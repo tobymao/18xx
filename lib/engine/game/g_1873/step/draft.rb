@@ -167,7 +167,7 @@ module Engine
             "Buy (#{@game.format_currency(company.value + @game.premium)})"
           end
 
-          def show_map
+          def show_map?
             true
           end
         end

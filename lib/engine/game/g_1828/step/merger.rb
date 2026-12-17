@@ -89,7 +89,7 @@ module Engine
             [@merger, @target]
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 

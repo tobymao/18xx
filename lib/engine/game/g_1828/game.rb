@@ -764,7 +764,7 @@ module Engine
             raise GameError, 'route to Virginia Coalfields requires Coal Marker'
           end
 
-          raise GameError, 'route must include laid tile' if corporation.id == 'C&P' && !route_uses_tile_lay(route)
+          raise GameError, 'route must include laid tile' if corporation.id == 'C&P' && !route_uses_tile_lay?(route)
 
           super
         end
@@ -877,7 +877,7 @@ module Engine
           route.connection_hex_ids.include?(self.class::VA_COALFIELDS_HEX)
         end
 
-        def route_uses_tile_lay(route)
+        def route_uses_tile_lay?(route)
           stops = route.visited_stops
           tile = @round.laid_hexes.first&.tile
 

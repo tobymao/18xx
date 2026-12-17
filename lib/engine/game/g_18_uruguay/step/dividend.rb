@@ -12,7 +12,7 @@ module Engine
           ACTIONS = %w[dividend].freeze
 
           def actions(entity)
-            return [] if !entity.corporation? || missing_revenue(entity)
+            return [] if !entity.corporation? || missing_revenue?(entity)
 
             ACTIONS
           end
@@ -29,7 +29,7 @@ module Engine
             revenue
           end
 
-          def missing_revenue(_entity)
+          def missing_revenue?(_entity)
             total_revenue.zero? && total_subsidy.zero?
           end
 

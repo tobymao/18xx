@@ -343,7 +343,7 @@ module Engine
           @cert_limit + @corporations.count { |corporation| major?(corporation) && player.percent_of(corporation) >= 80 }
         end
 
-        def check_sale_timing(entity, bundle)
+        def check_sale_timing?(entity, bundle)
           return super unless bundle.corporation == prussian
 
           prussian.floated?

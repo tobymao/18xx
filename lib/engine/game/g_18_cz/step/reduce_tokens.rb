@@ -18,7 +18,7 @@ module Engine
             acquired_token = others_tokens(acquired_corps).find { |t| t.used && t.city.hex == hex }
 
             # Force user to clear up the NY tile first, then choose the others
-            if tokens_in_same_hex(entity, acquired_corps)
+            if tokens_in_same_hex?(entity, acquired_corps)
               surviving_token && acquired_token
             else
               false
@@ -35,7 +35,7 @@ module Engine
             token.price = @game.new_token_price
             @log << "#{action.entity.name} removes token from #{action.city.hex.name}"
 
-            return if tokens_in_same_hex(entity, acquired_corps)
+            return if tokens_in_same_hex?(entity, acquired_corps)
 
             move_tokens_to_surviving(entity, acquired_corps, price_for_new_token: @game.new_token_price,
                                                              check_tokenable: false)

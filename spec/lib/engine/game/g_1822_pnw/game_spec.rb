@@ -209,7 +209,7 @@ describe Engine::Game::G1822PNW::Game do
       expect(coal_hex.tile.name).to eq('PNW4')
 
       assign_step = game.round.step_for(mill, 'assign')
-      expect(assign_step.available_hex_mill(mill, coal_hex)).to eq(false)
+      expect(assign_step.available_hex_mill?(mill, coal_hex)).to eq(false)
       expect(assign_step.available_hex_ski(ski, coal_hex)).to eq(false)
     end
   end

@@ -225,7 +225,7 @@ module Engine
           @close_construction_company_when_first_5_sold = false
         end
 
-        def within_bank_limit(bundle)
+        def within_bank_limit?(bundle)
           # 3+ player 1824 has a bank limit of 50% when selling, and no bank pool.
           # 2-player 1824 has a bank pool, and no limit for sales (except presidency).
           two_player? || super

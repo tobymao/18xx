@@ -132,7 +132,7 @@ module View
         def render_companies
           return [] if hidden? && !@step.visible?
           return [] if !@current_actions.include?('bid') &&
-                       !(@step.respond_to?(:show_companies) && @step.show_companies)
+                       !(@step.respond_to?(:show_companies?) && @step.show_companies?)
 
           @selected_company = @step.auctioning if @step.auctioning
 
@@ -550,7 +550,7 @@ module View
         def render_map
           show = @step.available.any?(&:minor?) ||
                  @current_actions.include?('lay_tile') ||
-                 (@step.respond_to?(:show_map) && @step.show_map)
+                 (@step.respond_to?(:show_map?) && @step.show_map?)
           return nil unless show
 
           opts = {}

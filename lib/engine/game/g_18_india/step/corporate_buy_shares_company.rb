@@ -47,11 +47,11 @@ module Engine
           end
 
           def choice_available?(entity)
-            first_bond(entity) && @game.phase.status.include?('convert_bonds') && can_afford_conversion(entity) &&
+            first_bond(entity) && @game.phase.status.include?('convert_bonds') && can_afford_conversion?(entity) &&
               !at_cert_limit?(entity)
           end
 
-          def can_afford_conversion(entity)
+          def can_afford_conversion?(entity)
             entity.cash >= @game.railroad_bond_convert_cost
           end
 

@@ -1882,7 +1882,7 @@ module Engine
           end
 
           # 4. return half of shares, possibly offer to redeem or sell options (half-shares)
-          return if @merge_data[:holders].any? { |holder| return_half_and_swap(holder) }
+          return if @merge_data[:holders].any? { |holder| return_half_and_swap!(holder) }
 
           merge_post_shares # no need to ask player
         end
@@ -1890,7 +1890,7 @@ module Engine
         # called by step after player makes choice about option
         def continue_merge_option(entity)
           remaining_holders = @merge_data[:holders][(@merge_data[:holders].index(entity) + 1)..-1]
-          return if remaining_holders.any? { |holder| return_half_and_swap(holder) }
+          return if remaining_holders.any? { |holder| return_half_and_swap!(holder) }
 
           merge_post_shares # no need to ask player
         end
@@ -1930,7 +1930,7 @@ module Engine
         end
 
         # called only once per entity
-        def return_half_and_swap(entity)
+        def return_half_and_swap!(entity)
           #
           # Deal with directors with less than 60% across affected corps
           #

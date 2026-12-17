@@ -391,15 +391,15 @@ module Engine
         end
 
         def half_dividend_by_map?
-          return game_capitalization == :incremental unless respond_to?("map_#{cmap_name}_half_dividend")
+          return game_capitalization == :incremental unless respond_to?("map_#{cmap_name}_half_dividend?")
 
-          send("map_#{cmap_name}_half_dividend")
+          send("map_#{cmap_name}_half_dividend?")
         end
 
         def share_price_change_for_dividend_as_full_cap_by_map?
-          return game_capitalization == :full unless respond_to?("map_#{cmap_name}_share_price_change_for_dividend_as_full_cap")
+          return game_capitalization == :full unless respond_to?("map_#{cmap_name}_share_price_change_for_dividend_as_full_cap?")
 
-          send("map_#{cmap_name}_share_price_change_for_dividend_as_full_cap")
+          send("map_#{cmap_name}_share_price_change_for_dividend_as_full_cap?")
         end
 
         def movement_type_at_emr_share_issue_by_map
@@ -592,7 +592,7 @@ module Engine
           COLOR_SEQUENCE.index(to.color) == (COLOR_SEQUENCE.index(from.color) + 1)
         end
 
-        def upgrade_ignore_num_cities(from)
+        def upgrade_ignore_num_cities?(from)
           return false unless respond_to?("map_#{cmap_name}_upgrade_ignore_num_cities")
 
           send("map_#{cmap_name}_upgrade_ignore_num_cities", from)
@@ -687,9 +687,9 @@ module Engine
         end
 
         def tokener_available_hex(entity, hex)
-          return true unless respond_to?("map_#{cmap_name}_tokener_available_hex")
+          return true unless respond_to?("map_#{cmap_name}_tokener_available_hex?")
 
-          send("map_#{cmap_name}_tokener_available_hex", entity, hex)
+          send("map_#{cmap_name}_tokener_available_hex?", entity, hex)
         end
 
         def revenue_for(route, stops)

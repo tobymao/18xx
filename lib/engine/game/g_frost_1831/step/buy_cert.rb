@@ -50,10 +50,6 @@ module Engine
             true
           end
 
-          def visible
-            true
-          end
-
           def players_visible?
             true
           end

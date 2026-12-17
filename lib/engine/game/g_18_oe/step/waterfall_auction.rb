@@ -147,7 +147,7 @@ module Engine
 
           def resolve_bids
             while (row = tiered_auction_companies.first)
-              contested = row.find { |company| @bids[company].any? && !resolve_bids_for_company(company) }
+              contested = row.find { |company| @bids[company].any? && !resolve_bids_for_company!(company) }
               return if contested || row.any? { |company| @companies.include?(company) }
             end
           end

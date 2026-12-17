@@ -321,7 +321,7 @@ module Engine
             'submines'
           end
 
-          def extra_due(train)
+          def extra_due?(train)
             @game.train_maintenance(train.name).positive?
           end
 

@@ -120,7 +120,7 @@ module Engine
 
         corporation = bundle.corporation
 
-        timing = @game.check_sale_timing(entity, bundle)
+        timing = @game.check_sale_timing?(entity, bundle)
         timing &&
           !(@game.class::TURN_SELL_LIMIT && (bundle.percent + sold_this_turn(corporation)) > @game.class::TURN_SELL_LIMIT) &&
           !(@game.class::MUST_SELL_IN_BLOCKS && @round.players_sold[entity][corporation] == :now) &&
@@ -386,7 +386,7 @@ module Engine
           # If the player can sell shares or they're passing
           # they may wish to manipulate share price
           "Corporation #{corporation.name} parred" if !corp_buying ||
-            @game.check_sale_timing(entity, Share.new(corporation).to_bundle)
+            @game.check_sale_timing?(entity, Share.new(corporation).to_bundle)
         when Action::BuyShares
           # Redeeming a share from a player is definitely shenanigans (equivalent to the player selling).
           # The code doesn't have access to where the share came from, so it could potentially be market,

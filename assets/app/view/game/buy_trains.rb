@@ -197,7 +197,7 @@ module View
         children = []
 
         @must_buy_train = @step.must_buy_train?(@corporation)
-        @should_buy_train = @step.should_buy_train?(@corporation)
+        @should_buy_train = @step.train_buy_obligation(@corporation)
 
         div_props = {
           style: {
@@ -536,7 +536,7 @@ module View
                      nil
                    end
 
-            if line && @step.respond_to?(:extra_due) && @step.extra_due(group[0])
+            if line && @step.respond_to?(:extra_due?) && @step.extra_due?(group[0])
               extra_due_checkbox = h(
                 'input.no_margin',
                 style: {

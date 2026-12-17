@@ -149,7 +149,7 @@ module Engine
         def init_tiles
           tiles = TILES.dup
 
-          if option_goods_time
+          if option_goods_time?
             # Goods Time increase count for some town related tiles
             tiles['3'] += 3
             tiles['4'] += 3
@@ -168,7 +168,7 @@ module Engine
           end
         end
 
-        def option_goods_time
+        def option_goods_time?
           @optional_rules&.include?(:goods_time)
         end
 
@@ -378,10 +378,10 @@ module Engine
         end
 
         def can_dump?(_entity, bundle)
-          super && within_bank_limit(bundle)
+          super && within_bank_limit?(bundle)
         end
 
-        def within_bank_limit(bundle)
+        def within_bank_limit?(bundle)
           # 3+ player 1824 has a bank limit of 50% when selling, and no bank pool.
           (bundle.corporation.num_ipo_shares * 10) + bundle.percent <= 50
         end

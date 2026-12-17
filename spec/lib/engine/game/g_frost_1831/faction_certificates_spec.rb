@@ -84,7 +84,7 @@ module Engine
           start_stock_round
           tec.ipo_shares.first.transfer(p1)
           tec.ipo_shares.first.transfer(p1)
-          game.faction_influence_gain('TEC')
+          game.faction_influence_gain!('TEC')
           sell(p1, tec)
 
           expect(game.exception&.message).to be_nil
