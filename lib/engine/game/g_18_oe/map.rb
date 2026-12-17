@@ -600,6 +600,19 @@ module Engine
           'AH87' => 'Alexandria & Suez',
         }.freeze
 
+        MAP_BOARD_COLUMNS = { west: 0..46, east: 46..88 }.freeze
+
+        SCENARIO_RED_ZONE_TILES = {
+          'Paris' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'P' },
+          'London' => { revenue: 'yellow_30|green_60|brown_90|gray_120', label: 'L' },
+          'Wien' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'A' },
+          'Madrid' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'A' },
+          'Berlin' => { revenue: 'yellow_30|green_60|brown_90|gray_120', label: 'B' },
+          'Sankt-Peterburg' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'S' },
+          'Napoli' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'N' },
+          'Constantinople' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'C' },
+        }.freeze
+
         PATRONAGE_TILES = {
           'O56' => { group: :pink, zone: 'P', payouts: { yellow: 20, green: 30, brown: 40, gray: 50 } },
           'F25' => { group: :pink, zone: 'U', payouts: { yellow: 30, green: 40, brown: 50, gray: 70 } },

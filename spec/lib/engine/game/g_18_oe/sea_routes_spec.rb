@@ -131,11 +131,11 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       southampton = uk_fr.hex_by_id('O28').tile.cities.first
       expect { uk_fr.sea_links(london, lille, lnwr) }.not_to raise_error
       expect(uk_fr.port_marker_hex('I50', :offshore)).to be_nil
-      expect(uk_fr.port_marker_hex('M28', :offshore)).to be_nil
+      expect(uk_fr.port_marker_hex('M28', :offshore).id).to eq('M32')
 
       chains = uk_fr.sea_links(london, southampton, lnwr)
       expect(chains.map { |c| c[:crossing].units }).to eq([1])
-      expect(chains.first[:crossing].hexes.map(&:id)).to eq(%w[M28 O26])
+      expect(chains.first[:crossing].hexes.map(&:id)).to eq(%w[M32 O26])
     end
 
     it 'reads private port usability from tokens without building a sea network' do

@@ -55,6 +55,7 @@ module Engine
 
         PATRONAGE_DRAWS = [{ group: :pink, count: 3 }, { group: :yellow, count: 3 },
                            { group: :white, count: 3 }, { group: :green, count: 8 }].freeze
+        PATRONAGE_EXCLUDED = [].freeze
 
         MARKET = [
           ['', '', '', '110,arrow:down|right', '120C,arrow:right', '135,arrow:right', '150,arrow:right', '165,arrow:right',
@@ -813,8 +814,9 @@ module Engine
 
         def setup_patronage_tiles!
           drawn = self.class::PATRONAGE_DRAWS.flat_map do |draw|
-            candidates = self.class::PATRONAGE_TILES.select do |_hex_id, data|
-              data[:group] == draw[:group] && (draw[:zone].nil? || data[:zone] == draw[:zone])
+            candidates = self.class::PATRONAGE_TILES.select do |hex_id, data|
+              data[:group] == draw[:group] && (draw[:zones].nil? || draw[:zones].include?(data[:zone])) &&
+                !patronage_excluded_hexes.include?(hex_id) && hex_by_id(hex_id)
             end
             candidates.keys.sort_by { rand }.take(draw[:count])
           end
@@ -824,6 +826,10 @@ module Engine
             "#{hex_by_id(id).location_name} (#{id}) #{self.class::PATRONAGE_TILES[id][:payouts].values.join('/')}"
           end
           @log << "Patronage tiles: #{entries.join(', ')}"
+        end
+
+        def patronage_excluded_hexes
+          self.class::PATRONAGE_EXCLUDED
         end
 
         def place_patronage_tile!(hex_id)
@@ -2125,7 +2131,7 @@ module Engine
 
         def orient_express_origin_hexes
           @orient_express_origin_hexes ||=
-            location_hexes(self.class::ORIENT_EXPRESS_ORIGINS).select { |hex| hex.tile.offboards.empty? }
+            location_hexes(self.class::ORIENT_EXPRESS_ORIGINS)
         end
 
         def orient_express_destination_hexes
@@ -2635,7 +2641,7 @@ module Engine
         end
 
         def location_hexes(names)
-          self.class::LOCATION_NAMES.filter_map { |id, name| hex_by_id(id) if names.include?(name) }
+          hexes.select { |hex| names.include?(location_name(hex.id)) }
         end
 
         def orient_express_bonus_route?(route)
