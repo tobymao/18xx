@@ -402,33 +402,16 @@ module Engine
           chains = route.chains
           crossings = chains.each_index.select { |index| chains[index][:crossing]&.kind == :crossing }
           crossings.each_cons(2) do |first, second|
-            between = chains[(first + 1)...second]
-            # crossings need a land hex between them
-            index = 0
-            separated = false
-            while index < between.size
-              if crosses_land_hex_side?(between[index][:paths])
-                separated = true
-                break
-              end
-              index += 1
-            end
-            next if separated
+            next if chains[(first + 1)...second].any? { |chain| crosses_land_hex_side?(chain[:paths]) }
 
             raise GameError, 'Sea crossings must be separated by a land hex side'
           end
         end
 
         def crosses_land_hex_side?(paths)
-          index = 1
-          while index < paths.size
-            before = paths[index - 1]
-            after = paths[index]
-            return true if before.hex != after.hex && !ferry_track?(before) && !ferry_track?(after)
-
-            index += 1
+          paths.each_cons(2).any? do |before, after|
+            before.hex != after.hex && !ferry_track?(before) && !ferry_track?(after)
           end
-          false
         end
 
         def ferry_legs(connection_data)
