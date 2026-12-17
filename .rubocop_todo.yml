@@ -71,10 +71,6 @@ Lint/UselessOr:
   Exclude:
     - 'queue.rb'
 
-Lint/Void:
-  Exclude:
-    - 'assets/app/view/game/part/track_node_path.rb'
-
 Naming/MethodName:
   Enabled: false
 
