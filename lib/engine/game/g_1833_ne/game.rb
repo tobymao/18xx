@@ -733,7 +733,7 @@ module Engine
           return if extension(route).empty?
           return unless interconnection_bonuses(route).empty?
 
-          raise RouteTooLong, 'An interconnection extension must end where it earns an interconnection bonus'
+          raise RouteTooLong, 'An interconnection extension must end at a location that earns an interconnection bonus'
         end
 
         def check_connected(route, corporation)
@@ -854,11 +854,7 @@ module Engine
           connections = self.class::DIRECT_CONNECTION_BONUSES.select do |connection|
             (connection[:pair] & locations) == connection[:pair]
           end
-
-          connections.uniq { |connection| connection[:label] }.filter_map do |connection|
-            value = bonus_value(connection, route)
-            [connection[:label], value] if value.positive?
-          end
+          earned_bonuses(connections, route)
         end
 
         def interconnection_bonuses(route)
@@ -875,15 +871,18 @@ module Engine
 
           origins = interconnection_origins(main_run)
           destination = extension.last.tile.location_name
-          bonuses = self.class::INTERCONNECTION_BONUSES.filter_map do |connection|
+          connections = self.class::INTERCONNECTION_BONUSES.select do |connection|
             from, to = connection[:pair]
-            next unless to == destination
-            next unless origins.include?(from)
+            to == destination && origins.include?(from)
+          end
+          [earned_bonuses(connections, route).max_by(&:last)].compact
+        end
 
+        def earned_bonuses(connections, route)
+          connections.uniq { |connection| connection[:label] }.filter_map do |connection|
             value = bonus_value(connection, route)
             [connection[:label], value] if value.positive?
           end
-          [bonuses.max_by(&:last)].compact
         end
 
         def interconnection_origins(main_run)
