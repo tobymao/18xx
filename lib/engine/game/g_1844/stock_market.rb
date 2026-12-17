@@ -6,7 +6,7 @@ module Engine
       class StockMarket < Engine::StockMarket
         def regional_max_price?(coordinates)
           row, col = coordinates
-          return true if @market[row][col]&.type != :type_limited && @market[row][col + 1]&.type == :type_limited
+          true if @market[row][col]&.type != :type_limited && @market[row][col + 1]&.type == :type_limited
         end
 
         def right_ledge?(coordinates)

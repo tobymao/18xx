@@ -845,7 +845,7 @@ module Engine
 
         def purchase_tokens!(corporation, count)
           (count - 2).times { corporation.tokens << Token.new(corporation, price: 0) }
-          corporation.spend((cost = UNCHARTERED_TOKEN_COST * count), @bank)
+          corporation.spend(cost = UNCHARTERED_TOKEN_COST * count, @bank)
           @log << "#{corporation.name} buys #{count} tokens for #{format_currency(cost)}"
         end
 
@@ -2191,7 +2191,7 @@ module Engine
           adjust_president(@merge_data[:corps].first, @merge_data[:holders])
 
           if @merge_data[:type] == :refinance
-            @bank.spend((payment = @merge_data[:corps].first.original_par_price.price * 10), @merge_data[:corps].first)
+            @bank.spend(payment = @merge_data[:corps].first.original_par_price.price * 10, @merge_data[:corps].first)
             @log << "#{@merge_data[:corps].first.name} is reorganized and receives #{format_currency(payment)}"
             return
           end

@@ -383,7 +383,7 @@ module Engine
 
         def after_buy_company(player, company, _price)
           super
-          return ols_start(player) if company.sym == 'OLS'
+          ols_start(player) if company.sym == 'OLS'
         end
 
         def after_sell_company(buyer, company, _price, _seller)
@@ -645,11 +645,11 @@ module Engine
         end
 
         def east_stop?(stops)
-          stops.find { |stop| (stop.groups.include?('E0') || stop.groups.include?('E1')) }
+          stops.find { |stop| stop.groups.include?('E0') || stop.groups.include?('E1') }
         end
 
         def west_stop?(stops)
-          stops.find { |stop| (stop.groups.include?('W0') || stop.groups.include?('W1')) }
+          stops.find { |stop| stop.groups.include?('W0') || stop.groups.include?('W1') }
         end
 
         def check_distance(route, visits, train = nil)

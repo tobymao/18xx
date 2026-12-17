@@ -101,7 +101,7 @@ module Engine
               minor = @game.corporation_by_id(minor_id)
               major = @game.corporation_by_id(major_id)
 
-              already_discarded = (!company.owner && company.closed? && minor.closed?)
+              already_discarded = !company.owner && company.closed? && minor.closed?
 
               minor_available = !minor.owner &&
                                 (already_discarded || !bidbox_minors.include?(company))

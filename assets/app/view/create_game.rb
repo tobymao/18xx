@@ -37,7 +37,7 @@ module View
     def render_create_button(check_options: true)
       error = check_options &&
               selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)&.[](:error)
-      (render_button('Create', { style: { margin: '0.5rem 1rem 1rem 0' }, attrs: { disabled: !!error } }) { submit })
+      render_button('Create', { style: { margin: '0.5rem 1rem 1rem 0' }, attrs: { disabled: !!error } }) { submit }
     end
 
     def render_content
@@ -446,7 +446,7 @@ module View
       case @mode
       when :multi
         game_params[:seed] = game_params[:seed].to_i
-        game_params[:seed] = nil if (game_params[:seed]).zero?
+        game_params[:seed] = nil if game_params[:seed].zero?
         return create_game(game_params)
 
       when :hotseat

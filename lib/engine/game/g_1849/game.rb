@@ -665,7 +665,7 @@ module Engine
         def bundles_for_corporation(share_holder, corporation, shares: nil)
           return [] unless corporation.ipoed
 
-          shares = (shares || share_holder.shares_of(corporation))
+          shares = shares || share_holder.shares_of(corporation)
 
           bundles = (1..shares.size).flat_map do |n|
             shares.combination(n).to_a.map { |ss| Engine::ShareBundle.new(ss) }
@@ -919,7 +919,7 @@ module Engine
 
         def init_train_handler
           trains = game_trains.flat_map do |train|
-            Array.new((train[:num] || num_trains(train))) do |index|
+            Array.new(train[:num] || num_trains(train)) do |index|
               Train.new(**train, index: index)
             end
           end

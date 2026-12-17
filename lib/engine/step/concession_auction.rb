@@ -151,9 +151,9 @@ module Engine
           next if player == starter
           next if max_bid(player, @auctioning) <= start_price
 
-          bids << (Engine::Action::Bid.new(player,
-                                           corporation: @auctioning,
-                                           price: idx - entities.size))
+          bids << Engine::Action::Bid.new(player,
+                                          corporation: @auctioning,
+                                          price: idx - entities.size)
         end
       end
 

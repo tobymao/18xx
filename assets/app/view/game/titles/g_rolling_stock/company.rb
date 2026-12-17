@@ -191,7 +191,7 @@ module View
             'dominant-baseline': 'central',
             'text-anchor': 'middle',
             fill: @game.company_colors(synergy)[@game.company_highlight[synergy] ? 4 : 1],
-            'font-size': (SYMBOL_FONT_SIZE[text.length]).to_s,
+            'font-size': SYMBOL_FONT_SIZE[text.length].to_s,
           }
 
           svg_attrs = {

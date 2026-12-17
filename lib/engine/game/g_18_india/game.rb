@@ -313,7 +313,7 @@ module Engine
             sym: 'GW',
             name: 'Guaranty Warrant',
             value: 0,
-            desc: "Warrant pays 5\% of share value when company doesn't pay dividend. Closes at start of Phase IV",
+            desc: "Warrant pays 5% of share value when company doesn't pay dividend. Closes at start of Phase IV",
             type: :warrant
           )
           warrant.owner = corporation
@@ -365,7 +365,7 @@ module Engine
 
         # create a placeholder 'company' for shares in IPO or Player Hands
         def convert_share_to_company(share)
-          discription = "Certificate for #{share.percent}\% of #{share.corporation.full_name}."
+          discription = "Certificate for #{share.percent}% of #{share.corporation.full_name}."
           discription += "\nConverts to DIRECTED company and Floats." if share.percent == 20
           discription += "\nHas a Guaranty Warrant." if share.corporation.guaranty_warrant?
           Company.new(

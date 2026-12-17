@@ -279,9 +279,9 @@ module Engine
       end
 
       def can_buy_any?(entity)
-        (can_buy_any_from_market?(entity) ||
+        can_buy_any_from_market?(entity) ||
         can_buy_any_from_ipo?(entity) ||
-        can_buy_any_from_player?(entity))
+        can_buy_any_from_player?(entity)
       end
 
       def can_ipo_any?(entity)
@@ -374,7 +374,7 @@ module Engine
       def corporation_secure?(corporation)
         # Can any other player steal the corporation?
 
-        (corporation.owner.percent_of(corporation)) >= corporation_secure_percent
+        corporation.owner.percent_of(corporation) >= corporation_secure_percent
       end
 
       def action_is_shenanigan?(entity, other_entity, action, corporation, share_to_buy)

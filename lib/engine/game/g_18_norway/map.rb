@@ -120,7 +120,7 @@ module Engine
             'color' => 'blue',
             'code' => 'label=LM;'\
                       'path=a:0,b:2,track:thin;path=a:0,b:3,track:thin;path=a:0,b:4,track:thin;' \
-                      'path=a:3,b:1,track:thin;path=a:3,b:5,track:thin;', \
+                      'path=a:3,b:1,track:thin;path=a:3,b:5,track:thin;',
           },
           'O2' => {
             'count' => 1,
@@ -173,7 +173,7 @@ module Engine
             'color' => 'blue',
             'code' => 'label=LM;junction;path=a:0,b:_0,terminal:1,track:thin;'\
                       'path=a:0,b:_0,track:thin;path=a:1,b:_0,track:thin;path=a:2,b:_0,track:thin;' \
-                      'path=a:3,b:_0,track:thin;path=a:4,b:_0,track:thin;path=a:5,b:_0,track:thin;', \
+                      'path=a:3,b:_0,track:thin;path=a:4,b:_0,track:thin;path=a:5,b:_0,track:thin;',
           },
           '39' => 1,
           '40' => 1,
@@ -191,7 +191,7 @@ module Engine
           '444B' => {
             'count' => 1,
             'color' => 'brown',
-            'code' => 'city=revenue:40,slots:3;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0', \
+            'code' => 'city=revenue:40,slots:3;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0',
           },
           'O3' => {
             'count' => 1,

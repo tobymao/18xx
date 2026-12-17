@@ -176,7 +176,7 @@ module View
         ])
         trs << h(:tr, [
           h(:td, 'Shares'),
-          h('td.right', td_cert_props, (@game.all_corporations.sum { |c| c.minor? ? 0 : num_shares_of(@player, c) }).to_s),
+          h('td.right', td_cert_props, @game.all_corporations.sum { |c| c.minor? ? 0 : num_shares_of(@player, c) }.to_s),
         ])
         if @game.respond_to?(:player_card_rows)
           label, value = @game.player_card_rows(@player)
