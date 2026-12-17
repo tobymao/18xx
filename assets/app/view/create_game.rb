@@ -399,8 +399,7 @@ module View
     def render_game_type
       if @is_async.nil?
         is_async = setting_for(:is_async)
-        @is_async =
-          is_async.nil? || is_async
+        @is_async = is_async.nil? || is_async
       end
 
       h(:div, { style: { padding: '0.5rem' } }, [

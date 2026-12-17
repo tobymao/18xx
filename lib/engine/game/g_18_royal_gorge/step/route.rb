@@ -69,7 +69,7 @@ module Engine
             restore_original_variants unless @original_variants.empty?
 
             if @game.coal_creek_mines&.owner&.corporation? &&
-               action.routes.find { |r| r.hexes.any? { |h| h.id == @game.class::COAL_CREEK_MINES_HEX } }
+               action.routes.any? { |r| r.hexes.any? { |h| h.id == @game.class::COAL_CREEK_MINES_HEX } }
               @game.move_coal_creek_mines_cube!(action.entity)
             end
 

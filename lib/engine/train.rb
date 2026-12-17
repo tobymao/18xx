@@ -72,9 +72,7 @@ module Engine
       }
 
       # Primary variant should be at the head of the list.
-      @variants = [@variant, *variants]
-                       .group_by { |v| v[:name] }
-                       .transform_values(&:first)
+      @variants = [@variant, *variants].group_by { |v| v[:name] }.transform_values(&:first)
     end
 
     def variant=(new_variant)
