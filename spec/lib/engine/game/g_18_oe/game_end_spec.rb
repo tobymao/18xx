@@ -51,13 +51,13 @@ describe 'G18OE ending the game (§13)' do
     expect(game.round).to be_a(Engine::Round::Stock)
   end
 
-  it 'counts the remainder cash in the starting cash once added' do
-    expect(game.bank_starting_cash).to eq(54_000)
-    expect(game.spenders.sum(&:cash)).to eq(game.bank_starting_cash)
+  it 'adds the remainder cash to the bank during the event without changing the starting cash' do
+    bank_starting_cash = game.bank_starting_cash
 
+    expect(bank_starting_cash).to eq(54_000)
     expect { game.event_remainder_cash_added! }
-      .to change { game.bank_starting_cash }.by(game.class::REMAINDER_CASH)
-    expect(game.spenders.sum(&:cash)).to eq(game.bank_starting_cash)
+      .to change { game.bank.cash }.by(game.class::REMAINDER_CASH)
+    expect(game.bank_starting_cash).to eq(bank_starting_cash)
   end
 
   it 'adds the remainder cash once, on the first level 8 train' do
