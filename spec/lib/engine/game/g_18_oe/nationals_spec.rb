@@ -599,4 +599,12 @@ describe 'G18OE Nationals' do
       expect(game.status_array(major).to_a.flatten.grep(/Capacity/)).to be_empty
     end
   end
+
+  describe 'national service zones' do
+    it 'serves only the track rights zone in the full game' do
+      national = start_major!(game, 'LNWR', player)
+
+      expect(game.national_zones(national)).to eq(['UK'])
+    end
+  end
 end

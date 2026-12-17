@@ -338,6 +338,11 @@ describe 'Assets' do
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
     end
 
+    it 'renders the 18OE Russia-Austria-Hungary-Italy map with the Russia-Austria-Hungary title it builds on' do
+      title = '18OE Russia-Austria-Hungary-Italy Scenario'
+      expect(render(titles: [title], app_route: '/map/18OE%20Russia-Austria-Hungary-Italy%20Scenario')).to include('München')
+    end
+
     it 'renders login' do
       expect(render(app_route: '/login')).to include('Login')
     end
