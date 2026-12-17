@@ -2020,12 +2020,12 @@ module Engine
         end
 
         def swap_up_double_share_and_presidency!
-          old_pres = up_presidency.owner
-          old_double = up_double_share.owner
+          union_pacific.owner = share_pool.swap_up_presidency_and_double_share(up_presidency, up_double_share)
+        end
 
-          share_pool.move_share(up_presidency, old_double)
-          share_pool.move_share(up_double_share, old_pres)
-          union_pacific.owner = old_double
+        def exchange_up_shares_for_presidency!(player, shares)
+          share_pool.exchange_up_shares_for_presidency(up_presidency, player, shares)
+          union_pacific.owner = player
         end
 
         def up_protection_player_bundle
