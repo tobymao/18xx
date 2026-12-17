@@ -4,6 +4,8 @@ module Engine
   module Game
     module G18OE
       module Scenario
+        RED_ZONE_PORTS = {}.freeze
+
         def setup
           super
           zones = self.class::TRACK_RIGHTS_ZONES
@@ -61,6 +63,17 @@ module Engine
           self.class::RED_ZONE_TILES[coord] || super
         end
 
+        def ports
+          @ports ||= begin
+            red_zone = self.class::RED_ZONE_TILES
+            kept = self.class::PORTS.to_h do |hex_id, exits|
+              [hex_id, red_zone.key?(hex_id) ? red_zone_ferries(exits) : exits]
+            end
+            kept = kept.reject { |_, exits| exits.empty? }
+            merge_exit_ports(merge_exit_ports(kept, red_zone_tile_ports), red_zone_ports)
+          end
+        end
+
         def extra_hexes
           []
         end
@@ -88,6 +101,28 @@ module Engine
           result.group_by(&:first).transform_values do |rows|
             rows.group_by { |row| row[2] }.to_h { |code, group| [group.map { |row| row[1] }, code] }
           end
+        end
+
+        def red_zone_ferries(exits)
+          exits.filter_map do |exit, entry|
+            ferries = entry[:ferries]
+            [exit, { ferries: ferries }] if ferries
+          end.to_h
+        end
+
+        def merge_exit_ports(base, extra)
+          base.merge(extra) { |_, exits, added| exits.merge(added) { |_, entry, more| entry.merge(more) } }
+        end
+
+        def red_zone_ports
+          self.class::RED_ZONE_PORTS
+        end
+
+        def red_zone_tile_ports
+          self.class::RED_ZONE_TILES.filter_map do |coord, name|
+            tile = G18OE::Map::SCENARIO_RED_ZONE_TILES.fetch(name)
+            [coord, { 0 => { port: tile[:port], sea_zones: tile[:sea_zones] } }] if tile[:port]
+          end.to_h
         end
 
         def red_zone_code(name)

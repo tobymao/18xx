@@ -33,6 +33,10 @@ describe 'G18OE scenario framework' do
       expect(scenario.companies.map(&:sym)).not_to include('CON1', 'CON2', 'CON3')
     end
 
+    it 'drops the base ports of the hexes a red-zone tile replaces (PB 6.1)' do
+      expect(scenario.ports.keys).not_to include('X23', 'P39')
+    end
+
     it 'gives the Mail Contract to Minor K (PB 6.1.5)' do
       expect(scenario.companies.find { |company| company.sym == 'MAIL' }).not_to be_nil
     end
