@@ -71,11 +71,6 @@ Lint/UselessOr:
   Exclude:
     - 'queue.rb'
 
-Lint/Void:
-  Exclude:
-    - 'assets/app/view/game/part/track_node_path.rb'
-    - 'lib/engine/game/g_18_uruguay/goods.rb'
-
 Naming/MethodName:
   Enabled: false
 
