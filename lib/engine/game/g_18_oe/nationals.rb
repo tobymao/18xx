@@ -26,7 +26,7 @@ module Engine
         end
 
         def city_tokened_by?(city, entity)
-          return true if national?(entity) && region_for_hex(city.hex) == entity_track_rights_zone(entity)
+          return true if national?(entity) && national_zones(entity).include?(region_for_hex(city.hex))
 
           super
         end
@@ -190,11 +190,18 @@ module Engine
           towns.positive? ? "#{text}, #{towns} towns" : text
         end
 
-        def national_zone_hexes(corporation)
+        def national_zones(corporation)
           zone = entity_track_rights_zone(corporation)
-          self.class::NATIONAL_REGION_HEXES[zone]
+          [zone] + self.class::NATIONAL_SERVICE_ZONES.fetch(zone, [])
+        end
+
+        def national_zone_hexes(corporation)
+          zones = national_zones(corporation)
+          zones
+            .flat_map { |zone| self.class::NATIONAL_REGION_HEXES[zone] }
+            .uniq
             .filter_map { |id| hex_by_id(id) }
-            .select { |hex| region_for_hex(hex) == zone }
+            .select { |hex| zones.include?(region_for_hex(hex)) }
         end
 
         def national_red_zones(corporation)
