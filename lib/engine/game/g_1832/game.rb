@@ -35,6 +35,7 @@ module Engine
         BANK_CASH = 12_000
         CAPITALIZATION = :full
         FLOAT_PERCENT = 60
+        HISTORICAL_ORDER = %w[ACL SALR CG GRR SOU A&WP N&W L&N GMO FECR].freeze
 
         SOUTHERN_BANK_STARTING_CASH = {
           2 => 1200,
@@ -180,6 +181,10 @@ module Engine
 
         def option_finish_on_400?
           @optional_rules&.include?(:finish_on_400)
+        end
+
+        def option_historical_order?
+          @optional_rules&.include?(:historical_order)
         end
 
         def game_trains
@@ -545,6 +550,17 @@ module Engine
 
         def option_no_mergers?
           @optional_rules&.include?(:no_mergers)
+        end
+
+        def historical_order_blocks?(bundle)
+          return false unless option_historical_order?
+
+          corporation = bundle.corporation
+          position = self.class::HISTORICAL_ORDER.index(corporation.id)
+          return false if !position || corporation.floated? || bundle.owner != corporation.ipo_owner
+          return false if corporation.ipo_owner.percent_of(corporation) - bundle.percent > 100 - corporation.float_percent
+
+          self.class::HISTORICAL_ORDER.first(position).any? { |id| !corporation_by_id(id).floated? }
         end
 
         def next_round!
