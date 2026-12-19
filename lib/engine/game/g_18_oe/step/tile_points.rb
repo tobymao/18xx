@@ -3,7 +3,7 @@
 module Engine
   module Game
     module G18OE
-      module Tracker
+      module TilePoints
         def round_state
           super.merge(tile_points_used: 0, home_connectable_at_start: false)
         end
