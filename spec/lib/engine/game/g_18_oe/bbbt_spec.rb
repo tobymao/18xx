@@ -32,6 +32,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
 
       expect(round.active_step).to be(ability_step)
       expect(ability_step.actions(player)).to eq(%w[choose pass])
+      expect(ability_step.choice_name).to eq('Re-set a par value')
       expect(ability_step.choice_available?(regional)).to be(true)
       expect(ability_step.entity_choices(regional)).to include('repar_75' => 'Re-par to £75')
       expect(ability_step.entity_choices(regional)).not_to include('repar_60')
