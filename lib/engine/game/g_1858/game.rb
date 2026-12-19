@@ -645,13 +645,13 @@ module Engine
         end
 
         def reset_corporation(corporation)
-          corporation = super(corporation)
+          restarted = super
 
           # The corporation will be restarted as a five-share corporation. It
           # might need to be converted to a ten-share corporation.
-          convert!(corporation, quiet: true) if @phase.tiles.include?(:brown)
+          convert!(restarted, quiet: true) if @phase.tiles.include?(:brown)
 
-          corporation
+          restarted
         end
 
         # Finds any reservation abilities for a hex that have custom icons,

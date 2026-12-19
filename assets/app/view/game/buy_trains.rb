@@ -363,8 +363,6 @@ module View
             .flat_map do |name, variant|
             price = variant[:price]
             president_assist, _fee = @game.president_assisted_buy(@corporation, train, price)
-            entity = @corporation
-
             price, entity = discounted_train(train, price)
 
             buy_train = lambda do
@@ -528,7 +526,7 @@ module View
             line = if corp_owner(other) && (@show_other_players || other_owner(other) == corp_owner(@corporation))
                      [h(:div, train_props, name),
                       h('div.nowrap', train_props,
-                        "#{other.name} (#{count > 1 ? "#{count}, " : ''}#{corp_owner(other).name}#{real_name})"),
+                        "#{other.name} (#{"#{count}, " if count > 1}#{corp_owner(other).name}#{real_name})"),
                       input,
                       h('button.no_margin', { on: { click: buy_train_click } }, 'Buy')]
                    else

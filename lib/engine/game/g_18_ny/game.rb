@@ -694,7 +694,7 @@ module Engine
           end
 
           num_bonuses = route_connection_bonus_hexes(route).size
-          str += " + #{num_bonuses} Connection Bonus#{num_bonuses == 1 ? '' : 'es'}" if num_bonuses.positive?
+          str += " + #{num_bonuses} Connection Bonus#{'es' unless num_bonuses == 1}" if num_bonuses.positive?
 
           str
         end
@@ -846,7 +846,7 @@ module Engine
 
         def remove_train(train, exported: false)
           owner = train.owner
-          super(train, exported: exported)
+          super
           return unless owner&.corporation?
 
           remove_connection_bonus_ability(owner) if owner.trains.size.zero? && current_entity != owner
@@ -1020,7 +1020,7 @@ module Engine
             end
 
             if (remaining_loans = corporation.loans.size - num_to_payoff).positive?
-              @log << "#{entity.name} takes on #{remaining_loans} loan#{remaining_loans == 1 ? '' : 's'}" \
+              @log << "#{entity.name} takes on #{remaining_loans} loan#{'s' unless remaining_loans == 1}" \
                       " from #{corporation.name}"
               @loans.concat(corporation.loans)
               corporation.loans.clear

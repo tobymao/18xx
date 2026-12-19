@@ -11,7 +11,7 @@ describe View::Game::Actionable do
       attr_reader :stored, :processed
 
       def initialize(*args)
-        super(*args)
+        super
         @processed = []
       end
 

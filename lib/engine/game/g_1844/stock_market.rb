@@ -10,7 +10,7 @@ module Engine
         end
 
         def right_ledge?(coordinates)
-          regional_max_price?(coordinates) ? true : super
+          regional_max_price?(coordinates) || super
         end
 
         def right(corporation, coordinates)

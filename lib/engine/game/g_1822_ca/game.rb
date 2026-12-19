@@ -596,14 +596,14 @@ module Engine
           description = ''
           if train == @train_with_grain
             port_bonus = 20 * ports
-            description += " + Port#{ports == 1 ? '' : 's'} ($#{port_bonus})" if port_bonus.positive?
+            description += " + Port#{'s' unless ports == 1} ($#{port_bonus})" if port_bonus.positive?
             { revenue: port_bonus, description: description }
           else
             grain_bonus = 10 * grain_elevators
             description += " + Grain ($#{grain_bonus})"
 
             port_bonus = 10 * ports
-            description += " + Port#{ports == 1 ? '' : 's'} ($#{port_bonus})" if port_bonus.positive?
+            description += " + Port#{'s' unless ports == 1} ($#{port_bonus})" if port_bonus.positive?
 
             { revenue: grain_bonus + port_bonus, description: description }
           end

@@ -621,7 +621,7 @@ module Engine
 
           timeline << 'Player Draft History'
           @players.each do |p|
-            hand_size = "#{p.hand.size} card#{p.hand.one? ? '' : 's'} in hand"
+            hand_size = "#{p.hand.size} card#{'s' unless p.hand.one?} in hand"
             timeline << "#{p.name} (#{hand_size}): #{p.draft_history.join(', ')}"
           end
 

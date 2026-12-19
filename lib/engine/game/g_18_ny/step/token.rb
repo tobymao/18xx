@@ -35,7 +35,7 @@ module Engine
                                "#{@game.format_currency(token.price)} to lay token"
             end
 
-            super(action)
+            super
           end
 
           def token_cost(entity, token, hex)

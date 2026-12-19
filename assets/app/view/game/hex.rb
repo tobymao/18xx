@@ -172,7 +172,7 @@ module View
       end
 
       def transform
-        "#{translation}#{@hex.layout == :pointy ? ' rotate(30)' : ''}"
+        "#{translation}#{' rotate(30)' if @hex.layout == :pointy}"
       end
 
       def on_hex_click

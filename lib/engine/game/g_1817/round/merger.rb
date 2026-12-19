@@ -47,9 +47,9 @@ module Engine
             if cost.positive?
               corporation.spend(cost, @game.bank)
               @log << "#{corporation.name} pays #{@game.format_currency(cost)}"\
-                      " for #{tokens_needed} token#{tokens_needed > 1 ? 's' : ''}"
+                      " for #{tokens_needed} token#{'s' if tokens_needed > 1}"
             else
-              @log << "#{corporation.name} acquires #{tokens_needed} token#{tokens_needed > 1 ? 's' : ''}"
+              @log << "#{corporation.name} acquires #{tokens_needed} token#{'s' if tokens_needed > 1}"
             end
             @tokens_needed = nil
           end

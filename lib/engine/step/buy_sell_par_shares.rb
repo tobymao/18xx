@@ -356,7 +356,7 @@ module Engine
         @log << if owner == @game.bank
                   "#{entity.name} buys #{company.name} from #{owner.name} for #{@game.format_currency(price)}"
                 else
-                  "#{owner ? '-- ' : ''}#{entity.name} buys #{company.name} from "\
+                  "#{'-- ' if owner}#{entity.name} buys #{company.name} from "\
                     "#{owner ? owner.name : 'the market'} for #{@game.format_currency(price)}"
                 end
         @game.after_buy_company(entity, company, price) if entity.player?

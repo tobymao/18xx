@@ -360,7 +360,7 @@ module Engine
           amount_fmt = format_currency(amount)
           interest_sources = []
           if (loans_due = loans_due_interest(entity)).positive?
-            interest_sources << "#{loans_due} loan#{loans_due > 1 ? 's' : ''}"
+            interest_sources << "#{loans_due} loan#{'s' if loans_due > 1}"
           end
           interest_sources << 'Loan Shark' if entity.companies.include?(loan_shark_private)
           @log << "#{entity.name} pays #{amount_fmt} interest for #{interest_sources.join(' and ')}"
@@ -867,7 +867,7 @@ module Engine
 
         def remove_train(train, exported: false)
           inventor_payout(train)
-          super(train, exported: exported)
+          super
         end
 
         def loan_shark_private

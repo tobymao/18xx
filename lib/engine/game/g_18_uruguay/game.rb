@@ -321,8 +321,8 @@ module Engine
               ability_right_time?(ability,
                                   time,
                                   on_phase,
-                                  passive_ok.nil? ? true : passive_ok,
-                                  strict_time.nil? ? true : strict_time) &&
+                                  passive_ok.nil? || passive_ok,
+                                  strict_time.nil? || strict_time) &&
               ability_usable?(ability)
           end
 
@@ -510,7 +510,7 @@ module Engine
         def check_sale_timing(entity, bundle)
           return false if @turn <= 1 && !@round.operating?
 
-          super(entity, bundle)
+          super
         end
 
         def can_rptla_go_bankrupt?(player, corporation, train)

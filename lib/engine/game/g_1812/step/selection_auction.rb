@@ -119,7 +119,7 @@ module Engine
           private
 
           def add_bid(bid)
-            super(bid)
+            super
             company = bid.company
             entity = bid.entity
             price = bid.price
