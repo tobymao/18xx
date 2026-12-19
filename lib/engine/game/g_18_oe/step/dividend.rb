@@ -42,6 +42,11 @@ module Engine
             process_dividend(Action::Dividend.new(current_entity, kind: kind))
           end
 
+          def process_dividend(action)
+            super
+            @round.steps.find { |step| step.is_a?(G18OE::Step::Route) }&.clear_train_add_ons!
+          end
+
           def half_pay_withhold_amount(_entity, revenue)
             (revenue / 2).floor
           end

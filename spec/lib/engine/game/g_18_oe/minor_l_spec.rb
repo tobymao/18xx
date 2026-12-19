@@ -214,7 +214,7 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
         expect(rows(train)[:town]['pay']).to eq(1)
       end
 
-      it 'mutates the train name and distance while attached and restores both on detach' do
+      it 'mutates the train name and distance while attached and restores both after the dividend' do
         train = run_train('2+2')
         original_distance = train.distance
         mark!(train)
@@ -223,9 +223,15 @@ describe 'G18OE Minor L +1+1 marker (§15.11)' do
         expect(train.distance).not_to equal(original_distance)
 
         step.process_run_routes(Engine::Action::RunRoutes.new(major, routes: []))
+        expect(train.name).to eq('3+3')
+        expect(game.add_on_train?(:one_plus_one_marker, train)).to be(true)
+
+        round_step(round, Engine::Game::G18OE::Step::Dividend)
+          .process_dividend(Engine::Action::Dividend.new(major, kind: 'withhold'))
 
         expect(train.name).to eq('2+2')
         expect(train.distance).to equal(original_distance)
+        expect(game.add_on_train?(:one_plus_one_marker, train)).to be(false)
       end
 
       it 'extends the auto-router city limit for a marked train' do

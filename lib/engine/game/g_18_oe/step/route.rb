@@ -110,9 +110,12 @@ module Engine
           def process_run_routes(action)
             super
             @round.orient_express_revenue = @game.orient_express_train_revenue(@round.routes)
+            remove_combined_trains!
+          end
+
+          def clear_train_add_ons!
             detach_add_ons!
             @round.add_on_trains = {}
-            remove_combined_trains!
           end
 
           def process_double_head_trains(action)
