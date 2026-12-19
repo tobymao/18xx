@@ -303,6 +303,23 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     expect(minor).to be_closed
   end
 
+  it 'replaces a minor token in a city extra slot without requiring a normal slot (§10.5)' do
+    major
+    other = start_major!(game, 'GWR', game.players.last)
+    lille = game.lille_city
+    lille.exchange_token(other.tokens.find { |token| !token.used })
+    minor_token = minor.next_token
+    lille.exchange_token(minor_token, extra_slot: true)
+    merge!
+
+    act!(round, Engine::Action::PlaceToken.new(major, city: lille, slot: 1))
+
+    expect(lille.extra_tokens.map(&:corporation)).to include(major)
+    expect(lille.extra_tokens.map(&:corporation)).not_to include(minor)
+    expect(lille.tokens.map { |token| token&.corporation }).to include(other)
+    expect(minor).to be_closed
+  end
+
   it 'removes a declined minor token (§10.5)' do
     major
     city = place_minor_token!('Q38')
