@@ -153,6 +153,38 @@ describe View::Game::TokenSelector do
     end
   end
 
+  context 'with an 18OE minor token on a multi-city hex' do
+    let(:game) { new_game }
+    let(:player) { game.players.first }
+    let(:round) { stock_round!(game) }
+    let(:major) { start_major!(game, 'LNWR', player) }
+    let(:minor) { start_minor!(game, 'B', player, 'SP') }
+    let(:hex) { game.hex_by_id('AA82') }
+    let(:other_city) { hex.tile.cities.first }
+    let(:minor_city) { hex.tile.cities.last }
+    let(:click_event) { double(JS: double(stopPropagation: nil)) }
+
+    before do
+      allow(game).to receive(:major_phase?).and_return(true)
+      game.phase.next!
+      major
+      minor
+      minor_city.place_token(minor, minor.next_token, free: true, check_tokenable: false)
+      act!(round, Engine::Action::Choose.new(player, choice: major.id))
+      act!(round, Engine::Action::Merge.new(player, corporation: minor))
+    end
+
+    it 'ignores clicks on another city of the same hex when only the minor token city can be replaced' do
+      expect(round.active_step).to be_a(Engine::Game::G18OE::Step::MergeToken)
+      slot = View::Game::Part::CitySlot.new(nil, game: game, tile: other_city.tile, city: other_city, token: nil,
+                                                 slot_index: 0, edge: nil, radius: 20, region_use: {})
+      expect(slot).not_to receive(:store)
+      expect(slot).not_to receive(:process_action)
+
+      slot.on_click(click_event)
+    end
+  end
+
   it 'continues to select by token type in 1882' do
     game = Engine::Game::G1882::Game.new(%w[a b c], seed: 1)
     corporation = game.corporations.find { |corp| corp.tokens.map(&:type).uniq.size > 1 }
