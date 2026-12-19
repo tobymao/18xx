@@ -269,13 +269,8 @@ module Engine
           super
         end
 
-        def clear_graph_for_entity(entity)
-          if entity&.type == :minor
-            @minor_graph.clear
-          else
-            super
-            @fc_bypass_graph.clear
-          end
+        def clear_graph_for_entity(_entity)
+          clear_graph
         end
 
         def check_connected(route, corporation)
