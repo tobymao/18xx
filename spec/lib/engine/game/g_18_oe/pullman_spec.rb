@@ -570,7 +570,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         expect(game.pullman_bonus(route_for(three))).to eq(0)
       end
 
-      it 'appends P to the attached train name and restores it when it runs' do
+      it 'appends P to the attached train name and restores it after the dividend' do
         three = run_train('3')
         attach!(three)
 
@@ -578,6 +578,10 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         expect(game.send(:trains_str, major).join(' ')).to include('3P')
 
         step.process_run_routes(Engine::Action::RunRoutes.new(major, routes: []))
+        expect(three.name).to eq('3P')
+
+        round_step(round, Engine::Game::G18OE::Step::Dividend)
+          .process_dividend(Engine::Action::Dividend.new(major, kind: 'withhold'))
 
         expect(three.name).to eq('3')
       end

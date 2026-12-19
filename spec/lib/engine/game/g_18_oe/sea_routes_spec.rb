@@ -811,6 +811,44 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
     end
   end
 
+  describe 'train add-ons during the dividend check' do
+    include_context 'with 18OE route helpers'
+
+    let(:corp) { start_major!(game, 'DSJ', game.players.first) }
+    let(:train) { buy_train!('2+2') }
+    let(:minor_l) { game.corporation_by_id('L') }
+
+    before do
+      baltic!
+      token!('I52', corp)
+      token!('J63', corp)
+      fund!(game, corp, 125)
+      game.buy_port_authority!(corp, :north_sea)
+      ability = minor_l.abilities.first
+      minor_l.remove_ability(ability)
+      corp.add_ability(ability)
+    end
+
+    it 'keeps the +1+1 marker attached until the dividend has computed revenue' do
+      round = enter_round!(game, game.operating_round(1))
+      route_step = round_step(round, Engine::Game::G18OE::Step::Route)
+      allow(route_step).to receive(:current_entity).and_return(corp)
+      route_step.process_choose(Engine::Action::Choose.new(corp, choice: "one_plus_one_marker:#{train.id}"))
+      route = route_through(train, city('I50'), city('I52'), town('H55'), town('K60'), city('J63'))
+      route.revenue
+      route.shared_cache.clear
+      route_step.process_run_routes(Engine::Action::RunRoutes.new(corp, routes: [route]))
+
+      expect(train.name).to eq('3+3')
+      dividend = round_step(round, Engine::Game::G18OE::Step::Dividend)
+      allow(dividend).to receive(:current_entity).and_return(corp)
+      expect { dividend.process_dividend(Engine::Action::Dividend.new(corp, kind: 'withhold')) }.not_to raise_error
+
+      expect(train.name).to eq('2+2')
+      expect(game.add_on_train?(:one_plus_one_marker, train)).to be(false)
+    end
+  end
+
   describe 'route step help' do
     include_context 'with 18OE route helpers'
 
