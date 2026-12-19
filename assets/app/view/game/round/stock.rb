@@ -337,10 +337,15 @@ module View
         end
 
         def render_input(corporation)
-          inputs = [
-            corporation.ipoed ? h(BuySellShares, corporation: corporation) : render_pre_ipo(corporation),
-            render_loan(corporation),
-          ]
+          inputs =
+            if @step.respond_to?(:ipo_type)
+              [
+                corporation.ipoed ? h(BuySellShares, corporation: corporation) : render_pre_ipo(corporation),
+                render_loan(corporation),
+              ]
+            else
+              [render_loan(corporation)]
+            end
           inputs << h(IssueShares, entity: corporation) if @step.actions(corporation).intersect?(%w[buy_shares sell_shares])
           inputs << h(BuyTrains, corporation: corporation) if @step.actions(corporation).include?('buy_train')
           inputs << h(ScrapTrains, corporation: corporation) if @step.actions(corporation).include?('scrap_train')
