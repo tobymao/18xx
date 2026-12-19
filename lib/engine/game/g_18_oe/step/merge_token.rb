@@ -98,8 +98,9 @@ module Engine
 
             new_token = pending_corporation.unplaced_tokens.max_by(&:price)
 
+            extra_slot = action.city.extra_tokens.include?(pending_token)
             pending_token.remove!
-            action.city.exchange_token(new_token)
+            action.city.exchange_token(new_token, extra_slot: extra_slot)
             @game.clear_graph
             @game.log << "#{pending_corporation.name} replaces #{pending_minor.name} token on #{action.city.hex.name}"
 
