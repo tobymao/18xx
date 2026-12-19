@@ -189,12 +189,14 @@ module View
                     !place_token_step.available_city?(entity, @city)
           return if place_token_step.respond_to?(:available_slot?) &&
                     !place_token_step.available_slot?(entity, @city, @slot_index)
+
+          token_abilities = Array(@game.abilities(entity, :token))
           return if @token &&
                     !remove_token_step&.can_replace_token?(entity, @token) &&
                      !place_token_step&.can_replace_token?(entity, @token) &&
                      !buy_token_step&.can_replace_token?(entity, @token) &&
-                    !(cheater = @game.abilities(entity, :token)&.cheater) &&
-                    !@game.abilities(entity, :token)&.extra_slot
+                    !(cheater = token_abilities.find(&:cheater)&.cheater) &&
+                    token_abilities.none?(&:extra_slot)
           return if !@token && buy_token_step
 
           event.JS.stopPropagation
