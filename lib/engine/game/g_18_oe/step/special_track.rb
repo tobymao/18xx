@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../../../step/special_track'
-require_relative 'tracker'
+require_relative 'tile_points'
 require_relative 'skip_abbreviated_round'
 
 module Engine
@@ -9,7 +9,7 @@ module Engine
     module G18OE
       module Step
         class SpecialTrack < Engine::Step::SpecialTrack
-          include Tracker
+          include TilePoints
           prepend SkipAbbreviatedRound
 
           def actions(entity)
