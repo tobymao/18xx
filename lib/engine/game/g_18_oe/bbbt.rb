@@ -106,19 +106,20 @@ module Engine
           return false unless share
           return true if share.owner == share.corporation.ipo_owner
 
-          @custodial_share = nil
-          resolve_private_state!(@bbbt_private) if @bbbt_private
+          release_custodial_share!
           false
         end
 
         def release_custodial_share!
-          @custodial_share = nil
+          clear_custodial_share!
           resolve_private_state!(@bbbt_private) if @bbbt_private
         end
 
-        def custodial_share_reserved_for?(player, bundle)
-          share = bundle && custodial_share(bundle.corporation)
-          !!share && bbbt_owner != player && bundle.shares.include?(share)
+        def clear_custodial_share!
+          return unless (share = @custodial_share)
+
+          @custodial_share = nil
+          refresh_reserved_shares!([share])
         end
 
         def reserve_custodial_share!(corporation, player)
@@ -131,9 +132,18 @@ module Engine
           raise GameError, "#{corporation.name} has no share to reserve" unless share
 
           @custodial_share = share
+          refresh_reserved_shares!([share])
           @log << "#{player.name} reserves a share of #{corporation.name} with #{@bbbt_private.name}"
           use_bbbt!
+          describe_custodial_share!(corporation)
           flip_private!(@bbbt_private)
+        end
+
+        def describe_custodial_share!(corporation)
+          @bbbt_private.all_abilities.dup.each { |ability| @bbbt_private.remove_ability(ability) }
+          @bbbt_private.desc = "Used to reserve one of #{corporation.name}'s treasury shares, which no one else may "\
+                               "buy. Its owner may buy it once it is #{corporation.name}'s last non-president "\
+                               'treasury share.'
         end
 
         def mergeable_treasury_share?(corporation, minor_owner)
@@ -187,12 +197,9 @@ module Engine
 
         def bbbt_marker_status
           return if @bbbt_private.nil? || @bbbt_private.closed?
+          return unless (corporation = protected_corporation)
 
-          if custodial_share_active?
-            "Marker: reserved share of #{@custodial_share.corporation.name}"
-          elsif (corporation = protected_corporation)
-            "Marker: #{corporation.name} share value"
-          end
+          "Marker: #{corporation.name} share value"
         end
       end
     end

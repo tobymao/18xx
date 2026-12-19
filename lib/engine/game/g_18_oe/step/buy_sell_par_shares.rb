@@ -356,6 +356,16 @@ module Engine
             @game.can_reserve_regional?(corporation.owner, corporation)
           end
 
+          def can_buy_reserved_share?(entity, bundle)
+            return false unless @game.reserved_share_buyable?(entity, bundle)
+
+            corporation = bundle.corporation
+            available_cash(entity) >= modify_purchase_price(bundle) &&
+              !@round.players_sold[entity][corporation] &&
+              (can_buy_multiple?(entity, corporation, bundle.owner) || !bought?) &&
+              can_gain?(entity, bundle)
+          end
+
           def process_buy_shares(action, held: false)
             return buy_back_insolvent!(action) if insolvent_pool_bundle?(action.bundle)
 
@@ -443,8 +453,6 @@ module Engine
           def can_buy?(entity, bundle)
             return false if bundle && @game.insolvent?(bundle.corporation) && !insolvent_pool_bundle?(bundle)
             return false if treasury_share_off_sale?(bundle)
-            return false if reserved_for_another?(entity, bundle)
-            return false if @game.custodial_share_reserved_for?(entity, bundle)
 
             # During conversion lock-in: only the new major's IPO is available.
             return false if @converted && bundle.corporation != @converted
@@ -456,6 +464,7 @@ module Engine
               return false unless bundle.corporation.president?(entity)
               return false if bought_corporation == bundle.corporation
             end
+            return can_buy_reserved_share?(entity, bundle) if bundle && !bundle.buyable
 
             super
           end
@@ -722,13 +731,6 @@ module Engine
 
           def bought_corporation
             @round.current_actions.find { |x| x.is_a?(Action::BuyShares) }&.bundle&.corporation
-          end
-
-          def reserved_for_another?(entity, bundle)
-            return false unless bundle
-
-            corporation = bundle.corporation
-            bundle.shares.include?(@game.reserved_share(corporation)) && entity != corporation.owner
           end
 
           def treasury_share_off_sale?(bundle)
