@@ -288,7 +288,10 @@ module Engine
 
           path.exits.each do |edge|
             hexes[hex][edge] = true
-            hexes[hex.neighbors[edge]][hex.invert(edge)] = true if !@check_regions || !@game.region_border?(hex, edge)
+            neighbor = hex.neighbors[edge]
+            next unless neighbor
+
+            hexes[neighbor][hex.invert(edge)] = true if !@check_regions || !@game.region_border?(hex, edge)
           end
         end
 
