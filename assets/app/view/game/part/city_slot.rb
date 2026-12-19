@@ -185,6 +185,8 @@ module View
           place_token_step = @game.round.step_for(entity, 'place_token')
           buy_token_step = @game.round.step_for(entity, 'buy_token')
           return if !remove_token_step && !place_token_step && !buy_token_step
+          return if place_token_step.respond_to?(:available_slot?) &&
+                    !place_token_step.available_slot?(entity, @city, @slot_index)
           return if @token &&
                     !remove_token_step&.can_replace_token?(entity, @token) &&
                      !place_token_step&.can_replace_token?(entity, @token) &&

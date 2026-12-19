@@ -276,6 +276,16 @@ describe 'G18OE transfer tokens (§11.5)' do
       expect(step.available_hex(buyer, liverpool.hex)).to be_falsey
     end
 
+    it 'marks only slots holding transferable tokens as available' do
+      city = game.hex_by_id('A64').tile.cities.first
+      old_token.remove!
+      old_token.place(city)
+      city.tokens[0] = old_token
+
+      expect(step.available_slot?(buyer, city, 0)).to be(true)
+      expect(step.available_slot?(buyer, city, 1)).to be(false)
+    end
+
     it 'charges the action cost while loading instead of recomputing it' do
       allow(game).to receive(:loading).and_return(true)
       buyer_cash = buyer.cash
