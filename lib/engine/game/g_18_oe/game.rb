@@ -2749,9 +2749,13 @@ module Engine
             raise GameError, 'Route is not connected' if a[:right].blocks?(corporation)
           end
 
+          ferry_open = wcf_restricted?(corporation)
+          ferry_closed = wcf_ferry_closed?(corporation)
           connected = land_stretches(route.connection_data).all? do |paths|
             paths.each_cons(2).all? do |a, b|
-              (wcf_restricted?(corporation) && wcf_pass?(a, b)) || a.connects_to?(b, corporation)
+              next !ferry_closed if (ferry_open || ferry_closed) && wcf_pass?(a, b)
+
+              a.connects_to?(b, corporation)
             end
           end
           raise GameError, 'Route is not connected' unless connected
@@ -2772,6 +2776,13 @@ module Engine
 
         def wcf_restricted?(corporation)
           wcf_placeholder && lille_city.blocks?(corporation)
+        end
+
+        def wcf_ferry_closed?(corporation)
+          lille = lille_city
+          return false if !lille || lille.tokened_by?(corporation)
+
+          lille.extra_tokens.any? { |token| token.corporation && token.type != :pass_through }
         end
 
         def remove_wcf_placeholder!

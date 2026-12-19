@@ -62,24 +62,36 @@ module Engine
         private
 
         def walk_track(node, skip_paths:, corporation:, **opts, &block)
-          return node.walk(skip_paths: skip_paths, corporation: corporation, **opts, &block) unless @game.wcf_placeholder
+          ferry_open = @game.wcf_restricted?(corporation)
+          ferry_closed = @game.wcf_ferry_closed?(corporation)
+          return node.walk(skip_paths: skip_paths, corporation: corporation, **opts, &block) if !ferry_open && !ferry_closed
 
           lille = @game.lille_city
+          land_paths, ferry_paths = lille.paths.partition { |other| !@game.wcf_path?(other) }
           walker = proc do |path, visited_paths, visited|
             result = yield(path, visited_paths, visited)
-            if result != :abort && path.nodes.include?(lille) && !visited[lille] && @game.wcf_restricted?(corporation)
+            at_lille = path.nodes.include?(lille)
+            if result != :abort && at_lille && !visited[lille]
               ferry_arrival = @game.wcf_path?(path)
-              land_paths = ferry_arrival ? [] : lille.paths.reject { |other| @game.wcf_path?(other) }
-              lille.walk(**opts.merge(visited: ferry_arrival ? visited : visited.dup,
-                                      visited_paths: ferry_arrival ? visited_paths : visited_paths.dup,
-                                      corporation: corporation,
-                                      skip_paths: (skip_paths || {}).merge(land_paths.to_h { |other| [other, true] }),
-                                      counter: Hash.new(0)), &walker)
+              exits = if ferry_open
+                        ferry_arrival ? land_paths : ferry_paths
+                      elsif ferry_arrival || lille.blocks?(corporation)
+                        []
+                      else
+                        land_paths
+                      end
+              unless exits.empty?
+                closed_paths = (lille.paths - exits).to_h { |other| [other, true] }
+                lille.walk(**opts.merge(visited: ferry_arrival ? visited : visited.dup,
+                                        visited_paths: ferry_arrival ? visited_paths : visited_paths.dup,
+                                        corporation: corporation,
+                                        skip_paths: (skip_paths || {}).merge(closed_paths),
+                                        counter: Hash.new(0)), &walker)
+              end
             end
-            result
+            ferry_closed && at_lille ? :abort : result
           end
-          opts = opts.merge(pruner: nil) if @game.wcf_restricted?(corporation)
-          node.walk(skip_paths: skip_paths, corporation: corporation, **opts, &walker)
+          node.walk(skip_paths: skip_paths, corporation: corporation, **opts.merge(pruner: nil), &walker)
         end
 
         def landing_tokenable_cities(corporation)
