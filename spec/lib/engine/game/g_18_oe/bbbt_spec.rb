@@ -443,7 +443,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(game.protected_share_value?(president_major)).to be(true)
     end
 
-    it 'does not prompt when a non-president sells' do
+    it 'prompts the owner before a non-president sells and prevents the drop' do
       allow(game).to receive(:major_phase?).and_return(true)
       take_treasury_shares!(game, rival, major, 2)
       pass_until!(round, rival)
@@ -452,8 +452,29 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
 
       act!(round, Engine::Action::SellShares.new(rival, shares: [share], percent: share.percent))
 
-      expect(round.active_step).to be_a(Engine::Game::G18OE::Step::BuySellParShares)
+      expect(round.active_step).to be_a(Engine::Game::G18OE::Step::BBBTResponse)
+      expect(round.active_step.choice_name).to eq(
+        "Protect #{major.name}'s share value? #{rival.name} is selling a share"
+      )
+
+      act!(round, Engine::Action::Choose.new(player, choice: 'protect'))
+
+      expect(major.share_price.price).to eq(price)
+      expect(game.protected_share_value?(major)).to be(true)
+    end
+
+    it 'lets the declined non-president sale move the price' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      take_treasury_shares!(game, rival, major, 2)
+      pass_until!(round, rival)
+      share = rival.shares_of(major).reject(&:president).first
+      price = major.share_price.price
+      act!(round, Engine::Action::SellShares.new(rival, shares: [share], percent: share.percent))
+
+      act!(round, Engine::Action::Pass.new(player))
+
       expect(major.share_price.price).to be < price
+      expect(game.protected_share_value?(major)).to be(false)
     end
 
     it 'lets the declined presidential sale move the price' do
