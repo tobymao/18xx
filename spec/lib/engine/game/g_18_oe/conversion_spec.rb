@@ -123,6 +123,43 @@ describe 'G18OE floating a major (§9.3)' do
     expect(target.president?(president)).to be(true)
   end
 
+  it 'does not offer conversion to a non-president who cannot pay for the major share' do
+    target = start_regional!(game, 'GWR', others.first)
+    take_treasury_shares!(game, president, target, 2)
+    president.spend(president.cash, game.bank)
+
+    expect(step.can_convert?(target, president)).to be(false)
+    expect(step.actions(target)).to eq([])
+  end
+
+  it 'does not offer conversion to a non-president at the certificate limit' do
+    target = start_regional!(game, 'GWR', others.first)
+    take_treasury_shares!(game, president, target, 2)
+    allow(game).to receive(:cert_limit).and_return(game.num_certs(president))
+
+    expect(step.can_convert?(target, president)).to be(false)
+    expect(step.actions(target)).to eq([])
+  end
+
+  it 'lets a non-president converter sell shares to pay for the major share' do
+    major = start_major!(game, 'PLM', president)
+    take_treasury_shares!(game, president, major, 1)
+    target = start_regional!(game, 'GWR', others.first)
+    take_treasury_shares!(game, president, target, 2)
+    president.spend(president.cash, game.bank)
+    allow(game).to receive(:cert_limit).and_return(game.num_certs(president))
+
+    expect(step.can_convert?(target, president)).to be(true)
+
+    act!(round, Engine::Action::Convert.new(target))
+    act!(round, Engine::Action::Pass.new(president))
+    share = president.shares_of(major).reject(&:president).first
+    act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: 10))
+    act!(round, Engine::Action::BuyShares.new(president, shares: target.ipo_shares.first, percent: 10))
+
+    expect(target.president?(president)).to be(true)
+  end
+
   it 'sells treasury shares at par until the stock round ends (§10.2, §10.7)' do
     convert!(round, regional)
     pass_until!(round, president)
