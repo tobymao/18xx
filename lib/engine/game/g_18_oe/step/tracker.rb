@@ -66,6 +66,10 @@ module Engine
           @game.home_connectable?(Array(entity_or_entities).first, 0, laid: { hex => tile })
         end
 
+        def hex_neighbor_exists?(entity, hex, edge)
+          super || @game.out_of_play_edge?(hex, edge)
+        end
+
         def get_tile_lay(entity)
           @game.tile_point_budget(entity)
         end
