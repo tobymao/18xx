@@ -9,7 +9,8 @@ module Engine
         class HomeToken < Engine::Step::HomeToken
           def process_place_token(action)
             check_right_of_way_home!(action) unless @game.loading
-            minor = action.entity.type == :minor
+            pending = token
+            minor = action.entity.type == :minor && pending == action.entity.tokens.first
             hex = action.city.hex
             if minor
               region = @game.region_for_hex(hex)
@@ -21,15 +22,19 @@ module Engine
                 raise GameError, "#{action.entity.name} cannot afford the #{@game.format_currency(cost)} #{region} track rights"
               end
 
-              token.price = cost
+              pending.price = cost
               @game.claim_region!(action.entity, region)
+              super
+              @game.fulfill_patronage!(action.entity, hex, lowest: true)
+            else
+              charter_price = pending.price
+              pending.price = 0
+              begin
+                super
+              ensure
+                pending.price = charter_price
+              end
             end
-
-            super
-
-            return unless minor
-
-            @game.fulfill_patronage!(action.entity, hex, lowest: true)
           end
 
           private
