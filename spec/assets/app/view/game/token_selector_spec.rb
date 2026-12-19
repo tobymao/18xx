@@ -126,6 +126,19 @@ describe View::Game::TokenSelector do
       expect(seller.cash).to eq(seller_cash + 20)
     end
 
+    it 'ignores clicks on an empty slot in the city holding a transferable token' do
+      city = game.hex_by_id('A64').tile.cities.first
+      old_token.remove!
+      old_token.place(city)
+      city.tokens[0] = old_token
+      empty_slot = View::Game::Part::CitySlot.new(nil, game: game, tile: city.tile, city: city, token: nil,
+                                                       slot_index: 1, edge: nil, radius: 20, region_use: {})
+      expect(empty_slot).not_to receive(:store)
+      expect(empty_slot).not_to receive(:process_action)
+
+      empty_slot.on_click(click_event)
+    end
+
     it 'sends the transfer directly with the quoted cost when one charter token remains' do
       buyer.tokens.reject { |t| t.price == 60 }.each { |t| t.used = true }
       slot = slot_for(old_token)
