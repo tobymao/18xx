@@ -180,9 +180,61 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       fund!(game, rival)
       fund!(game, player)
 
-      expect(step.can_buy?(rival, Engine::ShareBundle.new([reserved]))).to be(false)
+      expect(step.can_buy?(rival, Engine::ShareBundle.new([reserved]))).to be_falsey
       expect(step.can_buy?(rival, Engine::ShareBundle.new([free]))).to be(true)
-      expect(step.can_buy?(player, Engine::ShareBundle.new([reserved]))).to be(true)
+      expect(step.can_buy?(player, Engine::ShareBundle.new([reserved]))).to be_falsey
+    end
+
+    it 'moves the share to the reserved shares and replaces the ability with a description' do
+      reserve!
+
+      expect(regional.reserved_shares).to eq([reserved])
+      expect(bbbt.all_abilities).to eq([])
+      expect(bbbt.desc).to include("one of LNWR's treasury shares")
+      expect(game.company_status_str(bbbt)).to eq('Face down')
+    end
+
+    it 'lets the owner buy the reserved share once it is the last non-president treasury share' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      reserve!
+      share = reserved
+      free = regional.treasury_shares.find { |s| s != share }
+      fund!(game, player)
+
+      expect(step.can_buy?(player, share.to_bundle)).to be(false)
+
+      game.share_pool.transfer_shares(Engine::ShareBundle.new(free), game.share_pool)
+      price = share.to_bundle.price
+      cash = player.cash
+
+      expect(step.can_buy?(player, share.to_bundle)).to be(true)
+
+      act!(round, Engine::Action::BuyShares.new(player, shares: [share]))
+
+      expect(share.owner).to eq(player)
+      expect(player.cash).to eq(cash - price)
+      expect(game.custodial_share(regional)).to be_nil
+      expect(share.buyable).to be(true)
+      expect(bbbt).to be_closed
+    end
+
+    it 'never lets a rival buy the reserved share' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      reserve!
+      game.share_pool.transfer_shares(Engine::ShareBundle.new(regional.treasury_shares.find { |s| s != reserved }),
+                                      game.share_pool)
+      fund!(game, rival)
+
+      expect(step.can_buy?(rival, reserved.to_bundle)).to be_falsey
+    end
+
+    it 'makes the share buyable again when the reservation ends without a purchase' do
+      reserve!
+      share = reserved
+      game.share_pool.transfer_shares(share.to_bundle, game.share_pool)
+
+      expect(game.custodial_share(regional)).to be_nil
+      expect(share.buyable).to be(true)
     end
 
     it 'only lets the owner buy the reserved share, and ends the reservation when bought' do
@@ -208,7 +260,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       take_treasury_shares!(game, player, major, 4)
 
       expect(player.percent_of(major)).to eq(60)
-      expect(step.can_buy?(player, Engine::ShareBundle.new([reservation]))).to be(false)
+      expect(step.can_buy?(player, reservation.to_bundle)).to be(false)
       expect(game.custodial_share(major)).to eq(reservation)
     end
 

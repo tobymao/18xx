@@ -579,6 +579,7 @@ module Engine
           @fulfilled_train_obligation = Set.new
           @first_or_complete = false
           @reserved_shares = []
+          @reservation_cards = {}
           @face_down_privates = []
           @bbbt_private = company_by_id('BBBT')
           @custodial_share = nil
@@ -944,13 +945,19 @@ module Engine
         end
 
         def num_certs(entity)
-          super - entity.companies.count { |company| concession?(company) || face_down_private?(company) }
+          super - entity.companies.count do |company|
+            concession?(company) || reservation_card?(company) || face_down_private?(company)
+          end
+        end
+
+        def reservation_card?(company)
+          company.type == :reserved_share
         end
 
         public :companies_sort
 
         def private_company?(company)
-          !company_becomes_minor?(company) && !concession?(company)
+          !company_becomes_minor?(company) && !concession?(company) && !reservation_card?(company)
         end
 
         def face_down_private?(company)
@@ -968,7 +975,7 @@ module Engine
         def company_status_str(company)
           statuses = []
           statuses << 'Face down' if face_down_private?(company)
-          statuses << bbbt_marker_status if company == @bbbt_private
+          statuses << bbbt_marker_status if company == @bbbt_private && bbbt_marker_status
           statuses.join('; ') unless statuses.empty?
         end
 
@@ -1034,7 +1041,7 @@ module Engine
           when 'HMLC'
             remove_hochberg_token!
           when 'BBBT'
-            @custodial_share = nil
+            clear_custodial_share!
             @round.protected_corporation = nil if @round.respond_to?(:protected_corporation=)
           when 'SML'
             remove_swift_metropolitan_marker!
@@ -1060,6 +1067,7 @@ module Engine
         def action_processed(action)
           super
           resolve_private_states!
+          refresh_reserved_shares!
         end
 
         def init_stock_market
@@ -1069,6 +1077,14 @@ module Engine
 
         def ipo_name(_entity = nil)
           'Treasury'
+        end
+
+        def ipo_reserved_name(_entity = nil)
+          'Reserved'
+        end
+
+        def corporation_show_individual_reserved_shares?(_corporation)
+          false
         end
 
         def major_phase?
@@ -1726,7 +1742,9 @@ module Engine
             when Round::G18OE::FastStart
               new_stock_round
             when Engine::Round::Stock
+              shares = @reserved_shares
               @reserved_shares = []
+              refresh_reserved_shares!(shares)
               remove_major_par_markers!
               round = super
               @operating_rounds = final_operating_rounds if @turn == @final_turn
@@ -1836,7 +1854,58 @@ module Engine
         end
 
         def reserve_share!(corporation)
-          @reserved_shares << corporation.ipo_shares.reject(&:president).last
+          share = corporation.ipo_shares.reject(&:president).last
+          @reserved_shares << share
+          refresh_reserved_shares!([share])
+          add_reservation_card!(share)
+        end
+
+        def add_reservation_card!(share)
+          corporation = share.corporation
+          player = corporation.owner
+          card = Company.new(
+            sym: "#{corporation.id}-R",
+            name: "#{corporation.id} Reserved Share",
+            value: 0,
+            revenue: 0,
+            type: :reserved_share,
+            desc: "One of #{corporation.id}'s #{share.percent}% treasury shares is reserved for #{player.name} until "\
+                  "the second SR. No one else may buy it; #{player.name} may buy it once it is #{corporation.id}'s "\
+                  'last secondary share.',
+            abilities: [{ type: 'no_buy' }],
+          )
+          card.owner = player
+          player.companies << card
+          @companies << card
+          update_cache(:companies)
+          @reservation_cards[share] = card
+        end
+
+        def close_released_reservation_cards!
+          @reservation_cards.each do |share, card|
+            card.close! if !card.closed? && reserved_share(share.corporation) != share
+          end
+        end
+
+        def reserved_for?(player, share)
+          corporation = share.corporation
+          (reserved_share(corporation) == share && corporation.owner == player) ||
+            (custodial_share(corporation) == share && bbbt_owner == player)
+        end
+
+        def reserved_share_buyable?(player, bundle)
+          share = bundle.shares.first
+          bundle.shares.one? &&
+            reserved_for?(player, share) &&
+            share.corporation.treasury_shares.reject(&:president) == [share]
+        end
+
+        def refresh_reserved_shares!(shares = [*@reserved_shares, @custodial_share].compact)
+          shares.each do |share|
+            corporation = share.corporation
+            share.buyable = reserved_share(corporation) != share && custodial_share(corporation) != share
+          end
+          close_released_reservation_cards!
         end
 
         def status_str(corporation)

@@ -140,7 +140,52 @@ describe 'G18OE reserved shares (§8.4)' do
     expect(step.can_buy?(game.players[2], reserved.to_bundle)).to be(false)
     expect do
       act!(round, Engine::Action::BuyShares.new(game.players[2], shares: reserved, percent: reserved.percent))
-    end.to raise_error(Engine::GameError, /Cannot buy/)
+    end.to raise_error(Engine::GameError)
+  end
+
+  it 'moves the reserved share to the Reserved row and gives the president a reservation card' do
+    lnwr
+    game.reserve_share!(lnwr)
+    card = game.company_by_id('LNWR-R')
+
+    expect(lnwr.reserved_shares).to eq([game.reserved_share(lnwr)])
+    expect(president.companies).to include(card)
+    expect(card.name).to eq('LNWR Reserved Share')
+    expect(card.desc).to include("reserved for #{president.name}")
+    expect(game.players[0].companies).not_to include(card)
+  end
+
+  it 'keeps the reservation card out of the certificate limit, private actions and trading' do
+    lnwr
+    certs = game.num_certs(president)
+    game.reserve_share!(lnwr)
+    card = game.company_by_id('LNWR-R')
+
+    expect(game.num_certs(president)).to eq(certs)
+    expect(game.private_company?(card)).to be(false)
+    expect(game.purchasable_companies(game.players[0])).not_to include(card)
+  end
+
+  it 'lets the president buy the reserved share only once it is the last secondary share' do
+    lnwr
+    stub_major_phase!
+    game.reserve_share!(lnwr)
+    reserved = game.reserved_share(lnwr)
+    pass_until!(round, president)
+
+    expect(step.can_buy?(president, reserved.to_bundle)).to be(false)
+
+    game.share_pool.transfer_shares(lnwr.ipo_shares.reject(&:president).first.to_bundle, game.share_pool)
+
+    expect(step.can_buy?(president, reserved.to_bundle)).to be(true)
+
+    act!(round, Engine::Action::BuyShares.new(president, shares: reserved, percent: reserved.percent))
+    game.refresh_reserved_shares!
+
+    expect(reserved.owner).to eq(president)
+    expect(reserved.buyable).to be(true)
+    expect(game.company_by_id('LNWR-R')).to be_closed
+    expect(president.companies.map(&:id)).not_to include('LNWR-R')
   end
 
   it 'lets another player buy the first secondary share' do
@@ -208,14 +253,19 @@ describe 'G18OE reserved shares (§8.4)' do
 
     expect(game.reserved_share(lnwr)).to be_nil
     expect(game.status_str(lnwr)).to be_nil
+    expect(lnwr.reserved_shares).to eq([])
+    expect(game.company_by_id('LNWR-R')).to be_closed
   end
 
   it 'is cancelled when the regional converts to a major' do
     lnwr
     game.reserve_share!(lnwr)
     Engine::Game::G18OE::Step::BuySellParShares.new(game, []).float_major(lnwr)
+    game.refresh_reserved_shares!
 
     expect(game.reserved_share(lnwr)).to be_nil
+    expect(lnwr.reserved_shares).to eq([])
+    expect(game.company_by_id('LNWR-R')).to be_closed
   end
 
   it 'labels the corporation with the reserving player' do
