@@ -7,6 +7,17 @@ describe 'G18OE scenario framework' do
   include G18OESpecHelpers
 
   describe 'partially playable hexes (BGG 1164347)' do
+    it 'does not add out-of-play neighbors as nil connected hexes' do
+      ru_ah = Engine::Game::G18OERUAH::Game.new(%w[a b], seed: 1)
+      corporation = ru_ah.corporation_by_id('KBS')
+      corporation.owner = ru_ah.players.first
+      city = ru_ah.hex_by_id('A56').tile.cities.first
+      city.place_token(corporation, corporation.next_token, check_tokenable: false)
+      ru_ah.graph.clear
+
+      expect(ru_ah.graph.connected_hexes(corporation)).not_to have_key(nil)
+    end
+
     let(:game) { new_game(%w[a b], klass: Engine::Game::G18OEUKFR::Game) }
 
     it 'lets a tile point a spur into out-of-play land' do
