@@ -78,6 +78,18 @@ describe 'G18OE floating a major (§9.3)' do
     expect(step.can_sell?(president, president.shares_of(regional).first.to_bundle)).to be(false)
   end
 
+  it 'does not offer share sales before the conversion completes' do
+    other = start_major!(game, 'GWR', others.first)
+    take_treasury_shares!(game, president, other, 1)
+    share = president.shares_of(other).first
+
+    act!(round, Engine::Action::Convert.new(regional))
+
+    expect(step.actions(president)).not_to include('sell_shares')
+    expect(step.can_sell?(president, share.to_bundle)).to be(false)
+    expect(game.sellable_bundles(president, other)).to be_empty
+  end
+
   it "ends the player's turn after the conversion" do
     convert!(round, regional)
 
