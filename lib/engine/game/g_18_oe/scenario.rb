@@ -36,6 +36,10 @@ module Engine
           two_player?
         end
 
+        def removable_regional?(corporation)
+          @removed_regional_zones.empty? && super
+        end
+
         def game_companies
           packet = self.class::OPENING_PACKET
           rows = packet.each_with_index.flat_map { |syms, index| syms.map { |sym| [sym, index + 1] } }

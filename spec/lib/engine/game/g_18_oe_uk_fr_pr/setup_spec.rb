@@ -41,6 +41,20 @@ describe 'G18OE UK-France-Prussia scenario (PB 6.2, 6.2.2)' do
     expect(regionals.map { |c| game.class::CORPORATIONS_TRACK_RIGHTS[c.id] }.tally).to eq('UK' => 3, 'FR' => 4, 'PHS' => 4)
   end
 
+  it 'allows only one regional removal by stock action across track rights zones (PB 6.2)' do
+    zones = game.class::CORPORATIONS_TRACK_RIGHTS
+    regionals = game.corporations.select { |c| c.type == :regional }
+    first = regionals.find { |c| zones[c.id] == 'UK' }
+    second = regionals.find { |c| zones[c.id] == 'FR' }
+
+    expect(regionals.size).to eq(11)
+    expect(game.removable_regional?(first)).to be(true)
+
+    game.remove_regional!(first)
+
+    expect(game.removable_regional?(second)).to be(false)
+  end
+
   it 'gives Minor M five Pullman cars (PB 6.2.2)' do
     expect(game.depot.upcoming.count { |train| game.pullman?(train) }).to eq(5)
     expect(game.corporation_by_id('M').abilities.map(&:description).join).to include('5 Pullman cars')
