@@ -10,8 +10,7 @@ module Engine
         end
 
         def bbbt_available?
-          !!bbbt_owner && !face_down_private?(@bbbt_private) &&
-            @bbbt_private.abilities.first&.type == :choose_ability
+          !!bbbt_owner && @bbbt_private.abilities.first&.type == :choose_ability
         end
 
         def bbbt_choices(player, company)
