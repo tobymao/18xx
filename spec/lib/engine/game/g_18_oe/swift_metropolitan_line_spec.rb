@@ -63,6 +63,19 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
     expect(operate!(major).actions_for(sml)).to include('choose_ability')
   end
 
+  it 'can still be used after turning it face down first (§6.1)' do
+    advance_to_phase_4!
+    rust_two_plus_twos!
+    game.flip_private!(sml)
+    expect(game.face_down_private?(sml)).to be(true)
+
+    train = use_sml!(major)
+
+    expect(train.name).to eq('2+2')
+    expect(sml).to be_closed
+    expect(sml.owner).to be_nil
+  end
+
   context 'when used' do
     let!(:works) do
       advance_to_phase_4!
@@ -71,14 +84,14 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
     end
     let!(:train) { use_sml!(major) }
 
-    it 'gives the RR an extra 2+2 from the Locomotive Works and leaves SML open with its ability used' do
+    it 'gives the RR an extra 2+2 from the Locomotive Works and closes SML' do
       expect(train.name).to eq('2+2')
       expect(train.rusted).to be(false)
       expect(game.depot.rusted_trains.count { |t| t.name == '2+2' }).to eq(works - 1)
-      expect(sml.closed?).to be(false)
+      expect(sml.closed?).to be(true)
       expect(game.face_down_private?(sml)).to be(false)
-      expect(sml.owner).to eq(player)
-      expect(sml.revenue).to eq(0)
+      expect(sml.owner).to be_nil
+      expect(player.companies).not_to include(sml)
       expect(game.abilities(sml, :choose_ability)).to be_nil
     end
 
@@ -124,22 +137,12 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       expect(round_step(round, Engine::Game::G18OE::Step::BuyTrain).buyable_trains(other)).to include(ordinary)
     end
 
-    it "counts toward a national's limit after formation and keeps face-up SML open" do
+    it "counts toward a national's limit after formation" do
       game.form_national!(major)
 
       expect(train.extra).to be(false)
       expect(game.num_corp_trains(major)).to eq(1)
-      expect(sml.closed?).to be(false)
-      expect(sml.owner).to eq(player)
-    end
-
-    it 'is removed when it was face down and the national forms' do
-      game.flip_private!(sml)
-      game.form_national!(major)
-
-      expect(train.extra).to be(false)
       expect(sml).to be_closed
-      expect(sml.owner).to be_nil
     end
   end
 
