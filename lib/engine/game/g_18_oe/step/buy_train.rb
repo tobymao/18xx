@@ -135,12 +135,11 @@ module Engine
           def buyable_train_variants(train, entity)
             variants = super
             return variants.select { |variant| variant[:name] == train.name } if train.owned_by_corporation?
-            return variants if !train.from_depot? || !president_may_contribute?(entity) ||
-                               !@game.class::EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST
+            return variants if !train.from_depot? || !president_may_contribute?(entity)
 
             cheapest_names = names_of_cheapest_variants(@depot.min_depot_train)
             variants.select do |variant|
-              variant_price(train, variant, entity) <= entity.cash || cheapest_names.include?(variant[:name])
+              cheapest_names.include?(variant[:name]) || variant_price(train, variant, entity) <= buying_power(entity)
             end
           end
 
