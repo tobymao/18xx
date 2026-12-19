@@ -91,6 +91,7 @@ module Engine
         EXTENDED_STARTING_CASH_NO_CONCESSIONS = { 3 => 2095, 4 => 1570, 5 => 1260, 6 => 1050, 7 => 900, 8 => 785 }.freeze
         EXTENDED_BANK_CASH = 64_800
         EXTENDED_ADDITIONAL_PULLMANS = 4
+        EXTENDED_TRAIN_COUNTS = { '3' => 24, '4' => 14, '5' => 11, '6' => 9, '7+7' => 17, '8+8' => 11 }.freeze
 
         CURRENCY_FORMAT_STR = '£%s'
         CAPITALIZATION = :incremental
@@ -1506,7 +1507,7 @@ module Engine
           when self.class::PULLMAN
             extended_pullman_count
           else
-            super
+            self.class::EXTENDED_TRAIN_COUNTS[train[:name]] || super
           end
         end
 

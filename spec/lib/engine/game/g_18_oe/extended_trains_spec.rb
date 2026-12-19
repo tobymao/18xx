@@ -21,6 +21,12 @@ describe 'G18OE Extended Full Game trains (Playbook §5.6)' do
     expect(starters.size).to eq(36)
   end
 
+  it 'adds the optional Level 3–8 trains' do
+    counts = %w[3 4 5 6 7+7 8+8].to_h { |name| [name, game.trains.count { |train| train.name == name }] }
+
+    expect(counts).to eq('3' => 24, '4' => 14, '5' => 11, '6' => 9, '7+7' => 17, '8+8' => 11)
+  end
+
   it 'keeps the remaining sides of the 2+2 cards unavailable as train variants' do
     expect(starters.map { |train| train.variants.keys }.uniq).to eq([['2+2']])
   end
