@@ -285,6 +285,11 @@ module Engine
           ([from_sea] * from_count) + ([to_sea] * (units - from_count))
         end
 
+        def routes_revenue(routes)
+          check_sea_pool_coverage!(routes)
+          super
+        end
+
         def check_sea_pool_coverage!(routes)
           first = routes.first
           return if !first&.corporation || sea_pool_total(first.corporation, first.phase).zero?
