@@ -81,6 +81,42 @@ describe View::Game::Choose do
     end
   end
 
+  context 'with a BBBT ability choice' do
+    let(:game) { new_game }
+    let(:round) { stock_round!(game) }
+    let(:player) { round.current_entity }
+    let(:bbbt) { give_company!(player, game.company_by_id('BBBT')) }
+    let(:regional) { start_regional!(game, 'LNWR', player) }
+    let(:component) { described_class.new(nil, game: game, entity: regional) }
+    let(:nodes) { [] }
+
+    before do
+      regional
+      bbbt
+      act!(round, Engine::Action::Choose.new(player, choice: 'bbbt_repar', target: bbbt))
+      allow(component).to receive(:h) do |tag, props = {}, children = nil|
+        nodes << [tag, props, children]
+        [tag, props, children]
+      end
+      allow(component).to receive(:process_action) { |action| round.process_action(action) }
+    end
+
+    it 'renders the target par buttons and submits the choice for the regional' do
+      component.render
+
+      expect(nodes.map(&:last)).to include('Re-set a par value: ')
+      buttons = nodes.select { |tag, _, _| tag == 'button' }
+      expect(buttons.map(&:last)).to include('Re-par to £75')
+      expect(buttons.map(&:last)).not_to include('Re-par to £60')
+
+      button = buttons.find { |_, _, label| label == 'Re-par to £75' }
+      button[1][:on][:click].call
+
+      expect(regional.par_price.price).to eq(75)
+      expect(bbbt.closed?).to be(true)
+    end
+  end
+
   context 'with national formation' do
     let(:game) { new_game }
     let(:player) { game.players.first }

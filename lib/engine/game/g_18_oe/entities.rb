@@ -56,15 +56,15 @@ module Engine
             sym: 'BBBT',
             value: 40,
             revenue: 10,
-            desc: 'One marker; exercise one of three abilities, then remove this private from the game. '\
+            desc: 'Exercise one of three abilities, then remove this private from the game. '\
                   '(1) On your own stock action in any SR, or during a controlled RR\'s OR, re-set the par value of '\
                   'one regional or major you own that has a par marker, to another valid par value for its type; '\
-                  'the marker moves permanently (a major\'s share value moves with it). '\
+                  'the new par value is permanent (a major\'s share value moves with it). '\
                   '(2) At any time during a SR, reserve one share of a RR you own from its treasury for yourself: '\
-                  'place the marker on that share; no one else may buy it until you buy it or it is exchanged in a '\
-                  'merger. For a regional both secondary shares must still be in its treasury. '\
-                  '(3) At any time during a SR, place the marker on one RR\'s share value marker: it cannot move '\
-                  'DOWN for the rest of that SR. The certificate is removed when the SR ends.',
+                  'no one else may buy it until you buy it or it is exchanged in a merger. '\
+                  'For a regional both secondary shares must still be in its treasury. '\
+                  '(3) At any time during a SR, choose one RR: its share value cannot move DOWN for the rest of '\
+                  'that SR. The certificate is removed when the SR ends.',
             abilities: [
               {
                 type: 'choose_ability',

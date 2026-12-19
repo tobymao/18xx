@@ -22,7 +22,7 @@ module Engine
           choices = {}
           choices['bbbt_repar'] = 'Re-set a par value' unless reparrable_corporations(player).empty?
           choices['bbbt_custody'] = 'Reserve a share' unless reserve_custodial_corporations(player).empty?
-          choices['bbbt_protect'] = 'Protect a share value' unless protected_corporations.empty?
+          choices['bbbt_protect'] = 'Protect share value' unless protected_corporations.empty?
           choices unless choices.empty?
         end
 
