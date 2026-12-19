@@ -32,14 +32,14 @@ module Engine
 
             return { 'reserve' => 'Reserve share' } if buying?
 
-            { 'protect' => 'Protect share value' }
+            { 'protect' => 'Stop drops this SR' }
           end
 
           def choice_name
             if buying?
               "Reserve a share of #{corporation.name}? #{counterparty.name} is buying one"
             else
-              "Protect #{corporation.name}'s share value? #{counterparty.name} is selling a share"
+              "Stop #{corporation.name}'s share value from dropping this SR? #{counterparty.name} is selling a share"
             end
           end
 
