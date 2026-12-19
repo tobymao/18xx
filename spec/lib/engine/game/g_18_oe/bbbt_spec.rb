@@ -27,6 +27,26 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(step.entity_choices(bbbt)).to include('bbbt_repar' => 'Re-set a par value')
     end
 
+    it 'can still be used from the private card after it is turned face down (§6.1)' do
+      game.flip_private!(bbbt)
+
+      expect(step.actions(player)).to include('choose')
+      expect(step.entity_choices(bbbt).keys).to match_array(%w[bbbt_repar bbbt_custody])
+
+      choose!(player, 'bbbt_repar', bbbt)
+      choose!(player, 'repar_75', regional)
+
+      expect(regional.par_price.price).to eq(75)
+      expect(bbbt.closed?).to be(true)
+    end
+
+    it 'does not count a face-down BBBT as a way to get under the certificate limit' do
+      game.flip_private!(bbbt)
+      allow(game).to receive(:cert_limit).and_return(0)
+
+      expect(step.must_reduce_privates?(player)).to be(false)
+    end
+
     it 'asks for a corporation and then a valid par value' do
       choose!(player, 'bbbt_repar', bbbt)
 
