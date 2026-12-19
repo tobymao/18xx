@@ -86,11 +86,94 @@ h4 {
     outline: 0;
     opacity: 0.8;
   }
+  .variant-card:hover {
+    border-color: currentColor;
+  }
 }
 
 button.active {
   background-color: lightblue;
   color: black;
+}
+
+.variant-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  gap: 0.5rem;
+  max-width: 50rem;
+  margin: 0 0 0.5rem 0.5rem;
+}
+.variant-group {
+  font-size: 0.8rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.75;
+  margin: 0.7rem 0 0.3rem 0.5rem;
+}
+.variant-card {
+  position: relative;
+  border: 1px solid rgba(128, 128, 128, 0.6);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
+}
+.variant-card:focus-visible {
+  outline: 2px solid #2b6cb0;
+  outline-offset: 2px;
+}
+.variant-card.selected {
+  border: 2px solid #2b6cb0;
+  padding: calc(0.55rem - 1px) calc(0.7rem - 1px);
+  background-color: rgba(43, 108, 176, 0.12);
+}
+.variant-card.selected::after {
+  content: "\2713";
+  position: absolute;
+  top: 0.4rem;
+  right: 0.5rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background-color: #2b6cb0;
+  color: white;
+  font-size: 0.75rem;
+  font-weight: bold;
+  display: grid;
+  place-items: center;
+}
+.variant-card-name {
+  font-weight: bold;
+  padding-right: 1.4rem;
+}
+.variant-card-details {
+  font-size: 0.8rem;
+  opacity: 0.7;
+  margin-top: 0.15rem;
+}
+.variant-badge {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background-color: rgba(90, 140, 70, 0.2);
+  border: 1px solid rgba(90, 140, 70, 0.55);
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+  margin-left: 0.4rem;
+  vertical-align: 0.1em;
+}
+@media (max-width: 30rem) {
+  .variant-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .variant-card {
+    padding: 0.7rem;
+  }
+  .variant-card.selected {
+    padding: calc(0.7rem - 1px);
+  }
 }
 
 input, select, textarea {

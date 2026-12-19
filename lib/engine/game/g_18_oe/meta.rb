@@ -16,72 +16,73 @@ module Engine
         GAME_LOCATION = 'Europe'
         GAME_RULES_URL = 'http://www.designsice.com/files/18OE%20Rulebook.pdf'
         GAME_TITLE = '18OE'
+        GAME_BASE_VARIANT = { name: 'Full Game' }.freeze
         GAME_VARIANTS = [
           {
-            sym: :oe_uk_fr,
-            name: 'UK-France Scenario',
-            title: '18OE UK-France Scenario',
-            desc: 'UK-France Scenario',
-          },
-          {
-            sym: :oe_uk_sp,
-            name: 'UK-Spain Scenario',
-            title: '18OE UK-Spain Scenario',
-            desc: 'UK-Spain Scenario',
-          },
-          {
-            sym: :oe_fr_sp,
-            name: 'France-Spain Scenario',
-            title: '18OE France-Spain Scenario',
-            desc: 'France-Spain Scenario',
-          },
-          {
-            sym: :oe_uk_fr_sp,
-            name: 'UK-France-Spain Scenario',
-            title: '18OE UK-France-Spain Scenario',
-            desc: 'UK-France-Spain Scenario',
-          },
-          {
             sym: :oe_fr_pr,
-            name: 'France-Prussia Scenario',
+            name: 'France-Prussia',
             title: '18OE France-Prussia Scenario',
-            desc: 'France-Prussia Scenario',
-          },
-          {
-            sym: :oe_uk_fr_pr,
-            name: 'UK-France-Prussia Scenario',
-            title: '18OE UK-France-Prussia Scenario',
-            desc: 'UK-France-Prussia Scenario',
-          },
-          {
-            sym: :oe_uk_pr_sc,
-            name: 'UK-Prussia-Scandinavia Scenario',
-            title: '18OE UK-Prussia-Scandinavia Scenario',
-            desc: 'UK-Prussia-Scandinavia Scenario',
+            group: 'Short Scenarios',
           },
           {
             sym: :oe_ru_sc,
-            name: 'Russia-Scandinavia Scenario',
+            name: 'Russia-Scandinavia',
             title: '18OE Russia-Scandinavia Scenario',
-            desc: 'Russia-Scandinavia Scenario',
+            group: 'Short Scenarios',
           },
           {
             sym: :oe_sp_it,
-            name: 'Spain-Italy Scenario',
+            name: 'Spain-Italy',
             title: '18OE Spain-Italy Scenario',
-            desc: 'Spain-Italy Scenario',
+            group: 'Short Scenarios',
           },
           {
             sym: :oe_ru_ah,
-            name: 'Russia-Austria-Hungary Scenario',
+            name: 'Russia-Austria-Hungary',
             title: '18OE Russia-Austria-Hungary Scenario',
-            desc: 'Russia-Austria-Hungary Scenario',
+            group: 'Short Scenarios',
+          },
+          {
+            sym: :oe_uk_fr,
+            name: 'UK-France',
+            title: '18OE UK-France Scenario',
+            group: 'Short Scenarios',
+          },
+          {
+            sym: :oe_uk_sp,
+            name: 'UK-Spain',
+            title: '18OE UK-Spain Scenario',
+            group: 'Short Scenarios',
+          },
+          {
+            sym: :oe_fr_sp,
+            name: 'France-Spain',
+            title: '18OE France-Spain Scenario',
+            group: 'Short Scenarios',
+          },
+          {
+            sym: :oe_uk_fr_sp,
+            name: 'UK-France-Spain',
+            title: '18OE UK-France-Spain Scenario',
+            group: 'Medium Scenarios',
+          },
+          {
+            sym: :oe_uk_fr_pr,
+            name: 'UK-France-Prussia',
+            title: '18OE UK-France-Prussia Scenario',
+            group: 'Medium Scenarios',
+          },
+          {
+            sym: :oe_uk_pr_sc,
+            name: 'UK-Prussia-Scandinavia',
+            title: '18OE UK-Prussia-Scandinavia Scenario',
+            group: 'Medium Scenarios',
           },
           {
             sym: :oe_ru_ah_it,
-            name: 'Russia-Austria-Hungary-Italy Scenario',
+            name: 'Russia-Austria-Hungary-Italy',
             title: '18OE Russia-Austria-Hungary-Italy Scenario',
-            desc: 'Russia-Austria-Hungary-Italy Scenario',
+            group: 'Medium Scenarios',
           },
         ].freeze
 

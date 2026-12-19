@@ -437,6 +437,39 @@ describe 'Assets' do
       expect(scenario).not_to include('Extended Full Game')
     end
 
+    it 'shows game variants as cards with the standard game first' do
+      script = <<~RUBY
+        [
+          View::CreateGame.html(title: '18OE'),
+          View::CreateGame.html(title: '18OE UK-France Scenario'),
+          View::CreateGame.html(title: '18NY'),
+          View::CreateGame.html(title: '1889'),
+        ]
+      RUBY
+      full_game, scenario, g18ny, g1889 = subject.context([]).eval(Opal.compile(script))
+      selected_card = ->(name) { /<div class="variant-card selected"[^>]*><div class="variant-card-name">#{name}</ }
+
+      expect(full_game).to include('Game Variants', 'Optional Rules', 'Short Scenarios', 'Medium Scenarios',
+                                   'Full Game<span class="variant-badge">Standard</span>',
+                                   'France-Prussia</div><div class="variant-card-details">2-3 players')
+      expect(full_game).not_to include('Game Variants / Optional Rules', 'Prealpha ·')
+      expect(full_game.index('Full Game')).to be < full_game.index('Short Scenarios')
+      expect(full_game.index('Short Scenarios')).to be < full_game.index('Medium Scenarios')
+      expect(full_game.index('Medium Scenarios')).to be < full_game.index('Optional Rules')
+      expect(full_game).to match(selected_card['Full Game'])
+      expect(full_game.scan('variant-card selected').size).to eq(1)
+
+      expect(scenario).to match(selected_card['UK-France'])
+      expect(scenario.scan('variant-card selected').size).to eq(1)
+      expect(scenario).to include('Concessions')
+
+      expect(g18ny).to match(selected_card['18NY<span class="variant-badge">Standard</span>'])
+      expect(g18ny).to include('1st Edition rules · 2-6 players')
+
+      expect(g1889).to include('Optional Rules')
+      expect(g1889).not_to include('Game Variants', 'variant-card')
+    end
+
     it 'renders game' do
       needs = {
         game_data: {
