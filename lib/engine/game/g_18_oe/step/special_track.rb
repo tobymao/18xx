@@ -12,6 +12,31 @@ module Engine
           include Tracker
           prepend SkipAbbreviatedRound
 
+          def abilities(entity, **kwargs, &block)
+            return unless entity&.company?
+
+            if @round.respond_to?(:just_sold_company) && entity == @round.just_sold_company
+              ability = @game.abilities(entity, :tile_lay, time: 'sold', **kwargs, &block)
+              return ability if ability
+            end
+
+            possible_times = [
+              '%current_step%',
+              'owning_corp_or_turn',
+              'owning_player_or_turn',
+              'owning_player_track',
+              'or_between_turns',
+              'stock_round',
+            ]
+
+            %i[tile_lay teleport].each do |type|
+              ability = @game.abilities(entity, type, time: possible_times, **kwargs, &block)
+              return ability if ability && (ability.type != :teleport || !ability.used?)
+            end
+
+            nil
+          end
+
           def actions(entity)
             return [] unless entity == @game.brandt_private
             return [] unless @game.brandt_token_placeable?(@round.current_operator)

@@ -56,6 +56,11 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
       expect(round.actions_for(bbe)).to be_empty
     end
 
+    it 'resolves special-track abilities through the title step' do
+      expect(Engine::Game::G18OE::Step::SpecialTrack.instance_method(:abilities).owner)
+        .to eq(Engine::Game::G18OE::Step::SpecialTrack)
+    end
+
     it 'places the token and lays a yellow tile with no terrain cost, spending a tile point' do
       cash = lnwr.cash
       brandt_lay!(hex)
