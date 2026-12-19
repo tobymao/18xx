@@ -794,9 +794,12 @@ module Engine
             holder.shares_by_corporation[corp].delete(share)
             corp.share_holders[holder] -= share.percent
 
+            original_id = share.id
+
             share.percent /= 2 # 20% → 10%
             share.instance_variable_set(:@corporation, system)
             share.instance_variable_set(:@president, false)
+            share.define_singleton_method(:id) { original_id }
 
             system.share_holders[holder] += share.percent
             holder.shares_by_corporation[system] << share

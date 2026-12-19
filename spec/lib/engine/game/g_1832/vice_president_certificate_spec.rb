@@ -17,6 +17,16 @@ module Engine
         expect(game.num_certs(player_b)).to eq(1)
       end
 
+      it 'keeps the id it had as the component\'s president\'s certificate, so an action naming it finds it' do
+        vp_cert = system.vice_president_certs.first
+        ids = game.shares_for_corporation(system).map(&:id)
+
+        expect(vp_cert.id).to eq('SALR_0')
+        expect(ids).to eq(ids.uniq)
+        expect(vp_cert.id).not_to eq(system.presidents_share.id)
+        expect(game.share_by_id(vp_cert.id)).to equal(vp_cert)
+      end
+
       it 'is offered for sale as one 10% certificate, not in halves' do
         act_as(player_b)
 
