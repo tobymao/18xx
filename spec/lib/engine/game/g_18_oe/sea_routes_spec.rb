@@ -607,6 +607,14 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
         .to raise_error(Engine::GameError, /do not cover every train/)
     end
 
+    it 'rejects the uncovered run when the UI shows its revenue or the autorouter checks it' do
+      routes = share(long_crossing(first_train), land_then_crossing(second_train))
+
+      expect { game.submit_revenue_str(routes, false) }
+        .to raise_error(Engine::GameError, /do not cover every train/)
+      expect(Engine::AutoRouter.new(game).real_revenue(routes)).to eq(-1)
+    end
+
     def need!(route, zones)
       need = Engine::Game::G18OE::SeaPoolNeed.new(zones, zones, { north_sea: zones, mediterranean: 0 }, 0)
       allow(game).to receive(:sea_pool_need).with(route, anything).and_return(need)
