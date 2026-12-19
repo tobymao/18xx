@@ -1002,10 +1002,6 @@ module Engine
           remove_private!(company)
         end
 
-        def resolve_private_states!
-          @face_down_privates.dup.each { |company| resolve_private_state!(company) }
-        end
-
         def private_board_items?(company)
           case company.sym
           when 'SHTC', 'CCTC'
