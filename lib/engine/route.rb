@@ -541,7 +541,13 @@ module Engine
 
       hex_id = signature.sub(/-\d+\z/, '')
       index = signature[/\d+\z/].to_i
-      @game.hex_by_id(hex_id)&.tile&.nodes&.find { |node| node.index == index }
+      tile = @game.hex_by_id(hex_id)&.tile
+      return unless tile
+
+      tile.nodes.find { |node| node.index == index } ||
+        tile.cities.find { |node| node.index == index } ||
+        tile.towns.find { |node| node.index == index } ||
+        tile.offboards.find { |node| node.index == index }
     end
 
     def prefer_saved_nodes(options)

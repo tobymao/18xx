@@ -196,6 +196,21 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(rebuilt.chains.first[:crossing].units).to eq(1)
     end
 
+    it 'round-trips a crossing from a city that is not in tile.nodes (AA82 city 1)' do
+      city1 = game.hex_by_id('AA82').tile.cities[1]
+      city1.place_token(corp, corp.next_token, free: true, check_tokenable: false)
+      game.clear_graph
+      train = buy_train!('3')
+      route = route_through(train, city1, city('M28'))
+
+      expect(route.connection_hexes).to eq(
+        [{ 'from' => 'M28-0', 'hexes' => %w[crossing AA82 offshore M28 offshore], 'to' => 'AA82-1' }],
+      )
+      rebuilt = rebuild(route)
+      expect(node_sequence(rebuilt)).to eq(node_sequence(route))
+      expect(rebuilt.chains.first[:crossing].units).to eq(route.chains.first[:crossing].units)
+    end
+
     it 'rebuilds to an empty route when the saved crossing’s private port token is gone (row 16)' do
       token!('I50', corp)
       token!('I52', corp)
