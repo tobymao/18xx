@@ -46,12 +46,26 @@ describe 'G18OE Extended Full Game trains (Playbook §5.6)' do
   end
 
   it 'removes four rusted 2+2s from the Locomotive Works when Pullmans become available' do
+    regional = start_regional!(game, 'GWR', player)
     buyer = start_major!(game, 'LNWR', player)
-    starters.each { |train| game.buy_train(buyer, train, :free) }
+    starters.each { |train| game.buy_train(regional, train, :free) }
 
     buy_first_four!(buyer)
 
     expect(game.rusted_trains.size).to eq(32)
+    expect(starters.count { |train| train.rusted && train.owner.nil? }).to eq(4)
+  end
+
+  it 'keeps the rusted 2+2s of a major converting when Phase 4 begins (§5.2)' do
+    regional = start_regional!(game, 'GWR', player)
+    major = start_major!(game, 'LNWR', player)
+    starters[0...-1].each { |train| game.buy_train(regional, train, :free) }
+    game.buy_train(major, starters.last, :free)
+
+    buy_first_four!(major)
+    game.form_national!(major)
+
+    expect(major.trains).to include(starters.last)
     expect(starters.count { |train| train.rusted && train.owner.nil? }).to eq(4)
   end
 end
