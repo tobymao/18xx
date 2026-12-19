@@ -130,6 +130,80 @@ describe 'G18OE Wien Südbahnhof (§14.3)' do
       expect(special_token(round).actions(wcf)).to eq([])
       expect(wcf.closed?).to be(false)
     end
+
+    context 'when paying for the White Cliffs Ferry token (§14.3)' do
+      let!(:wcf) { give_company!(owner, game.company_by_id('WCF')) }
+      let(:lille) { game.hex_by_id('N31').tile.cities.first }
+
+      def ferry_round!(phase: '5')
+        game.phase.next! until game.phase.name == phase
+        token_round!(lnwr)
+      end
+
+      def pay_ferry_token!(round)
+        place!(round, lnwr, lille, slot: lille.tokens.size)
+      end
+
+      it 'offers Lille and the ferry placeholder to WS' do
+        round = ferry_round!
+        expect(special_token(round).available_hex(ws, lille.hex)).to be(true)
+        expect(special_token(round).can_replace_token?(ws, game.wcf_placeholder)).to be(true)
+      end
+
+      it 'offers nothing before Train Phase 5' do
+        round = ferry_round!(phase: '4')
+        expect(special_token(round).can_replace_token?(ws, game.wcf_placeholder)).to be(false)
+      end
+
+      it 'offers nothing when another player owns White Cliffs Ferry' do
+        give_company!(other, wcf)
+        round = ferry_round!
+        expect(special_token(round).can_replace_token?(ws, game.wcf_placeholder)).to be(false)
+      end
+
+      it 'places the most expensive unused token in the ferry position for free' do
+        round = ferry_round!
+        token = lnwr.tokens.reject(&:used).max_by(&:price)
+        charter_price = token.price
+        cash = lnwr.cash
+        pay_ferry_token!(round)
+        expect(lnwr.cash).to eq(cash)
+        expect(lille.extra_tokens).to eq([token])
+        expect(token.price).to eq(charter_price)
+        expect(game.wcf_placeholder).to be_nil
+      end
+
+      it 'places the token when the RR has no cash' do
+        round = ferry_round!
+        lnwr.spend(lnwr.cash, game.bank)
+        pay_ferry_token!(round)
+        expect(lille.extra_tokens.map(&:corporation)).to eq([lnwr])
+      end
+
+      it 'closes both privates and uses the RR token placement' do
+        round = ferry_round!
+        pay_ferry_token!(round)
+        expect(ws.closed?).to be(true)
+        expect(wcf.closed?).to be(true)
+        expect(round.tokened).to be(true)
+      end
+
+      it 'places a normal WS token, cross-water fee included, in a normal Lille position' do
+        round = ferry_round!
+        fund!(game, lnwr, 200)
+        cash = lnwr.cash
+        place!(round, lnwr, lille, slot: 0)
+        expect(lille.tokens.map(&:corporation)).to eq([lnwr])
+        expect(cash - lnwr.cash).to eq(120)
+        expect(wcf.closed?).to be(false)
+      end
+
+      it 'leaves WS open when White Cliffs Ferry places the token itself' do
+        round = ferry_round!
+        act!(round, Engine::Action::PlaceToken.new(wcf, city: lille, tokener: lnwr))
+        expect(ws.closed?).to be(false)
+      end
+    end
   end
 
   context 'with a regional' do
