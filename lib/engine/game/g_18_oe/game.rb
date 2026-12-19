@@ -1747,9 +1747,9 @@ module Engine
               @reserved_shares = []
               refresh_reserved_shares!(shares)
               remove_major_par_markers!
-              round = super
-              @operating_rounds = final_operating_rounds if @turn == @final_turn
-              round
+              @operating_rounds = @turn == @final_turn ? final_operating_rounds : @phase.operating_rounds
+              reorder_players
+              new_operating_round
             else
               super
             end
