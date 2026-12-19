@@ -489,7 +489,7 @@ module Engine
           def can_sell?(entity, bundle)
             return false unless bundle
             return false if %i[regional minor].include?(bundle.corporation.type)
-            return false if bundle.corporation == @converted
+            return false if @converting || bundle.corporation == @converted
 
             super
           end
