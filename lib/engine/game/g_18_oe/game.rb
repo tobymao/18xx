@@ -73,6 +73,8 @@ module Engine
           %w[30 40 50 55 60],
         ].freeze
 
+        REMOVED_ON_CLOSE = %w[PeC RSC].freeze
+
         PASS_THROUGH_TOKENS = {
           'SHTC' => { logo: '/logos/18_oe/shtc.svg', port: true },
           'CCTC' => { logo: '/logos/18_oe/cctc.svg', port: false },
@@ -970,7 +972,7 @@ module Engine
 
           @face_down_privates << company
           company.revenue = 0
-          resolve_private_state!(company)
+          remove_private!(company) if self.class::REMOVED_ON_CLOSE.include?(company.sym)
         end
 
         def company_status_str(company)
@@ -998,10 +1000,6 @@ module Engine
           return if private_board_items?(company)
 
           remove_private!(company)
-        end
-
-        def resolve_private_states!
-          @face_down_privates.dup.each { |company| resolve_private_state!(company) }
         end
 
         def private_board_items?(company)
@@ -1044,8 +1042,6 @@ module Engine
           when 'BBBT'
             clear_custodial_share!
             @round.protected_corporation = nil if @round.respond_to?(:protected_corporation=)
-          when 'SML'
-            remove_swift_metropolitan_marker!
           when 'WCF'
             remove_wcf_placeholder!
           when 'D'
@@ -1059,15 +1055,8 @@ module Engine
           end
         end
 
-        def ability_right_owner?(entity, ability)
-          return false if entity&.company? && face_down_private?(entity)
-
-          super
-        end
-
         def action_processed(action)
           super
-          resolve_private_states!
           refresh_reserved_shares!
         end
 

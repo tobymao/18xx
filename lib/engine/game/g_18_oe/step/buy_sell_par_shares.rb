@@ -151,7 +151,9 @@ module Engine
           end
 
           def must_reduce_privates?(entity)
-            over_certificate_limit?(entity) && can_act_on_any_private?(entity)
+            over_certificate_limit?(entity) && entity.companies.any? do |company|
+              !@game.face_down_private?(company) && can_act_on_private?(entity, company)
+            end
           end
 
           def choose_available?(entity)
@@ -166,7 +168,7 @@ module Engine
           end
 
           def can_act_on_private?(player, company)
-            return false if @game.face_down_private?(company)
+            return false if @game.face_down_private?(company) && !@game.bbbt_choices(player, company)
 
             @game.private_company?(company) && company.owner == player && player == current_entity &&
               (!@private_action_used || over_certificate_limit?(player)) && @round.current_actions.empty?
@@ -268,8 +270,10 @@ module Engine
 
             remove_blocked = company == @game.bbbt_private && @game.custodial_share_active?
             choices = {}
-            choices['remove_private'] = 'Remove from game' unless remove_blocked
-            choices['flip_private'] = 'Flip face down' unless @game.face_down_private?(company)
+            unless @game.face_down_private?(company)
+              choices['remove_private'] = 'Remove from game' unless remove_blocked
+              choices['flip_private'] = 'Flip face down'
+            end
             if company == @game.bbbt_private && (ability_choices = @game.bbbt_choices(current_entity, company))
               choices.merge!(ability_choices)
             end
