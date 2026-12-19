@@ -50,6 +50,18 @@ describe 'G18OE scenario framework' do
 
       expect(base.hexes.none? { |hex| (0..5).any? { |edge| base.out_of_play_edge?(hex, edge) } }).to be(true)
     end
+
+    it 'does not add a nil hex to the graph for a spur into out-of-play land' do
+      ru_ah_it = new_game(%w[a b], klass: Engine::Game::G18OERUAHIT::Game)
+      hex = ru_ah_it.hex_by_id('AD79')
+      tile = ru_ah_it.tiles.find { |t| t.name == '206' }
+      tile.rotate!(0)
+      hex.lay(tile)
+      corporation = ru_ah_it.corporation_by_id('SB')
+      hex.tile.cities.first.place_token(corporation, Engine::Token.new(corporation), free: true, check_tokenable: false)
+
+      expect(ru_ah_it.graph_for_entity(corporation).connected_hexes(corporation).keys).not_to include(nil)
+    end
   end
 
   describe 'UK-France' do
