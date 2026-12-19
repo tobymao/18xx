@@ -60,7 +60,7 @@ module View
       def render_pre_ipo(corporation)
         children = []
 
-        type = @step.ipo_type(corporation)
+        type = @step.respond_to?(:ipo_type) ? @step.ipo_type(corporation) : nil
         case type
         when :par
           children << h(Par, corporation: corporation) if @current_actions.include?('par')

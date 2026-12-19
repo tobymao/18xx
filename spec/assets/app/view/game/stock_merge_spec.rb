@@ -127,6 +127,19 @@ describe View::Game::Round::Stock do
     end
   end
 
+  describe 'a blocking stock-round step without ipo_type' do
+    it 'renders the un-IPOed corporation cards without raising' do
+      round.merge_target = nil
+      round.merge_initiator = nil
+      give_company!(player_a, game.company_by_id('BBBT'))
+      step = round_step(round, Engine::Game::G18OE::Step::BBBTAbility)
+      step.start!(player_a, :custody)
+      allow(round).to receive(:active_step).and_return(step)
+
+      expect { component.render }.not_to raise_error
+    end
+  end
+
   describe 'the consent prompt' do
     it 'restates the deal with the agreed terms' do
       component.store[:merge_terms] = [minor_b, { price: 75, payer: player_b }]
