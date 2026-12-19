@@ -170,6 +170,10 @@ describe 'G18OE place token (§11.2)' do
       hex.tile.cities.each_index.select { |i| hex.tile.cities[i].tokenable?(lnwr, free: true) }
     end
 
+    it 'blocks every other railroad from tokening any city before the yellow metropolis tile is laid' do
+      expect(tokenable_cities).to eq([])
+    end
+
     it 'blocks every other railroad from tokening any city until the home railroad floats' do
       lay_metropolis!
 
