@@ -177,10 +177,10 @@ module Engine
 
             new_exits.all? { |edge| hex.neighbors[edge] } &&
               new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
-              old_paths_are_preserved(old_paths, new_paths)
+              old_paths_are_preserved?(old_paths, new_paths)
           end
 
-          def old_paths_are_preserved(old_paths, new_paths)
+          def old_paths_are_preserved?(old_paths, new_paths)
             # We are removing a town (P2), just check the exits
             old_exits = old_paths.flat_map(&:exits).uniq
             new_exits = new_paths.flat_map(&:exits).uniq

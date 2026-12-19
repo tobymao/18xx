@@ -95,12 +95,12 @@ module Engine
             corporation = bundle.corporation
             return false if invalid_mountain_railway_exchange?(entity, corporation, exchange)
 
-            (exchange || corporation.holding_ok?(entity, bundle.common_percent) || allowed_buy_from_market(entity, bundle)) &&
+            (exchange || corporation.holding_ok?(entity, bundle.common_percent) || allowed_buy_from_market?(entity, bundle)) &&
               (@game.num_certs(entity) < @game.cert_limit(entity))
           end
 
           # Needed for two player variant, see Cisleithania implementation
-          def allowed_buy_from_market(_entity, _bundle)
+          def allowed_buy_from_market?(_entity, _bundle)
             false
           end
 

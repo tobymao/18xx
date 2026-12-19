@@ -197,7 +197,6 @@ module View
         children = []
 
         @must_buy_train = @step.must_buy_train?(@corporation)
-        @should_buy_train = @step.should_buy_train?(@corporation)
 
         div_props = {
           style: {
@@ -226,7 +225,7 @@ module View
                         end
           end
 
-          case @should_buy_train
+          case @step.train_buy_obligation(@corporation)
           when :liquidation
             children << h(:div, "#{@corporation.name} must buy a train or it will be liquidated")
           when :close_corp
@@ -536,7 +535,7 @@ module View
                      nil
                    end
 
-            if line && @step.respond_to?(:extra_due) && @step.extra_due(group[0])
+            if line && @step.respond_to?(:extra_due?) && @step.extra_due?(group[0])
               extra_due_checkbox = h(
                 'input.no_margin',
                 style: {

@@ -1096,14 +1096,14 @@ module Engine
           str
         end
 
-        def legal_city_and_town_tile(hex, tile)
+        def legal_city_and_town_tile?(hex, tile)
           @city_and_town_yellow_tiles ||= %w[5 6 57]
           @city_and_town_hex_names ||= %w[H19]
           @city_and_town_hex_names.include?(hex.name) && @city_and_town_yellow_tiles.include?(tile.name)
         end
 
         def upgrades_to?(from, to, special = false, selected_company: nil)
-          return true if legal_city_and_town_tile(from.hex, to) && from.color == :white
+          return true if legal_city_and_town_tile?(from.hex, to) && from.color == :white
           return true if from.color == :blue && to.color == :blue
           if to.name == 'PNW3' || boomtown_company?(selected_company)
             return to.name == 'PNW3' && boomtown_company?(selected_company)
@@ -1119,7 +1119,7 @@ module Engine
           super
         end
 
-        def upgrade_ignore_num_cities(from)
+        def upgrade_ignore_num_cities?(from)
           from.hex.id == 'O14' && from.color == :yellow
         end
 
@@ -1151,7 +1151,7 @@ module Engine
           tile.upgrades.sum { |u| u.terrains.empty? ? 0 : u.cost }
         end
 
-        def can_place_river(tile)
+        def can_place_river?(tile)
           @river_directions ||= { 'M4' => 5, 'N5' => 2, 'H13' => 1 }
           return false unless @river_directions.include?(tile.hex.id)
 
@@ -1249,7 +1249,7 @@ module Engine
           super
         end
 
-        def home_token_can_be_cheater
+        def home_token_can_be_cheater?
           true
         end
 

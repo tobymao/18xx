@@ -94,7 +94,7 @@ module Engine
             mergeable_candidates(corporation)
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 

@@ -612,7 +612,7 @@ module Engine
           "#{active_variant}, (#{names.join(', ')})"
         end
 
-        def info_available_train(_first_train, train)
+        def info_available_train?(_first_train, train)
           !active_variant(train).nil?
         end
 

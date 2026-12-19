@@ -74,7 +74,7 @@ module Engine
             [current_voter.first]
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
 

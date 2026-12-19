@@ -50,10 +50,6 @@ module Engine
             true
           end
 
-          def visible
-            true
-          end
-
           def players_visible?
             true
           end
@@ -147,10 +143,6 @@ module Engine
             return unless company
 
             company.value
-          end
-
-          def companies_pending_par
-            false
           end
 
           def committed_cash(player, _show_hidden = false)

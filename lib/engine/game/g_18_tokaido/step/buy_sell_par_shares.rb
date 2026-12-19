@@ -20,11 +20,11 @@ module Engine
           end
 
           def description
-            @game.limited_express ? 'Sell/Buy/Sell Shares' : 'Sell then Buy Shares'
+            @game.limited_express? ? 'Sell/Buy/Sell Shares' : 'Sell then Buy Shares'
           end
 
           def can_sell_order?
-            @game.limited_express ? true : !bought?
+            @game.limited_express? ? true : !bought?
           end
         end
       end

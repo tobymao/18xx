@@ -9,7 +9,7 @@ describe View::Game::GameInfo do
   let(:nodes) { [] }
 
   before do
-    game.singleton_class.send(:public, :info_available_train, :info_train_name, :info_train_price)
+    game.singleton_class.send(:public, :info_available_train?, :info_train_name, :info_train_price)
     allow(component).to receive(:h) do |tag, props = {}, children = nil|
       children = props unless props.is_a?(Hash)
       nodes << [tag, children]

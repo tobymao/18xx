@@ -27,7 +27,7 @@ module Engine
           end
 
           def active?
-            takeover_in_progress
+            takeover_in_progress!
           end
 
           def active_entities
@@ -58,7 +58,7 @@ module Engine
             taken_entity.tokens.map(&:city).compact
           end
 
-          def available_city(_entity, city)
+          def available_city?(_entity, city)
             available_cities.include?(city)
           end
 
@@ -97,7 +97,7 @@ module Engine
             close_corporation(taken_entity)
           end
 
-          def takeover_in_progress
+          def takeover_in_progress!
             return true if current_entity
 
             @game.corporations.dup.each do |source|
@@ -260,7 +260,7 @@ module Engine
           end
 
           def can_replace_token?(entity, token)
-            available_city(entity, token.city)
+            available_city?(entity, token.city)
           end
         end
       end

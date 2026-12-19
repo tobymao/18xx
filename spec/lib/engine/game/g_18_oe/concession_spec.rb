@@ -251,7 +251,7 @@ describe 'G18OE Concession RR Phase (§8, §8.1)' do
       expect(round.active_step.must_par_only?(a)).to be(true)
       prices = round.active_step.get_par_prices(a, game.corporation_by_id('LNWR')).map(&:price)
       expect(prices).to eq(game.stock_market.par_prices.map(&:price))
-      expect(round.active_step.par_price_only(game.corporation_by_id('LNWR'), cell(game, 80, :par))).to be(true)
+      expect(round.active_step.par_price_only?(game.corporation_by_id('LNWR'), cell(game, 80, :par))).to be(true)
     end
 
     it 'does not require a par-only of a holder who owns a minor (§8.1)' do

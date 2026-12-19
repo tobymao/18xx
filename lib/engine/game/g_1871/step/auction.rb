@@ -59,11 +59,11 @@ module Engine
             yield company, bids unless bids.empty?
           end
 
-          def show_map
+          def show_map?
             true
           end
 
-          def show_companies
+          def show_companies?
             true
           end
 

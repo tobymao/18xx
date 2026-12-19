@@ -143,7 +143,7 @@ module Engine
             resolve_bids
           end
 
-          def show_companies
+          def show_companies?
             @initial_bids < @game.players.size
           end
 

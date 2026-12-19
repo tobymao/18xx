@@ -65,7 +65,7 @@ module Engine
         acquired_token = others_tokens(acquired_corps).find { |t| t.used && t.city && t.hex == hex }
 
         # Force user to clear up the NY tile first, then choose the others
-        if tokens_in_same_hex(entity, acquired_corps)
+        if tokens_in_same_hex?(entity, acquired_corps)
           surviving_token && acquired_token
         else
           surviving_token || acquired_token

@@ -1217,7 +1217,7 @@ module Engine
         value
       end
 
-      def check_sale_timing(entity, bundle)
+      def check_sale_timing?(entity, bundle)
         corporation = bundle.corporation
 
         case self.class::SELL_AFTER
@@ -1946,7 +1946,7 @@ module Engine
         raise NotImplementedError
       end
 
-      def home_token_can_be_cheater
+      def home_token_can_be_cheater?
         false
       end
 
@@ -1996,7 +1996,7 @@ module Engine
         if city.tokenable?(corporation, tokens: token, same_hex_allowed: same_hex_allowed)
           @log << "#{corporation.name} places a token on #{hex.name}"
           city.place_token(corporation, token, same_hex_allowed: same_hex_allowed)
-        elsif home_token_can_be_cheater
+        elsif home_token_can_be_cheater?
           @log << "#{corporation.name} places a token on #{hex.name}"
           city.place_token(corporation, token, cheater: true)
         end
@@ -2103,7 +2103,7 @@ module Engine
         true
       end
 
-      def upgrade_ignore_num_cities(_from)
+      def upgrade_ignore_num_cities?(_from)
         false
       end
 
@@ -2125,7 +2125,7 @@ module Engine
         # - TODO: account for games that allow double dits to upgrade to one town
         return false if from.towns.size != to.towns.size
         return false if from.double_towns.size != to.double_towns.size
-        return false if !from.label && from.cities.size != to.cities.size && !upgrade_ignore_num_cities(from)
+        return false if !from.label && from.cities.size != to.cities.size && !upgrade_ignore_num_cities?(from)
         return false if from.cities.size > 1 && to.cities.size > 1 && !from.city_town_edges_are_subset_of?(to.city_town_edges)
 
         # but don't permit a labelled city to be downgraded to 0 cities.
@@ -2150,7 +2150,7 @@ module Engine
       end
 
       # Called by Engine::Step::BuyCompany to determine if the company's owner is even allowed to sell the company
-      def company_sellable(company)
+      def company_sellable?(company)
         !company.owner.is_a?(Corporation)
       end
 
@@ -3665,7 +3665,7 @@ module Engine
         train.names_to_prices.keys.join(', ')
       end
 
-      def info_available_train(first_train, train)
+      def info_available_train?(first_train, train)
         train.sym == first_train&.sym
       end
 

@@ -999,7 +999,7 @@ module Engine
           @corporation_info[entity][:operated]
         end
 
-        def check_sale_timing(_entity, bundle)
+        def check_sale_timing?(_entity, bundle)
           operated?(bundle.corporation)
         end
 
@@ -2697,7 +2697,7 @@ module Engine
         end
 
         # Firenze is off limits for tokens until either SFMA starts or phase 4
-        def check_token_hex(entity, hex)
+        def check_token_hex?(entity, hex)
           return true if lite? || version == 1 || @phase.name.to_i >= 4 || sfma.floated? || entity == sfma
 
           hex.id != FIRENZE

@@ -115,7 +115,7 @@ module Engine
             acquire_post_loan unless can_take_loan?(corporation)
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
 

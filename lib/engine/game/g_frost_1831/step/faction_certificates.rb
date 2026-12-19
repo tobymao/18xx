@@ -29,7 +29,7 @@ module Engine
             bundle = faction.presidents_share.to_bundle if faction.presidents_share.owner == faction.ipo_owner
             @game.share_pool.transfer_shares(bundle || faction.ipo_shares.find(&:buyable).to_bundle, player)
 
-            @game.faction_influence_gain(faction.id)
+            @game.faction_influence_gain!(faction.id)
             @game.move_government(faction.id)
             found_faction(faction) if !was_founded && faction.floated?
           end

@@ -44,10 +44,10 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            super && more_than_80_only_from_market(entity, bundle)
+            super && more_than_80_only_from_market?(entity, bundle)
           end
 
-          def more_than_80_only_from_market(entity, bundle)
+          def more_than_80_only_from_market?(entity, bundle)
             corporation = bundle.corporation
             is_ipo_share = bundle.owner.corporation?
             percent = entity.percent_of(corporation)

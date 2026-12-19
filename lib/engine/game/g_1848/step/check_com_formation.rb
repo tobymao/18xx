@@ -13,7 +13,7 @@ module Engine
             return [] unless entity == current_entity
             return [] if @game.sydney_adelaide_connected
             return ACTIONS if @game.loading
-            return [] unless @game.check_for_sydney_adelaide_connection
+            return [] unless @game.check_for_sydney_adelaide_connection?
 
             ACTIONS
           end
@@ -27,11 +27,11 @@ module Engine
           end
 
           def blocks?
-            @game.check_for_sydney_adelaide_connection
+            @game.check_for_sydney_adelaide_connection?
           end
 
           def auto_actions(entity)
-            return [] unless @game.check_for_sydney_adelaide_connection
+            return [] unless @game.check_for_sydney_adelaide_connection?
 
             [Engine::Action::DestinationConnection.new(entity)]
           end

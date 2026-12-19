@@ -66,7 +66,7 @@ module Engine
           # Override to allow companies to dump all of their treasury shares
           def can_sell?(entity, bundle)
             return false if entity != bundle.owner
-            return false unless @game.check_sale_timing(entity, bundle)
+            return false unless @game.check_sale_timing?(entity, bundle)
             return false unless sellable_bundle?(bundle)
             return false if @game.class::MUST_SELL_IN_BLOCKS && @corporations_sold.include?(bundle.corporation)
             return false if entity != current_entity && must_issue_before_ebuy?(current_entity)

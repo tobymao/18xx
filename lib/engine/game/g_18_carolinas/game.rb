@@ -705,7 +705,7 @@ module Engine
           new_train
         end
 
-        def delete_route_train(entity, route)
+        def delete_route_train!(entity, route)
           train = route.train
           raise GameError, 'Unable to find owner' unless entity
           raise GameError, 'Wrong owner' unless entity == train.owner

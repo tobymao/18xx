@@ -552,10 +552,10 @@ module Engine
     def crossover?
       return @_crossover if defined?(@_crossover)
 
-      @_crossover = compute_crossover
+      @_crossover = compute_crossover?
     end
 
-    def compute_crossover
+    def compute_crossover?
       return false unless @paths.size > 1
 
       edge_paths = Hash.new { |h, k| h[k] = [] }

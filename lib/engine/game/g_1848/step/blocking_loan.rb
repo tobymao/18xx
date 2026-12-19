@@ -16,12 +16,12 @@ module Engine
           # Should be able to take a loan before receivership
           def actions(entity)
             return [] if !entity.corporation? || entity != current_entity || entity == @game.boe
-            return [] unless check_blocking_loan(entity)
+            return [] unless check_blocking_loan?(entity)
 
             ACTIONS
           end
 
-          def check_blocking_loan(entity)
+          def check_blocking_loan?(entity)
             @game.can_take_loan?(entity) && !@round.loan_taken && @game.first_column?(entity) && entity.trains.empty?
           end
 

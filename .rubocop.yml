@@ -88,9 +88,19 @@ Naming/MemoizedInstanceVariableName:
 Naming/MethodParameterName:
   Enabled: false
 
-# renaming would change core methods that titles override, such as Step#available_hex and #show_other_players
+# core versions of these hooks return a truthy value (a hex's edges, companies, corporations) or mirror an attribute,
+# so a title override that returns a boolean doesn't make them predicates; bang methods mutate and may report success
 Naming/PredicateMethod:
-  Enabled: false
+  AllowBangMethods: true
+  AllowedMethods:
+    - available_hex
+    - buyable
+    - call
+    - counts_for_limit
+    - floatable
+    - hex_neighbors
+    - preferred
+    - show_other
 
 # numbered symbols such as 18ZOO's :base_2 are stored in saved games, and bid_box_1 reads better than bid_box1
 Naming/VariableNumber:

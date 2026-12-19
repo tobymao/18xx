@@ -151,7 +151,7 @@ module Engine
             "Corporations that can merge with #{corporation.name}"
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 

@@ -111,11 +111,11 @@ module Engine
           end
 
           def choice_available?(entity)
-            first_bond(entity) && @game.phase.status.include?('convert_bonds') && can_afford_conversion(entity) &&
+            first_bond(entity) && @game.phase.status.include?('convert_bonds') && can_afford_conversion?(entity) &&
               !at_cert_limit?(entity) && @round.current_actions.empty?
           end
 
-          def can_afford_conversion(entity)
+          def can_afford_conversion?(entity)
             entity.cash >= @game.railroad_bond_convert_cost
           end
 
@@ -404,7 +404,7 @@ module Engine
           end
 
           # Manager's 0% share may NOT be sold (it is only transfered if another player has a higher percent owned)
-          def bundle_has_manager_share(bundle)
+          def bundle_has_manager_share?(bundle)
             return false unless bundle.presidents_share
 
             bundle.presidents_share.percent.zero?
