@@ -2748,11 +2748,6 @@ module Engine
           route.train.level * pullman_bonus_per_level
         end
 
-        def routes_revenue(routes)
-          check_sea_pool_coverage!(routes)
-          super
-        end
-
         def revenue_str(route)
           str = super
           orient_express_bonus_route?(route) ? "#{str} + Orient Express" : str

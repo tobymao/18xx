@@ -108,8 +108,8 @@ module Engine
           end
 
           def process_run_routes(action)
+            @game.check_sea_pool_coverage!(action.routes)
             super
-            @game.check_sea_pool_coverage!(@round.routes)
             @round.orient_express_revenue = @game.orient_express_train_revenue(@round.routes)
             detach_add_ons!
             @round.add_on_trains = {}
