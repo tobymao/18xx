@@ -414,7 +414,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
 
       expect(round.active_step).to be_a(Engine::Game::G18OE::Step::BBBTResponse)
       expect(round.active_step.choice_name).to eq(
-        "Stop #{president_major.name}'s share value from dropping this SR? #{rival.name} is selling a share"
+        "Protect #{president_major.name}'s share value? #{rival.name} is selling a share"
       )
 
       act!(round, Engine::Action::Choose.new(player, choice: 'protect'))

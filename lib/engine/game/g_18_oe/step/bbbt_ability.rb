@@ -57,7 +57,7 @@ module Engine
             when :protect
               return {} unless @game.protected_corporations.include?(corporation)
 
-              { 'protect' => 'Stop drops this SR' }
+              { 'protect' => 'Protect share value' }
             else
               {}
             end
@@ -106,7 +106,7 @@ module Engine
             when :custody
               'Reserve a share'
             when :protect
-              'Stop a share value from dropping'
+              'Protect share value'
             end
           end
 
