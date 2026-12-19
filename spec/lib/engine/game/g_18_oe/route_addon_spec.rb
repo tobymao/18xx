@@ -6,6 +6,7 @@ require_relative 'route_helpers'
 
 describe 'G18OE train add-ons after a route run (§15.11, §11.3.4)' do
   include G18OESpecHelpers
+
   include_context 'with 18OE route helpers'
 
   let(:game) { new_game }
