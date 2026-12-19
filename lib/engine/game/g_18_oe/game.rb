@@ -2406,6 +2406,14 @@ module Engine
           minor_d_token_placeable?(entity) || hochberg_token_placeable?(entity)
         end
 
+        def wien_sudbahnhof_private
+          company_by_id('WS')
+        end
+
+        def white_cliffs_ferry_private
+          company_by_id('WCF')
+        end
+
         def hochberg_private
           company_by_id(self.class::HOCHBERG_TOKEN)
         end
@@ -2785,7 +2793,7 @@ module Engine
         def remove_wcf_placeholder!
           @wcf_placeholder&.remove!
           @wcf_placeholder = nil
-          resolve_private_state!(company_by_id('WCF'))
+          resolve_private_state!(white_cliffs_ferry_private)
         end
 
         def sea_zone(hex_id)
