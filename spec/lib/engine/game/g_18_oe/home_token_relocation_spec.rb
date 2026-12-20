@@ -49,23 +49,42 @@ describe 'G18OE token relocation after a metropolis upgrade (§11.1.7)' do
     end
   end
 
-  it 'does not charge a major its placed token price again when relocating (§11.1.7)' do
+  it 'does not charge a major its placed token price again when relocating (§11.1.7, B-04)' do
     game = new_game
     major = start_major!(game, 'DSJ', game.players.first)
-    fund!(game, major)
-    game.hex_by_id('C74').tile.cities.first.place_token(major, major.tokens[1], free: true)
+    token = major.tokens[5]
+    game.hex_by_id('C74').tile.cities.first.place_token(major, token, free: true)
+    major.spend(major.cash - 55, game.bank)
     c74, round = upgrade_c74!(game, major)
     city = c74.tile.cities.first
-    cash = major.cash
-    token_price = major.tokens[1].price
 
+    expect(token.price).to eq(80)
+    expect(major.cash).to eq(55)
     expect(round.active_step).to be_a(Engine::Game::G18OE::Step::HomeToken)
     act!(round, Engine::Action::PlaceToken.new(major, city: city, slot: 0))
 
     expect(city.tokened_by?(major)).to be(true)
-    expect(major.cash).to eq(cash)
-    expect(major.tokens[1].city).to eq(city)
-    expect(major.tokens[1].price).to eq(token_price)
+    expect(major.cash).to eq(55)
+    expect(token.city).to eq(city)
+    expect(token.price).to eq(80)
+  end
+
+  it 'keeps a free token free when relocating (§11.1.7)' do
+    game = new_game(%w[a b c], optional_rules: [:aggressive_game])
+    regional = start_regional!(game, 'MSP', game.players.first)
+    token = regional.tokens.first
+    c74, round = upgrade_c74!(game, regional)
+    city = c74.tile.cities.first
+    cash = regional.cash
+
+    expect(token.price).to eq(0)
+    expect(round.active_step).to be_a(Engine::Game::G18OE::Step::HomeToken)
+    act!(round, Engine::Action::PlaceToken.new(regional, city: city, slot: 0))
+
+    expect(city.tokened_by?(regional)).to be(true)
+    expect(regional.cash).to eq(cash)
+    expect(token.city).to eq(city)
+    expect(token.price).to eq(0)
   end
 
   it 'still rejects a city that has no open slot for a second relocated token' do
