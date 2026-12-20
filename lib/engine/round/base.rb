@@ -117,7 +117,11 @@ module Engine
         raise GameError, "No step found for action #{type} at #{action.id}: #{action.to_h}" unless step
 
         step.acted = true
-        step.send("process_#{action.type}", action)
+        if @game.loading_actions?
+          @game.with_loading_action(action) { step.send("process_#{action.type}", action) }
+        else
+          step.send("process_#{action.type}", action)
+        end
 
         @at_start = false
 

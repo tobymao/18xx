@@ -192,6 +192,14 @@ describe 'G18OE loading recorded token actions' do
     expect(game.with_loading_action(Engine::Action::Pass.new(corp)) { step.actions(corp) }).to eq(%w[place_token pass])
   end
 
+  it 'skips graph placement validation for a recorded token action during strict replay' do
+    set_loading_actions({ 'id' => 2, 'type' => 'place_token', 'entity' => corp.id }, strict: true)
+    hex = game.hex_by_id('Q30')
+    action = Engine::Action::PlaceToken.new(corp, city: hex.tile.cities.first, slot: 0)
+
+    expect(game.with_loading_action(action) { step.available_hex(corp, hex) }).to be(true)
+  end
+
   it 'does not offer the token step after loading finishes' do
     set_loading_actions({ 'id' => 2, 'type' => 'pass', 'entity' => corp.id })
     game.instance_variable_set(:@loading_actions, false)

@@ -23,6 +23,8 @@ module Engine
           end
 
           def available_hex(entity, hex)
+            return true if @game.loading || loading_recorded_token_action?(entity)
+
             track_rights_available_hex(entity, hex)
           end
 
@@ -63,6 +65,7 @@ module Engine
           end
 
           def loading_recorded_token_action?(entity)
+            return false unless @game.loading_actions?
             return false unless entity == current_entity
 
             info = @game.loading_recorded_token_action_info(entity)
