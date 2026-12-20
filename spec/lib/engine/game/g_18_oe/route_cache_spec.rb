@@ -63,147 +63,122 @@ describe 'G18OE graph route cache' do
   end
 end
 
-describe 'G18OE loading recorded run_routes' do
-  include G18OESpecHelpers
+describe 'G18OE stale route cache replay' do
+  let(:data) { JSON.parse(File.read(File.join(__dir__, 'fixtures', 'route_cache_replay.json'))) }
 
-  let(:game) { new_game }
-  let(:corp) { start_major!(game, 'LNWR', game.players.first) }
-  let(:round) do
-    round = enter_round!(game, game.operating_round(1))
-    round.entities = [corp]
-    round.instance_variable_set(:@current_operator, corp)
-    round
-  end
-  let(:step) { round_step(round, Engine::Game::G18OE::Step::Route) }
+  it 'replays a recorded run_routes after the route cache is recomputed' do
+    game = Engine::Game.load(data)
 
-  before do
-    train = game.trains.find { |t| t.name == '3' && !t.owner.is_a?(Engine::Corporation) }
-    game.buy_train(corp, train, :free)
-    allow(game).to receive(:can_run_route?).and_return(false)
+    expect(game.exception).to be_nil
+    expect(game.raw_actions.size).to eq(262)
+    expect(game.raw_actions.last).to include('type' => 'run_routes', 'entity' => 'M')
   end
 
-  def set_loading_actions(*actions, strict: false)
-    game.instance_variable_set(:@loading, !strict)
-    game.instance_variable_set(:@loading_actions, true)
-    game.instance_variable_set(:@raw_actions, [{ 'id' => 1 }])
-    game.instance_variable_set(:@filtered_actions, [
-      { 'id' => 1, 'type' => 'pass', 'entity' => corp.id },
-      *actions,
-    ])
+  it 'runs every check during strict loading' do
+    game = Engine::Game.load(data, strict: true)
+
+    expect(game.exception).not_to be_nil
+    expect(game.exception.message).to include('run_routes')
   end
 
-  it 'offers run_routes when the recorded next action is an empty run_routes' do
-    set_loading_actions({ 'id' => 2, 'type' => 'run_routes', 'entity' => corp.id, 'routes' => [] })
+  it 'still rejects the recorded run_routes during live play' do
+    game = Engine::Game.load(data, at_action: 261)
 
-    expect(step.actions(corp)).to include('run_routes')
-  end
+    expect(game.exception).to be_nil
+    expect(game.can_run_route?(game.corporation_by_id('M'))).to be_falsey
 
-  it 'offers run_routes when the recorded next action is a non-empty run_routes' do
-    set_loading_actions(
-      { 'id' => 2, 'type' => 'run_routes', 'entity' => corp.id, 'routes' => [{ 'train' => '3-0' }] },
-    )
+    game.process_action(data['actions'].last)
 
-    expect(step.actions(corp)).to include('run_routes')
-  end
-
-  it 'offers run_routes for a recorded run_routes during strict replay' do
-    set_loading_actions({ 'id' => 2, 'type' => 'run_routes', 'entity' => corp.id, 'routes' => [] }, strict: true)
-
-    expect(step.actions(corp)).to include('run_routes')
-  end
-
-  it 'does not offer run_routes when the recorded next action is not run_routes' do
-    set_loading_actions({ 'id' => 2, 'type' => 'dividend', 'entity' => corp.id, 'kind' => 'payout' })
-
-    expect(step.actions(corp)).to be_empty
-  end
-
-  it 'does not offer run_routes when the recorded run_routes has no routes list' do
-    set_loading_actions({ 'id' => 2, 'type' => 'run_routes', 'entity' => corp.id })
-
-    expect(step.actions(corp)).to be_empty
-  end
-
-  it 'does not offer run_routes after loading finishes' do
-    set_loading_actions({ 'id' => 2, 'type' => 'run_routes', 'entity' => corp.id, 'routes' => [] })
-    game.instance_variable_set(:@loading_actions, false)
-
-    expect(step.actions(corp)).to be_empty
+    expect(game.exception).not_to be_nil
+    expect(game.exception.message).to include('No step found for action run_routes')
   end
 end
 
 describe 'G18OE loading recorded token actions' do
   include G18OESpecHelpers
 
-  let(:game) { new_game }
-  let(:corp) { start_major!(game, 'LNWR', game.players.first) }
-  let(:round) do
+  def setup_token_replay
+    game = new_game
+    corp = start_major!(game, 'LNWR', game.players.first)
     round = enter_round!(game, game.operating_round(1))
     round.entities = [corp]
     round.instance_variable_set(:@current_operator, corp)
-    round
-  end
-  let(:step) { round_step(round, Engine::Game::G18OE::Step::Token) }
-
-  before do
     fund!(game, corp, 1000)
+    train = game.trains.find { |t| t.name == '3' && !t.owner.is_a?(Engine::Corporation) }
+    game.buy_train(corp, train, :free)
     allow(game.token_graph_for_entity(corp)).to receive(:can_token?).and_return(false)
-    round.steps.each do |round_step|
-      next unless round.steps.index(round_step) > round.steps.index(step)
-
-      allow(round_step).to receive(:active?).and_return(false)
-    end
+    allow(game).to receive(:can_run_route?).and_return(true)
+    [game, corp, round]
   end
 
-  def set_loading_actions(action, strict: false)
-    game.instance_variable_set(:@loading, !strict)
-    game.instance_variable_set(:@loading_actions, true)
-    game.instance_variable_set(:@raw_actions, [{ 'id' => 1 }])
-    game.instance_variable_set(:@filtered_actions, [
-      { 'id' => 1, 'type' => 'pass', 'entity' => corp.id },
-      action,
-    ])
+  def recorded_action(id, type, entity, extra = {})
+    { 'id' => id, 'type' => type, 'entity' => entity.id, 'entity_type' => 'corporation' }.merge(extra)
   end
 
-  it 'offers the token step for a recorded pass when the graph cache no longer offers one' do
-    set_loading_actions({ 'id' => 2, 'type' => 'pass', 'entity' => corp.id })
+  it 'replays a recorded token pass followed by a route action' do
+    game, corp, = setup_token_replay
+    game.initialize_actions([
+                              recorded_action(1, 'pass', corp),
+                              recorded_action(2, 'pass', corp),
+                              recorded_action(3, 'run_routes', corp, 'routes' => []),
+                            ])
 
-    expect(step.actions(corp)).to eq(%w[place_token pass])
+    expect(game.exception).to be_nil
+    expect(game.raw_actions.size).to eq(3)
+    expect(game.log.map(&:message)).to include('LNWR passes place a token')
   end
 
-  it 'offers the token step for a recorded place_token during strict replay' do
-    set_loading_actions({ 'id' => 2, 'type' => 'place_token', 'entity' => corp.id }, strict: true)
-
-    expect(step.actions(corp)).to include('place_token')
-  end
-
-  it 'does not offer the token step when a later step already accepts the recorded action' do
-    later = round.steps[round.steps.index(step) + 1]
+  it 'lets the token step handle the pass when a later step also accepts pass' do
+    game, corp, round = setup_token_replay
+    later = round.steps.find { |step| step.is_a?(Engine::Game::G18OE::Step::TransferTokens) }
     allow(later).to receive(:active?).and_return(true)
     allow(later).to receive(:actions).with(corp).and_return(['pass'])
-    set_loading_actions({ 'id' => 2, 'type' => 'pass', 'entity' => corp.id })
 
-    expect(step.actions(corp)).to be_empty
+    game.initialize_actions([
+                              recorded_action(1, 'pass', corp),
+                              recorded_action(2, 'pass', corp),
+                              recorded_action(3, 'run_routes', corp, 'routes' => []),
+                            ])
+
+    expect(game.exception).to be_nil
+    expect(game.log.map(&:message)).to include('LNWR passes place a token')
   end
 
-  it 'offers the token step for the action currently being processed' do
-    set_loading_actions({ 'id' => 2, 'type' => 'run_routes', 'entity' => corp.id, 'routes' => [] })
+  it 'does not claim the pass when the following action is not a route action' do
+    game, corp, = setup_token_replay
+    game.initialize_actions([
+                              recorded_action(1, 'pass', corp),
+                              recorded_action(2, 'pass', corp),
+                            ])
 
-    expect(game.with_loading_action(Engine::Action::Pass.new(corp)) { step.actions(corp) }).to eq(%w[place_token pass])
+    expect(game.exception).not_to be_nil
+    expect(game.exception.message).to include('Blocking step Run Routes cannot process action pass at 2')
   end
 
-  it 'skips graph placement validation for a recorded token action during strict replay' do
-    set_loading_actions({ 'id' => 2, 'type' => 'place_token', 'entity' => corp.id }, strict: true)
-    hex = game.hex_by_id('Q30')
-    action = Engine::Action::PlaceToken.new(corp, city: hex.tile.cities.first, slot: 0)
+  it 'replays a recorded token pass after a special_buy action' do
+    game, corp, = setup_token_replay
+    game.initialize_actions([
+                              recorded_action(1, 'special_buy', corp,
+                                              'description' => 'North Sea port authority', 'cost' => 125),
+                              recorded_action(2, 'pass', corp),
+                              recorded_action(3, 'pass', corp),
+                              recorded_action(4, 'run_routes', corp, 'routes' => []),
+                            ])
 
-    expect(game.with_loading_action(action) { step.available_hex(corp, hex) }).to be(true)
+    expect(game.exception).to be_nil
+    expect(game.log.map(&:message)).to include('LNWR passes place a token')
   end
 
-  it 'does not offer the token step after loading finishes' do
-    set_loading_actions({ 'id' => 2, 'type' => 'pass', 'entity' => corp.id })
-    game.instance_variable_set(:@loading_actions, false)
+  it 'still rejects a token pass during live play' do
+    game, corp, round = setup_token_replay
+    token_step = round_step(round, Engine::Game::G18OE::Step::Token)
 
-    expect(step.actions(corp)).to be_empty
+    game.process_action(Engine::Action::Pass.new(corp))
+    expect(game.exception).to be_nil
+    expect(token_step.actions(corp)).to be_empty
+
+    game.process_action(Engine::Action::Pass.new(corp))
+    expect(game.exception).not_to be_nil
+    expect(game.exception.message).to include('pass')
   end
 end

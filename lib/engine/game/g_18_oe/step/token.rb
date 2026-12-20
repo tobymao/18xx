@@ -17,14 +17,15 @@ module Engine
           def actions(entity)
             return [] if skip?
             return ACTIONS if entity == current_entity && !@round.tokened && token_ability?(entity)
-            return ACTIONS if loading_recorded_token_action?(entity)
 
-            super
+            actions = super
+            return actions unless actions.empty?
+            return [] unless loading_recorded_token_action?(entity)
+
+            ACTIONS
           end
 
           def available_hex(entity, hex)
-            return true if @game.loading || loading_recorded_token_action?(entity)
-
             track_rights_available_hex(entity, hex)
           end
 
@@ -65,28 +66,13 @@ module Engine
           end
 
           def loading_recorded_token_action?(entity)
-            return false unless @game.loading_actions?
+            return false unless @game.loading
             return false unless entity == current_entity
+            return false unless @game.loading_recorded_token_action_info(entity)
 
-            info = @game.loading_recorded_token_action_info(entity)
-            return false unless info
-
-            type, following_type = info
             tokens = available_tokens(entity)
             return false if @round.tokened || tokens.empty? || min_token_price(tokens) > buying_power(entity)
 
-            steps = @round.steps
-            index = steps.index { |step| step.equal?(self) }
-            i = (index || steps.size) + 1
-            while i < steps.size
-              step = steps[i]
-              if step.active?
-                step_actions = step.actions(entity)
-                return false if step_actions.include?(type)
-                return true if step.blocking? && step_actions.include?(following_type)
-              end
-              i += 1
-            end
             true
           end
 

@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
 require_relative '../../../round/operating'
+require_relative 'loading_action'
 
 module Engine
   module Round
     module G18OE
       class Operating < Engine::Round::Operating
+        include LoadingAction
+
         attr_reader :operating_position_entity, :operating_position
 
         def choose_operating_position!(entity, position)

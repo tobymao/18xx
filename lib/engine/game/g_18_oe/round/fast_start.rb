@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
 require_relative '../../../round/choices'
+require_relative 'loading_action'
 
 module Engine
   module Round
     module G18OE
       class FastStart < Engine::Round::Choices
+        include LoadingAction
+
         def self.short_name
           'FS'
         end

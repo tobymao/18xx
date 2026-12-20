@@ -109,19 +109,19 @@ module Engine
 
         before_process(action)
 
-        step = if @game.loading_actions?
-                 @game.with_loading_action(action) { find_step_for_action(action, type) }
-               else
-                 find_step_for_action(action, type)
-               end
+        step = @steps.find do |s|
+          next unless s.active?
+
+          process = s.actions(action.entity).include?(type)
+          blocking = s.blocking?
+          raise GameError, "Blocking step #{s.description} cannot process action #{type} at #{action.id}" if blocking && !process
+
+          blocking || process
+        end
         raise GameError, "No step found for action #{type} at #{action.id}: #{action.to_h}" unless step
 
         step.acted = true
-        if @game.loading_actions?
-          @game.with_loading_action(action) { step.send("process_#{action.type}", action) }
-        else
-          step.send("process_#{action.type}", action)
-        end
+        step.send("process_#{action.type}", action)
 
         @at_start = false
 
@@ -247,18 +247,6 @@ module Engine
       def highest_bid(_entity); end
 
       private
-
-      def find_step_for_action(action, type)
-        @steps.find do |s|
-          next unless s.active?
-
-          process = s.actions(action.entity).include?(type)
-          blocking = s.blocking?
-          raise GameError, "Blocking step #{s.description} cannot process action #{type} at #{action.id}" if blocking && !process
-
-          blocking || process
-        end
-      end
 
       # nil unless this round actually has the state, so respond_to? stays true
       # only for keys the round's own steps declared

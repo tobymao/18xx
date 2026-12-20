@@ -17,11 +17,7 @@ module Engine
               raise GameError, "Cannot place token on #{hex.name} because it is outside #{entity.name}'s track rights zone"
             end
 
-            if @game.loading ||
-               (respond_to?(:loading_recorded_token_action?, true) && loading_recorded_token_action?(entity)) ||
-               @game.token_graph_for_entity(entity).connected_nodes(entity)[city]
-              return
-            end
+            return if @game.loading || @game.token_graph_for_entity(entity).connected_nodes(entity)[city]
 
             raise GameError, "Cannot place token on #{hex.name}#{city_string} because it is not connected"
           end

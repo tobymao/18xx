@@ -12,7 +12,7 @@ module Engine
           CIWL_BASE = [30, 30, 50, 50].freeze
 
           def actions(entity)
-            return [] if !entity.operator? || entity.runnable_trains.empty? || !route_available?(entity)
+            return [] if !entity.operator? || entity.runnable_trains.empty? || !@game.can_run_route?(entity)
 
             if buyable_items(entity).empty?
               ACTIONS

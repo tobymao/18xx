@@ -338,7 +338,6 @@ module Engine
       CLOSED_CORP_RESERVATIONS_REMOVED = true
 
       MUST_BUY_TRAIN = :route # When must the company buy a train if it doesn't have one (route, never, always)
-      ROUTE_ACTION_TYPES = %w[run_routes choose double_head_trains special_buy scrap_train].freeze
 
       ALLOW_TRAIN_BUY_FROM_OTHERS = true # Allows train buy from other corporations
       ALLOW_TRAIN_BUY_FROM_OTHER_PLAYERS = true # Allows train buy from other player's corporations
@@ -621,8 +620,6 @@ module Engine
         @turn = 1
         @final_turn = nil
         @loading = false
-        @loading_actions = false
-        @loading_action = nil
         @strict = strict
         @finished = false
         @log = Engine::GameLog.new(self)
@@ -856,7 +853,6 @@ module Engine
       # Initialize actions respecting the undo state
       def initialize_actions(actions, at_action: nil)
         @loading = true unless @strict
-        @loading_actions = true
         @filtered_actions, active_undos = self.class.filtered_actions(actions)
 
         # Store all actions for history navigation
@@ -866,7 +862,6 @@ module Engine
         process_to_action(at_action || actions.last['id']) unless actions.empty?
         @redo_possible = active_undos.any?
         @loading = false
-        @loading_actions = false
       end
 
       # Override this if a game has a licensing mechanic for corporations and trains
@@ -1034,95 +1029,6 @@ module Engine
       def previous_action_id_from(action_id)
         # Skips messages and undone actions
         @filtered_actions.reverse.find { |a| a && a['id'] < action_id && a['type'] != 'message' }&.fetch('id') || 0
-      end
-
-      def loading_recorded_run_routes?(entity)
-        return false unless @loading_actions
-
-        index = @raw_actions.size
-        current = @filtered_actions[index - 1] if index.positive?
-        return true if run_routes_action?(current, entity)
-
-        @filtered_actions[index..]&.each do |action|
-          next if action.nil? || action['type'] == 'message'
-          break if action['entity'] != entity.id
-
-          return run_routes_action?(action, entity) if action['type'] == 'run_routes'
-          break unless ROUTE_ACTION_TYPES.include?(action['type'])
-        end
-        false
-      end
-
-      def run_routes_action?(action, entity)
-        action && action['type'] == 'run_routes' && action['entity'] == entity.id &&
-          action['routes'].is_a?(Array)
-      end
-
-      def loading_actions?
-        @loading_actions
-      end
-
-      def with_loading_action(action)
-        @loading_action = action
-        yield
-      ensure
-        @loading_action = nil
-      end
-
-      def loading_following_action_type(entity)
-        return nil unless @loading_actions
-
-        if @loading_action
-          return nil unless @loading_action.entity&.id == entity.id
-
-          skip_current = false
-        else
-          skip_current = true
-        end
-
-        index = @raw_actions.size
-        @filtered_actions[index..]&.each do |upcoming|
-          next if upcoming.nil? || upcoming['type'] == 'message'
-          return nil unless upcoming['entity'] == entity.id
-          next skip_current = false if skip_current
-
-          return upcoming['type']
-        end
-        nil
-      end
-
-      def loading_recorded_token_action_info(entity)
-        return nil unless @loading_actions
-
-        if (action = @loading_action)
-          return nil unless action.entity&.id == entity.id
-          return nil unless token_action_type?(action.type)
-
-          return [action.type, loading_following_action_type(entity)]
-        end
-
-        index = @raw_actions.size
-        type = nil
-        following = nil
-        @filtered_actions[index..]&.each do |upcoming|
-          next if upcoming.nil? || upcoming['type'] == 'message'
-          break if upcoming['entity'] != entity.id
-
-          if type
-            following = upcoming['type']
-            break
-          end
-          if token_action_type?(upcoming['type'])
-            type = upcoming['type']
-          elsif upcoming['type'] != 'special_buy'
-            break
-          end
-        end
-        [type, following] if type
-      end
-
-      def token_action_type?(type)
-        %w[pass place_token].include?(type)
       end
 
       def next_action_id_from(action_id)

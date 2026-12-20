@@ -9,14 +9,9 @@ module Engine
 
       def actions(entity)
         return [] unless entity == current_entity
-        return [] if !entity.operator? || @game.route_trains(entity).empty?
-        return [] unless route_available?(entity)
+        return [] if !entity.operator? || @game.route_trains(entity).empty? || !@game.can_run_route?(entity)
 
         ACTIONS
-      end
-
-      def route_available?(entity)
-        @game.loading_recorded_run_routes?(entity) || @game.can_run_route?(entity)
       end
 
       def description
