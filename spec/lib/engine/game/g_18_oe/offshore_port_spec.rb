@@ -38,7 +38,7 @@ describe 'G18OE offshore port access (§11.3.6)' do
     end
     facing = arrows.map { |hex, edge| hex.all_neighbors[edge]&.tile&.color }
 
-    expect(arrows.size).to eq(11)
+    expect(arrows.size).to eq(12)
     expect(facing).to all(eq(:blue))
   end
 
@@ -48,6 +48,10 @@ describe 'G18OE offshore port access (§11.3.6)' do
 
   it 'points the Constantinople port arrow at the sea on AB75' do
     expect(game.hex_by_id('AB73').tile.icons.map { |icon| [icon.name, icon.loc] }).to include(%w[offshore_arrow_0 e4])
+  end
+
+  it 'points the Edinburgh port arrow at F31, away from its ferry line to G32' do
+    expect(game.hex_by_id('G30').tile.icons.map { |icon| [icon.name, icon.loc] }).to include(%w[offshore_arrow_60 e3])
   end
 
   it 'draws the Christiania port arrow below the location name, pointing at F45' do

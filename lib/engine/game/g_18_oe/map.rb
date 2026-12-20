@@ -1292,6 +1292,7 @@ module Engine
                        'icon=image:18_oe/public_port,sticky:1,loc:3.5',
             ['G30'] => 'junction;path=a:4,b:_0,terminal:1,color:#0047AB;' \
                        'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_60,sticky:1,loc:e3;' \
                        'icon=image:18_oe/private_port,sticky:1,loc:4.5',
             ['G32'] => 'path=a:1,b:4,color:#0047AB',
             ['G34'] => 'path=a:1,b:3,color:#0047AB',
