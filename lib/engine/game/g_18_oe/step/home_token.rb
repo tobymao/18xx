@@ -11,28 +11,52 @@ module Engine
             check_right_of_way_home!(action) unless @game.loading
             minor = action.entity.type == :minor
             hex = action.city.hex
-            if minor
-              region = @game.region_for_hex(hex)
+            return place_relocated_token(action) if !minor || @game.minor_region_claimed?(action.entity)
 
-              raise GameError, "Region #{region} is not available" unless @game.region_available?(region)
+            region = @game.region_for_hex(hex)
 
-              cost = @game.track_rights_cost(region)
-              if cost > action.entity.cash
-                raise GameError, "#{action.entity.name} cannot afford the #{@game.format_currency(cost)} #{region} track rights"
-              end
+            raise GameError, "Region #{region} is not available" unless @game.region_available?(region)
 
-              token.price = cost
-              @game.claim_region!(action.entity, region)
+            cost = @game.track_rights_cost(region)
+            if cost > action.entity.cash
+              raise GameError, "#{action.entity.name} cannot afford the #{@game.format_currency(cost)} #{region} track rights"
             end
 
-            super
+            token.price = cost
+            @game.claim_region!(action.entity, region)
 
-            return unless minor
+            super
 
             @game.fulfill_patronage!(action.entity, hex, lowest: true)
           end
 
           private
+
+          def place_relocated_token(action)
+            placed_token = token
+            corporation = placed_token.corporation
+            city = action.city
+            hex = city.hex
+
+            unless available_hex(action.entity, hex)
+              raise GameError, "Cannot place token on #{hex.name} as the hex is not available"
+            end
+
+            if hex.tile.cities.any? { |c| c.tokened_by?(corporation) }
+              raise GameError, "#{corporation.name} cannot lay token - already has a token on #{hex.id}"
+            end
+
+            unless city.get_slot(corporation)
+              raise GameError, "#{corporation.name} cannot lay token - no token slots available on #{hex.id}"
+            end
+
+            charter_price = placed_token.price
+            placed_token.price = 0
+            place_token(corporation, city, placed_token, connected: false, extra_action: true, check_tokenable: false)
+            @round.pending_tokens.shift
+          ensure
+            placed_token.price = charter_price if charter_price
+          end
 
           def check_right_of_way_home!(action)
             corporation = token.corporation

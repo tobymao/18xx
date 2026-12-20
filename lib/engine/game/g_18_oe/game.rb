@@ -1138,6 +1138,10 @@ module Engine
           @minor_available_regions.key?(region)
         end
 
+        def minor_region_claimed?(corporation)
+          @minor_floated_regions.key?(corporation.id)
+        end
+
         def track_rights_cost(region)
           self.class::TRACK_RIGHTS_COST[region] || 0
         end
