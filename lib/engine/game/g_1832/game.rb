@@ -558,7 +558,7 @@ module Engine
           corporation = bundle.corporation
           position = self.class::HISTORICAL_ORDER.index(corporation.id)
           return false if !position || corporation.floated? || bundle.owner != corporation.ipo_owner
-          return false if corporation.ipo_owner.percent_of(corporation) - bundle.percent > 100 - corporation.float_percent
+          return false if bundle.percent < corporation.percent_to_float
 
           self.class::HISTORICAL_ORDER.first(position).any? { |id| !corporation_by_id(id).floated? }
         end
