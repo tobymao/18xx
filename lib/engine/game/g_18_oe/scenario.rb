@@ -94,6 +94,13 @@ module Engine
           self.class::BALKAN_ZONES
         end
 
+        def out_of_play_edge?(hex, edge)
+          return false if hex.all_neighbors[edge]
+          return false if hex.tile.borders.any? { |border| border.edge == edge && border.type == :impassable }
+
+          base_land_coords.include?(hex_neighbor_coords(hex.id)[edge])
+        end
+
         def can_run_to?(entity, hex)
           entity.type == :major || !majors_track_rights_restricted? || !extra_hexes.include?(hex.id)
         end
@@ -119,6 +126,11 @@ module Engine
 
         def label_letters(code)
           code[/label=(\w+)/, 1].to_s.chars
+        end
+
+        def base_land_coords
+          @base_land_coords ||= G18OE::Map::HEXES.reject { |color, _| %i[red blue].include?(color) }
+            .flat_map { |_, groups| groups.flat_map(&:first) }.to_h { |coord| [coord, true] }
         end
 
         def scenario_hexes
@@ -192,9 +204,11 @@ module Engine
 
         def without_unmatched_borders(coord, code, bordered)
           neighbors = hex_neighbor_coords(coord)
+          red_zone = self.class::RED_ZONE_TILES
           code.split(';').reject do |part|
             edge = part[/\Aborder=edge:(\d)/, 1]
-            edge && !bordered[neighbors[edge.to_i]]
+            across = neighbors[edge.to_i] if edge
+            edge && !bordered[across] && (!part.include?('type:impassable') || red_zone.key?(across))
           end.join(';')
         end
 

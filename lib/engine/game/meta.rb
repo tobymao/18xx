@@ -32,6 +32,7 @@ module Engine
       GAME_RULES_URL = nil
       GAME_ALIASES = [].freeze
       GAME_VARIANTS = [].freeze
+      GAME_BASE_VARIANT = nil
       GAME_IS_VARIANT_OF = nil
 
       # rules data that needs to be known to the engine without loading in the

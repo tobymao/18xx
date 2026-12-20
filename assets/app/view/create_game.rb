@@ -178,12 +178,6 @@ module View
       store(:optional_rules, @optional_rules, skip: true)
     end
 
-    def uncheck_game_variant
-      return unless @selected_variant
-
-      Native(@inputs[@selected_variant[:sym]]).elm&.checked = false
-    end
-
     def uncheck_optional_rules
       return unless selected_game_or_variant
 
@@ -204,18 +198,12 @@ module View
       Native(@inputs[sym])&.elm&.checked = @optional_rules.include?(sym)
     end
 
-    def toggle_game_variant(sym)
-      lambda do
-        uncheck_optional_rules
-        uncheck_game_variant if @selected_variant
-        @selected_variant =
-          if @selected_variant && (@selected_variant[:sym] == sym)
-            nil
-          else
-            selected_game.game_variants[sym]
-          end
-        update_inputs(title_change: true)
-      end
+    def select_variant(sym)
+      return if (@selected_variant && @selected_variant[:sym]) == sym
+
+      uncheck_optional_rules
+      @selected_variant = sym && selected_game.game_variants[sym]
+      update_inputs(title_change: true)
     end
 
     def uncheck_mutex(sym)
@@ -247,70 +235,13 @@ module View
     end
 
     def render_optional
-      game_variants = @game_variants.map do |sym, variant|
-        update_player_range(variant[:meta])
+      children = []
 
-        stage = variant[:meta]::DEV_STAGE
-        next if stage == :prealpha && @production
+      game_variants = render_game_variants
+      children.concat([h(:h4, 'Game Variants'), *game_variants]) unless game_variants.empty?
 
-        stage_str = stage == :production ? '' : "(#{stage}) "
-
-        desc_text = variant[:desc] ? ": #{variant[:desc]}" : ''
-        label_text = "#{stage_str}#{variant[:name]}#{desc_text}"
-
-        h(:li, [render_input(
-          label_text,
-          type: 'checkbox',
-          id: sym,
-          attrs: { value: sym, checked: @selected_variant == variant },
-          on: { input: toggle_game_variant(sym) },
-        )])
-      end.compact
-
-      optional_rules = selected_game_or_variant::OPTIONAL_RULES.map do |o_r|
-        next if o_r[:hidden]
-
-        desc_text = o_r[:desc] ? ": #{o_r[:desc]}" : ''
-        parenthetical = ''
-        if o_r[:players] == [1]
-          parenthetical = 'solo'
-        elsif o_r[:players]&.one?
-          parenthetical = "#{o_r[:players].min} players"
-        elsif o_r[:players]
-          parenthetical = "#{o_r[:players].min}-#{o_r[:players].max} players"
-        end
-        if o_r[:designer]
-          parenthetical += ' ' if parenthetical != ''
-          parenthetical += "by #{o_r[:designer]}"
-        end
-        desc_text += " (#{parenthetical})" if parenthetical != ''
-
-        label_text = "#{o_r[:short_name]}#{desc_text}"
-        h(:li, [render_input(
-          label_text,
-          type: 'checkbox',
-          id: o_r[:sym],
-          attrs: {
-            value: o_r[:sym],
-            checked: @optional_rules.include?(o_r[:sym]),
-            disabled: !@visible_optional_rules.find { |vo_r| vo_r[:sym] == o_r[:sym] },
-          },
-          on: { input: toggle_optional_rule(o_r[:sym]) },
-        )])
-      end.compact
-
-      ul_props = {
-        style: {
-          listStyle: 'none',
-          marginTop: '0',
-          paddingLeft: '0.5rem',
-        },
-      }
-
-      children = [
-        h(:h4, 'Game Variants / Optional Rules'),
-        h(:ul, ul_props, [*game_variants, *optional_rules]),
-      ]
+      optional_rules = render_optional_rules
+      children.concat([h(:h4, 'Optional Rules'), h(:ul, options_list_props, optional_rules)]) unless optional_rules.empty?
 
       checked_options = selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)
       if checked_options
@@ -335,6 +266,115 @@ module View
       end
 
       h(:div, children)
+    end
+
+    def options_list_props
+      {
+        style: {
+          listStyle: 'none',
+          marginTop: '0',
+          paddingLeft: '0.5rem',
+        },
+      }
+    end
+
+    def option_item(sym, input)
+      h(:li, { key: "#{selected_game.title}-#{sym}" }, [input])
+    end
+
+    def players_text(players)
+      return 'solo' if players == [1]
+      return "#{players.min} players" if players.one?
+
+      "#{players.min}-#{players.max} players"
+    end
+
+    def render_game_variants
+      cards = @game_variants.map { |sym, variant| [variant[:group], render_variant_card(sym, variant)] }
+      cards = cards.select { |_group, card| card }
+      return [] if cards.empty?
+
+      ungrouped = [render_base_variant_card, *cards.select { |group, _card| !group }.map(&:last)]
+      groups = cards.map(&:first).compact.uniq
+
+      sections = [h('div.variant-cards', { attrs: { role: 'radiogroup' } }, ungrouped)]
+      groups.each do |group|
+        sections << h('div.variant-group', group)
+        sections << h('div.variant-cards', { attrs: { role: 'radiogroup' } },
+                      cards.select { |g, _card| g == group }.map(&:last))
+      end
+      sections
+    end
+
+    def render_base_variant_card
+      base_variant = selected_game::GAME_BASE_VARIANT || {}
+      details = [base_variant[:desc], players_text(selected_game::PLAYER_RANGE.uniq)].compact.join(' · ')
+
+      render_card(base_variant[:name] || selected_game.display_title, details, nil, standard: true)
+    end
+
+    def render_variant_card(sym, variant)
+      meta = variant[:meta]
+      update_player_range(meta)
+
+      stage = meta::DEV_STAGE
+      return if stage == :prealpha && @production
+
+      stage_text = stage.capitalize unless [:production, selected_game::DEV_STAGE].include?(stage)
+      details = [stage_text, variant[:desc], players_text(meta::PLAYER_RANGE.uniq)].compact.join(' · ')
+
+      render_card(variant[:name], details, sym)
+    end
+
+    def render_card(name, details, sym, standard: false)
+      selected = (@selected_variant && @selected_variant[:sym]) == sym
+      select = -> { select_variant(sym) }
+      on_key = lambda do |event|
+        next unless [' ', 'Enter'].include?(Native(event)['key'])
+
+        event.JS.preventDefault
+        select.call
+      end
+
+      h(
+        'div.variant-card',
+        {
+          class: { selected: selected },
+          attrs: { role: 'radio', tabindex: 0, 'aria-checked': selected.to_s },
+          on: { click: select, keydown: on_key },
+        },
+        [
+          h('div.variant-card-name', [name, standard ? h('span.variant-badge', 'Standard') : nil].compact),
+          h('div.variant-card-details', details),
+        ],
+      )
+    end
+
+    def render_optional_rules
+      selected_game_or_variant::OPTIONAL_RULES.map do |o_r|
+        next if o_r[:hidden]
+
+        desc_text = o_r[:desc] ? ": #{o_r[:desc]}" : ''
+        parenthetical = o_r[:players] ? players_text(o_r[:players]) : ''
+        if o_r[:designer]
+          parenthetical += ' ' if parenthetical != ''
+          parenthetical += "by #{o_r[:designer]}"
+        end
+        desc_text += " (#{parenthetical})" if parenthetical != ''
+
+        label_text = "#{o_r[:short_name]}#{desc_text}"
+        option_item(o_r[:sym], render_input(
+          label_text,
+          type: 'checkbox',
+          id: o_r[:sym],
+          attrs: {
+            value: o_r[:sym],
+            checked: @optional_rules.include?(o_r[:sym]),
+            disabled: !@visible_optional_rules.find { |vo_r| vo_r[:sym] == o_r[:sym] },
+          },
+          on: { input: toggle_optional_rule(o_r[:sym]) },
+        ))
+      end.compact
     end
 
     def render_upload_button
@@ -578,7 +618,6 @@ module View
 
       update_player_range(meta)
 
-      uncheck_game_variant
       @selected_variant = nil
       @game_variants = {}
 

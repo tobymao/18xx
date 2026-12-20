@@ -6,6 +6,63 @@ require_relative 'helpers'
 describe 'G18OE scenario framework' do
   include G18OESpecHelpers
 
+  describe 'partially playable hexes (BGG 1164347)' do
+    it 'does not add out-of-play neighbors as nil connected hexes' do
+      ru_ah = Engine::Game::G18OERUAH::Game.new(%w[a b], seed: 1)
+      corporation = ru_ah.corporation_by_id('KBS')
+      corporation.owner = ru_ah.players.first
+      city = ru_ah.hex_by_id('A56').tile.cities.first
+      city.place_token(corporation, corporation.next_token, check_tokenable: false)
+      ru_ah.graph.clear
+
+      expect(ru_ah.graph.connected_hexes(corporation)).not_to have_key(nil)
+    end
+
+    let(:game) { new_game(%w[a b], klass: Engine::Game::G18OEUKFR::Game) }
+
+    it 'lets a tile point a spur into out-of-play land' do
+      hex = game.hex_by_id('O38')
+
+      expect(game.out_of_play_edge?(hex, 3)).to be(true)
+      expect(game.out_of_play_edge?(hex, 4)).to be(true)
+      expect(game.out_of_play_edge?(hex, 0)).to be(false)
+    end
+
+    it 'lets the track step accept an exit into out-of-play land' do
+      step = Engine::Game::G18OE::Step::Track.new(game, [])
+      corporation = game.corporation_by_id('C')
+
+      expect(step.hex_neighbor_exists?(corporation, game.hex_by_id('O38'), 3)).to be_truthy
+    end
+
+    it 'keeps an impassable border that faces out-of-play land' do
+      hex = game.hex_by_id('V21')
+
+      expect(hex.tile.borders.map { |b| [b.edge, b.type] }).to include([1, :impassable])
+      expect(game.out_of_play_edge?(hex, 1)).to be(false)
+    end
+
+    it 'strips an impassable border that faces a red-zone tile' do
+      prsc = new_game(%w[a b], klass: Engine::Game::G18OEUKPRSC::Game)
+      hex = prsc.hex_by_id('M30')
+
+      expect(hex.tile.borders.map(&:edge)).not_to include(5)
+      expect(hex.neighbors[5]).to eq(prsc.hex_by_id('N31'))
+    end
+
+    it 'never treats the base map edge as out of play' do
+      ru_ah = new_game(%w[a b], klass: Engine::Game::G18OERUAH::Game)
+
+      expect(ru_ah.out_of_play_edge?(ru_ah.hex_by_id('A66'), 2)).to be(false)
+    end
+
+    it 'has no out-of-play edges in the full game' do
+      base = new_game(%w[a b c])
+
+      expect(base.hexes.none? { |hex| (0..5).any? { |edge| base.out_of_play_edge?(hex, edge) } }).to be(true)
+    end
+  end
+
   describe 'UK-France' do
     let(:klass) { Engine::Game::G18OEUKFR::Game }
 

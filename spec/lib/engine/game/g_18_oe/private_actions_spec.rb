@@ -49,14 +49,13 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(step.choice_companies(game.players[1])).to eq([])
   end
 
-  it 'keeps a face-down private owned and open but makes its ability unusable (§6.1)' do
+  it 'keeps a face-down private owned, open, and usable (§6.1)' do
     flip!(wcf)
 
     expect(wcf.owner).to eq(player)
     expect(wcf.closed?).to be(false)
     expect(game.company_status_str(wcf)).to eq('Face down')
     expect(wcf.abilities.map(&:type)).to include(:token)
-    expect(game.abilities(wcf, :token)).to be_nil
   end
 
   it 'frees a certificate slot when a private is turned face down (§4.1, §6.1)' do

@@ -71,6 +71,25 @@ describe 'G18OE floating a major (§9.3)' do
     expect(step.actions(president)).not_to include('buy_shares')
   end
 
+  it 'does not offer to sell other shares while the conversion window is open' do
+    other = start_major!(game, 'GWR', president)
+    take_treasury_shares!(game, president, other, 1)
+    convertible = start_regional!(game, 'LNWR', president)
+    bundle = president.shares_of(other).reject(&:president).first.to_bundle
+    expect(step.can_sell?(president, bundle)).to be(true)
+
+    act!(round, Engine::Action::Convert.new(convertible))
+
+    expect(step.actions(president)).to include('buy_shares', 'pass')
+    expect(step.actions(president)).not_to include('sell_shares')
+    expect(step.can_sell?(president, bundle)).to be(false)
+    expect(game.sellable_bundles(president, other)).to be_empty
+
+    act!(round, Engine::Action::Pass.new(president))
+
+    expect(step.can_sell?(president, bundle)).to be(true)
+  end
+
   it 'does not let the converting player sell the new major' do
     act!(round, Engine::Action::Convert.new(regional))
     act!(round, Engine::Action::Pass.new(president))

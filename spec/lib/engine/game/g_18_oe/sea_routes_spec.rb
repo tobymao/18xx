@@ -18,10 +18,13 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       ['18OE', Engine::Game::G18OE::Game],
       ['18OE UK-FR', Engine::Game::G18OEUKFR::Game],
     ].each do |title, klass|
-      it "are routable on every pre-printed tile without track in #{title}" do
+      it "are routable on every pre-printed offshore-port tile with a pathless city in #{title}" do
         fresh = new_game(klass: klass)
         pathless_ports = klass::PORTS.select do |hex_id, exits|
-          exits.key?(:offshore) && fresh.hex_by_id(hex_id)&.tile&.paths&.empty?
+          next false unless exits.key?(:offshore)
+
+          tile = fresh.hex_by_id(hex_id)&.tile
+          tile && tile.city_towns.any? { |ct| ct.paths.empty? }
         end
         routable = fresh.hexes.select { |hex| hex.tile.city_towns.any?(&:routable?) }.map(&:id)
         expect(pathless_ports).not_to be_empty
@@ -600,8 +603,11 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
 
     it 'rejects a run whose trains need more than the railroad’s pool' do
       routes = share(long_crossing(first_train), land_then_crossing(second_train))
+      step = round_step(enter_round!(game, game.operating_round(1)), Engine::Game::G18OE::Step::Route)
+      allow(step).to receive(:current_entity).and_return(corp)
 
-      expect { game.routes_revenue(routes) }.to raise_error(Engine::GameError, /do not cover every train/)
+      expect { step.process_run_routes(Engine::Action::RunRoutes.new(corp, routes: routes)) }
+        .to raise_error(Engine::GameError, /do not cover every train/)
     end
 
     def need!(route, zones)

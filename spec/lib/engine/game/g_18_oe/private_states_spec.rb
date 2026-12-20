@@ -26,8 +26,8 @@ describe 'G18OE private face-up, face-down, and removed states (§6.1, §14)' do
   end
 
   describe 'face-down' do
-    it 'is removed immediately when nothing for the private remains on the board' do
-      %w[RSC PeC WS HMLC SML].each do |sym|
+    it 'removes the two £20 privates immediately when closed' do
+      %w[RSC PeC].each do |sym|
         company = give_company!(player, game.company_by_id(sym))
         game.flip_private!(company)
 
@@ -38,7 +38,21 @@ describe 'G18OE private face-up, face-down, and removed states (§6.1, §14)' do
       end
     end
 
-    it 'stays owned with its ability unusable while its board item remains, then is removed when it is gone' do
+    it 'keeps other privates owned with their power usable even with no board item' do
+      %w[WS HMLC BBE SML].each do |sym|
+        company = give_company!(player, game.company_by_id(sym))
+        ability_count = company.all_abilities.size
+        game.flip_private!(company)
+
+        expect(company.closed?).to be(false)
+        expect(company.owner).to eq(player)
+        expect(player.companies).to include(company)
+        expect(game.face_down_private?(company)).to be(true)
+        expect(company.all_abilities.size).to eq(ability_count)
+      end
+    end
+
+    it 'stays owned with its ability while its board item remains, then is removed when it is gone' do
       wcf = give_company!(player, game.company_by_id('WCF'))
       placeholder = game.wcf_placeholder
 
@@ -50,7 +64,6 @@ describe 'G18OE private face-up, face-down, and removed states (§6.1, §14)' do
       expect(game.company_status_str(wcf)).to eq('Face down')
       expect(wcf.revenue).to eq(0)
       expect(game.num_certs(player)).to eq(0)
-      expect(game.abilities(wcf, :token)).to be_nil
       expect(game.wcf_placeholder).to eq(placeholder)
       expect(lille = game.lille_city).not_to be_nil
       expect(lille.extra_tokens).to include(placeholder)
@@ -219,15 +232,15 @@ describe 'G18OE private face-up, face-down, and removed states (§6.1, §14)' do
       step.process_lay_tile(Engine::Action::LayTile.new(bbe, tile: tile, hex: hex, rotation: tile.legal_rotations.first))
     end
 
-    it 'keeps tokens valid but disables the ability when face down, and clears the board when removed' do
+    it 'keeps tokens valid and the ability usable when face down, and clears the board when removed' do
       expect(game.face_down_private?(bbe)).to be(false)
       expect(game.abilities(bbe, :tile_lay, time: 'owning_player_track')).not_to be_nil
 
       game.flip_private!(bbe)
 
       expect(game.face_down_private?(bbe)).to be(true)
-      expect(game.abilities(bbe, :tile_lay, time: 'owning_player_track')).to be_nil
-      expect(game.brandt_token_placeable?(rr)).to be(false)
+      expect(game.abilities(bbe, :tile_lay, time: 'owning_player_track')).not_to be_nil
+      expect(game.brandt_token_placeable?(rr)).to be(true)
       expect(hex.assigned?('BBE')).to be(true)
       expect(hex.tile.upgrades.map(&:cost)).to eq([45])
 
