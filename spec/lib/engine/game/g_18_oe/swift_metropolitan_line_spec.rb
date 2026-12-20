@@ -83,6 +83,18 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
     expect(sml.closed?).to be(false)
   end
 
+  it 'is offered again when a rusted 2+2 later returns to the Locomotive Works' do
+    advance_to_phase_4!
+    rust_two_plus_twos!
+    returned = game.depot.rusted_trains.find { |train| train.name == '2+2' }
+    game.depot.rusted_trains.each { |train| game.depot.remove_train(train) }
+    expect(operate!(major).actions_for(sml)).not_to include('choose_ability')
+
+    game.depot.reclaim_train(returned)
+
+    expect(operate!(major).actions_for(sml)).to include('choose_ability')
+  end
+
   it 'can still be used after turning it face down first (§6.1)' do
     advance_to_phase_4!
     rust_two_plus_twos!
