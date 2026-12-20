@@ -85,6 +85,58 @@ describe View::Game::BuyTrains do
   end
 end
 
+describe View::Game::BuyTrains, 'a Pullman-only Depot' do
+  include G18OESpecHelpers
+
+  let(:game) { new_game }
+  let(:player) { game.players.first }
+  let(:lnwr) { fund!(game, start_major!(game, 'LNWR', player), 500) }
+  let(:nodes) { [] }
+  let(:component) { described_class.new(nil, game: game) }
+  let(:round) do
+    Engine::Round::Operating.new(
+      game,
+      [Engine::Game::G18OE::Step::BuyTrain, Engine::Game::G18OE::Step::NationalBuyTrains],
+      round_num: 2,
+    )
+  end
+
+  def strings(node)
+    node.is_a?(Array) ? node.flat_map { |part| strings(part) } : [node].select { |part| part.is_a?(String) }
+  end
+
+  before do
+    lnwr
+    game.fulfill_train_obligation!(lnwr)
+    game.instance_variable_set(:@first_or_complete, true)
+    game.depot.upcoming.select { |t| t.name == '2+2' }.each { |t| game.depot.remove_train(t) }
+    game.phase.next! until game.phase.name == '4'
+    game.depot.upcoming.reject { |t| game.pullman?(t) }.each { |t| game.depot.remove_train(t) }
+    game.depot.depot_trains(clear: true)
+    allow(game).to receive(:major_phase?).and_return(true)
+    round.entities = [lnwr]
+    round.instance_variable_set(:@current_operator, lnwr)
+    enter_round!(game, round)
+    allow(component).to receive(:h) do |tag, props = {}, children = nil|
+      node = [tag, props, children]
+      nodes << node
+      node
+    end
+    allow(component).to receive(:process_action) { |action| round.process_action(action) }
+    allow(component).to receive(:store)
+    game.singleton_class.send(:public, :president_assisted_buy, :info_train_name, :info_train_price)
+  end
+
+  it 'renders the available Pullman instead of crashing' do
+    component.render
+
+    texts = nodes.flat_map { |node| strings(node) }
+    expect(texts).to include('P')
+    expect(texts).to include('The Depot')
+    expect(texts).to include('£150')
+  end
+end
+
 describe View::Game::BuyTrains, 'an 1822 L to 2 exchange' do
   let(:nodes) { [] }
   let(:component) { described_class.new(nil, game: game) }

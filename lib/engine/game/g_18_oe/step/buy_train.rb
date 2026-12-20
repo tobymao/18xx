@@ -21,7 +21,7 @@ module Engine
           end
 
           def show_president_contributions?(entity, shell = nil)
-            super && !forced_national?(entity) && !insolvency?(entity)
+            super && !forced_national?(entity) && !insolvency?(entity) && !@depot.min_depot_train(entity).nil?
           end
 
           def forced_national?(entity)
@@ -137,7 +137,8 @@ module Engine
             return variants.select { |variant| variant[:name] == train.name } if train.owned_by_corporation?
             return variants if !train.from_depot? || !president_may_contribute?(entity)
 
-            cheapest_names = names_of_cheapest_variants(@depot.min_depot_train)
+            cheapest = @depot.min_depot_train
+            cheapest_names = cheapest ? names_of_cheapest_variants(cheapest) : []
             variants.select do |variant|
               cheapest_names.include?(variant[:name]) || variant_price(train, variant, entity) <= buying_power(entity)
             end

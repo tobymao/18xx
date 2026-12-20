@@ -265,6 +265,34 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect { buy!(major, train, 75) }.to raise_error(Engine::GameError, /abandoned/)
     end
 
+    context 'when the Depot holds only Pullmans' do
+      let(:depot_pullman) { pullman_card }
+
+      before do
+        major
+        advance_to_phase!(game, '4')
+        game.depot.upcoming.reject { |t| game.pullman?(t) }.each { |t| game.depot.remove_train(t) }
+        game.depot.depot_trains(clear: true)
+      end
+
+      it 'offers the depot Pullman when there is no cheapest train' do
+        expect(step.must_buy_train?(major)).to be(true)
+        expect(step.buyable_trains(major)).to include(depot_pullman)
+        expect(step.buyable_train_variants(depot_pullman, major).map { |v| v[:name] }).to eq(['P'])
+        expect(step.show_president_contributions?(major)).to be(false)
+      end
+
+      it 'buys the depot Pullman and still requires a train' do
+        cash = major.cash
+
+        buy!(major, depot_pullman, 150)
+
+        expect(game.pullman(major)).to eq(depot_pullman)
+        expect(major.cash).to eq(cash - 150)
+        expect(step.must_buy_train?(major)).to be(true)
+      end
+    end
+
     it 'lets the first 4 buyer buy a Pullman in the same step' do
       major
       advance_to_phase!(game, '3')
