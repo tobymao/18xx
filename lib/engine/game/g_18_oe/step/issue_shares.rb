@@ -114,6 +114,8 @@ module Engine
 
           def replayable_issue_bundle(action)
             bundle = action.bundle
+            custodial = @game.custodial_share(action.entity)
+            return if !custodial || !bundle.shares.include?(custodial)
             return if bundle.corporation != action.entity
             return if bundle.owner != action.entity
             return if bundle.shares.uniq.size != bundle.shares.size

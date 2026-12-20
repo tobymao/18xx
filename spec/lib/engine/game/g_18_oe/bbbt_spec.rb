@@ -453,6 +453,22 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(loaded.raw_actions.size).to eq(actions.size)
     end
 
+    it 'full-loads a pre-fix game that issued the custodial share' do
+      actions = JSON.parse(File.read(File.join(__dir__, 'bbbt_custodial_issue_actions.json')))
+      actions.last.merge!('shares' => %w[POB_1 POB_2], 'percent' => 20)
+      data = {
+        'title' => '18OE France-Prussia Scenario',
+        'players' => [{ 'id' => 1, 'name' => 'Player 1' }, { 'id' => 2, 'name' => 'Player 2' }],
+        'settings' => { 'seed' => 1305, 'optional_rules' => %w[concessions long_endgame] },
+        'actions' => actions,
+      }
+
+      loaded = Engine::Game.load(data)
+
+      expect(loaded.exception).to be_nil
+      expect(loaded.raw_actions.size).to eq(actions.size)
+    end
+
     it 'still replays a saved issue that included the custodial share' do
       allow(game).to receive(:major_phase?).and_return(true)
       major = start_major!(game, 'PLM', player)
@@ -481,7 +497,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       game.instance_variable_set(:@loading, false)
     end
 
-    it 'rejects a malformed saved issue bundle while loading' do
+    it 'rejects malformed or non-custodial saved issue bundles while loading' do
       allow(game).to receive(:major_phase?).and_return(true)
       major = start_major!(game, 'PLM', player)
       choose!(player, 'bbbt_custody', bbbt)
@@ -500,9 +516,13 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       issue_step.setup
       game.instance_variable_set(:@loading, true)
 
+      unreserved = major.treasury_shares.reject { |share| share == reservation }
       state = [major.cash, reservation.owner, game.custodial_share(major)]
       expect do
         issue_step.process_sell_shares(Engine::Action::SellShares.new(major, shares: [reservation], percent: 20))
+      end.to raise_error(Engine::GameError)
+      expect do
+        issue_step.process_sell_shares(Engine::Action::SellShares.new(major, shares: [unreserved.last]))
       end.to raise_error(Engine::GameError)
       expect([major.cash, reservation.owner, game.custodial_share(major)]).to eq(state)
     ensure
