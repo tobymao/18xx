@@ -22,11 +22,17 @@ module Engine
               raise GameError, "#{action.entity.name} cannot afford the #{@game.format_currency(cost)} #{region} track rights"
             end
 
+            charter_price = token.price
             token.price = cost
+
+            begin
+              super
+            rescue StandardError
+              token.price = charter_price
+              raise
+            end
+
             @game.claim_region!(action.entity, region)
-
-            super
-
             @game.fulfill_patronage!(action.entity, hex, lowest: true)
           end
 
@@ -34,6 +40,7 @@ module Engine
 
           def place_relocated_token(action)
             placed_token = token
+            charter_price = placed_token.price
             corporation = placed_token.corporation
             city = action.city
             hex = city.hex
@@ -50,12 +57,11 @@ module Engine
               raise GameError, "#{corporation.name} cannot lay token - no token slots available on #{hex.id}"
             end
 
-            charter_price = placed_token.price
             placed_token.price = 0
             place_token(corporation, city, placed_token, connected: false, extra_action: true, check_tokenable: false)
             @round.pending_tokens.shift
           ensure
-            placed_token.price = charter_price if charter_price
+            placed_token.price = charter_price if placed_token
           end
 
           def check_right_of_way_home!(action)

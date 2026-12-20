@@ -26,12 +26,15 @@ describe 'G18OE token relocation after a metropolis upgrade (§11.1.7)' do
     it "lets minor H relocate its station token to city #{city_index} of the yellow metropolis for free (§11.1.7)" do
       game = new_game
       minor = start_minor!(game, 'H', game.players.first, 'RU')
+      start_minor!(game, 'D', game.players.first, 'RU')
       place_minor_on_c74!(game, minor)
       c74, round = upgrade_c74!(game, minor)
       city = c74.tile.cities[city_index]
       regions = game.minor_floated_regions.dup
       available = game.minor_available_regions.dup
       cash = minor.cash
+
+      expect(available).not_to have_key('RU')
 
       expect(round.active_step).to be_a(Engine::Game::G18OE::Step::HomeToken)
       act!(round, Engine::Action::PlaceToken.new(minor, city: city, slot: 0))
@@ -67,6 +70,58 @@ describe 'G18OE token relocation after a metropolis upgrade (§11.1.7)' do
     expect(major.cash).to eq(55)
     expect(token.city).to eq(city)
     expect(token.price).to eq(80)
+  end
+
+  it 'does not charge a major with enough cash its token price again when relocating (§11.1.7)' do
+    game = new_game
+    major = start_major!(game, 'DSJ', game.players.first)
+    token = major.tokens[5]
+    game.hex_by_id('C74').tile.cities.first.place_token(major, token, free: true)
+    fund!(game, major, 300)
+    c74, round = upgrade_c74!(game, major)
+    city = c74.tile.cities.first
+    cash = major.cash
+
+    act!(round, Engine::Action::PlaceToken.new(major, city: city, slot: 0))
+
+    expect(city.tokened_by?(major)).to be(true)
+    expect(major.cash).to eq(cash)
+    expect(token.price).to eq(80)
+  end
+
+  it 'leaves a reserved home position for an unfloated regional without blocking relocation (§11.1.9)' do
+    game = new_game
+    minor = start_minor!(game, 'H', game.players.first, 'RU')
+    place_minor_on_c74!(game, minor)
+    c74, round = upgrade_c74!(game, minor)
+    msp = game.corporation_by_id('MSP')
+    first_city, second_city = c74.tile.cities
+
+    expect(c74.tile.reserved_by?(msp)).to be(true)
+    act!(round, Engine::Action::PlaceToken.new(minor, city: first_city, slot: 0))
+
+    expect(first_city.tokened_by?(minor)).to be(true)
+    expect(second_city.get_slot(msp)).not_to be_nil
+    expect(second_city.tokenable?(msp, free: true)).to be(true)
+    expect(c74.tile.reserved_by?(msp)).to be(true)
+  end
+
+  it 'does not relocate a token into a city reserved for another home token' do
+    game = new_game
+    minor = start_minor!(game, 'H', game.players.first, 'RU')
+    place_minor_on_c74!(game, minor)
+    msp = game.corporation_by_id('MSP')
+    game.hex_by_id('C74').tile.cities.last.add_reservation!(msp)
+    c74, round = upgrade_c74!(game, minor)
+    open_city, reserved_city = c74.tile.cities
+
+    expect { act!(round, Engine::Action::PlaceToken.new(minor, city: reserved_city, slot: 0)) }
+      .to raise_error(Engine::GameError, /no token slots available/)
+    act!(round, Engine::Action::PlaceToken.new(minor, city: open_city, slot: 0))
+
+    expect(open_city.tokened_by?(minor)).to be(true)
+    expect(reserved_city.tokened_by?(minor)).to be(false)
+    expect(reserved_city.reserved_by?(msp)).to be(true)
   end
 
   it 'keeps a free token free when relocating (§11.1.7)' do

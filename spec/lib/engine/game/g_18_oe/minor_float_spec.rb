@@ -73,6 +73,28 @@ describe 'G18OE floating minors (§9.1)' do
     expect(round.active_step.current_entity).to eq(minor)
   end
 
+  it 'does not claim a track rights zone when the home token cannot be placed (§9.1)' do
+    minor = par_minor!
+    hex = round.pending_tokens.first[:hexes].find { |h| game.region_for_hex(h) == 'FR' }
+    city = hex.tile.cities.first
+    other = game.corporation_by_id('B')
+    city.add_reservation!(other)
+    cash = minor.cash
+    token_price = minor.tokens.first.price
+
+    expect { home!(minor, city) }.to raise_error(Engine::GameError, /no token slots available/)
+    expect(game.minor_floated_regions).not_to have_key(minor.id)
+    expect(game.minor_available_regions['FR']).to eq(2)
+    expect(minor.tokens.first.price).to eq(token_price)
+
+    city.remove_reservation!(other)
+    home!(minor, city)
+
+    expect(game.minor_floated_regions[minor.id]).to eq('FR')
+    expect(game.minor_available_regions['FR']).to eq(1)
+    expect(minor.cash).to eq(cash - 20)
+  end
+
   it 'offers every affordable home token location directly (§9.1)' do
     minor = par_minor!
     step = round.active_step
