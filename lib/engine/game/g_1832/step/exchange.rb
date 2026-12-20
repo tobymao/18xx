@@ -16,6 +16,7 @@ module Engine
               return false if bought?
               return false if bundle.corporation.operated?
               return false unless bundle.corporation.ipoed
+              return false if @game.historical_order_blocks?(bundle)
             end
             super
           end

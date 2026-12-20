@@ -154,6 +154,73 @@ module Engine
       end
     end
 
+    describe 'exchanging P4 for a share' do
+      let(:london) { game.london_company }
+      let(:exchange_step) { round.steps.find { |s| s.is_a?(Game::G1832::Step::Exchange) } }
+
+      before do
+        london.owner = buyer
+        buyer.companies << london
+      end
+
+      def exchange(corporation)
+        share = next_share(corporation).shares.first
+        round.process_action(
+          Action::BuyShares.new(london, shares: [share], share_price: share.price_per_share, percent: share.percent)
+        )
+      end
+
+      it 'is blocked when the share would float the corporation before its predecessors' do
+        start(corporation('SALR'), 3)
+
+        expect(exchange_step.can_exchange?(london, next_share(corporation('SALR')))).to be(false)
+        expect(exchange_step.can_exchange?(london)).to be(false)
+      end
+
+      it 'is refused when the exchange is submitted' do
+        start(corporation('SALR'), 3)
+
+        expect { exchange(corporation('SALR')) }.to raise_error(GameError)
+        expect(corporation('SALR')).not_to be_floated
+        expect(game.p4_invested_in).to be_nil
+      end
+
+      it 'is allowed once the predecessors have floated' do
+        float('ACL')
+        start(corporation('SALR'), 3)
+
+        expect(exchange_step.can_exchange?(london, next_share(corporation('SALR')))).to be(true)
+
+        exchange(corporation('SALR'))
+
+        expect(corporation('SALR')).to be_floated
+        expect(game.p4_invested_in).to eq(corporation('SALR'))
+      end
+
+      it 'is allowed for a share that does not float the corporation' do
+        start(corporation('SALR'), 2)
+
+        expect(exchange_step.can_exchange?(london, next_share(corporation('SALR')))).to be(true)
+      end
+
+      it 'is still offered when another corporation can take the share' do
+        start(corporation('SALR'), 3)
+        start(corporation('ACL'), 2)
+
+        expect(exchange_step.can_exchange?(london)).to be(true)
+      end
+
+      context 'without the option' do
+        let(:optional_rules) { [] }
+
+        it 'lets the share float a corporation out of order' do
+          start(corporation('SALR'), 3)
+
+          expect(exchange_step.can_exchange?(london, next_share(corporation('SALR')))).to be(true)
+        end
+      end
+    end
+
     describe 'without the option' do
       let(:optional_rules) { [] }
 
