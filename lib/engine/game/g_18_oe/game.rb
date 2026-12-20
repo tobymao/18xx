@@ -2293,6 +2293,10 @@ module Engine
           @token_graph&.clear
         end
 
+        def clear_graph_for_entity(_entity)
+          clear_graph
+        end
+
         def check_other(route)
           super
           check_brandt_exclusive!(route)

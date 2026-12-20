@@ -38,9 +38,7 @@ module Engine
       @tokens.clear
       @cheater_tokens.clear
       @walk_calls.clear
-      @routes.delete_if do |_, route|
-        !route[:route_train_purchase]
-      end
+      @routes.clear
     end
 
     def clear_graph_for(corporation)

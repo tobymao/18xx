@@ -1031,6 +1031,24 @@ module Engine
         @filtered_actions.reverse.find { |a| a && a['id'] < action_id && a['type'] != 'message' }&.fetch('id') || 0
       end
 
+      def loading_recorded_empty_run_routes?(entity)
+        return false unless @loading
+
+        index = @raw_actions.size
+        actions = []
+        actions << @filtered_actions[index - 1] if index.positive?
+        @filtered_actions[index..]&.each do |action|
+          next if action.nil? || action['type'] == 'message'
+          break if action['entity'] != entity.id
+
+          actions << action
+        end
+        actions.any? do |action|
+          action && action['type'] == 'run_routes' && action['entity'] == entity.id &&
+            Array(action['routes']).empty?
+        end
+      end
+
       def next_action_id_from(action_id)
         # Skips messages and undone actions
         @filtered_actions.find { |a| a && a['id'] > action_id && a['type'] != 'message' }&.fetch('id')
