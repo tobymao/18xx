@@ -536,6 +536,7 @@ module Engine
           return if berlin_potsdamer_bahn.closed?
 
           @log << "-- Event: #{EVENTS_TEXT['pr_must_form'][1]} --"
+          @conversion_choice_during_or = true
           form_prussian!
         end
 

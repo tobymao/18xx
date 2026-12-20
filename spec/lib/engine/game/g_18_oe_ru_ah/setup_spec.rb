@@ -62,6 +62,14 @@ describe 'G18OE Russia-Austria-Hungary scenario (PB 6.1, 6.1.4)' do
     expect(game.hex_by_id('Q48')).to be_nil
   end
 
+  it 'draws Munchen edges 1 and 2 as red impassable borders (BGG 1193621)' do
+    borders = munchen.tile.borders.map { |b| [b.edge, b.type, b.color] }
+
+    expect(borders).to contain_exactly([1, :impassable, :red], [2, :impassable, :red])
+    expect(game.out_of_play_edge?(munchen, 1)).to be(false)
+    expect(game.out_of_play_edge?(munchen, 2)).to be(false)
+  end
+
   it 'allows a single rotation of green 207 on Munchen, keeping exits 0, 3, 4 and 5 (BGG 1193621)' do
     corporation = kbs
     corporation.owner = game.players.first

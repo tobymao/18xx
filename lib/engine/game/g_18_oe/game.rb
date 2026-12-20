@@ -73,6 +73,8 @@ module Engine
           %w[30 40 50 55 60],
         ].freeze
 
+        REMOVED_ON_CLOSE = %w[PeC RSC].freeze
+
         PASS_THROUGH_TOKENS = {
           'SHTC' => { logo: '/logos/18_oe/shtc.svg', port: true },
           'CCTC' => { logo: '/logos/18_oe/cctc.svg', port: false },
@@ -91,6 +93,7 @@ module Engine
         EXTENDED_STARTING_CASH_NO_CONCESSIONS = { 3 => 2095, 4 => 1570, 5 => 1260, 6 => 1050, 7 => 900, 8 => 785 }.freeze
         EXTENDED_BANK_CASH = 64_800
         EXTENDED_ADDITIONAL_PULLMANS = 4
+        EXTENDED_TRAIN_COUNTS = { '3' => 24, '4' => 14, '5' => 11, '6' => 9, '7+7' => 17, '8+8' => 11 }.freeze
 
         CURRENCY_FORMAT_STR = '£%s'
         CAPITALIZATION = :incremental
@@ -579,6 +582,7 @@ module Engine
           @fulfilled_train_obligation = Set.new
           @first_or_complete = false
           @reserved_shares = []
+          @reservation_cards = {}
           @face_down_privates = []
           @bbbt_private = company_by_id('BBBT')
           @custodial_share = nil
@@ -944,13 +948,19 @@ module Engine
         end
 
         def num_certs(entity)
-          super - entity.companies.count { |company| concession?(company) || face_down_private?(company) }
+          super - entity.companies.count do |company|
+            concession?(company) || reservation_card?(company) || face_down_private?(company)
+          end
+        end
+
+        def reservation_card?(company)
+          company.type == :reserved_share
         end
 
         public :companies_sort
 
         def private_company?(company)
-          !company_becomes_minor?(company) && !concession?(company)
+          !company_becomes_minor?(company) && !concession?(company) && !reservation_card?(company)
         end
 
         def face_down_private?(company)
@@ -962,13 +972,13 @@ module Engine
 
           @face_down_privates << company
           company.revenue = 0
-          resolve_private_state!(company)
+          remove_private!(company) if self.class::REMOVED_ON_CLOSE.include?(company.sym)
         end
 
         def company_status_str(company)
           statuses = []
           statuses << 'Face down' if face_down_private?(company)
-          statuses << bbbt_marker_status if company == @bbbt_private
+          statuses << bbbt_marker_status if company == @bbbt_private && bbbt_marker_status
           statuses.join('; ') unless statuses.empty?
         end
 
@@ -990,10 +1000,6 @@ module Engine
           return if private_board_items?(company)
 
           remove_private!(company)
-        end
-
-        def resolve_private_states!
-          @face_down_privates.dup.each { |company| resolve_private_state!(company) }
         end
 
         def private_board_items?(company)
@@ -1034,10 +1040,8 @@ module Engine
           when 'HMLC'
             remove_hochberg_token!
           when 'BBBT'
-            @custodial_share = nil
+            clear_custodial_share!
             @round.protected_corporation = nil if @round.respond_to?(:protected_corporation=)
-          when 'SML'
-            remove_swift_metropolitan_marker!
           when 'WCF'
             remove_wcf_placeholder!
           when 'D'
@@ -1051,15 +1055,9 @@ module Engine
           end
         end
 
-        def ability_right_owner?(entity, ability)
-          return false if entity&.company? && face_down_private?(entity)
-
-          super
-        end
-
         def action_processed(action)
           super
-          resolve_private_states!
+          refresh_reserved_shares!
         end
 
         def init_stock_market
@@ -1069,6 +1067,14 @@ module Engine
 
         def ipo_name(_entity = nil)
           'Treasury'
+        end
+
+        def ipo_reserved_name(_entity = nil)
+          'Reserved'
+        end
+
+        def corporation_show_individual_reserved_shares?(_corporation)
+          false
         end
 
         def major_phase?
@@ -1506,7 +1512,7 @@ module Engine
           when self.class::PULLMAN
             extended_pullman_count
           else
-            super
+            self.class::EXTENDED_TRAIN_COUNTS[train[:name]] || super
           end
         end
 
@@ -1726,11 +1732,13 @@ module Engine
             when Round::G18OE::FastStart
               new_stock_round
             when Engine::Round::Stock
+              shares = @reserved_shares
               @reserved_shares = []
+              refresh_reserved_shares!(shares)
               remove_major_par_markers!
-              round = super
-              @operating_rounds = final_operating_rounds if @turn == @final_turn
-              round
+              @operating_rounds = @turn == @final_turn ? final_operating_rounds : @phase.operating_rounds
+              reorder_players
+              new_operating_round
             else
               super
             end
@@ -1836,7 +1844,58 @@ module Engine
         end
 
         def reserve_share!(corporation)
-          @reserved_shares << corporation.ipo_shares.reject(&:president).last
+          share = corporation.ipo_shares.reject(&:president).last
+          @reserved_shares << share
+          refresh_reserved_shares!([share])
+          add_reservation_card!(share)
+        end
+
+        def add_reservation_card!(share)
+          corporation = share.corporation
+          player = corporation.owner
+          card = Company.new(
+            sym: "#{corporation.id}-R",
+            name: "#{corporation.id} Reserved Share",
+            value: 0,
+            revenue: 0,
+            type: :reserved_share,
+            desc: "One of #{corporation.id}'s #{share.percent}% treasury shares is reserved for #{player.name} until "\
+                  "the second SR. No one else may buy it; #{player.name} may buy it once it is #{corporation.id}'s "\
+                  'last secondary share.',
+            abilities: [{ type: 'no_buy' }],
+          )
+          card.owner = player
+          player.companies << card
+          @companies << card
+          update_cache(:companies)
+          @reservation_cards[share] = card
+        end
+
+        def close_released_reservation_cards!
+          @reservation_cards.each do |share, card|
+            card.close! if !card.closed? && reserved_share(share.corporation) != share
+          end
+        end
+
+        def reserved_for?(player, share)
+          corporation = share.corporation
+          (reserved_share(corporation) == share && corporation.owner == player) ||
+            (custodial_share(corporation) == share && bbbt_owner == player)
+        end
+
+        def reserved_share_buyable?(player, bundle)
+          share = bundle.shares.first
+          bundle.shares.one? &&
+            reserved_for?(player, share) &&
+            share.corporation.treasury_shares.reject(&:president) == [share]
+        end
+
+        def refresh_reserved_shares!(shares = [*@reserved_shares, @custodial_share].compact)
+          shares.each do |share|
+            corporation = share.corporation
+            share.buyable = reserved_share(corporation) != share && custodial_share(corporation) != share
+          end
+          close_released_reservation_cards!
         end
 
         def status_str(corporation)
@@ -2038,6 +2097,10 @@ module Engine
           when 'C74'
             to.label.to_s.include?('S')
           end
+        end
+
+        def out_of_play_edge?(_hex, _edge)
+          false
         end
 
         def legal_tile_rotation?(_entity, hex, tile)
@@ -2330,6 +2393,14 @@ module Engine
 
         def track_token_placeable?(entity)
           minor_d_token_placeable?(entity) || hochberg_token_placeable?(entity)
+        end
+
+        def wien_sudbahnhof_private
+          company_by_id('WS')
+        end
+
+        def white_cliffs_ferry_private
+          company_by_id('WCF')
         end
 
         def hochberg_private
@@ -2666,11 +2737,6 @@ module Engine
           route.train.level * pullman_bonus_per_level
         end
 
-        def routes_revenue(routes)
-          check_sea_pool_coverage!(routes)
-          super
-        end
-
         def revenue_str(route)
           str = super
           orient_express_bonus_route?(route) ? "#{str} + Orient Express" : str
@@ -2711,7 +2777,7 @@ module Engine
         def remove_wcf_placeholder!
           @wcf_placeholder&.remove!
           @wcf_placeholder = nil
-          resolve_private_state!(company_by_id('WCF'))
+          resolve_private_state!(white_cliffs_ferry_private)
         end
 
         def sea_zone(hex_id)

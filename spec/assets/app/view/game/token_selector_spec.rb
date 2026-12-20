@@ -126,6 +126,19 @@ describe View::Game::TokenSelector do
       expect(seller.cash).to eq(seller_cash + 20)
     end
 
+    it 'ignores clicks on an empty slot in the city holding a transferable token' do
+      city = game.hex_by_id('A64').tile.cities.first
+      old_token.remove!
+      old_token.place(city)
+      city.tokens[0] = old_token
+      empty_slot = View::Game::Part::CitySlot.new(nil, game: game, tile: city.tile, city: city, token: nil,
+                                                       slot_index: 1, edge: nil, radius: 20, region_use: {})
+      expect(empty_slot).not_to receive(:store)
+      expect(empty_slot).not_to receive(:process_action)
+
+      empty_slot.on_click(click_event)
+    end
+
     it 'sends the transfer directly with the quoted cost when one charter token remains' do
       buyer.tokens.reject { |t| t.price == 60 }.each { |t| t.used = true }
       slot = slot_for(old_token)
@@ -146,6 +159,38 @@ describe View::Game::TokenSelector do
       slot = View::Game::Part::CitySlot.new(nil, game: game, tile: liverpool.tile, city: liverpool, token: foreign,
                                                  slot_index: liverpool.tokens.index(foreign), edge: nil, radius: 20,
                                                  region_use: {})
+      expect(slot).not_to receive(:store)
+      expect(slot).not_to receive(:process_action)
+
+      slot.on_click(click_event)
+    end
+  end
+
+  context 'with an 18OE minor token on a multi-city hex' do
+    let(:game) { new_game }
+    let(:player) { game.players.first }
+    let(:round) { stock_round!(game) }
+    let(:major) { start_major!(game, 'LNWR', player) }
+    let(:minor) { start_minor!(game, 'B', player, 'SP') }
+    let(:hex) { game.hex_by_id('AA82') }
+    let(:other_city) { hex.tile.cities.first }
+    let(:minor_city) { hex.tile.cities.last }
+    let(:click_event) { double(JS: double(stopPropagation: nil)) }
+
+    before do
+      allow(game).to receive(:major_phase?).and_return(true)
+      game.phase.next!
+      major
+      minor
+      minor_city.place_token(minor, minor.next_token, free: true, check_tokenable: false)
+      act!(round, Engine::Action::Choose.new(player, choice: major.id))
+      act!(round, Engine::Action::Merge.new(player, corporation: minor))
+    end
+
+    it 'ignores clicks on another city of the same hex when only the minor token city can be replaced' do
+      expect(round.active_step).to be_a(Engine::Game::G18OE::Step::MergeToken)
+      slot = View::Game::Part::CitySlot.new(nil, game: game, tile: other_city.tile, city: other_city, token: nil,
+                                                 slot_index: 0, edge: nil, radius: 20, region_use: {})
       expect(slot).not_to receive(:store)
       expect(slot).not_to receive(:process_action)
 

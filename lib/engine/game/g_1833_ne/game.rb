@@ -96,6 +96,16 @@ module Engine
           },
         ].map(&:freeze).freeze
 
+        EARLY_CLOSING_COMPANIES = %w[P1 P2].freeze
+
+        EVENTS_TEXT = Base::EVENTS_TEXT.merge(
+          'close_player_companies' => [
+            'Player Companies Close',
+            'Companies owned by players close, as do P1 and P2. Companies owned by corporations stop paying revenue',
+          ],
+          'close_companies' => ['Companies Close', 'All companies except P6 close'],
+        ).freeze
+
         BANKRUPTCY_ENDS_GAME_AFTER = :all_but_one
         GAME_END_CHECK = {
           bankrupt: :immediate,
@@ -203,7 +213,7 @@ module Engine
                 price: 230,
               },
             ],
-            events: [{ 'type' => 'close_companies' }],
+            events: [{ 'type' => 'close_player_companies' }],
           },
           {
             name: '6/9',
@@ -219,6 +229,7 @@ module Engine
               },
             ],
             events: [
+              { 'type' => 'close_companies' },
               { 'type' => 'remove_bonuses' },
               { 'type' => 'remove_reservations' },
             ],
@@ -644,6 +655,21 @@ module Engine
           @graph.clear_graph_for(buyer) if OFFBOARD_TOKEN_COMPANIES.key?(company.id)
         end
 
+        def event_close_player_companies!
+          @log << '-- Event: Player-owned companies close; corporation-owned companies stop paying revenue --'
+          @companies.each do |company|
+            if company.owned_by_corporation? && !early_closing_company?(company)
+              company.revenue = 0
+            else
+              company.close!
+            end
+          end
+        end
+
+        def early_closing_company?(company)
+          self.class::EARLY_CLOSING_COMPANIES.include?(company.id)
+        end
+
         # P4 closing removes A6 as a token for its owner
         def event_close_companies!
           owner = ogdensburg_company.owner
@@ -721,15 +747,16 @@ module Engine
         end
 
         def remove_lowell_merchants_ability!
+          @lowell_merchants_company_activated = false
+          return if lowell_merchants_company.closed?
+
           corp = lowell_merchants_company.owner
           ability = corp.all_abilities.find { |a| a.type == :tile_discount }
 
           corp.remove_ability(ability)
-          if hex_by_id('G20').tile.color == :white
-            @log << "#{corp.name} forfeits #{lowell_merchants_company.name}'s ability to lay a tile in G20 for free."
-          end
+          return unless hex_by_id('G20').tile.color == :white
 
-          @lowell_merchants_company_activated = false
+          @log << "#{corp.name} forfeits #{lowell_merchants_company.name}'s ability to lay a tile in G20 for free."
         end
       end
     end
