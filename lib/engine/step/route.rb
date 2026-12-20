@@ -16,7 +16,7 @@ module Engine
       end
 
       def route_available?(entity)
-        @game.loading_recorded_empty_run_routes?(entity) || @game.can_run_route?(entity)
+        @game.loading_recorded_run_routes?(entity) || @game.can_run_route?(entity)
       end
 
       def description

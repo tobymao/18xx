@@ -12,7 +12,7 @@ module Engine
           def actions(entity)
             check_insolvency!(entity)
             return [] unless entity.operator?
-            return ACTIONS if @game.loading_recorded_empty_run_routes?(entity)
+            return ACTIONS if @game.loading_recorded_run_routes?(entity)
             return [] if entity.trains.empty? && !@game.insolvent?(entity)
             return [] unless @game.legal_route?(entity)
 
