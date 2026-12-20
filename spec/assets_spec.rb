@@ -815,7 +815,7 @@ describe 'Assets' do
         end
         return Engine::Action::BuyShares.new(player, shares: faction.ipo_shares.first, percent: 10) if faction
 
-        corporations = game.corporations.reject { |c| c.type == :faction }
+        corporations = game.corporations.reject { |c| game.faction?(c) }
         unless corporations.any? { |c| c.owner == player }
           corporation = corporations.find { |c| game.can_par?(c, player) }
           price = game.stock_market.par_prices.find { |p| p.price == 100 }

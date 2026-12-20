@@ -894,7 +894,7 @@ module Engine
         end
 
         def give_intervention_cards!(player)
-          count = self.class::INTERVENTION_CARDS[@players.size]
+          count = intervention_card_count
           count.times do
             @intervention_cards_given += 1
             card = Engine::Company.new(**self.class::INTERVENTION_CARD_COMPANY,
@@ -904,7 +904,11 @@ module Engine
             @companies << card
           end
           update_cache(:companies)
-          @log << "#{player.name} receives #{count} Intervention Card(s)"
+          @log << "#{player.name} receives #{count} Intervention #{count == 1 ? 'Card' : 'Cards'}"
+        end
+
+        def intervention_card_count
+          self.class::INTERVENTION_CARDS[@players.size]
         end
 
         def corporation_removed!
@@ -915,7 +919,7 @@ module Engine
           return unless train
 
           @depot.remove_train(train)
-          @log << "-- #{train.name} train removed from the game (#{@corporations_removed}th+ corporation eliminated) --"
+          @log << "-- #{train.name} train removed from the game (#{@corporations_removed} corporations removed) --"
           @phase.buying_train!(nil, train, @depot)
         end
 

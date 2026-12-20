@@ -266,7 +266,7 @@ module Engine
           expect(game.num_certs(p1)).to eq(2)
           expect(game.corporation_influence(cm)).to be_empty
           expect(game.corporations).not_to include(cm)
-          expect(messages).to include('P1 receives 2 Intervention Card(s)', 'CM is removed from the game')
+          expect(messages).to include('P1 receives 2 Intervention Cards', 'CM is removed from the game')
         end
 
         it 'changes the President before applying the Intervention' do
@@ -290,7 +290,7 @@ module Engine
 
           expect(dl).to be_closed
           expect(game.depot.upcoming).not_to include(train)
-          expect(messages).to include("-- #{train.name} train removed from the game (2th+ corporation eliminated) --")
+          expect(messages).to include("-- #{train.name} train removed from the game (2 corporations removed) --")
         end
 
         it 'stops the operating turn of the Corporation undergoing the Intervention' do
