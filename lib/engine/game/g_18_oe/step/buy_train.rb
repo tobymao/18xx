@@ -137,7 +137,7 @@ module Engine
             return variants.select { |variant| variant[:name] == train.name } if train.owned_by_corporation?
             return variants if !train.from_depot? || !president_may_contribute?(entity)
 
-            cheapest = @depot.min_depot_train
+            cheapest = @depot.min_depot_train(entity)
             cheapest_names = cheapest ? names_of_cheapest_variants(cheapest) : []
             variants.select do |variant|
               cheapest_names.include?(variant[:name]) || variant_price(train, variant, entity) <= buying_power(entity)
@@ -177,6 +177,16 @@ module Engine
             super
             @game.pay_pullman_royalty! if royalty
             @game.fulfill_train_obligation!(action.entity) if reserved
+          end
+
+          private
+
+          def check_for_cheapest_train(train)
+            unless @depot.min_depot_train
+              raise GameError, "Cannot contribute funds for #{train.name} train: no depot train is available"
+            end
+
+            super
           end
         end
       end

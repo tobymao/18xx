@@ -134,6 +134,7 @@ describe View::Game::BuyTrains, 'a Pullman-only Depot' do
     expect(texts).to include('P')
     expect(texts).to include('The Depot')
     expect(texts).to include('£150')
+    expect(texts.join(' ')).not_to include('must contribute')
   end
 end
 

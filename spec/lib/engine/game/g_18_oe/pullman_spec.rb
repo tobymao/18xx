@@ -291,6 +291,42 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         expect(major.cash).to eq(cash - 150)
         expect(step.must_buy_train?(major)).to be(true)
       end
+
+      it 'does not offer the Pullman with president help' do
+        major.spend(major.cash - 100, game.bank)
+        fund!(game, player, 500)
+
+        expect(step.buyable_trains(major)).to include(depot_pullman)
+        expect(step.buyable_train_variants(depot_pullman, major)).to be_empty
+        expect(step.show_president_contributions?(major)).to be(false)
+        expect { buy!(major, depot_pullman, 150) }.to raise_error(Engine::GameError)
+      end
+
+      it 'rejects an overpriced depot purchase that needs president help' do
+        major.spend(major.cash - 150, game.bank)
+        fund!(game, player, 500)
+
+        expect { buy!(major, depot_pullman, 200) }.to raise_error(Engine::GameError)
+        expect(step.must_buy_train?(major)).to be(true)
+      end
+
+      it 'lets the major buy a train from another railroad instead' do
+        gwr = start_major!(game, 'GWR', player)
+        train = game.trains.find { |t| t.name == '4' }
+        game.buy_train(gwr, train, :free)
+        major.spend(major.cash - 100, game.bank)
+        fund!(game, player, 500)
+        allow(game).to receive(:major_phase?).and_return(true)
+
+        expect(step.buyable_trains(major)).to include(train)
+        expect(step.buyable_train_variants(train, major).map { |v| v[:name] }).to eq(['4'])
+        expect(step.show_president_contributions?(major)).to be(false)
+
+        buy!(major, train, 100)
+
+        expect(major.trains).to include(train)
+        expect(step.must_buy_train?(major)).to be(false)
+      end
     end
 
     it 'lets the first 4 buyer buy a Pullman in the same step' do
