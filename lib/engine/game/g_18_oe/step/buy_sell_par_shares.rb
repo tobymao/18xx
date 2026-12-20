@@ -151,7 +151,9 @@ module Engine
           end
 
           def must_reduce_privates?(entity)
-            over_certificate_limit?(entity) && can_act_on_any_private?(entity)
+            over_certificate_limit?(entity) && entity.companies.any? do |company|
+              !@game.face_down_private?(company) && can_act_on_private?(entity, company)
+            end
           end
 
           def choose_available?(entity)
@@ -166,7 +168,7 @@ module Engine
           end
 
           def can_act_on_private?(player, company)
-            return false if @game.face_down_private?(company)
+            return false if @game.face_down_private?(company) && !@game.bbbt_choices(player, company)
 
             @game.private_company?(company) && company.owner == player && player == current_entity &&
               (!@private_action_used || over_certificate_limit?(player)) && @round.current_actions.empty?
@@ -268,8 +270,10 @@ module Engine
 
             remove_blocked = company == @game.bbbt_private && @game.custodial_share_active?
             choices = {}
-            choices['remove_private'] = 'Remove from game' unless remove_blocked
-            choices['flip_private'] = 'Flip face down' unless @game.face_down_private?(company)
+            unless @game.face_down_private?(company)
+              choices['remove_private'] = 'Remove from game' unless remove_blocked
+              choices['flip_private'] = 'Flip face down'
+            end
             if company == @game.bbbt_private && (ability_choices = @game.bbbt_choices(current_entity, company))
               choices.merge!(ability_choices)
             end
@@ -354,6 +358,16 @@ module Engine
             return false if bundle.owner != corporation.ipo_owner || corporation.owner == action.entity
 
             @game.can_reserve_regional?(corporation.owner, corporation)
+          end
+
+          def can_buy_reserved_share?(entity, bundle)
+            return false unless @game.reserved_share_buyable?(entity, bundle)
+
+            corporation = bundle.corporation
+            available_cash(entity) >= modify_purchase_price(bundle) &&
+              !@round.players_sold[entity][corporation] &&
+              (can_buy_multiple?(entity, corporation, bundle.owner) || !bought?) &&
+              can_gain?(entity, bundle)
           end
 
           def process_buy_shares(action, held: false)
@@ -443,8 +457,6 @@ module Engine
           def can_buy?(entity, bundle)
             return false if bundle && @game.insolvent?(bundle.corporation) && !insolvent_pool_bundle?(bundle)
             return false if treasury_share_off_sale?(bundle)
-            return false if reserved_for_another?(entity, bundle)
-            return false if @game.custodial_share_reserved_for?(entity, bundle)
 
             # During conversion lock-in: only the new major's IPO is available.
             return false if @converted && bundle.corporation != @converted
@@ -456,6 +468,7 @@ module Engine
               return false unless bundle.corporation.president?(entity)
               return false if bought_corporation == bundle.corporation
             end
+            return can_buy_reserved_share?(entity, bundle) if bundle && !bundle.buyable
 
             super
           end
@@ -480,7 +493,7 @@ module Engine
           def can_sell?(entity, bundle)
             return false unless bundle
             return false if %i[regional minor].include?(bundle.corporation.type)
-            return false if bundle.corporation == @converted
+            return false if @converting || bundle.corporation == @converted
 
             super
           end
@@ -722,13 +735,6 @@ module Engine
 
           def bought_corporation
             @round.current_actions.find { |x| x.is_a?(Action::BuyShares) }&.bundle&.corporation
-          end
-
-          def reserved_for_another?(entity, bundle)
-            return false unless bundle
-
-            corporation = bundle.corporation
-            bundle.shares.include?(@game.reserved_share(corporation)) && entity != corporation.owner
           end
 
           def treasury_share_off_sale?(bundle)

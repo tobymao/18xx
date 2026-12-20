@@ -16,6 +16,7 @@ module Engine
 
           def available_hex(entity, hex)
             return pass_through_available_hex(entity, hex) if pass_through_ability?(entity)
+            return true if wien_can_pay_ferry_token?(entity) && hex == @game.lille_city.hex
             return super unless connected_ability?(entity)
             return true if @game.loading
 
@@ -29,8 +30,13 @@ module Engine
             [@game.token_owner(entity).tokens.reject(&:used).max_by(&:price)].compact
           end
 
+          def can_replace_token?(entity, token)
+            wien_can_pay_ferry_token?(entity) && token == @game.wcf_placeholder
+          end
+
           def process_place_token(action)
             return process_pass_through_token(action) if pass_through_ability?(action.entity)
+            return process_ferry_token_paid_by_wien(action) if ferry_token_paid_by_wien?(action)
 
             if connected_ability?(action.entity)
               operator = @game.token_owner(action.entity)
@@ -59,6 +65,36 @@ module Engine
           end
 
           private
+
+          def wien_can_pay_ferry_token?(entity)
+            entity == @game.wien_sudbahnhof_private &&
+              !ability(entity).nil? &&
+              !ability(@game.white_cliffs_ferry_private).nil?
+          end
+
+          def ferry_token_paid_by_wien?(action)
+            city = action.city
+            wien_can_pay_ferry_token?(action.entity) &&
+              !action.slot.nil? &&
+              (city.tokens + city.extra_tokens)[action.slot] == @game.wcf_placeholder
+          end
+
+          def process_ferry_token_paid_by_wien(action)
+            wien = action.entity
+            ferry = @game.white_cliffs_ferry_private
+            token = action.token = available_tokens(wien).first
+            charter_price = token.price
+            token.price = 0
+
+            place_token(@game.token_owner(wien), action.city, token, connected: false, special_ability: ability(ferry))
+            @log << "#{wien.name} pays for the #{ferry.name} token"
+            [ferry, wien].each do |company|
+              @game.company_closing_after_using_ability(company)
+              @game.remove_private!(company)
+            end
+          ensure
+            token.price = charter_price if charter_price
+          end
 
           def pass_through_ability?(entity)
             @game.pass_through_token_company?(entity) && !ability(entity).nil?

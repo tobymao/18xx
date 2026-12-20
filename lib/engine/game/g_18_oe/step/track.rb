@@ -2,7 +2,7 @@
 
 require_relative '../../../step/track'
 require_relative 'skip_abbreviated_round'
-require_relative 'tracker'
+require_relative 'tile_points'
 
 module Engine
   module Game
@@ -10,7 +10,7 @@ module Engine
       module Step
         class Track < Engine::Step::Track
           include SkipAbbreviatedRound
-          include Tracker
+          include TilePoints
 
           def actions(entity)
             actions = super
