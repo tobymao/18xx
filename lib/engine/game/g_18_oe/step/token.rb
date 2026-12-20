@@ -18,11 +18,7 @@ module Engine
             return [] if skip?
             return ACTIONS if entity == current_entity && !@round.tokened && token_ability?(entity)
 
-            actions = super
-            return actions unless actions.empty?
-            return [] unless loading_recorded_token_action?(entity)
-
-            ACTIONS
+            super
           end
 
           def available_hex(entity, hex)
@@ -63,38 +59,6 @@ module Engine
 
           def token_ability?(entity)
             pass_through_ability?(entity) || unconnected_token_ability?(entity)
-          end
-
-          def loading_recorded_token_action?(entity)
-            return false unless @game.loading
-            return false unless entity == current_entity
-
-            info = @game.loading_recorded_token_action_info(entity)
-            return false unless info
-
-            type, following_type = info
-            return false if following_type.nil? && !loading_trailing_token_action?(entity, type)
-
-            tokens = available_tokens(entity)
-            return false if @round.tokened || tokens.empty? || min_token_price(tokens) > buying_power(entity)
-
-            true
-          end
-
-          def loading_trailing_token_action?(entity, type)
-            steps = @round.steps
-            index = steps.index { |step| step.equal?(self) }
-            i = (index || steps.size) + 1
-            while i < steps.size
-              step = steps[i]
-              if step.active?
-                step_actions = step.actions(entity)
-                return false if step_actions.include?(type)
-                return true if step.blocking?
-              end
-              i += 1
-            end
-            true
           end
 
           def pass_through_ability?(entity)

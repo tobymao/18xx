@@ -1,14 +1,11 @@
 # frozen_string_literal: true
 
 require_relative '../../../round/stock'
-require_relative 'loading_action'
 
 module Engine
   module Round
     module G18OE
       class Concession < Engine::Round::Stock
-        include LoadingAction
-
         def self.short_name
           'CR'
         end

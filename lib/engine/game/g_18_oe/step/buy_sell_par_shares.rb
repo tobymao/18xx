@@ -575,7 +575,7 @@ module Engine
             end
 
             can_float_minor = can_float_minor?(current_entity)
-            first_stock_round = @game.turn == 1 && [Engine::Round::Stock, Engine::Round::G18OE::Stock].include?(@round.class)
+            first_stock_round = @game.turn == 1 && @round.instance_of?(Engine::Round::Stock)
             return super if !first_stock_round && !can_float_minor
 
             zones = "Available track rights zones: #{zones_display}."

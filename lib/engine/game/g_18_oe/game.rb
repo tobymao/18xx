@@ -15,9 +15,6 @@ require_relative 'depot'
 require_relative 'round/consolidation'
 require_relative 'round/concession'
 require_relative 'round/fast_start'
-require_relative 'round/stock'
-require_relative 'round/auction'
-require_relative 'round/operating'
 require_relative 'step/assign'
 require_relative 'step/bbbt_ability'
 require_relative 'step/consolidate'
@@ -52,7 +49,7 @@ module Engine
         include G18OE::BBBT
 
         attr_accessor :minor_regional_order, :minor_available_regions, :minor_floated_regions,
-                      :consolidation_triggered, :consolidation_complete, :loading_action
+                      :consolidation_triggered, :consolidation_complete
         attr_reader :fast_start_minors, :concessions, :merged_minors, :wcf_placeholder, :minor_c_ability, :hochberg_token_hex,
                     :swift_metropolitan_train, :removed_regionals, :bbbt_private
 
@@ -77,8 +74,6 @@ module Engine
         ].freeze
 
         REMOVED_ON_CLOSE = %w[PeC RSC].freeze
-
-        TOKEN_ACTION_TYPES = %w[pass place_token].freeze
 
         PASS_THROUGH_TOKENS = {
           'SHTC' => { logo: '/logos/18_oe/shtc.svg', port: true },
@@ -2328,56 +2323,6 @@ module Engine
           nil
         end
 
-        def loading_recorded_token_action_info(entity)
-          return nil unless @loading
-
-          if @loading_action
-            return nil unless @loading_action.entity&.id == entity.id
-
-            type = @loading_action.type
-            return nil unless loading_token_action_type?(type)
-
-            following = loading_next_action(entity)
-            if following
-              return nil unless loading_route_following_action?(following, entity)
-
-              return [type, following['type']]
-            end
-            return [type, nil] if loading_trailing_action?(@raw_actions.size)
-
-            return nil
-          end
-
-          filtered = @filtered_actions
-          size = filtered.size
-          index = @raw_actions.size
-          type = nil
-          i = index
-          while i < size
-            action = filtered[i]
-            i += 1
-            next if action.nil? || action['type'] == 'message'
-
-            if type
-              return nil unless action['entity'] == entity.id
-              return nil unless loading_route_following_action?(action, entity)
-
-              return [type, action['type']]
-            end
-            break unless action['entity'] == entity.id
-
-            if loading_token_action_type?(action['type'])
-              type = action['type']
-            elsif action['type'] != 'special_buy'
-              break
-            end
-          end
-
-          return nil unless type
-
-          [type, nil]
-        end
-
         def loading_route_action_type(action, entity)
           return nil unless action
           return nil unless action['entity'] == entity.id
@@ -2394,53 +2339,6 @@ module Engine
             prefix = choice.split(':', 2).first
             train_add_ons(entity).any? { |type| type.to_s == prefix } ? 'choose' : nil
           end
-        end
-
-        def loading_token_action_type?(type)
-          TOKEN_ACTION_TYPES.include?(type)
-        end
-
-        def loading_trailing_action?(start_index)
-          filtered = @filtered_actions
-          size = filtered.size
-          i = start_index
-          while i < size
-            action = filtered[i]
-            i += 1
-            return false if action && action['type'] != 'message'
-          end
-          true
-        end
-
-        def loading_next_action(entity)
-          filtered = @filtered_actions
-          size = filtered.size
-          i = @raw_actions.size
-          while i < size
-            action = filtered[i]
-            i += 1
-            next if action.nil? || action['type'] == 'message'
-            return action if action['entity'] == entity.id
-
-            return nil
-          end
-          nil
-        end
-
-        def loading_route_following_action?(action, entity)
-          return false unless action
-          return false unless action['entity'] == entity.id
-
-          type = action['type']
-          return true if type == 'double_head_trains'
-          return action['routes'].is_a?(Array) if type == 'run_routes'
-          return false unless type == 'choose'
-
-          choice = action['choice']
-          return false unless choice.is_a?(String)
-
-          prefix = choice.split(':', 2).first
-          train_add_ons(entity).any? { |type| type.to_s == prefix }
         end
 
         def check_other(route)
