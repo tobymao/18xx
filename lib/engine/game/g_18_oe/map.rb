@@ -1238,7 +1238,7 @@ module Engine
             ['T85'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:3.5',
             ['AH85'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/public_port,sticky:1,loc:3.5',
             ['AB73'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
-                        'icon=image:18_oe/offshore_arrow_300,sticky:1,loc:e5;' \
+                        'icon=image:18_oe/offshore_arrow_0,sticky:1,loc:e4;' \
                         'icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['W4'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:3.5',
             ['O2'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/public_port,sticky:1,loc:2.5',
@@ -1250,7 +1250,7 @@ module Engine
                       'icon=image:18_oe/private_port,sticky:1,loc:1.5',
             ['I62'] => 'junction;path=a:3,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:2.5',
             ['E46'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
-                       'icon=image:18_oe/offshore_arrow_240,sticky:1,loc:e0;' \
+                       'icon=image:18_oe/offshore_arrow_240,sticky:1,loc:5.5;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:4.5',
             ['H49'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
                        'icon=image:18_oe/offshore_arrow_120,sticky:1,loc:e2;' \

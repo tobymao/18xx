@@ -31,8 +31,10 @@ describe 'G18OE offshore port access (§11.3.6)' do
   end
 
   it 'points every offshore port arrow at an adjacent sea hex' do
+    edge_by_angle = { 0 => 4, 60 => 3, 120 => 2, 180 => 1, 240 => 0, 300 => 5 }
     arrows = game.hexes.flat_map do |hex|
-      hex.tile.icons.select { |icon| icon.name.start_with?('offshore_arrow') }.map { |icon| [hex, icon.loc.delete('e').to_i] }
+      hex.tile.icons.select { |icon| icon.name.start_with?('offshore_arrow') }
+        .map { |icon| [hex, edge_by_angle[icon.name.split('_').last.to_i]] }
     end
     facing = arrows.map { |hex, edge| hex.all_neighbors[edge]&.tile&.color }
 
@@ -44,7 +46,11 @@ describe 'G18OE offshore port access (§11.3.6)' do
     expect(game.hex_by_id('M32').tile.icons.map { |icon| [icon.name, icon.loc] }).to include(%w[offshore_arrow_60 e3])
   end
 
-  it 'points the Constantinople port arrow at the open sea on AC74' do
-    expect(game.hex_by_id('AB73').tile.icons.map { |icon| [icon.name, icon.loc] }).to include(%w[offshore_arrow_300 e5])
+  it 'points the Constantinople port arrow at the sea on AB75' do
+    expect(game.hex_by_id('AB73').tile.icons.map { |icon| [icon.name, icon.loc] }).to include(%w[offshore_arrow_0 e4])
+  end
+
+  it 'draws the Christiania port arrow below the location name, pointing at F45' do
+    expect(game.hex_by_id('E46').tile.icons.map { |icon| [icon.name, icon.loc] }).to include(%w[offshore_arrow_240 5.5])
   end
 end
