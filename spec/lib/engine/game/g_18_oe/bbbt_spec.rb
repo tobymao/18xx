@@ -480,6 +480,34 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
     ensure
       game.instance_variable_set(:@loading, false)
     end
+
+    it 'rejects a malformed saved issue bundle while loading' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      major = start_major!(game, 'PLM', player)
+      choose!(player, 'bbbt_custody', bbbt)
+      choose!(player, 'custody', major)
+      reservation = game.custodial_share(major)
+      others = major.treasury_shares.reject { |share| share == reservation || share.president }
+      game.share_pool.transfer_shares(Engine::ShareBundle.new(others), major.owner)
+      game.share_pool.transfer_shares(Engine::ShareBundle.new(others.first(2)), game.share_pool)
+      fund!(game, major)
+      game.share_pool.buy_shares(major, Engine::ShareBundle.new(others.first(2)))
+
+      oround = enter_round!(game, game.operating_round(1))
+      oround.instance_variable_set(:@current_operator, major)
+      game.remove_major_par_markers!
+      issue_step = round_step(oround, Engine::Game::G18OE::Step::IssueShares)
+      issue_step.setup
+      game.instance_variable_set(:@loading, true)
+
+      state = [major.cash, reservation.owner, game.custodial_share(major)]
+      expect do
+        issue_step.process_sell_shares(Engine::Action::SellShares.new(major, shares: [reservation], percent: 20))
+      end.to raise_error(Engine::GameError)
+      expect([major.cash, reservation.owner, game.custodial_share(major)]).to eq(state)
+    ensure
+      game.instance_variable_set(:@loading, false)
+    end
   end
 
   describe 'share value protection' do
