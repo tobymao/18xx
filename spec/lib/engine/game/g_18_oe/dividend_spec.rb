@@ -193,5 +193,13 @@ describe 'G18OE dividends (§11.4, §4.4)' do
 
       expect(national.share_price.price).to be < 75
     end
+
+    it 'does not move a national LEFT from the £50 space (§4.4)' do
+      national_at(50)
+      national_step.skip!
+
+      expect(national.share_price.coordinates).to eq([6, 0])
+      expect(national.share_price.price).to eq(50)
+    end
   end
 end
