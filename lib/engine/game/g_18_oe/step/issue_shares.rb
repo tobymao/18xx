@@ -106,6 +106,7 @@ module Engine
             end
 
             bundle = bundles.find { |b| b.shares == action.bundle.shares && b.percent == action.bundle.percent }
+            bundle ||= action.bundle if action.type == 'sell_shares' && @game.loading
             raise GameError, "#{action.entity.name} cannot trade those shares" unless bundle
 
             bundle

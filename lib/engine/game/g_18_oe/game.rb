@@ -2191,7 +2191,7 @@ module Engine
           return [] if !entity.corporation? || entity.type != :major
 
           shares = entity.treasury_shares
-          if !@loading && (custodial = custodial_share(entity))
+          if (custodial = custodial_share(entity))
             shares = shares.reject { |share| share == custodial }
           end
           bundles_for_corporation(entity, entity, shares: shares)

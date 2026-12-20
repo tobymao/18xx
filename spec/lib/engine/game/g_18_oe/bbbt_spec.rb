@@ -438,6 +438,21 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(bbbt).to be_closed
     end
 
+    it 'full-loads a game that issued unreserved treasury shares while a custodial share was held' do
+      actions = JSON.parse(File.read(File.join(__dir__, 'bbbt_custodial_issue_actions.json')))
+      data = {
+        'title' => '18OE France-Prussia Scenario',
+        'players' => [{ 'id' => 1, 'name' => 'Player 1' }, { 'id' => 2, 'name' => 'Player 2' }],
+        'settings' => { 'seed' => 1305, 'optional_rules' => %w[concessions long_endgame] },
+        'actions' => actions,
+      }
+
+      loaded = Engine::Game.load(data)
+
+      expect(loaded.exception).to be_nil
+      expect(loaded.raw_actions.size).to eq(actions.size)
+    end
+
     it 'still replays a saved issue that included the custodial share' do
       allow(game).to receive(:major_phase?).and_return(true)
       major = start_major!(game, 'PLM', player)
@@ -457,7 +472,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       issue_step.setup
       game.instance_variable_set(:@loading, true)
 
-      expect(issue_step.issuable_shares(major).flat_map(&:shares)).to include(reservation)
+      expect(issue_step.issuable_shares(major).flat_map(&:shares)).not_to include(reservation)
       issue_step.process_sell_shares(Engine::Action::SellShares.new(major, shares: [reservation]))
 
       expect(reservation.owner).to eq(game.share_pool)
