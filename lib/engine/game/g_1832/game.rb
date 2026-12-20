@@ -374,8 +374,14 @@ module Engine
         end
 
         def record_miami_run!
+          return if @miami_has_been_run
+
           @miami_has_been_run = true
-          @miami_first_run_round ||= @round_counter
+          @miami_first_run_round = @round_counter
+          return unless phase.status.include?('first_miami_run_is_zero')
+
+          @log << '-- Miami is included in a route for the first time and scores $0 for the rest of this operating round; ' \
+                  'from the next operating round it pays its printed value --'
         end
 
         def miami_revenue(route, stops)

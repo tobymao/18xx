@@ -65,6 +65,24 @@ module Engine
         expect(game.miami_scores_zero?).to be(false)
       end
 
+      it 'tells the players when Miami is first reached, and only then' do
+        run_with(other_stop)
+        expect(game.log.map(&:message).grep(/Miami/)).to be_empty
+
+        run_with(other_stop, miami_stop)
+        run_with(other_stop, miami_stop)
+
+        expect(game.log.map(&:message).grep(/Miami is included in a route for the first time/).size).to eq(1)
+      end
+
+      it 'does not announce a first run once the rule no longer applies' do
+        game.phase.next! until game.phase.name == '5'
+        run_with(other_stop, miami_stop)
+
+        expect(game.miami_has_been_run).to be(true)
+        expect(game.log.map(&:message).grep(/Miami/)).to be_empty
+      end
+
       it 'pays its printed value once the rule no longer applies, in a later phase' do
         game.phase.next! until game.phase.name == '5'
 
