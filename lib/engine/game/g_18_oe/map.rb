@@ -955,7 +955,7 @@ module Engine
             ['U32'] => 'city=revenue:0;upgrade=cost:30,terrain:hill',
             ['AD9'] => 'city=revenue:0;upgrade=cost:30,terrain:hill',
             ['D57'] => 'city=revenue:0;upgrade=cost:30,terrain:water',
-            ['AA82'] => 'city=revenue:20;city=revenue:20;upgrade=cost:45,terrain:river;' \
+            ['AA82'] => 'city=revenue:20,routable:1;city=revenue:20,routable:1;upgrade=cost:45,terrain:river;' \
                         'label=C;path=a:2,b:_0;icon=image:18_oe/offshore_docks,sticky:1',
             ['U24'] => 'city=revenue:10,routable:1;icon=image:18_oe/offshore_docks,sticky:1',
             ['I20'] => 'city=revenue:10;path=a:4,b:_0',
