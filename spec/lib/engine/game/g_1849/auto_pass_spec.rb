@@ -11,8 +11,18 @@ describe Engine::Game::G1849::Game do
   end
 
   describe '1849_game_end_bank' do
-    it 'passes with L.29 when the last treasury certificate costs L.212' do
+    it 'passes when selling all available shares only raises L.29 to L.189 for a L.212 certificate' do
       expect(auto_pass_after(158).map(&:type)).to eq(['pass'])
+    end
+
+    it 'does not count the proceeds of selling RCS towards buying its double certificate' do
+      expect(auto_pass_after(161).map(&:type)).to eq(['pass'])
+    end
+
+    it 'stops when selling 20% SFA raises L.29 to L.189 for a L.168 treasury certificate' do
+      actions = auto_pass_after(164)
+      expect(actions.map(&:type)).to eq(['program_disable'])
+      expect(actions.first.reason).to include('sell shares', 'RCS', 'treasury')
     end
 
     { 'treasury' => [215, 'RCS'], 'bank pool' => [293, 'ATA'] }.each do |source, (action_id, corporation)|
@@ -25,8 +35,20 @@ describe Engine::Game::G1849::Game do
   end
 
   describe 27_939 do
-    it 'passes when the pool certificate is unaffordable and the player cannot block it' do
-      expect(auto_pass_after(381).map(&:type)).to eq(['pass'])
+    it 'stops when selling 20% AFG would pay for the ATA double certificate in the pool' do
+      actions = auto_pass_after(381)
+      expect(actions.map(&:type)).to eq(['program_disable'])
+      expect(actions.first.reason).to include('sell shares', 'ATA', 'bank pool')
+    end
+
+    it 'stops when selling a share would free a certificate slot for IFT' do
+      actions = auto_pass_after(465)
+      expect(actions.map(&:type)).to eq(['program_disable'])
+      expect(actions.first.reason).to include('sell shares', 'IFT', 'bank pool')
+    end
+
+    it 'passes when no double certificate is left for sale' do
+      expect(auto_pass_after(468).map(&:type)).to eq(['pass'])
     end
 
     it 'passes after selling the last share of a company with its double certificate in the pool' do
