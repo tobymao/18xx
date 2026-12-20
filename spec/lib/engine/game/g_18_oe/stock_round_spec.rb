@@ -44,6 +44,41 @@ describe 'G18OE stock round (§4, §10)' do
     expect(major.share_price.price).to eq(70)
   end
 
+  it 'pays the start-of-action share value for successive sales of the same major (§10.1)' do
+    take_treasury_shares!(game, president, major, 3)
+    price = major.share_price.price
+    expected = major.share_price.coordinates
+    3.times { expected = market.down(major, expected) }
+    cash = president.cash
+
+    sell_one!(president, major)
+    expect(step.sellable_bundles(president, major).map(&:share_price).uniq).to eq([price])
+    sell_one!(president, major)
+    expect(president.cash).to eq(cash + (2 * price))
+    expect(step.sellable_bundles(president, major).map(&:share_price).uniq).to eq([price])
+    sell_one!(president, major)
+
+    expect(president.cash).to eq(cash + (3 * price))
+    expect(major.share_price.coordinates).to eq(expected)
+  end
+
+  it 'resets the locked share value on the next player turn (§10.1)' do
+    take_treasury_shares!(game, president, major, 1)
+    rival = game.players.find { |player| player != president }
+    fund!(game, rival)
+    game.share_pool.buy_shares(rival, major.ipo_shares.first)
+    price = major.share_price.price
+
+    sell_one!(president, major)
+    pass_until!(round, rival)
+    rival_price = major.share_price.price
+    cash = rival.cash
+    act!(round, Engine::Action::SellShares.new(rival, shares: [rival.shares_of(major).first], percent: 10))
+
+    expect(rival_price).to be < price
+    expect(rival.cash).to eq(cash + rival_price)
+  end
+
   it 'keeps the Open Market at 50% or less (§10.1)' do
     take_treasury_shares!(game, president, major, 1)
     to_pool!(major, 5)
