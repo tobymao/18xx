@@ -879,7 +879,7 @@ module Engine
         end
 
         def faction_base_in_hex?(faction, hex)
-          hex.tile.cities.any? { |city| city.tokens.any? { |t| t&.corporation == faction } }
+          hex.tile.cities.any? { |city| city.tokened_by?(faction) }
         end
 
         def finish_intervention!
