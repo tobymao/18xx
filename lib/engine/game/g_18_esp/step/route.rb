@@ -8,7 +8,7 @@ module Engine
       module Step
         class Route < Engine::Step::Route
           def actions(entity)
-            return [] if !entity.operator? || entity.runnable_trains.empty? || !@game.can_run_route?(entity)
+            return [] if !entity.operator? || entity.runnable_trains.empty? || !route_available?(entity)
 
             @luxury_train ||= nil
             actions = ACTIONS.dup

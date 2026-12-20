@@ -620,6 +620,7 @@ module Engine
         @turn = 1
         @final_turn = nil
         @loading = false
+        @loading_actions = false
         @strict = strict
         @finished = false
         @log = Engine::GameLog.new(self)
@@ -853,6 +854,7 @@ module Engine
       # Initialize actions respecting the undo state
       def initialize_actions(actions, at_action: nil)
         @loading = true unless @strict
+        @loading_actions = true
         @filtered_actions, active_undos = self.class.filtered_actions(actions)
 
         # Store all actions for history navigation
@@ -862,6 +864,7 @@ module Engine
         process_to_action(at_action || actions.last['id']) unless actions.empty?
         @redo_possible = active_undos.any?
         @loading = false
+        @loading_actions = false
       end
 
       # Override this if a game has a licensing mechanic for corporations and trains
@@ -1032,21 +1035,24 @@ module Engine
       end
 
       def loading_recorded_empty_run_routes?(entity)
-        return false unless @loading
+        return false unless @loading_actions
 
         index = @raw_actions.size
-        actions = []
-        actions << @filtered_actions[index - 1] if index.positive?
+        current = @filtered_actions[index - 1] if index.positive?
+        return true if empty_run_routes_action?(current, entity)
+
         @filtered_actions[index..]&.each do |action|
           next if action.nil? || action['type'] == 'message'
           break if action['entity'] != entity.id
 
-          actions << action
+          return true if empty_run_routes_action?(action, entity)
         end
-        actions.any? do |action|
-          action && action['type'] == 'run_routes' && action['entity'] == entity.id &&
-            Array(action['routes']).empty?
-        end
+        false
+      end
+
+      def empty_run_routes_action?(action, entity)
+        action && action['type'] == 'run_routes' && action['entity'] == entity.id &&
+          action['routes'].is_a?(Array) && action['routes'].empty?
       end
 
       def next_action_id_from(action_id)

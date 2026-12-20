@@ -82,8 +82,9 @@ describe 'G18OE loading recorded empty run_routes' do
     allow(game).to receive(:can_run_route?).and_return(false)
   end
 
-  def set_loading_actions(*actions)
-    game.instance_variable_set(:@loading, true)
+  def set_loading_actions(*actions, strict: false)
+    game.instance_variable_set(:@loading, !strict)
+    game.instance_variable_set(:@loading_actions, true)
     game.instance_variable_set(:@raw_actions, [{ 'id' => 1 }])
     game.instance_variable_set(:@filtered_actions, [
       { 'id' => 1, 'type' => 'pass', 'entity' => corp.id },
@@ -97,8 +98,35 @@ describe 'G18OE loading recorded empty run_routes' do
     expect(step.actions(corp)).to include('run_routes')
   end
 
+  it 'offers run_routes for a recorded empty run_routes during strict replay' do
+    set_loading_actions({ 'id' => 2, 'type' => 'run_routes', 'entity' => corp.id, 'routes' => [] }, strict: true)
+
+    expect(step.actions(corp)).to include('run_routes')
+  end
+
   it 'does not offer run_routes when the recorded next action is not an empty run_routes' do
     set_loading_actions({ 'id' => 2, 'type' => 'dividend', 'entity' => corp.id, 'kind' => 'payout' })
+
+    expect(step.actions(corp)).to be_empty
+  end
+
+  it 'does not offer run_routes when the recorded run_routes is not empty' do
+    set_loading_actions(
+      { 'id' => 2, 'type' => 'run_routes', 'entity' => corp.id, 'routes' => [{ 'train' => '3-0' }] },
+    )
+
+    expect(step.actions(corp)).to be_empty
+  end
+
+  it 'does not offer run_routes when the recorded run_routes has no routes list' do
+    set_loading_actions({ 'id' => 2, 'type' => 'run_routes', 'entity' => corp.id })
+
+    expect(step.actions(corp)).to be_empty
+  end
+
+  it 'does not offer run_routes after loading finishes' do
+    set_loading_actions({ 'id' => 2, 'type' => 'run_routes', 'entity' => corp.id, 'routes' => [] })
+    game.instance_variable_set(:@loading_actions, false)
 
     expect(step.actions(corp)).to be_empty
   end

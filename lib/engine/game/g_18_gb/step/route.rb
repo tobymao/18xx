@@ -10,7 +10,7 @@ module Engine
           def actions(entity)
             check_insolvency!(entity)
             return [] unless entity.operator?
-            return [] unless @game.can_run_route?(entity)
+            return [] unless route_available?(entity)
             return [] if entity.runnable_trains.empty? && !@game.insolvent?(entity)
 
             ACTIONS
@@ -21,7 +21,7 @@ module Engine
 
             @game.make_insolvent(entity) if entity.receivership? &&
                                             entity.trains.empty? &&
-                                            @game.can_run_route?(entity) &&
+                                            route_available?(entity) &&
                                             !can_afford_depot_train?(entity)
           end
 

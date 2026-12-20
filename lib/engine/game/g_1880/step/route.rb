@@ -11,7 +11,7 @@ module Engine
             return [] if !entity.operator? ||
             (entity.runnable_trains.empty? && !entity.minor?) ||
             (!@game.foreign_investors_operate && entity.minor?) ||
-            !@game.can_run_route?(entity)
+            !route_available?(entity)
 
             ACTIONS
           end

@@ -12,7 +12,7 @@ module Engine
 
           def actions(entity)
             return [] if !entity.operator? || (entity.runnable_trains.empty? && !entity.receivership?)
-            return [] unless @game.can_run_route?(entity)
+            return [] unless route_available?(entity)
 
             return ACTIONS + %w[special_buy] if entity.receivership? && !@round.leased_train && !@game.leaseable_trains.empty?
 

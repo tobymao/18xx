@@ -13,7 +13,7 @@ module Engine
 
           def actions(entity)
             return [] if entity == @game.rptla
-            return [] if !entity.operator? || @game.route_trains(entity).empty? || !@game.can_run_route?(entity)
+            return [] if !entity.operator? || @game.route_trains(entity).empty? || !route_available?(entity)
             return [] if entity.minor?
 
             actions = ACTIONS.dup

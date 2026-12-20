@@ -8,7 +8,7 @@ module Engine
       module Step
         class Route < Engine::Step::Route
           def actions(entity)
-            return [] if !entity.operator? || !@game.enough_power?(entity) || !@game.can_run_route?(entity)
+            return [] if !entity.operator? || !@game.enough_power?(entity) || !route_available?(entity)
 
             ACTIONS
           end
