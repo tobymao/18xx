@@ -745,3 +745,17 @@ describe 'G18OE auto-router with the token between the two passes (§11.3.1)' do
     expect(rebuild(best).revenue).to eq(100)
   end
 end
+
+describe 'G18OE saved route into a pathless city of a multi-city tile' do
+  include_context 'with 18OE route helpers'
+
+  it 'rebuilds a crossing that starts at the second city of AA82' do
+    second_city = game.hex_by_id('AA82').tile.cities.last
+    route = route_through(buy_train!('2+2'), city('M28'), second_city)
+
+    expect(route.connection_hexes.flat_map { |c| [c['from'], c['to']] }).to include('AA82-1')
+    rebuilt = rebuild(route)
+
+    expect(node_sequence(rebuilt)).to eq(node_sequence(route))
+  end
+end
