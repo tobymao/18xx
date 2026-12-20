@@ -644,6 +644,10 @@ module Engine
           lille_city&.extra_tokens&.any? { |token| token.corporation == corporation && token.type != :pass_through }
         end
 
+        def wcf_position_occupied?
+          lille_city&.extra_tokens&.any? { |token| token.corporation && token.type != :pass_through }
+        end
+
         def pass_through_token_definitions
           self.class::PASS_THROUGH_TOKENS
         end
@@ -1043,7 +1047,7 @@ module Engine
             clear_custodial_share!
             @round.protected_corporation = nil if @round.respond_to?(:protected_corporation=)
           when 'WCF'
-            remove_wcf_placeholder!
+            remove_wcf_placeholder! if wcf_position_occupied?
           when 'D'
             remove_minor_d_token!
           end
