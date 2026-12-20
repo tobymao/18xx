@@ -2338,27 +2338,34 @@ module Engine
             return nil unless loading_token_action_type?(type)
 
             following = loading_next_action(entity)
-            return nil unless loading_route_following_action?(following, entity)
+            if following
+              return nil unless loading_route_following_action?(following, entity)
 
-            return [type, following['type']]
+              return [type, following['type']]
+            end
+            return [type, nil] if loading_trailing_action?(@raw_actions.size)
+
+            return nil
           end
 
           filtered = @filtered_actions
           size = filtered.size
           index = @raw_actions.size
           type = nil
-          following = nil
           i = index
           while i < size
             action = filtered[i]
             i += 1
             next if action.nil? || action['type'] == 'message'
-            break unless action['entity'] == entity.id
 
             if type
-              following = action
-              break
+              return nil unless action['entity'] == entity.id
+              return nil unless loading_route_following_action?(action, entity)
+
+              return [type, action['type']]
             end
+            break unless action['entity'] == entity.id
+
             if loading_token_action_type?(action['type'])
               type = action['type']
             elsif action['type'] != 'special_buy'
@@ -2367,10 +2374,8 @@ module Engine
           end
 
           return nil unless type
-          return nil unless following
-          return nil unless loading_route_following_action?(following, entity)
 
-          [type, following['type']]
+          [type, nil]
         end
 
         def loading_route_action_type(action, entity)
@@ -2393,6 +2398,18 @@ module Engine
 
         def loading_token_action_type?(type)
           TOKEN_ACTION_TYPES.include?(type)
+        end
+
+        def loading_trailing_action?(start_index)
+          filtered = @filtered_actions
+          size = filtered.size
+          i = start_index
+          while i < size
+            action = filtered[i]
+            i += 1
+            return false if action && action['type'] != 'message'
+          end
+          true
         end
 
         def loading_next_action(entity)

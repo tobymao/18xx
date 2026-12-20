@@ -94,11 +94,61 @@ describe 'G18OE stale route cache replay' do
   end
 end
 
+describe 'G18OE truncated in-progress saved games' do
+  def load_prefix(name)
+    data = JSON.parse(File.read(File.join(__dir__, 'fixtures', name)))
+    next_action = data.delete('next_action')
+    [data, next_action]
+  end
+
+  it 'loads a saved game whose last action is a legacy token pass' do
+    data, next_action = load_prefix('prefix_token_pass_seed971.json')
+    game = Engine::Game.load(data)
+
+    expect(game.exception).to be_nil
+    expect(game.raw_actions.size).to eq(747)
+    expect(game.log.map(&:message)).to include('LRZD passes place a token')
+
+    game.process_action(next_action)
+
+    expect(game.exception).to be_nil
+    expect(game.raw_actions.size).to eq(748)
+    expect(game.log.map(&:message)).to include('LRZD runs a 2+2 train for £50: J73-H71-F73-E70')
+  end
+
+  it 'loads a saved game whose last action is a legacy token placement' do
+    data, next_action = load_prefix('prefix_token_place_stream11.json')
+    game = Engine::Game.load(data)
+
+    expect(game.exception).to be_nil
+    expect(game.raw_actions.size).to eq(1996)
+    expect(game.log.map(&:message)).to include('KBS places a token on N87 (Kharkov)  for £80')
+
+    game.process_action(next_action)
+
+    expect(game.exception).to be_nil
+    expect(game.raw_actions.size).to eq(1997)
+    expect(game.log.map(&:message)).to include('KBS runs a 2+2 train for £70: D83-H85-L79-N87-S84-X79')
+  end
+
+  it 'rejects a legacy token action at the end of a strict replay' do
+    data, = load_prefix('prefix_token_pass_seed971.json')
+    game = Engine::Game.load(data, strict: true)
+
+    expect(game.exception).not_to be_nil
+    expect(game.exception.message).to include('Blocking step Run Routes cannot process action pass at 747')
+  end
+end
+
 describe 'G18OE loading recorded token actions' do
   include G18OESpecHelpers
 
-  def setup_token_replay
-    game = new_game
+  def setup_token_replay(strict: false)
+    game = if strict
+             Engine::Game::G18OE::Game.new(%w[a b c], seed: 1, strict: true)
+           else
+             new_game
+           end
     corp = start_major!(game, 'LNWR', game.players.first)
     round = enter_round!(game, game.operating_round(1))
     round.entities = [corp]
@@ -149,10 +199,35 @@ describe 'G18OE loading recorded token actions' do
     game.initialize_actions([
                               recorded_action(1, 'pass', corp),
                               recorded_action(2, 'pass', corp),
+                              recorded_action(3, 'dividend', corp, 'kind' => 'payout'),
                             ])
 
     expect(game.exception).not_to be_nil
     expect(game.exception.message).to include('Blocking step Run Routes cannot process action pass at 2')
+  end
+
+  it 'does not claim a trailing pass that a later step handles' do
+    game, corp, = setup_token_replay
+    allow(game).to receive(:can_run_route?).and_return(false)
+    game.initialize_actions([
+                              recorded_action(1, 'pass', corp),
+                              recorded_action(2, 'pass', corp),
+                            ])
+
+    expect(game.exception).to be_nil
+    expect(game.log.map(&:message)).to include('LNWR passes buy trains')
+  end
+
+  it 'does not apply the token allowance during strict loading' do
+    game, corp, = setup_token_replay(strict: true)
+    game.initialize_actions([
+                              recorded_action(1, 'pass', corp),
+                              recorded_action(2, 'pass', corp),
+                              recorded_action(3, 'run_routes', corp, 'routes' => []),
+                            ])
+
+    expect(game.exception).not_to be_nil
+    expect(game.exception.message).to include('pass')
   end
 
   it 'replays a recorded token pass after a special_buy action' do

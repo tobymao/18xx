@@ -68,11 +68,32 @@ module Engine
           def loading_recorded_token_action?(entity)
             return false unless @game.loading
             return false unless entity == current_entity
-            return false unless @game.loading_recorded_token_action_info(entity)
+
+            info = @game.loading_recorded_token_action_info(entity)
+            return false unless info
+
+            type, following_type = info
+            return false if following_type.nil? && !loading_trailing_token_action?(entity, type)
 
             tokens = available_tokens(entity)
             return false if @round.tokened || tokens.empty? || min_token_price(tokens) > buying_power(entity)
 
+            true
+          end
+
+          def loading_trailing_token_action?(entity, type)
+            steps = @round.steps
+            index = steps.index { |step| step.equal?(self) }
+            i = (index || steps.size) + 1
+            while i < steps.size
+              step = steps[i]
+              if step.active?
+                step_actions = step.actions(entity)
+                return false if step_actions.include?(type)
+                return true if step.blocking?
+              end
+              i += 1
+            end
             true
           end
 
