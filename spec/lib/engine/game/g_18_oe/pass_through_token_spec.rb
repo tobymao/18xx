@@ -301,18 +301,6 @@ describe 'G18OE Star Harbor and Central Circle pass-through tokens (§14.5, §14
           place!(minor_round, shtc, minor, port_city)
           expect(port_city.extra_tokens.map(&:corporation)).to include(minor)
         end
-
-        it 'still replays a recorded national pass-through token while loading' do
-          cctc
-          round = token_step_round!(game, operator)
-          game.instance_variable_set(:@loading, true)
-
-          place!(round, cctc, operator, plain_city)
-
-          expect(plain_city.extra_tokens.map(&:corporation)).to eq([operator])
-        ensure
-          game.instance_variable_set(:@loading, false)
-        end
       end
     end
   end

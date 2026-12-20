@@ -62,7 +62,7 @@ module Engine
           end
 
           def pass_through_ability?(entity)
-            return false if !@game.loading && !@game.pass_through_token_placeable?(entity)
+            return false unless @game.pass_through_token_placeable?(entity)
 
             @game.abilities(entity, :token) { |ability| return true if @game.pass_through_token_company?(ability.owner) }
             false
