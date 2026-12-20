@@ -21,7 +21,7 @@ module Engine
         include G1832::Trains
 
         attr_accessor :sell_queue, :reissued, :coal_token_counter, :coal_company_sold_or_closed, :p4_invested_in,
-                      :miami_has_been_run, :saved_or_round
+                      :saved_or_round
 
         CORPORATION_CLASS = G1832::Corporation
         MULTIPLE_BUY_ONLY_FROM_MARKET = true
@@ -90,7 +90,8 @@ module Engine
           'companies_buyable' => ['Companies become buyable', 'All companies may now be bought in by corporation'],
           'final_merger_chance' => ['Final Merger Chance', 'Last opportunity for mergers and takeovers'],
           'remove_tokens' => ['Remove Tokens', 'Remove private company tokens'],
-          'remove_key_west_token' => ['Remove Key West Token', 'FECR loses the Key West']
+          'remove_key_west_token' => ['Remove Key West Token', 'FECR loses the Key West'],
+          'miami_pays_printed_value' => ['Miami Pays Printed Value', 'Miami no longer scores $0 on its first run']
         ).freeze
 
         MARKET_TEXT = Base::MARKET_TEXT.merge(
@@ -152,7 +153,6 @@ module Engine
           @sell_queue = []
           @reissued = {}
           @coal_token_counter = 5
-          @miami_has_been_run = false
           @miami_first_run_round = nil
           @p4_invested_in = nil
           @final_merger_triggered = false
@@ -365,23 +365,30 @@ module Engine
           found ? revenue : 0
         end
 
-        # Miami first-run rule: before phase 5, Miami is worth $0 to every corporation for the whole
-        # operating round in which it is first reached.
+        # Miami first-run rule: before phase 5, Miami is worth $0 to every corporation until the end of the
+        # operating round in which it is first reached, even if phase 5 starts during that round.
         def miami_scores_zero?
-          return false unless phase.status.include?('first_miami_run_is_zero')
+          return @miami_first_run_round == @round_counter if @miami_first_run_round
 
-          @miami_first_run_round.nil? || @miami_first_run_round == @round_counter
+          phase.status.include?('first_miami_run_is_zero')
+        end
+
+        def miami_has_been_run?
+          !@miami_first_run_round.nil?
         end
 
         def record_miami_run!
-          return if @miami_has_been_run
+          return if miami_has_been_run? || !phase.status.include?('first_miami_run_is_zero')
 
-          @miami_has_been_run = true
           @miami_first_run_round = @round_counter
-          return unless phase.status.include?('first_miami_run_is_zero')
-
           @log << '-- Miami is included in a route for the first time and scores $0 for the rest of this operating round; ' \
                   'from the next operating round it pays its printed value --'
+        end
+
+        def event_miami_pays_printed_value!
+          return if miami_has_been_run?
+
+          @log << '-- Event: Miami is no longer worth $0 on its first run and pays its printed value --'
         end
 
         def miami_revenue(route, stops)

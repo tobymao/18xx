@@ -34,14 +34,14 @@ module Engine
         run_with(other_stop)
         next_round
 
-        expect(game.miami_has_been_run).to be(false)
+        expect(game.miami_has_been_run?).to be(false)
         expect(game.miami_scores_zero?).to be(true)
       end
 
       it 'stays zero for every corporation that runs there in the round it is first reached' do
         run_with(other_stop, miami_stop)
 
-        expect(game.miami_has_been_run).to be(true)
+        expect(game.miami_has_been_run?).to be(true)
         expect(game.miami_scores_zero?).to be(true)
         expect(game.miami_revenue(route, [other_stop, miami_stop])).to eq(-printed_value)
       end
@@ -75,11 +75,42 @@ module Engine
         expect(game.log.map(&:message).grep(/Miami is included in a route for the first time/).size).to eq(1)
       end
 
+      it 'stays zero for the rest of the round in which Miami was first reached when phase 5 starts' do
+        run_with(other_stop, miami_stop)
+        game.phase.next! until game.phase.name == '5'
+
+        expect(game.miami_scores_zero?).to be(true)
+        expect(game.miami_revenue(route, [other_stop, miami_stop])).to eq(-printed_value)
+
+        next_round
+
+        expect(game.miami_scores_zero?).to be(false)
+      end
+
+      it 'is triggered by the first 5-train' do
+        five = game.depot.trains.find { |train| train.name == '5' }
+
+        expect(five.events.map { |event| event['type'] }).to include('miami_pays_printed_value')
+      end
+
+      it 'tells the players when phase 5 ends the rule before Miami has been reached' do
+        game.event_miami_pays_printed_value!
+
+        expect(game.log.map(&:message).grep(/Miami is no longer worth \$0/).size).to eq(1)
+      end
+
+      it 'does not tell the players about phase 5 once Miami has been reached' do
+        run_with(other_stop, miami_stop)
+        game.event_miami_pays_printed_value!
+
+        expect(game.log.map(&:message).grep(/no longer worth/)).to be_empty
+      end
+
       it 'does not announce a first run once the rule no longer applies' do
         game.phase.next! until game.phase.name == '5'
         run_with(other_stop, miami_stop)
 
-        expect(game.miami_has_been_run).to be(true)
+        expect(game.miami_scores_zero?).to be(false)
         expect(game.log.map(&:message).grep(/Miami/)).to be_empty
       end
 
