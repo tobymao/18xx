@@ -757,5 +757,6 @@ describe 'G18OE saved route into a pathless city of a multi-city tile' do
     rebuilt = rebuild(route)
 
     expect(node_sequence(rebuilt)).to eq(node_sequence(route))
+    expect(rebuilt.chains.first[:crossing].units).to eq(route.chains.first[:crossing].units)
   end
 end
