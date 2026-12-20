@@ -656,6 +656,10 @@ module Engine
           !!company&.company? && pass_through_token_definitions.key?(company.sym)
         end
 
+        def pass_through_token_placeable?(corporation)
+          !corporation.nil? && !national?(corporation)
+        end
+
         def pass_through_token_logo(company)
           pass_through_token_definitions[company.sym][:logo]
         end
