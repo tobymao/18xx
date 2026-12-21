@@ -2770,8 +2770,12 @@ module Engine
           path.exits.include?(ports['N31'].keys.first)
         end
 
+        def wcf_reserved?
+          !wcf_placeholder.nil?
+        end
+
         def wcf_ferry_open?(corporation)
-          !wcf_placeholder.nil? || lille_city.tokened_by?(corporation)
+          wcf_reserved? || lille_city.tokened_by?(corporation)
         end
 
         def lille_pass?(entering, leaving, corporation)
@@ -2780,12 +2784,15 @@ module Engine
           !lille_city.blocks?(corporation)
         end
 
-        def wcf_overrides_blocking?(corporation)
+        def wcf_changes_lille_passage?(corporation)
           return false unless lille_city
 
-          ferry_open_through_full_lille = !wcf_placeholder.nil? && lille_city.blocks?(corporation)
-          ferry_closed_through_open_lille = !wcf_ferry_open?(corporation) && !lille_city.blocks?(corporation)
-          ferry_open_through_full_lille || ferry_closed_through_open_lille
+          lille_blocked = lille_city.blocks?(corporation)
+          if wcf_reserved?
+            lille_blocked
+          else
+            !lille_blocked && !lille_city.tokened_by?(corporation)
+          end
         end
 
         def remove_wcf_placeholder!

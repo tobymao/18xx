@@ -62,7 +62,7 @@ module Engine
         private
 
         def walk_track(node, skip_paths:, corporation:, **opts, &block)
-          unless @game.wcf_overrides_blocking?(corporation)
+          unless @game.wcf_changes_lille_passage?(corporation)
             return node.walk(skip_paths: skip_paths, corporation: corporation, **opts, &block)
           end
 
