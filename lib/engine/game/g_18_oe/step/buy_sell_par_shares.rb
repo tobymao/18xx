@@ -382,7 +382,6 @@ module Engine
               @round.pending_bbbt_action = action
             else
               super(action)
-              @converted = nil
             end
           end
 
@@ -495,12 +494,6 @@ module Engine
             return false unless bundle
             return false if %i[regional minor].include?(bundle.corporation.type)
             return false if @converting || bundle.corporation == @converted
-
-            super
-          end
-
-          def can_sell_order?
-            return true if @converted
 
             super
           end
@@ -739,7 +732,7 @@ module Engine
               ipo_bundle = @converted.ipo_shares.first&.to_bundle
               actions << 'buy_shares' if ipo_bundle && can_buy?(entity, ipo_bundle)
             end
-            actions << 'pass' if @converted.president?(entity)
+            actions << 'pass' if !actions.empty? && @converted.president?(entity)
             actions
           end
 

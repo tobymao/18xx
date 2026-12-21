@@ -131,15 +131,14 @@ describe 'G18OE floating a major (§9.3)' do
       expect(round.current_entity).not_to eq(president)
     end
 
-    it 'allows selling other shares after a step 1 purchase' do
+    it 'ends the stock action after a step 1 purchase' do
       act!(round, Engine::Action::Convert.new(regional))
       act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 25))
       act!(round, Engine::Action::Pass.new(president))
 
-      expect(step.actions(president)).to include('sell_shares')
-      expect(step.can_sell?(president, share.to_bundle)).to be(true)
+      expect(round.current_entity).not_to eq(president)
       expect { act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: share.percent)) }
-        .not_to raise_error
+        .to raise_error(Engine::GameError)
     end
   end
 
