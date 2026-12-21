@@ -177,6 +177,62 @@ describe 'G18OE buy trains (§11.6)' do
     end
   end
 
+  context 'when a 2+2 is owned by another railroad or in the Open Market' do
+    let(:major) { start_major!(game, 'LNWR', player) }
+    let(:regional) { start_regional!(game, 'GWR', player) }
+    let(:round) do
+      regional
+      operate_as!(enter_round!(game, game.operating_round(1)), major)
+    end
+
+    before do
+      allow(game).to receive(:major_phase?).and_return(true)
+      game.instance_variable_set(:@first_or_complete, true)
+      game.fulfill_train_obligation!(major)
+      game.fulfill_train_obligation!(regional)
+    end
+
+    def regional_2_2!
+      train = card('2+2')
+      game.buy_train(regional, train, :free)
+      train
+    end
+
+    def open_market_2_2!
+      train = regional_2_2!
+      game.depot.reclaim_train(train)
+      train
+    end
+
+    it 'lets a major buy a 2+2 from another railroad (§11.6)' do
+      train = regional_2_2!
+      fund!(game, major, 500)
+
+      expect(step.buyable_trains(major)).to include(train)
+    end
+
+    it 'offers an Open Market 2+2 (§11.6.3)' do
+      train = open_market_2_2!
+      fund!(game, major, 500)
+
+      expect(step.buyable_trains(major)).to include(train)
+    end
+
+    it 'force buys an Open Market 2+2 as the cheapest un-rusted train (§11.6.4)' do
+      train = open_market_2_2!
+
+      expect(game.depot.min_depot_train(major)).to eq(train)
+      expect(step.buyable_trains(major)).to include(train)
+    end
+
+    it 'still withholds the reserved 2+2 in the Locomotive Works (§11.6.1)' do
+      fund!(game, major, 500)
+
+      expect(step.buyable_trains(major).map(&:name)).not_to include('2+2')
+      expect(game.depot.min_depot_train(major).name).to eq('3')
+    end
+  end
+
   it 'offers the next level in the depot before it may be bought (§11.6)' do
     expect(game.depot.depot_trains.map(&:name)).to include('2+2', '3')
     expect(step.buyable_trains(minor).map(&:name).uniq).to eq(['2+2'])

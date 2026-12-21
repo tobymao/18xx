@@ -1102,6 +1102,10 @@ module Engine
           @fulfilled_train_obligation.add(entity.id)
         end
 
+        def reserved_train?(train)
+          train.name == reserved_train_name && train.from_depot? && !@depot.discarded.include?(train)
+        end
+
         def non_starter_trains_available?
           major_phase? && @first_or_complete
         end
