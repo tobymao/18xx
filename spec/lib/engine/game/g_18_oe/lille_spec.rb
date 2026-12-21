@@ -270,6 +270,25 @@ describe 'G18OE Lille ferry passage (§11.2.2)' do
       expect(game.wcf_placeholder).not_to be_nil
       expect(lille.extra_tokens).to eq([game.wcf_placeholder])
     end
+
+    it 'keeps the position open when WCF is removed from the game before use (§14.7)' do
+      wcf = game.company_by_id('WCF')
+      wcf.owner = alice
+      alice.companies << wcf
+      token!(west, corp)
+
+      game.remove_private!(wcf)
+
+      expect(wcf).to be_closed
+      expect(wcf.owner).to be_nil
+      expect(game.wcf_placeholder).not_to be_nil
+      expect(lille.extra_tokens).to eq([game.wcf_placeholder])
+      expect(reachable('M28')).to be(true)
+      expect(reachable('O32')).to be_nil
+      expect { game.check_connected(route_through(lille_path(1), lille_path(5)), corp) }.not_to raise_error
+      expect { game.check_connected(route_through(lille_path(0), lille_path(5)), corp) }
+        .to raise_error(Engine::GameError, 'Route is not connected')
+    end
   end
 
   context 'with a second Channel crossing' do

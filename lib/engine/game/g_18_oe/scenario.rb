@@ -19,9 +19,15 @@ module Engine
           level_8 = self.class::LEVEL_8_CARD_UNDER
           G18OE::Game::TRAINS.map do |train|
             scenario = train.merge(num: self.class::TRAIN_COUNTS.fetch(train[:name], train[:num]))
-            scenario[:events] = train[:events].reject { |event| event['type'] == 'minor_d_token' } if train[:events]
+            scenario[:events] = scenario_train_events(train[:events]) if train[:events]
             train[:name] == '7+7' ? scenario.merge(events: [{ 'type' => 'level_8_available', 'when' => level_8 }]) : scenario
           end
+        end
+
+        def scenario_train_events(events)
+          return events if self.class::OPENING_PACKET.flatten.include?('D')
+
+          events.reject { |event| event['type'] == 'minor_d_token' }
         end
 
         def concessions?

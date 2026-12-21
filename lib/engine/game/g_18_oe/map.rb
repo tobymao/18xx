@@ -1237,29 +1237,38 @@ module Engine
             ['H23'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/public_port,sticky:1,loc:1.5',
             ['T85'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:3.5',
             ['AH85'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/public_port,sticky:1,loc:3.5',
-            ['AB73'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['AB73'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                        'icon=image:18_oe/offshore_arrow_0,sticky:1,loc:e4;' \
                         'icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['W4'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:3.5',
             ['O2'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/public_port,sticky:1,loc:2.5',
-            ['T21'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['T21'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:0.5',
-            ['X1'] => 'junction;path=a:3,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['X1'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                      'icon=image:18_oe/offshore_arrow_60,sticky:1,loc:e3;' \
                       'icon=image:18_oe/private_port,sticky:1,loc:1.5',
             ['I62'] => 'junction;path=a:3,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:2.5',
-            ['E46'] => 'junction;path=a:0,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['E46'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_240,sticky:1,loc:5.5;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:4.5',
-            ['H49'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['H49'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_120,sticky:1,loc:e2;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:1.5;' \
                        'icon=image:18_oe/channel_passage_120,sticky:1,loc:4.5',
-            ['J43'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['J43'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_120,sticky:1,loc:e2;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:3.5',
-            ['C70'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['C70'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['E30'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/dead_end,sticky:1,loc:1.5',
             ['Z39'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/dead_end,sticky:1,loc:4.5',
-            ['L21'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['L21'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:1.5',
-            ['M32'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['M32'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_60,sticky:1,loc:e3;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:3.5;' \
                        'icon=image:18_oe/channel_passage_30,sticky:1,loc:0.5',
             ['AD41'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:2.5',
@@ -1283,6 +1292,7 @@ module Engine
                        'icon=image:18_oe/public_port,sticky:1,loc:3.5',
             ['G30'] => 'junction;path=a:4,b:_0,terminal:1,color:#0047AB;' \
                        'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_60,sticky:1,loc:e3;' \
                        'icon=image:18_oe/private_port,sticky:1,loc:4.5',
             ['G32'] => 'path=a:1,b:4,color:#0047AB',
             ['G34'] => 'path=a:1,b:3,color:#0047AB',
@@ -1379,8 +1389,9 @@ module Engine
             ['D59'] => 'path=a:1,b:4,color:#0047AB;border=edge:5,type:province;icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['D61'] => 'path=a:1,b:3,color:#0047AB;border=edge:0,type:province;icon=image:18_oe/ferry_1,sticky:1,loc:e2',
             ['E18'] => 'border=edge:4,type:province',
-            ['E20'] => 'junction;path=a:1,b:_0,terminal:1;border=edge:0,type:province;border=edge:1,type:province;' \
+            ['E20'] => 'border=edge:0,type:province;border=edge:1,type:province;' \
                        'border=edge:2,type:province;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['E36'] => 'path=a:0,b:3,color:#0047AB;' \
                        'border=edge:3,type:province;border=edge:4,type:province;border=edge:5,type:province',
@@ -1415,8 +1426,9 @@ module Engine
             ['K32'] => 'border=edge:4,type:province;border=edge:5,type:province',
             ['K34'] => 'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province;' \
                        'border=edge:5,type:province',
-            ['K36'] => 'junction;path=a:2,b:_0,terminal:1;border=edge:0,type:province;' \
+            ['K36'] => 'border=edge:0,type:province;' \
                        'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_120,sticky:1,loc:e2;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:1.5',
             ['K4'] => 'border=edge:0,type:province;border=edge:1,type:province',
             ['L3'] => 'border=edge:3,type:province;border=edge:4,type:province',

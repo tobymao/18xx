@@ -24,6 +24,20 @@ describe 'G18OE France-Prussia scenario (PB 6.1, 6.1.1)' do
       .tally).to eq('FR' => 4, 'PHS' => 4)
   end
 
+  it 'allows only one regional removal by stock action across track rights zones (PB 6.1)' do
+    zones = game.class::CORPORATIONS_TRACK_RIGHTS
+    regionals = game.corporations.select { |c| c.type == :regional }
+    first = regionals.find { |c| zones[c.id] == 'FR' }
+    second = regionals.find { |c| zones[c.id] == 'PHS' }
+
+    expect(regionals.size).to eq(8)
+    expect(game.removable_regional?(first)).to be(true)
+
+    game.remove_regional!(first)
+
+    expect(game.removable_regional?(second)).to be(false)
+  end
+
   it 'hands out two track rights chits each for France and Prussia/Holland/Switzerland' do
     expect(game.minor_available_regions).to eq('FR' => 2, 'PHS' => 2)
   end

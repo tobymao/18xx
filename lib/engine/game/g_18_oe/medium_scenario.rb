@@ -12,6 +12,7 @@ module Engine
         TRAIN_COUNTS = { '2+2' => 15, '3' => 10, '4' => 5, '5' => 4, '6' => 3, '7+7' => 7, '8+8' => 4, 'P' => 5 }.freeze
         LEVEL_8_CARD_UNDER = 2
         MAX_FLOATED_REGIONALS = 9
+        MIN_REMAINING_REGIONALS = 9
         SCENARIO_CONCESSIONS = %w[CON1 CON2 CON3 CON4 CON5].freeze
       end
     end

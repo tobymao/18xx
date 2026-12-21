@@ -24,6 +24,7 @@ module Engine
         ORIENT_EXPRESS_DESTINATIONS = ['New York', 'North Africa & The Americas'].freeze
 
         TRACK_RIGHTS_ZONES = %w[UK FR PHS].freeze
+        MIN_REMAINING_REGIONALS = 10
         ASTERISKED_ZONES_CAP = 6
         OPENING_PACKET = [%w[PeC], %w[BBBT], %w[SHTC CCTC], %w[WCF SML], %w[A B], %w[C F], %w[J M]].freeze
 
