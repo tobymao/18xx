@@ -1648,6 +1648,14 @@ module Engine
           @log << "#{corporation.name} discards its Pullman to the Open Market"
         end
 
+        def return_minor_m_pullman!(corporation, train = pullman(corporation))
+          minor = minor_m
+          corporation.trains.delete(train)
+          train.owner = minor
+          minor.trains << train
+          @crowded_corps = nil
+        end
+
         def trainless?(corporation)
           corporation.trains.all? { |train| extra_train?(train) }
         end
@@ -1678,6 +1686,11 @@ module Engine
 
         def minor_m
           corporation_by_id('M')
+        end
+
+        def holds_minor_m?(corporation)
+          minor = minor_m
+          minor && @merged_minors.fetch(corporation, []).include?(minor)
         end
 
         def minor_m_holder

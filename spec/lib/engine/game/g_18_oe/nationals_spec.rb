@@ -108,7 +108,7 @@ describe 'G18OE Nationals' do
       expect(player.shares_by_corporation[major]).to eq(player_shares)
     end
 
-    it 'moves its bought Pullman to the Open Market and keeps only the pre-printed one (§9.4)' do
+    it 'moves its bought Pullman to the Open Market when it does not hold M and keeps only the pre-printed one (§9.4)' do
       game.event_pullmans_available!
       pullman = game.depot.upcoming.find { |train| game.pullman?(train) }
       game.buy_train(major, pullman, :free)
@@ -363,6 +363,24 @@ describe 'G18OE Nationals' do
 
       expect(game.track_rights_zones(major)).to eq(['UK'])
       expect(game.merged_minors[major]).to be_empty
+    end
+
+    it "returns M's Pullman to M's abandoned charter" do
+      m = start_minor!(game, 'M', player, 'RU')
+      game.event_pullmans_available!
+      held = game.pullman(m)
+      game.minor_regional_order.delete(m)
+      game.add_minor_charter!(m, major)
+      game.close_corporation(m, quiet: true)
+
+      game.form_national!(major)
+
+      expect(game.pullman(m)).to equal(held)
+      expect(major.trains.count { |train| game.pullman?(train) }).to eq(1)
+      expect(game.pullman(major)).not_to equal(held)
+      expect(game.depot.discarded).not_to include(held)
+      expect(game.abandoned_minor?(m)).to be(true)
+      expect(game.log.map(&:message)).to include("M's Pullman returns to M's charter")
     end
 
     it 'a major can buy the abandoned minor afterwards' do

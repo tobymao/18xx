@@ -434,6 +434,18 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect(game.pullman(major)).to eq(held)
     end
 
+    it 'discards the earlier Pullman when the major buying abandoned M already owns one' do
+      own = give!(major, pullman_card)
+      held = give!(m, pullman_card)
+      game.abandon_minor!(m)
+
+      game.add_minor_charter!(m, major)
+
+      expect(game.pullman(major)).to eq(held)
+      expect(game.depot.discarded).to include(own)
+      expect(game.depot.discarded).not_to include(held)
+    end
+
     it 'logs the trains taken from an abandoned minor when its charter is bought' do
       give!(m, pullman_card)
       game.abandon_minor!(m)
