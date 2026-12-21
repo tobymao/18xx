@@ -17,6 +17,7 @@ module Engine
           @track_hex_ids = track_cities.map { |city| city.hex.id }.uniq
           @parent = {}
           @island_ids = {}
+          @lille = game.lille_city
           build_islands!
           @track_islands = track_cities.flat_map { |city| city.paths.map { |path| island_of(path) } }.compact
           build_anchors!
@@ -252,9 +253,17 @@ module Engine
             adjacent.concat(neighbor.paths[hex.invert(edge)])
           end
           path.nodes.each do |node|
-            adjacent.concat(node.paths) unless node.blocks?(@corporation)
+            next if node.blocks?(@corporation)
+
+            adjacent.concat(node_exits(node, path))
           end
           adjacent
+        end
+
+        def node_exits(node, path)
+          return node.paths unless node == @lille
+
+          node.paths.select { |other| @game.can_continue_through_lille?(path, other, @corporation) }
         end
 
         def build_anchors!
