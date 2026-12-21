@@ -573,6 +573,7 @@ module Engine
           @minor_floated_regions = {}
           @merged_minors = Hash.new { |hash, corporation| hash[corporation] = [] }
           @minor_charter_assets = {}
+          @minor_m_pullman = nil
           @removed_regionals = []
           @majors_track_rights_restricted = true
           @removed_regional_zones = []
@@ -1510,6 +1511,19 @@ module Engine
           end
         end
 
+        def minor_m_pullman?(train)
+          !@minor_m_pullman.nil? && train.equal?(@minor_m_pullman)
+        end
+
+        def return_pullman_to_minor_m!(corporation, train = pullman(corporation))
+          minor = minor_m
+          corporation.trains.delete(train)
+          train.owner = minor
+          minor.trains << train
+          @crowded_corps = nil
+          @log << "#{minor.name}'s Pullman returns to #{minor.name}'s charter"
+        end
+
         def add_minor_charter!(minor, major)
           @merged_minors[major] << minor
           @share_pool.transfer_shares(minor.presidents_share.to_bundle, major)
@@ -1517,7 +1531,11 @@ module Engine
             trains = transfer(:trains, minor, major)
             @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
           end
-          discard_pullman!(major) if major.trains.count { |train| pullman?(train) } > 1
+          pullmans = major.trains.select { |train| pullman?(train) }
+          if pullmans.size > 1
+            train = pullmans.find { |pullman| !minor_m_pullman?(pullman) } || pullmans.first
+            discard_pullman!(major, train)
+          end
           return unless major.type == :major
 
           pay_minor_a_bonus!(minor, major) if minor.id == 'A'
@@ -1644,6 +1662,10 @@ module Engine
         end
 
         def discard_pullman!(corporation, train = pullman(corporation))
+          if minor_m_pullman?(train) && @merged_minors.fetch(corporation, []).include?(minor_m)
+            return_pullman_to_minor_m!(corporation, train)
+            return
+          end
           @depot.reclaim_train(train)
           @log << "#{corporation.name} discards its Pullman to the Open Market"
         end
@@ -1705,6 +1727,7 @@ module Engine
           return unless pullman_card
 
           buy_train(holder, pullman_card, :free)
+          @minor_m_pullman = pullman_card
           @log << "#{holder.name} receives a free Pullman"
         end
 
