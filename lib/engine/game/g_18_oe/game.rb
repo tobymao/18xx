@@ -564,7 +564,6 @@ module Engine
 
         def setup
           super
-          setup_preprinted_tile_reservations
           setup_first_round_insolvency
           @minor_regional_order = []
           @minor_available_regions = self.class::MINOR_TRACK_RIGHTS_CHITS.transform_values(&:itself)
@@ -611,12 +610,6 @@ module Engine
           @minor_l_ability = corporation_by_id('L')&.abilities&.first
           @minor_d_ability = minor_d_private&.abilities&.first
           @minor_d_token = self.class::MINOR_D_20_TOKEN
-        end
-
-        def setup_preprinted_tile_reservations
-          @hexes.each do |hex|
-            hex.tile.reservation_blocks = self.class::TILE_RESERVATION_BLOCKS_OTHERS
-          end
         end
 
         def setup_minor_k!

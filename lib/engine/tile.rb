@@ -15,8 +15,7 @@ module Engine
     include Config::Tile
 
     attr_accessor :blocks_lay, :hex, :icons, :index, :legal_rotations, :location_name,
-                  :name, :opposite, :reservation_blocks, :reservations, :upgrades, :color, :future_label, :future_paths,
-                  :halts, :patronage
+                  :name, :opposite, :reservations, :upgrades, :color, :future_label, :future_paths, :halts, :patronage
     attr_reader :borders, :cities, :edges, :junction, :nodes, :labels, :parts, :preprinted, :rotation, :stops, :towns,
                 :offboards, :blockers, :city_towns, :double_towns, :unlimited, :stubs, :partitions, :id, :frame, :stripes,
                 :hidden, :hidden_blockers, :code, :revisitable_nodes

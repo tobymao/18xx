@@ -3098,9 +3098,12 @@ module Engine
 
               tile =
                 begin
-                  Tile.for(tile_string, preprinted: true, index: index, revisitable_nodes: self.class::REVISITABLE_NODES)
+                  Tile.for(tile_string, preprinted: true, index: index,
+                                        reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
+                                        revisitable_nodes: self.class::REVISITABLE_NODES)
                 rescue Engine::GameError
                   Tile.from_code(coord, color, tile_string, preprinted: true, index: index,
+                                                            reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
                                                             revisitable_nodes: self.class::REVISITABLE_NODES)
                 end
 
