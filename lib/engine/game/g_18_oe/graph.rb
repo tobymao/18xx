@@ -62,7 +62,7 @@ module Engine
         private
 
         def walk_track(node, skip_paths:, corporation:, **opts, &block)
-          unless @game.wcf_changes_lille_passage?(corporation)
+          if @game.lille_ferry_and_land_agree?(corporation)
             return node.walk(skip_paths: skip_paths, corporation: corporation, **opts, &block)
           end
 

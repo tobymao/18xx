@@ -2784,15 +2784,12 @@ module Engine
           !lille_city.blocks?(corporation)
         end
 
-        def wcf_changes_lille_passage?(corporation)
-          return false unless lille_city
+        def lille_ferry_and_land_agree?(corporation)
+          return true unless lille_city
 
-          lille_blocked = lille_city.blocks?(corporation)
-          if wcf_reserved?
-            lille_blocked
-          else
-            !lille_blocked && !lille_city.tokened_by?(corporation)
-          end
+          ferry_open = wcf_ferry_open?(corporation)
+          land_open = !lille_city.blocks?(corporation)
+          ferry_open == land_open
         end
 
         def remove_wcf_placeholder!
