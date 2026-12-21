@@ -8,6 +8,7 @@ module Engine
         EXTRA_HEXES = [].freeze
         BALKAN_ZONES = [].freeze
         RELOCATED_REGIONALS = {}.freeze
+        MAX_REGIONAL_REMOVALS = 1
 
         def setup
           super
@@ -34,10 +35,6 @@ module Engine
 
         def aggressive_game?
           two_player?
-        end
-
-        def removable_regional?(corporation)
-          @removed_regional_zones.empty? && super
         end
 
         def game_companies

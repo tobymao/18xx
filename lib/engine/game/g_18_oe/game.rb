@@ -503,6 +503,7 @@ module Engine
         }.freeze
 
         MAX_FLOATED_REGIONALS = 18
+        MAX_REGIONAL_REMOVALS = 6
         ORIENT_EXPRESS_ORIGINS = %w[Paris London Berlin Madrid Sankt-Peterburg].freeze
         ORIENT_EXPRESS_DESTINATIONS = %w[Constantinople].freeze
         MINOR_D_20_TOKEN = 'D+20'
@@ -1807,9 +1808,14 @@ module Engine
           @max_floated_regionals ||= game_corporations.count { |corporation| corporation[:type] == 'regional' }
         end
 
+        def max_regional_removals
+          self.class::MAX_REGIONAL_REMOVALS
+        end
+
         def removable_regional?(corporation)
           return false if corporation.type != :regional || corporation.ipoed
           return false unless @corporations.count { |c| c.type == :regional } > max_floated_regionals
+          return false if @removed_regional_zones.size >= max_regional_removals
 
           !@removed_regional_zones.include?(self.class::CORPORATIONS_TRACK_RIGHTS[corporation.id])
         end
