@@ -200,9 +200,14 @@ module Engine
           end
 
           def move_trains!(minor, major)
-            return [] if minor.trains.empty?
+            trains = if @game.national?(major) && minor == @game.minor_m
+                       minor.trains.reject { |train| @game.pullman?(train) }
+                     else
+                       minor.trains.dup
+                     end
+            return [] if trains.empty?
 
-            trains = @game.transfer(:trains, minor, major)
+            trains.each { |train| @game.buy_train(major, train, :free) }
             @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
             trains
           end
