@@ -20,15 +20,7 @@ module Engine
             return [] if @game.repeat_last_revenue?(entity) || @game.national?(entity)
 
             actions = super
-            if actions.empty?
-              recorded = @game.loading_recorded_route_action(entity)
-              return [] unless recorded
-              return [] unless entity == current_entity
-              return [] unless entity.operator?
-              return [] if @game.route_trains(entity).empty?
-
-              return recorded == 'run_routes' ? ACTIONS : ACTIONS + [recorded]
-            end
+            return actions if actions.empty?
 
             actions += %w[double_head_trains] if combining_offered?(entity)
             actions += %w[choose] if @game.train_add_ons(entity).any? { |type| !add_on_choices(entity, type).empty? }

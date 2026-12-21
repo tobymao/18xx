@@ -2318,50 +2318,6 @@ module Engine
           clear_graph
         end
 
-        def loading_recorded_route_action(entity)
-          return nil unless @loading
-
-          index = @raw_actions.size
-          if index.positive?
-            type = loading_route_action_type(@filtered_actions[index - 1], entity)
-            return type if type
-          end
-
-          filtered = @filtered_actions
-          size = filtered.size
-          i = index
-          while i < size
-            action = filtered[i]
-            i += 1
-            next if action.nil? || action['type'] == 'message'
-            break unless action['entity'] == entity.id
-
-            type = loading_route_action_type(action, entity)
-            return type if type
-
-            return nil
-          end
-          nil
-        end
-
-        def loading_route_action_type(action, entity)
-          return nil unless action
-          return nil unless action['entity'] == entity.id
-
-          case action['type']
-          when 'run_routes'
-            action['routes'].is_a?(Array) ? 'run_routes' : nil
-          when 'double_head_trains'
-            'double_head_trains'
-          when 'choose'
-            choice = action['choice']
-            return nil unless choice.is_a?(String)
-
-            prefix = choice.split(':', 2).first
-            train_add_ons(entity).any? { |type| type.to_s == prefix } ? 'choose' : nil
-          end
-        end
-
         def check_other(route)
           super
           check_brandt_exclusive!(route)
