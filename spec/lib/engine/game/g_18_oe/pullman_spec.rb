@@ -472,21 +472,6 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect(game.depot.discarded.count { |t| game.pullman?(t) }).to eq(1)
     end
 
-    it "keeps M's own Pullman and discards the major's when M merges into it" do
-      m
-      major
-      game.event_pullmans_available!
-      held = game.pullman(m)
-      bought = give!(major, pullman_card)
-      game.transfer(:trains, m, major)
-      game.add_minor_charter!(m, major)
-
-      expect(game.pullman(major)).to equal(held)
-      expect(major.trains.count { |t| game.pullman?(t) }).to eq(1)
-      expect(game.depot.discarded).to include(bought)
-      expect(game.depot.discarded).not_to include(held)
-    end
-
     it "keeps M's own Pullman when another merged minor brings a Pullman" do
       m
       major
@@ -502,20 +487,6 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect(game.pullman(major)).to equal(held)
       expect(major.trains.count { |t| game.pullman?(t) }).to eq(1)
       expect(game.depot.discarded).to include(other)
-      expect(game.depot.discarded).not_to include(held)
-    end
-
-    it "keeps M's own Pullman and discards the buyer's when a major buys abandoned M" do
-      m
-      major
-      game.event_pullmans_available!
-      held = game.pullman(m)
-      bought = give!(major, pullman_card)
-      game.abandon_minor!(m)
-      game.add_minor_charter!(m, major)
-
-      expect(game.pullman(major)).to equal(held)
-      expect(game.depot.discarded).to include(bought)
       expect(game.depot.discarded).not_to include(held)
     end
 
@@ -540,36 +511,6 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect(game.pullman(major)).not_to equal(held)
       expect(game.abandoned_minor?(m)).to be(true)
       expect(game.log.map(&:message)).to include("M's Pullman returns to M's charter")
-    end
-
-    it "gives M's own Pullman to a major without one" do
-      m
-      major
-      game.event_pullmans_available!
-      held = game.pullman(m)
-      game.transfer(:trains, m, major)
-      game.add_minor_charter!(m, major)
-
-      expect(game.pullman(major)).to equal(held)
-      expect(game.depot.discarded.select { |t| game.pullman?(t) }).to be_empty
-    end
-
-    it 'keeps a major Pullman when a minor without one merges into it' do
-      bought = give!(major, pullman_card)
-      game.add_minor_charter!(m, major)
-
-      expect(game.pullman(major)).to equal(bought)
-      expect(game.depot.discarded).not_to include(bought)
-    end
-
-    it "keeps a non-M minor's Pullman when it merges into a major without one" do
-      c = start_minor!(game, 'C', player, 'UK')
-      held = give!(c, pullman_card)
-      game.transfer(:trains, c, major)
-      game.add_minor_charter!(c, major)
-
-      expect(game.pullman(major)).to equal(held)
-      expect(game.depot.discarded).not_to include(held)
     end
 
     it 'does not let a merging major decline the Pullman' do

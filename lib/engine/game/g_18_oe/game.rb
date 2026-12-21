@@ -1512,16 +1512,7 @@ module Engine
         end
 
         def minor_m_pullman?(train)
-          !@minor_m_pullman.nil? && train.equal?(@minor_m_pullman)
-        end
-
-        def return_pullman_to_minor_m!(corporation, train = pullman(corporation))
-          minor = minor_m
-          corporation.trains.delete(train)
-          train.owner = minor
-          minor.trains << train
-          @crowded_corps = nil
-          @log << "#{minor.name}'s Pullman returns to #{minor.name}'s charter"
+          train.equal?(@minor_m_pullman)
         end
 
         def add_minor_charter!(minor, major)
@@ -1532,10 +1523,7 @@ module Engine
             @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
           end
           pullmans = major.trains.select { |train| pullman?(train) }
-          if pullmans.size > 1
-            train = pullmans.find { |pullman| !minor_m_pullman?(pullman) } || pullmans.first
-            discard_pullman!(major, train)
-          end
+          discard_pullman!(major, pullmans.find { |train| !minor_m_pullman?(train) }) if pullmans.size > 1
           return unless major.type == :major
 
           pay_minor_a_bonus!(minor, major) if minor.id == 'A'
@@ -1662,10 +1650,6 @@ module Engine
         end
 
         def discard_pullman!(corporation, train = pullman(corporation))
-          if minor_m_pullman?(train) && @merged_minors.fetch(corporation, []).include?(minor_m)
-            return_pullman_to_minor_m!(corporation, train)
-            return
-          end
           @depot.reclaim_train(train)
           @log << "#{corporation.name} discards its Pullman to the Open Market"
         end
