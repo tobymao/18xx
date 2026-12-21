@@ -129,6 +129,7 @@ module Engine
         }.freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
+          'pullmans_available' => ['Pullmans Available', 'Pullman cars may be bought; Minor M receives one free'],
           'national_formation' => ['National Formation', 'Players may convert majors to nationals'],
           'minor_d_token' => ['Minor D +£40 Token', 'Minor D\'s +£20 token is removed; its +£40 token may be placed'],
           'level_8_available' => ['Level 8 Trains Available', 'Level 8 trains may be bought'],
@@ -241,7 +242,7 @@ module Engine
                        { 'nodes' => %w[city offboard town], 'pay' => 4, 'visit' => 4 }],
             price: 300,
             rusts_on: '8+8',
-            events: [{ 'type' => 'national_formation' }],
+            events: [{ 'type' => 'pullmans_available' }, { 'type' => 'national_formation' }],
             variants: [{
               name: '4+4',
               distance: [{ 'nodes' => ['town'], 'pay' => 4, 'visit' => 99 },
@@ -1648,8 +1649,6 @@ module Engine
         end
 
         def event_pullmans_available!
-          remove_rusted_2_plus_2s! if extended_full_game?
-
           holder = minor_m_holder
           return unless holder
 

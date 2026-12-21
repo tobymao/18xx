@@ -45,7 +45,7 @@ describe 'G18OE Extended Full Game trains (Playbook §5.6)' do
     expect(game.depot.depot_trains.any? { |train| game.pullman?(train) }).to be(true)
   end
 
-  it 'removes four rusted 2+2s from the Locomotive Works when Pullmans become available' do
+  it 'removes four rusted 2+2s from the Locomotive Works when Phase 4 national formation ends' do
     buyer = start_major!(game, 'LNWR', player)
     starters.each { |train| game.buy_train(buyer, train, :free) }
 
@@ -53,6 +53,17 @@ describe 'G18OE Extended Full Game trains (Playbook §5.6)' do
 
     expect(game.rusted_trains.size).to eq(32)
     expect(starters.count { |train| train.rusted && train.owner.nil? }).to eq(4)
+  end
+
+  it 'removes no more 2+2s when national formation ends in later phases' do
+    buyer = start_major!(game, 'LNWR', player)
+    starters.each { |train| game.buy_train(buyer, train, :free) }
+    buy_first_four!(buyer)
+    game.phase.next! until game.phase.name == '6'
+
+    game.finish_national_formation!
+
+    expect(game.rusted_trains.size).to eq(32)
   end
 
   describe 'when nationals may form at Phase 4' do

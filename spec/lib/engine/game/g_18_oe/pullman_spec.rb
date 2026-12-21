@@ -27,22 +27,8 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     game_state.depot.depot_trains(clear: true)
   end
 
-  it 'makes Pullmans available when national formation ends in Phase 4' do
-    m = start_minor!(game, 'M', player, 'RU')
-    advance_to_phase!(game, '4')
-
-    game.finish_national_formation!
-
-    expect(game.pullman(m)).not_to be_nil
-  end
-
-  it 'does not make Pullmans available again when national formation ends in later phases' do
-    m = start_minor!(game, 'M', player, 'RU')
-    advance_to_phase!(game, '6')
-
-    game.finish_national_formation!
-
-    expect(game.pullman(m)).to be_nil
+  it 'attaches the pullmans_available event to the first 4 train' do
+    expect(card('4').events).to include({ 'type' => 'pullmans_available' })
   end
 
   it 'marks Pullmans as extra trains that do not count against the train limit' do
