@@ -77,7 +77,7 @@ module Engine
           major.spend(major.cash, @bank) if major.cash.positive?
           move_corporation_treasury_shares_to_open_market!(major)
           if pullman(major)
-            if holds_minor_m?(major)
+            if holds_minor_m_pullman?(major)
               return_minor_m_pullman!(major)
               @log << "#{minor_m.name}'s Pullman returns to #{minor_m.name}'s charter"
             else

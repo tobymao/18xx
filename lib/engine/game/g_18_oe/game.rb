@@ -1610,6 +1610,7 @@ module Engine
         end
 
         def discard_pullman!(corporation, train = pullman(corporation))
+          @minor_m_pullman = nil if train == @minor_m_pullman
           @depot.reclaim_train(train)
           @log << "#{corporation.name} discards its Pullman to the Open Market"
         end
@@ -1659,6 +1660,10 @@ module Engine
           minor && @merged_minors.fetch(corporation, []).include?(minor)
         end
 
+        def holds_minor_m_pullman?(corporation)
+          holds_minor_m?(corporation) && pullman(corporation) == @minor_m_pullman
+        end
+
         def minor_m_holder
           m = minor_m
           return unless m
@@ -1684,6 +1689,7 @@ module Engine
           return unless pullman_card
 
           buy_train(holder, pullman_card, :free)
+          @minor_m_pullman = pullman_card
           @log << "#{holder.name} receives a free Pullman"
         end
 

@@ -383,6 +383,24 @@ describe 'G18OE Nationals' do
       expect(game.log.map(&:message)).to include("M's Pullman returns to M's charter")
     end
 
+    it "moves a Pullman bought after selling M's Pullman to the Open Market (§9.4, §11.6.2)" do
+      m = start_minor!(game, 'M', player, 'RU')
+      game.event_pullmans_available!
+      game.minor_regional_order.delete(m)
+      game.add_minor_charter!(m, major)
+      game.close_corporation(m, quiet: true)
+      game.buy_train(start_major!(game, 'GWR', game.players[1]), game.pullman(major), :free)
+      bought = game.depot.upcoming.find { |train| game.pullman?(train) }
+      game.buy_train(major, bought, :free)
+
+      game.form_national!(major)
+
+      expect(game.pullman(m)).to be_nil
+      expect(game.depot.discarded).to include(bought)
+      expect(major.trains.count { |train| game.pullman?(train) }).to eq(1)
+      expect(game.log.map(&:message)).not_to include("M's Pullman returns to M's charter")
+    end
+
     it 'a major can buy the abandoned minor afterwards' do
       game.form_national!(major)
       buyer = start_major!(game, 'GWR', game.players[2])
