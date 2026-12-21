@@ -26,23 +26,28 @@ describe 'G18OE national formation (§9.4)' do
     game.start_national_formation!(buyer_corporation.owner)
   end
 
-  [['4', true], ['5', false], ['6', true], ['7', false], ['8', true]].each do |phase, starts|
-    it "#{starts ? 'starts' : 'does not start'} formation when Phase #{phase} begins" do
-      major = start_major!(game, 'LNWR', alice)
-      round
-      operating!(major)
+  it 'starts formation with the first level 4, 6 and 8 trains' do
+    starters = game.depot.upcoming.group_by(&:name).values.map(&:first)
+    with_formation = starters.select { |train| train.events.include?({ 'type' => 'national_formation' }) }
 
-      game.after_phase_change(phase)
+    expect(with_formation.map(&:name)).to eq(%w[4 6 8+8])
+  end
 
-      expect(game.national_formation_player).to(starts ? eq(alice) : be_nil)
-    end
+  it 'starts formation from the operating player' do
+    major = start_major!(game, 'LNWR', alice)
+    round
+    operating!(major)
+
+    game.event_national_formation!
+
+    expect(game.national_formation_player).to eq(alice)
   end
 
   it 'does not start formation outside an operating round' do
     start_major!(game, 'LNWR', alice)
     stock_round!(game)
 
-    game.after_phase_change('4')
+    game.event_national_formation!
 
     expect(game.national_formation_player).to be_nil
   end

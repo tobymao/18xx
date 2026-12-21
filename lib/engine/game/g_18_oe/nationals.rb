@@ -35,12 +35,7 @@ module Engine
           corporations.select { |corporation| corporation.floated? && corporation.type == :major && corporation.owner == player }
         end
 
-        def national_formation_phase?(name)
-          self.class::NATIONAL_FORMATION_PHASES.include?(name)
-        end
-
         def start_national_formation!(buyer)
-          clear_rusted_at_phase_change!
           order = @players.include?(buyer) ? @players.rotate(@players.index(buyer)) : @players
           @national_formation_queue = order.reject { |player| national_candidates(player).empty? }
         end
@@ -51,10 +46,12 @@ module Engine
 
         def national_formation_done!(player)
           @national_formation_queue.delete(player)
-          return unless @national_formation_queue.empty?
+          finish_national_formation! if @national_formation_queue.empty?
+        end
 
+        def finish_national_formation!
           clear_rusted_at_phase_change!
-          remove_rusted_2_plus_2s!
+          event_pullmans_available! if @phase.name == pullman_phase
         end
 
         def forced_national_choice
