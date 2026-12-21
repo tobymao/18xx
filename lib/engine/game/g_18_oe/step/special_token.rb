@@ -108,10 +108,12 @@ module Engine
           end
 
           def pass_through_available_hex(entity, hex)
-            operator = @game.token_owner(entity)
             return false unless @game.pass_through_hex?(entity, hex)
-            return false unless @game.pass_through_token_placeable?(operator)
 
+            token = pass_through_token(entity)
+            return false unless token
+
+            operator = token.corporation
             hex.tile.cities.none? { |city| city.tokened_by?(operator) || city.reserved_by?(operator) }
           end
 
