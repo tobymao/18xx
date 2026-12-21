@@ -18,10 +18,12 @@ module Engine
               raise GameError, "Region #{region} is not available" unless @game.region_available?(region)
 
               cost = @game.track_rights_cost(region)
-              if cost > action.entity.cash
+              ceiling = @game.home_token_cost_ceiling(action.entity)
+              if ceiling.nil? || cost > ceiling
                 raise GameError, "#{action.entity.name} cannot afford the #{@game.format_currency(cost)} #{region} track rights"
               end
 
+              @game.pay_home_token_shortfall!(action.entity, region) if cost > action.entity.cash
               pending.price = cost
               @game.claim_region!(action.entity, region)
               super
