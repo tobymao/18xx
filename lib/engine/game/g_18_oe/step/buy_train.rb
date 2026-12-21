@@ -89,7 +89,7 @@ module Engine
             trains = trains.select { |t| @game.pullman?(t) } if at_train_limit?(entity)
 
             # Level 8 trains visible via available_on:'7+7' but gated until 4th L7 purchase (§11.6)
-            trains = trains.reject { |t| t.name == '8+8' } unless @game.level8_train_available?
+            trains = trains.reject { |t| t.name == '8+8' || t.unlimited } unless @game.level8_train_available?
 
             return trains unless @game.train_obligation_active?
 

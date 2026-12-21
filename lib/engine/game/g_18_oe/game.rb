@@ -321,6 +321,15 @@ module Engine
             available_on: '7',
             events: [{ 'type' => 'remainder_cash_added' }, { 'type' => 'national_formation' }],
           },
+          {
+            name: '7+7',
+            level: 7,
+            distance: [{ 'nodes' => ['town'], 'pay' => 7, 'visit' => 99 },
+                       { 'nodes' => %w[city offboard town], 'pay' => 7, 'visit' => 7 }],
+            price: 750,
+            num: 'unlimited',
+            available_on: '7',
+          },
           { name: PULLMAN, distance: 0, price: 150, num: 10, available_on: '4', extra: true },
         ].freeze
 
@@ -1544,7 +1553,7 @@ module Engine
         end
 
         def num_trains(train)
-          return super unless extended_full_game?
+          return super if !extended_full_game? || train[:num] == 'unlimited'
 
           case train[:name]
           when reserved_train_name

@@ -53,7 +53,8 @@ module View
         trs = if @game.depot.upcoming.empty?
                 'No Upcoming Trains'
               else
-                @game.depot.upcoming.reject(&:reserved).group_by(&:name).map do |name, trains|
+                @game.depot.upcoming.reject(&:reserved).group_by { |t| [t.name, t.unlimited] }.map do |_, trains|
+                  name = trains.first.name
                   events = []
                   events << h('div.left', "obsoletes #{obsolete_schedule[name].join(', ')}") unless obsolete_schedule[name].empty?
                   events << h('div.left', "rusts #{rust_schedule[name].join(', ')}") unless rust_schedule[name].empty?

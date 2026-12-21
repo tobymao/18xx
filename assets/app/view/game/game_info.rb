@@ -190,9 +190,9 @@ module View
 
         first_train = @depot.upcoming.first
 
-        rows = @depot.trains.reject(&:reserved).group_by(&:sym).map do |sym, trains|
-          remaining = @depot.upcoming.select { |t| t.sym == sym }
+        rows = @depot.trains.reject(&:reserved).group_by { |t| [t.sym, t.unlimited] }.map do |_, trains|
           train = trains.first
+          remaining = @depot.upcoming.select { |t| t.sym == train.sym && t.unlimited == train.unlimited }
           # standard discount for entire train group (all variants)
           discounts = train.discount&.group_by { |_k, v| v }&.map do |price, price_discounts|
             h('span.nowrap', "#{price_discounts.map(&:first).join(', ')}→#{@game.format_currency(price)}")
