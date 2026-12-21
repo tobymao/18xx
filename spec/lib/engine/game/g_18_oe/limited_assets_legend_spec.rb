@@ -70,7 +70,7 @@ describe 'G18OE limited-assets map legend (§11.3.5, §11.6.2)' do
     game.buy_train(major, card, :free)
     expect(game.pullmans_left).to eq(8)
 
-    game.release_pullman!(major)
+    game.discard_pullman!(major)
     expect(game.pullmans_left).to eq(9)
     expect(game.pullman(minor_m)).not_to be_nil
   end

@@ -1523,7 +1523,7 @@ module Engine
             @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
           end
           pullmans = major.trains.select { |train| pullman?(train) }
-          release_pullman!(major, pullmans.find { |train| !minor_m_pullman?(train) }) if pullmans.size > 1
+          discard_pullman!(major, pullmans.find { |train| !minor_m_pullman?(train) }) if pullmans.size > 1
           return unless major.type == :major
 
           pay_minor_a_bonus!(minor, major) if minor.id == 'A'
@@ -1649,7 +1649,7 @@ module Engine
           corporation.trains.find { |train| pullman?(train) }
         end
 
-        def release_pullman!(corporation, train = pullman(corporation))
+        def discard_pullman!(corporation, train = pullman(corporation))
           return unless train
 
           if minor_m_pullman?(train)

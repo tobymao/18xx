@@ -145,7 +145,7 @@ module Engine
             clear_merge!
             if @game.national?(major)
               @round.merge_trains[:trains].select { |train| @game.pullman?(train) }.each do |train|
-                @game.release_pullman!(major, train)
+                @game.discard_pullman!(major, train)
               end
               @game.nationalize_swift_metropolitan_train! if major.trains.include?(@game.swift_metropolitan_train)
               @game.abandon_minor!(minor)
