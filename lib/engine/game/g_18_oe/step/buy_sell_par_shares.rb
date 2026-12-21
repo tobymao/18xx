@@ -499,12 +499,6 @@ module Engine
             super
           end
 
-          def can_sell_order?
-            return true if @converted
-
-            super
-          end
-
           def can_float_minor?(entity)
             return false unless entity.player?
 
@@ -750,7 +744,7 @@ module Engine
               ipo_bundle = @converted.ipo_shares.first&.to_bundle
               actions << 'buy_shares' if ipo_bundle && can_buy?(entity, ipo_bundle)
             end
-            actions << 'pass' if @converted.president?(entity)
+            actions << 'pass' if !actions.empty? && @converted.president?(entity)
             actions
           end
 
