@@ -2778,7 +2778,7 @@ module Engine
           wcf_reserved? || lille_city.tokened_by?(corporation)
         end
 
-        def lille_fully_open?(corporation)
+        def can_pass_through_lille_by_land_and_ferry?(corporation)
           !lille_city.blocks?(corporation) && can_use_lille_ferry?(corporation)
         end
 
