@@ -97,6 +97,54 @@ describe 'G18OE floating a major (§9.3)' do
     expect(step.can_sell?(president, president.shares_of(regional).first.to_bundle)).to be(false)
   end
 
+  it 'does not offer or allow a sale after the conversion share purchase' do
+    other = start_major!(game, 'GWR', president)
+    take_treasury_shares!(game, president, other, 1)
+    share = president.shares_of(other).reject(&:president).first
+    act!(round, Engine::Action::Convert.new(regional))
+    act!(round, Engine::Action::Pass.new(president))
+    act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 10))
+
+    expect(step.actions(president)).not_to include('sell_shares')
+    expect(step.actions(president)).to include('pass')
+    expect(step.can_sell?(president, share.to_bundle)).to be(false)
+    expect(game.sellable_bundles(president, other)).to be_empty
+    expect { act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: share.percent)) }
+      .to raise_error(Engine::GameError)
+  end
+
+  it 'allows selling other shares before the conversion share purchase' do
+    other = start_major!(game, 'GWR', president)
+    take_treasury_shares!(game, president, other, 1)
+    share = president.shares_of(other).reject(&:president).first
+    act!(round, Engine::Action::Convert.new(regional))
+    act!(round, Engine::Action::Pass.new(president))
+
+    expect(step.actions(president)).to include('sell_shares', 'buy_shares')
+    act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: share.percent))
+
+    expect(president.shares_of(other)).not_to include(share)
+    expect(step.actions(president)).to include('buy_shares')
+    act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 10))
+
+    expect(president.percent_of(regional)).to eq(30)
+    expect(step.actions(president)).not_to include('sell_shares')
+  end
+
+  it 'allows selling other shares after a step 1 purchase' do
+    other = start_major!(game, 'GWR', president)
+    take_treasury_shares!(game, president, other, 1)
+    share = president.shares_of(other).reject(&:president).first
+    act!(round, Engine::Action::Convert.new(regional))
+    act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 25))
+    act!(round, Engine::Action::Pass.new(president))
+
+    expect(step.actions(president)).to include('sell_shares')
+    expect(step.can_sell?(president, share.to_bundle)).to be(true)
+    expect { act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: share.percent)) }
+      .not_to raise_error
+  end
+
   it "ends the player's turn after the conversion" do
     convert!(round, regional)
 

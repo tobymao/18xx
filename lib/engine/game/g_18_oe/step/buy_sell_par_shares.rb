@@ -25,6 +25,7 @@ module Engine
 
             @converting = nil
             @converted = nil
+            @bought_before_conversion = false
 
             @sold = false
             @private_action_used = false
@@ -499,7 +500,7 @@ module Engine
           end
 
           def can_sell_order?
-            return true if @converted
+            return @bought_before_conversion || !bought? if @converted
 
             super
           end
@@ -707,6 +708,7 @@ module Engine
             end
 
             @converted = nil
+            @bought_before_conversion = false
 
             super
           end
@@ -782,6 +784,7 @@ module Engine
             corporation = @converting
             float_major(corporation)
             @converted = corporation
+            @bought_before_conversion = bought?
             @converting = nil
             @log << "#{corporation.name} converts from regional to major"
           end
