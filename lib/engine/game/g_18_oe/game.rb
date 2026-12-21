@@ -1620,7 +1620,6 @@ module Engine
           train.owner = minor
           minor.trains << train
           @crowded_corps = nil
-          @log << "#{minor.name}'s Pullman returns to #{minor.name}'s charter"
         end
 
         def trainless?(corporation)
