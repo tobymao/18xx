@@ -253,14 +253,14 @@ module Engine
 
         def national_claim_train!(national, train, variant)
           train.variant = variant
-          acquire_national_train!(national, train)
+          buy_train(national, train, :free)
           @log << "#{national.name} claims a rusted #{train.name} from the Locomotive Works"
         end
 
         def national_swap_train!(national, rusted, train, variant)
           @depot.reclaim_train(rusted)
           train.variant = variant
-          acquire_national_train!(national, train)
+          buy_train(national, train, :free)
           @log << "#{national.name} exchanges a rusted #{rusted.name} for a rusted #{train.name}"
         end
 
@@ -270,20 +270,11 @@ module Engine
           @log << "#{national.name} flips a rusted #{side} to #{train.name}"
         end
 
-        def acquire_national_train!(national, train)
-          buy_train(national, train, :free)
-          @national_train_acquisitions[national] = [@turn, @round.round_num]
-        end
-
-        def national_acquired_train_in?(national, turn, round_num)
-          @national_train_acquisitions[national] == [turn, round_num]
-        end
-
         def national_upgrade_train!(national, rusted, train)
           seller = train.owner
           amount = (train.price.to_f / 2).floor
           @depot.reclaim_train(rusted)
-          acquire_national_train!(national, train)
+          buy_train(national, train, :free)
           @bank.spend(amount, seller)
           @log << "#{national.name} upgrades a rusted #{rusted.name} to #{seller.name}'s #{train.name}; " \
                   "#{seller.name} receives #{format_currency(amount)} from the bank"

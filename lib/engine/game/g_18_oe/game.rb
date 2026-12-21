@@ -578,7 +578,6 @@ module Engine
           @swift_metropolitan_train = nil
           @port_authorities = Hash.new { |hash, corporation| hash[corporation] = [] }
           @removed_port_authorities = Hash.new(0)
-          @national_train_acquisitions = {}
           @concessions = companies.select { |company| concession?(company) }
           @fulfilled_train_obligation = Set.new
           @first_or_complete = false
@@ -1765,9 +1764,8 @@ module Engine
           return false unless entity.corporation?
           return false unless abbreviated_operating_round?
           return false unless (info = last_revenue_info(entity))
-          return !national_acquired_train_in?(entity, @turn, @round.round_num - 1) if national?(entity)
 
-          ran = info.routes.keys.flat_map { |train| component_trains(train) }
+          ran = info.trains.reject { |train| pullman?(train) }.flat_map { |train| component_trains(train) }
           ran.map(&:id).sort == entity.trains.reject { |train| pullman?(train) }.map(&:id).sort
         end
 

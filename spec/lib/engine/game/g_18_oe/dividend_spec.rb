@@ -139,7 +139,8 @@ describe 'G18OE dividends (§11.4, §4.4)' do
       game.instance_variable_set(:@operating_rounds, 2)
       national_round.instance_variable_set(:@round_num, 2)
       action = Engine::Action::Dividend.new(national, kind: 'payout')
-      national.operating_history[[3, 1]] = Engine::OperatingInfo.new([], action, 55, {})
+      national.operating_history[[3, 1]] = Engine::OperatingInfo.new([], action, 55, {},
+                                                                     trains: national.trains)
 
       expect(game.repeat_last_revenue?(national)).to be(true)
       expect(national_step.total_revenue).to eq(55)
