@@ -1652,8 +1652,7 @@ module Engine
         end
 
         def remove_rusted_2_plus_2s!
-          kept = @rusted_at_phase_change.select { |owner, _trains| owner.type == :major }.values.flatten
-          rusted_2_plus_2s = @depot.rusted_trains.select { |train| train.sym == reserved_train_name && !kept.include?(train) }
+          rusted_2_plus_2s = @rusted_at_phase_change.flat_map { |owner, trains| owner.type == :major ? [] : trains }
           rusted_2_plus_2s.last(self.class::EXTENDED_ADDITIONAL_PULLMANS).each do |train|
             remove_train(train)
             train.owner = nil
