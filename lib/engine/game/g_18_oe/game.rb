@@ -1532,8 +1532,20 @@ module Engine
           @depot.reclaim_train(train)
         end
 
+        def ability_usable?(ability)
+          return false if ability.type == :choose_ability &&
+                          ability.owner == swift_metropolitan_private &&
+                          !rusted_swift_metropolitan_train
+
+          super
+        end
+
+        def rusted_swift_metropolitan_train
+          @depot.rusted_trains.find { |train| train.name == reserved_train_name }
+        end
+
         def acquire_swift_metropolitan_train!(corporation)
-          train = @depot.rusted_trains.find { |t| t.name == '2+2' }
+          train = rusted_swift_metropolitan_train
           raise GameError, 'No rusted 2+2 remains in the Locomotive Works' unless train
 
           buy_train(corporation, train, :free)
@@ -2405,6 +2417,10 @@ module Engine
 
         def white_cliffs_ferry_private
           company_by_id('WCF')
+        end
+
+        def swift_metropolitan_private
+          company_by_id('SML')
         end
 
         def hochberg_private

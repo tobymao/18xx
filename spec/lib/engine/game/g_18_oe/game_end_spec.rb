@@ -251,6 +251,8 @@ describe 'G18OE ending the game (§13)' do
 
     def set_up_special_actions!
       give_train!(game, major)
+      2.times { game.buy_train(major, game.depot.upcoming.find { |train| train.name == '2+2' }, :free) }
+      game.rust_trains!(game.depot.upcoming.find { |train| train.name == '4' }, major)
       fund!(game, major, 500)
       give_company!(president, game.company_by_id('SML'))
       give_company!(president, game.brandt_private)
