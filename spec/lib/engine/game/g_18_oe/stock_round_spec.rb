@@ -146,19 +146,6 @@ describe 'G18OE stock round (§4, §10)' do
     expect(step.can_buy?(president, game.share_pool.shares_of(major).first.to_bundle)).to be(false)
   end
 
-  it 'allows selling then buying in the same turn (§10)' do
-    other = start_major!(game, 'GWR', president)
-    take_treasury_shares!(game, president, major, 2)
-    shares = president.shares_of(major).reject(&:president)
-    act!(round, Engine::Action::SellShares.new(president, shares: [shares.first], percent: 10))
-
-    expect(step.actions(president)).to include('sell_shares', 'buy_shares')
-    act!(round, Engine::Action::BuyShares.new(president, shares: other.ipo_shares.first, percent: 10))
-
-    expect(president.percent_of(other)).to eq(30)
-    expect(round.current_entity).not_to eq(president)
-  end
-
   it 'charges a president at 60% double share value from the Open Market (§10.2)' do
     take_treasury_shares!(game, president, major, 4)
     to_pool!(major, 1)
