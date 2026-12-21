@@ -2778,14 +2778,14 @@ module Engine
           wcf_reserved? || lille_city.tokened_by?(corporation)
         end
 
-        def can_pass_through_lille_by_land_and_ferry?(corporation)
-          !lille_city.blocks?(corporation) && can_use_lille_ferry?(corporation)
+        def can_pass_through_lille_by_land?(corporation)
+          !lille_city.blocks?(corporation)
         end
 
         def lille_pass?(entering, leaving, corporation)
           return can_use_lille_ferry?(corporation) if wcf_path?(entering) != wcf_path?(leaving)
 
-          !lille_city.blocks?(corporation)
+          can_pass_through_lille_by_land?(corporation)
         end
 
         def remove_wcf_placeholder!

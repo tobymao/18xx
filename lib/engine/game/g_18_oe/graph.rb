@@ -63,7 +63,7 @@ module Engine
 
         def walk_track(node, skip_paths:, corporation:, **opts, &block)
           lille = @game.lille_city
-          if !lille || @game.can_pass_through_lille_by_land_and_ferry?(corporation)
+          if !lille || (@game.can_pass_through_lille_by_land?(corporation) && @game.can_use_lille_ferry?(corporation))
             return node.walk(skip_paths: skip_paths, corporation: corporation, **opts, &block)
           end
 
