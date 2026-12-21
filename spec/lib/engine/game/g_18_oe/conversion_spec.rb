@@ -106,15 +106,12 @@ describe 'G18OE floating a major (§9.3)' do
       share
     end
 
-    it 'does not offer or allow a sale after the conversion share purchase' do
+    it 'ends the stock action with the step 5 share purchase' do
       act!(round, Engine::Action::Convert.new(regional))
       act!(round, Engine::Action::Pass.new(president))
       act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 10))
 
-      expect(step.actions(president)).not_to include('sell_shares')
-      expect(step.actions(president)).to include('pass')
-      expect(step.can_sell?(president, share.to_bundle)).to be(false)
-      expect(game.sellable_bundles(president, other)).to be_empty
+      expect(round.current_entity).not_to eq(president)
       expect { act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: share.percent)) }
         .to raise_error(Engine::GameError)
     end
@@ -131,7 +128,7 @@ describe 'G18OE floating a major (§9.3)' do
       act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 10))
 
       expect(president.percent_of(regional)).to eq(30)
-      expect(step.actions(president)).not_to include('sell_shares')
+      expect(round.current_entity).not_to eq(president)
     end
 
     it 'allows selling other shares after a step 1 purchase' do
