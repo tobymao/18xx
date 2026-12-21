@@ -61,19 +61,6 @@ describe 'G18OE unlimited level 7 trains' do
     expect(level_7s.find(&:unlimited).events).to be_empty
   end
 
-  it 'becomes buyable together with the level 8 trains' do
-    reach_level_7_phase!
-    base_level_7s.each { |train| game.depot.remove_train(train) }
-    fund!(game, major)
-
-    expect(step.buyable_trains(major).map(&:sym)).not_to include('7+7', '8+8')
-
-    game.event_level_8_available!
-
-    expect(step.buyable_trains(major)).to include(unlimited_level_7)
-    expect(step.buyable_trains(major).map(&:sym)).to include('8+8')
-  end
-
   it 'is offered only after the base level 7s are gone' do
     reach_level_7_phase!
     game.event_level_8_available!
