@@ -130,6 +130,7 @@ module Engine
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
           'pullmans_available' => ['Pullmans Available', 'Pullman cars may be bought; Minor M receives one free'],
+          'national_formation' => ['National Formation', 'Players may convert majors to nationals'],
           'minor_d_token' => ['Minor D +£40 Token', 'Minor D\'s +£20 token is removed; its +£40 token may be placed'],
           'level_8_available' => ['Level 8 Trains Available', 'Level 8 trains may be bought'],
           'consolidation_triggered' => [
@@ -241,7 +242,7 @@ module Engine
                        { 'nodes' => %w[city offboard town], 'pay' => 4, 'visit' => 4 }],
             price: 300,
             rusts_on: '8+8',
-            events: [{ 'type' => 'pullmans_available' }],
+            events: [{ 'type' => 'pullmans_available' }, { 'type' => 'national_formation' }],
             variants: [{
               name: '4+4',
               distance: [{ 'nodes' => ['town'], 'pay' => 4, 'visit' => 99 },
@@ -281,6 +282,7 @@ module Engine
               price: 600,
             }],
             num: 6,
+            events: [{ 'type' => 'national_formation' }],
           },
           # Level 7 — gray double-sided (7+7 / 4D); permanent
           # NOTE: Level 8 trains become available only after the 4th Level 7 purchase
@@ -317,7 +319,7 @@ module Engine
             }],
             num: 8,
             available_on: '7',
-            events: [{ 'type' => 'remainder_cash_added' }],
+            events: [{ 'type' => 'remainder_cash_added' }, { 'type' => 'national_formation' }],
           },
           { name: PULLMAN, distance: 0, price: 150, num: 10, available_on: '4', extra: true },
         ].freeze
@@ -342,7 +344,6 @@ module Engine
         ZONE_DISCOUNT_RATE          = 0.2 # 20% §11.1.5
         ZONE_TERRAIN_DISCOUNT_RATE  = 0.5 # 50% §11.1.5; E/F augment zone discount to this rate
         TERRAIN_COST_MULTIPLIER = 0.67
-        NATIONAL_FORMATION_PHASES = %w[4 6 8].freeze
         TILE_POINT_BUDGET = { minor: 3, regional: 3, major: 6, national: 9 }.freeze
         MINOR_MAX_TREASURY = 180
         TILE_FEE_PER_WATER_DISTANCE = 5
@@ -1655,8 +1656,13 @@ module Engine
           m if m.floated? && m.owner
         end
 
+        def event_national_formation!
+          start_national_formation!(@round.current_operator&.owner) if @round.operating?
+          finish_national_formation! unless national_formation_player
+        end
+
         def event_pullmans_available!
-          remove_rusted_2_plus_2s! if extended_full_game?
+          @replaced_2_plus_2s_pending_removal = true
 
           holder = minor_m_holder
           return unless holder
@@ -1668,7 +1674,10 @@ module Engine
           @log << "#{holder.name} receives a free Pullman"
         end
 
-        def remove_rusted_2_plus_2s!
+        def remove_2_plus_2s_replaced_by_pullmans!
+          return if !extended_full_game? || !@replaced_2_plus_2s_pending_removal
+
+          @replaced_2_plus_2s_pending_removal = false
           rusted_2_plus_2s = @depot.rusted_trains.select { |train| train.sym == reserved_train_name }
           rusted_2_plus_2s.last(self.class::EXTENDED_ADDITIONAL_PULLMANS).each do |train|
             remove_train(train)
@@ -1763,7 +1772,6 @@ module Engine
 
         def after_phase_change(name)
           super
-          start_national_formation!(@round.current_operator&.owner) if national_formation_phase?(name) && @round.operating?
           return unless name == self.class::PHASES.last[:name]
 
           @final_set_extended = @round.is_a?(Engine::Round::Operating) && final_or_in_set?(@round)
