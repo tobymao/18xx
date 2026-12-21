@@ -20,7 +20,11 @@ module Engine
           G18OE::Game::TRAINS.map do |train|
             scenario = train.merge(num: self.class::TRAIN_COUNTS.fetch(train[:name], train[:num]))
             scenario[:events] = scenario_train_events(train[:events]) if train[:events]
-            train[:name] == '7+7' ? scenario.merge(events: [{ 'type' => 'level_8_available', 'when' => level_8 }]) : scenario
+            if train[:name] == level_7_train_name
+              scenario.merge(events: [{ 'type' => 'level_8_available', 'when' => level_8 }])
+            else
+              scenario
+            end
           end
         end
 

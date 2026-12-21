@@ -81,6 +81,7 @@ module Engine
         }.freeze
 
         RESERVED_TRAIN = '2+2'
+        LEVEL_7_TRAIN = '7+7'
         CERT_LIMIT = { 2 => 72, 3 => 48, 4 => 36, 5 => 29, 6 => 24, 7 => 20 }.freeze
         # Standard game: £5,400 total / num_players, rounded up to nearest £5.
         # 2-player variant uses without-concessions formula (£5,200 / 2 = £2,600).
@@ -1520,6 +1521,21 @@ module Engine
           else
             self.class::EXTENDED_TRAIN_COUNTS[train[:name]] || super
           end
+        end
+
+        def level_7_train_name
+          self.class::LEVEL_7_TRAIN
+        end
+
+        def level_7_train?(train)
+          train.sym == level_7_train_name
+        end
+
+        def spare_level_7_train(index:)
+          definition = game_trains.find { |train| train[:name] == level_7_train_name }
+          self.class::TRAIN_CLASS.new(name: definition[:name], level: definition[:level],
+                                      distance: definition[:distance], price: definition[:price],
+                                      unlimited: true, index: index)
         end
 
         def rust(train)
