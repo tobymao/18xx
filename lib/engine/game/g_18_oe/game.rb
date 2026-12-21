@@ -1724,6 +1724,7 @@ module Engine
           return unless pullman_card
 
           buy_train(holder, pullman_card, :free)
+          pullman_card.buyable = false
           @minor_m_pullman = pullman_card
           @log << "#{holder.name} receives a free Pullman"
         end
