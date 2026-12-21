@@ -31,6 +31,10 @@ module Engine
     context 'with an unlimited train that has variants and several originals' do
       let(:game_class) do
         Class.new(Game::G18OE::Game) do
+          def game_trains
+            super.reject { |train| train[:name] == '7+7' && train[:num] == 'unlimited' }
+          end
+
           def num_trains(train)
             train[:name] == '7+7' ? 'unlimited' : super
           end

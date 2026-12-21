@@ -81,6 +81,7 @@ module Engine
         }.freeze
 
         RESERVED_TRAIN = '2+2'
+        LEVEL_7_TRAIN = '7+7'
         CERT_LIMIT = { 2 => 72, 3 => 48, 4 => 36, 5 => 29, 6 => 24, 7 => 20 }.freeze
         # Standard game: £5,400 total / num_players, rounded up to nearest £5.
         # 2-player variant uses without-concessions formula (£5,200 / 2 = £2,600).
@@ -301,6 +302,15 @@ module Engine
             }],
             num: 14,
             events: [{ 'type' => 'level_8_available', 'when' => 4 }],
+          },
+          {
+            name: LEVEL_7_TRAIN,
+            level: 7,
+            distance: [{ 'nodes' => ['town'], 'pay' => 7, 'visit' => 99 },
+                       { 'nodes' => %w[city offboard town], 'pay' => 7, 'visit' => 7 }],
+            price: 750,
+            num: 'unlimited',
+            available_on: '7',
           },
           # Level 8 — gray double-sided (8+8 / 5D); permanent
           # NOTE: purchase of the FIRST level-8 triggers game end
@@ -1544,6 +1554,7 @@ module Engine
         end
 
         def num_trains(train)
+          return super if train[:num] == 'unlimited'
           return super unless extended_full_game?
 
           case train[:name]
@@ -1554,6 +1565,10 @@ module Engine
           else
             self.class::EXTENDED_TRAIN_COUNTS[train[:name]] || super
           end
+        end
+
+        def level_7_train_name
+          self.class::LEVEL_7_TRAIN
         end
 
         def rust(train)

@@ -118,8 +118,11 @@ describe 'G18OE setup' do
   end
 
   it 'stocks the Locomotive Works (§3.1)' do
-    expect(game.depot.upcoming.map(&:name).tally)
+    upcoming = game.depot.upcoming
+
+    expect(upcoming.reject(&:unlimited).map(&:name).tally)
       .to eq('2+2' => 30, '3' => 20, '4' => 10, '5' => 8, '6' => 6, '7+7' => 14, '8+8' => 8, 'P' => 10)
+    expect(upcoming.select(&:unlimited).map(&:name)).to eq(['7+7'])
   end
 
   it 'pairs local and express sides on each card (§11.3.2)' do

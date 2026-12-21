@@ -2973,10 +2973,12 @@ module Engine
       end
 
       def init_train_handler
+        indices = Hash.new(-1)
         trains = game_trains.flat_map do |train|
           unlimited = num_trains(train) == 'unlimited'
-          Array.new(train_rank_count(train)) do |index|
-            self.class::TRAIN_CLASS.new(**train, unlimited: unlimited, index: index)
+          Array.new(train_rank_count(train)) do
+            indices[train[:name]] += 1
+            self.class::TRAIN_CLASS.new(**train, unlimited: unlimited, index: indices[train[:name]])
           end
         end
 
