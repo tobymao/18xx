@@ -2751,7 +2751,7 @@ module Engine
 
           connected = land_stretches(route.connection_data).all? do |paths|
             paths.each_cons(2).all? do |a, b|
-              wcf_pass?(a, b) ? wcf_ferry_open?(corporation) : a.connects_to?(b, corporation)
+              wcf_pass?(a, b) ? can_use_lille_ferry?(corporation) : a.connects_to?(b, corporation)
             end
           end
           raise GameError, 'Route is not connected' unless connected
@@ -2774,16 +2774,12 @@ module Engine
           !wcf_placeholder.nil?
         end
 
-        def wcf_ferry_open?(corporation)
+        def can_use_lille_ferry?(corporation)
           wcf_reserved? || lille_city.tokened_by?(corporation)
         end
 
-        def can_use_lille_ferry?(corporation)
-          !lille_city.blocks?(corporation) && wcf_ferry_open?(corporation)
-        end
-
         def lille_pass?(entering, leaving, corporation)
-          return wcf_ferry_open?(corporation) if wcf_path?(entering) != wcf_path?(leaving)
+          return can_use_lille_ferry?(corporation) if wcf_path?(entering) != wcf_path?(leaving)
 
           !lille_city.blocks?(corporation)
         end
