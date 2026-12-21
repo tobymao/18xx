@@ -382,7 +382,7 @@ module Engine
               @round.pending_bbbt_action = action
             else
               super(action)
-              pass! if @converted
+              @converted = nil
             end
           end
 
