@@ -87,8 +87,9 @@ describe 'G18OE stock round (§4, §10)' do
     expect(move(:right, [2, 15])).to eq(350)
   end
 
-  it 'moves LEFT off the start of a row DOWN (§4.4)' do
-    expect(move(:left, [6, 0])).to eq(40)
+  it 'does not move LEFT from £50 (§4.4)' do
+    expect(move(:left, [6, 0])).to eq(50)
+    expect(move(:left, [7, 1])).to eq(50)
   end
 
   it 'does not move LEFT from £30 (§4.4)' do
