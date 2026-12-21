@@ -76,14 +76,7 @@ module Engine
           @log << "#{major.name} forms a national (#{entity_track_rights_zone(major)})"
           major.spend(major.cash, @bank) if major.cash.positive?
           move_corporation_treasury_shares_to_open_market!(major)
-          if pullman(major)
-            if holds_minor_m?(major)
-              return_minor_m_pullman!(major)
-              @log << "#{minor_m.name}'s Pullman returns to #{minor_m.name}'s charter"
-            else
-              discard_pullman!(major)
-            end
-          end
+          release_pullman!(major)
           give_national_pullman!(major)
           remove_corporation_tokens!(major)
           remove_corporation_port_authorities!(major)

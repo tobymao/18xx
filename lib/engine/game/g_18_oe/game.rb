@@ -1487,7 +1487,7 @@ module Engine
 
         def abandon_minor!(minor)
           @log << "#{minor.name} is abandoned"
-          minor.trains.reject { |train| minor == minor_m && pullman?(train) }.each { |train| @depot.reclaim_train(train) }
+          minor.trains.reject { |train| minor_m_pullman?(train) }.each { |train| @depot.reclaim_train(train) }
           minor.placed_tokens.each { |token| remove_token_from_play!(token) }
           return_minor_d_token!(minor)
           minor.spend(minor.cash, @bank) if minor.cash.positive?
@@ -1523,7 +1523,7 @@ module Engine
             @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
           end
           pullmans = major.trains.select { |train| pullman?(train) }
-          discard_pullman!(major, pullmans.find { |train| !minor_m_pullman?(train) }) if pullmans.size > 1
+          release_pullman!(major, pullmans.find { |train| !minor_m_pullman?(train) }) if pullmans.size > 1
           return unless major.type == :major
 
           pay_minor_a_bonus!(minor, major) if minor.id == 'A'
@@ -1649,17 +1649,20 @@ module Engine
           corporation.trains.find { |train| pullman?(train) }
         end
 
-        def discard_pullman!(corporation, train = pullman(corporation))
-          @depot.reclaim_train(train)
-          @log << "#{corporation.name} discards its Pullman to the Open Market"
-        end
+        def release_pullman!(corporation, train = pullman(corporation))
+          return unless train
 
-        def return_minor_m_pullman!(corporation, train = pullman(corporation))
-          minor = minor_m
-          corporation.trains.delete(train)
-          train.owner = minor
-          minor.trains << train
-          @crowded_corps = nil
+          if minor_m_pullman?(train)
+            minor = minor_m
+            corporation.trains.delete(train)
+            train.owner = minor
+            minor.trains << train
+            @crowded_corps = nil
+            @log << "#{minor.name}'s Pullman returns to #{minor.name}'s charter"
+          else
+            @depot.reclaim_train(train)
+            @log << "#{corporation.name} discards its Pullman to the Open Market"
+          end
         end
 
         def trainless?(corporation)
@@ -1692,11 +1695,6 @@ module Engine
 
         def minor_m
           corporation_by_id('M')
-        end
-
-        def holds_minor_m?(corporation)
-          minor = minor_m
-          minor && @merged_minors.fetch(corporation, []).include?(minor)
         end
 
         def minor_m_holder

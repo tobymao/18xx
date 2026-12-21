@@ -259,7 +259,8 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       advance_to_phase!(game, '4')
       allow(game).to receive(:can_buy_train_from_others?).and_return(true)
       minor = start_minor!(game, 'M', player, 'RU')
-      train = give!(minor, pullman_card)
+      game.event_pullmans_available!
+      train = game.pullman(minor)
       game.abandon_minor!(minor)
 
       expect { buy!(major, train, 75) }.to raise_error(Engine::GameError, /abandoned/)
@@ -401,7 +402,8 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     end
 
     it "keeps M's Pullman on its charter when M is abandoned" do
-      held = give!(m, pullman_card)
+      game.event_pullmans_available!
+      held = game.pullman(m)
       other = fund!(game, start_major!(game, 'GWR', player), 500)
       allow(game).to receive(:can_buy_train_from_others?).and_return(true)
 
@@ -434,7 +436,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     end
 
     it 'has no room for a RR at its train limit without a Pullman when only abandoned M holds one' do
-      give!(m, pullman_card)
+      game.event_pullmans_available!
       game.abandon_minor!(m)
       game.depot.upcoming.select { |t| game.pullman?(t) }.each { |t| game.depot.remove_train(t) }
       game.depot.depot_trains(clear: true)
@@ -445,7 +447,8 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     end
 
     it "gives M's Pullman to the major that buys abandoned M" do
-      held = give!(m, pullman_card)
+      game.event_pullmans_available!
+      held = game.pullman(m)
       game.abandon_minor!(m)
 
       game.add_minor_charter!(m, major)
@@ -455,7 +458,9 @@ describe 'G18OE Pullman cars (§11.6.2)' do
 
     it 'discards the earlier Pullman when the major buying abandoned M already owns one' do
       own = give!(major, pullman_card)
-      held = give!(m, pullman_card)
+      m
+      game.event_pullmans_available!
+      held = game.pullman(m)
       game.abandon_minor!(m)
 
       game.add_minor_charter!(m, major)
@@ -466,7 +471,8 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     end
 
     it 'logs the trains taken from an abandoned minor when its charter is bought' do
-      give!(m, pullman_card)
+      m
+      game.event_pullmans_available!
       game.abandon_minor!(m)
 
       game.add_minor_charter!(m, major)
