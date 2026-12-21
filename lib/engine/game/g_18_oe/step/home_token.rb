@@ -10,9 +10,9 @@ module Engine
           def process_place_token(action)
             check_right_of_way_home!(action) unless @game.loading
             pending = token
-            minor = action.entity.type == :minor && pending == action.entity.tokens.first
+            minor_placing_home_token = action.entity.type == :minor && pending == action.entity.tokens.first
             hex = action.city.hex
-            if minor
+            if minor_placing_home_token
               region = @game.region_for_hex(hex)
 
               raise GameError, "Region #{region} is not available" unless @game.region_available?(region)

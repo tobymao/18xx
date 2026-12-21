@@ -10,6 +10,8 @@ describe 'G18OE home token and displaced tokens (§11.1.9)' do
   let(:player) { game.players.first }
   let(:metropolis) { game.hex_by_id('C74') }
 
+  before { metropolis.tile.reservations.clear }
+
   def pending_replacement!(round, entity, token, city_index)
     token.remove!
     round.pending_tokens << { entity: entity, hexes: [metropolis], token: token }
