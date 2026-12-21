@@ -2771,14 +2771,7 @@ module Engine
         end
 
         def wcf_ferry_open?(corporation)
-          return true if wcf_placeholder
-          return lille_city.tokened_by?(corporation) if wcf_token_placed?
-
-          !lille_city.blocks?(corporation)
-        end
-
-        def wcf_token_placed?
-          lille_city.extra_tokens.any? { |token| token.corporation && token.type != :pass_through }
+          !wcf_placeholder.nil? || lille_city.tokened_by?(corporation)
         end
 
         def lille_pass?(entering, leaving, corporation)
