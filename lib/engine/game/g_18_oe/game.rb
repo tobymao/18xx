@@ -1659,7 +1659,7 @@ module Engine
           @log << "#{holder.name} receives a free Pullman"
         end
 
-        def remove_rusted_2_plus_2s!
+        def remove_2_plus_2s_replaced_by_pullmans!
           rusted_2_plus_2s = @depot.rusted_trains.select { |train| train.sym == reserved_train_name }
           rusted_2_plus_2s.last(self.class::EXTENDED_ADDITIONAL_PULLMANS).each do |train|
             remove_train(train)
