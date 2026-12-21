@@ -212,8 +212,8 @@ describe 'G18OE merging a minor into a national (§10.5)' do
     national
     own = game.pullman(national)
     m = start_minor!(game, 'M', player, 'SP')
-    card = game.depot.upcoming.find { |t| game.pullman?(t) }
-    game.buy_train(m, card, :free)
+    game.event_pullmans_available!
+    card = game.pullman(m)
     merge!(merging: m)
     expect(game.pullman(national)).to equal(own)
     expect(national.trains.count { |t| game.pullman?(t) }).to eq(1)
@@ -221,7 +221,7 @@ describe 'G18OE merging a minor into a national (§10.5)' do
     expect(game.depot.discarded).not_to include(card)
     expect(game.depot.discarded).not_to include(own)
     expect(game.abandoned_minor?(m)).to be(true)
-    expect(game.log.map(&:message)).not_to include("M's Pullman returns to M's charter")
+    expect(game.log.map(&:message)).to include("M's Pullman returns to M's charter")
   end
 
   it 'discards a non-M minor Pullman to the Open Market and keeps the national own Pullman (§11.6.2)' do
