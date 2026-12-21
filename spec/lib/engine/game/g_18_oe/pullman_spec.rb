@@ -538,6 +538,71 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect(game.log.map(&:message)).to include("M's Pullman returns to M's charter")
     end
 
+    it "does not treat M's sold Pullman as M's after it moves to another railroad" do
+      m
+      game.event_pullmans_available!
+      held = game.pullman(m)
+      buyer = fund!(game, start_major!(game, 'GWR', player), 500)
+      game.buy_train(buyer, held, 75)
+
+      expect(game.pullman(buyer)).to equal(held)
+      expect(game.minor_m_pullman?(held)).to be(false)
+
+      c = start_minor!(game, 'C', player, 'UK')
+      other = give!(c, pullman_card)
+      game.transfer(:trains, c, buyer)
+      game.add_minor_charter!(c, buyer)
+      expect(game.minor_m_pullman?(game.pullman(buyer))).to be(false)
+
+      game.form_national!(buyer)
+
+      expect(game.pullman(m)).to be_nil
+      expect(game.depot.discarded).to include(held, other)
+      expect(game.log.map(&:message)).not_to include("M's Pullman returns to M's charter")
+    end
+
+    it "does not give M's identity to a card bought from the Open Market by a non-M railroad" do
+      m
+      game.event_pullmans_available!
+      held = game.pullman(m)
+      game.depot.reclaim_train(held)
+      buyer = fund!(game, start_major!(game, 'GWR', player), 500)
+      game.buy_train(buyer, held, held.price)
+
+      expect(game.pullman(buyer)).to equal(held)
+      expect(game.minor_m_pullman?(held)).to be(false)
+
+      game.form_national!(buyer)
+
+      expect(game.pullman(m)).to be_nil
+      expect(game.depot.discarded).to include(held)
+      expect(game.log.map(&:message)).not_to include("M's Pullman returns to M's charter")
+    end
+
+    it 'tracks a Pullman M buys after Phase 4 when M was unfloated' do
+      game.event_pullmans_available!
+      expect(game.corporation_by_id('M').trains).to be_empty
+
+      m = start_minor!(game, 'M', player, 'RU')
+      held = give!(m, pullman_card)
+      major = start_major!(game, 'LNWR', player)
+      bought = give!(major, pullman_card)
+      expect(game.minor_m_pullman?(held)).to be(true)
+
+      game.transfer(:trains, m, major)
+      game.add_minor_charter!(m, major)
+
+      expect(game.pullman(major)).to equal(held)
+      expect(game.depot.discarded).to include(bought)
+      expect(game.depot.discarded).not_to include(held)
+
+      game.form_national!(major)
+
+      expect(game.pullman(m)).to equal(held)
+      expect(game.abandoned_minor?(m)).to be(true)
+      expect(game.depot.discarded).not_to include(held)
+    end
+
     it 'does not let a merging major decline the Pullman' do
       held = give!(m, pullman_card)
       four = give!(m, game.depot.upcoming.find { |t| t.name == '4' })
@@ -726,6 +791,30 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       give!(major, card('P'))
 
       expect(step.actions(major)).not_to include('choose')
+    end
+  end
+  describe 'repro replay and clone' do
+    let(:repro_path) { File.expand_path('fixtures/m_pullman_identity_repro.json', __dir__) }
+
+    it 'rebinds M Pullman identity when replaying and cloning the repro' do
+      replayed = Engine::Game.load(repro_path)
+      expect(replayed.exception).to be_nil
+      m = replayed.corporation_by_id('M')
+      held = replayed.pullman(m)
+      expect(held.id).to eq('P-0')
+      expect(replayed.minor_m_pullman?(held)).to be(true)
+      expect(replayed.corporation_by_id('WW').type).to eq(:national)
+      expect(replayed.depot.discarded.select { |t| replayed.pullman?(t) }.map(&:id))
+        .to contain_exactly('P-5', 'P-6', 'P-8')
+      expect(replayed.log.map(&:message)).to include("M's Pullman returns to M's charter")
+
+      cloned = replayed.clone(replayed.raw_actions)
+      expect(cloned.exception).to be_nil
+      cloned_held = cloned.pullman(cloned.corporation_by_id('M'))
+      expect(cloned_held.id).to eq('P-0')
+      expect(cloned_held).not_to equal(held)
+      expect(cloned.minor_m_pullman?(cloned_held)).to be(true)
+      expect(cloned.minor_m_pullman?(held)).to be(false)
     end
   end
 end

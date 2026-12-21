@@ -574,6 +574,7 @@ module Engine
           @merged_minors = Hash.new { |hash, corporation| hash[corporation] = [] }
           @minor_charter_assets = {}
           @minor_m_pullman = nil
+          @minor_m_pullman_merging_into = nil
           @removed_regionals = []
           @majors_track_rights_restricted = true
           @removed_regional_zones = []
@@ -1511,8 +1512,31 @@ module Engine
           end
         end
 
+        def minor_m_holder?(corporation)
+          minor = minor_m
+          return false unless minor
+
+          corporation == minor || @merged_minors.fetch(corporation, []).include?(minor)
+        end
+
         def minor_m_pullman?(train)
-          train.equal?(@minor_m_pullman)
+          return false unless @minor_m_pullman
+          return false unless train.equal?(@minor_m_pullman)
+
+          minor = minor_m
+          return false unless minor
+          return true if minor.trains.include?(train)
+
+          @merged_minors.any? { |corporation, minors| minors.include?(minor) && corporation.trains.include?(train) }
+        end
+
+        def transfer(ownable_type, from, to)
+          transferred = super
+          if ownable_type == :trains && from == minor_m && national?(to) &&
+             @minor_m_pullman && transferred.include?(@minor_m_pullman)
+            @minor_m_pullman_merging_into = to
+          end
+          transferred
         end
 
         def add_minor_charter!(minor, major)
@@ -1652,8 +1676,10 @@ module Engine
         def discard_pullman!(corporation, train = pullman(corporation))
           return unless train
 
-          if minor_m_pullman?(train)
-            minor = minor_m
+          minor = minor_m
+          direct_national_merge = minor && @minor_m_pullman_merging_into == corporation && train.equal?(@minor_m_pullman)
+          if minor && (minor_m_pullman?(train) || direct_national_merge)
+            @minor_m_pullman_merging_into = nil
             corporation.trains.delete(train)
             train.owner = minor
             minor.trains << train
@@ -1712,6 +1738,12 @@ module Engine
           finish_national_formation! unless national_formation_player
         end
 
+        def buy_train(operator, train, price = nil)
+          result = super
+          @minor_m_pullman = train if pullman?(train) && minor_m_holder?(operator)
+          result
+        end
+
         def event_pullmans_available!
           @replaced_2_plus_2s_pending_removal = true
 
@@ -1722,7 +1754,6 @@ module Engine
           return unless pullman_card
 
           buy_train(holder, pullman_card, :free)
-          @minor_m_pullman = pullman_card
           @log << "#{holder.name} receives a free Pullman"
         end
 

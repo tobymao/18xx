@@ -224,6 +224,21 @@ describe 'G18OE merging a minor into a national (§10.5)' do
     expect(game.log.map(&:message)).to include("M's Pullman returns to M's charter")
   end
 
+  it 'keeps a Pullman M buys after Phase 4 on its abandoned charter when M merges into a national' do
+    national
+    game.event_pullmans_available!
+    m = start_minor!(game, 'M', player, 'SP')
+    card = game.depot.upcoming.find { |t| game.pullman?(t) }
+    game.buy_train(m, card, :free)
+    expect(game.minor_m_pullman?(card)).to be(true)
+    merge!(merging: m)
+    expect(game.pullman(m)).to equal(card)
+    expect(game.pullman(national)).not_to equal(card)
+    expect(national.trains.count { |t| game.pullman?(t) }).to eq(1)
+    expect(game.depot.discarded).not_to include(card)
+    expect(game.abandoned_minor?(m)).to be(true)
+  end
+
   it 'discards a non-M minor Pullman to the Open Market and keeps the national own Pullman (§11.6.2)' do
     national
     own = game.pullman(national)
