@@ -269,7 +269,8 @@ module Engine
           def private_choices(company)
             return {} unless can_act_on_private?(current_entity, company)
 
-            remove_blocked = company == @game.bbbt_private && @game.custodial_share_active?
+            remove_blocked = (company == @game.bbbt_private && @game.custodial_share_active?) ||
+                             (company == @game.brandt_private && !@game.brandt_hexes.empty?)
             choices = {}
             unless @game.face_down_private?(company)
               choices['remove_private'] = 'Remove from game' unless remove_blocked

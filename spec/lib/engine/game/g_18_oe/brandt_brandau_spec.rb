@@ -596,4 +596,63 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
       end
     end
   end
+
+  describe 'stock round private actions' do
+    let(:round) { stock_round!(game) }
+    let(:step) { round.active_step }
+
+    def remove_private!(company)
+      act!(round, Engine::Action::Choose.new(player, choice: 'remove_private', target: company))
+    end
+
+    it 'does not offer or allow removing BBE while its tokens are on the map (§14.9)' do
+      bbe.abilities.first.use!
+      game.place_brandt_token!(hex)
+      game.place_brandt_token!(game.hex_by_id('I26'))
+
+      expect(step.entity_choices(bbe)).to eq('flip_private' => 'Flip face down')
+      expect { remove_private!(bbe) }.to raise_error(Engine::GameError)
+      expect(bbe.closed?).to be(false)
+      expect(game.brandt_hexes.map(&:id)).to contain_exactly('J23', 'I26')
+    end
+
+    it 'still allows closing face-up BBE while its tokens are on the map (§6.1)' do
+      bbe.abilities.first.use!
+      game.place_brandt_token!(hex)
+
+      act!(round, Engine::Action::Choose.new(player, choice: 'flip_private', target: bbe))
+
+      expect(bbe.closed?).to be(false)
+      expect(game.face_down_private?(bbe)).to be(true)
+      expect(game.brandt_hexes.map(&:id)).to eq(['J23'])
+    end
+
+    it 'allows removing BBE once no tokens remain on the map (§14.9)' do
+      bbe.abilities.first.use!
+      game.place_brandt_token!(hex)
+      game.remove_brandt_token!(lnwr, hex)
+
+      expect(step.entity_choices(bbe)).to eq(
+        'remove_private' => 'Remove from game',
+        'flip_private' => 'Flip face down',
+      )
+
+      remove_private!(bbe)
+
+      expect(bbe.closed?).to be(true)
+      expect(game.brandt_hexes).to be_empty
+    end
+
+    it 'still allows closing BBE once no tokens remain on the map (§6.1)' do
+      bbe.abilities.first.use!
+      game.place_brandt_token!(hex)
+      game.remove_brandt_token!(lnwr, hex)
+
+      act!(round, Engine::Action::Choose.new(player, choice: 'flip_private', target: bbe))
+
+      expect(bbe.closed?).to be(false)
+      expect(game.face_down_private?(bbe)).to be(true)
+      expect(game.brandt_hexes).to be_empty
+    end
+  end
 end
