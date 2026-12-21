@@ -1217,6 +1217,33 @@ module Engine
         end
 
         def home_token_locations(corporation)
+          ceiling = home_token_cost_ceiling(corporation)
+          return [] unless ceiling
+
+          home_token_candidate_hexes(corporation)
+            .select { |hex| track_rights_cost(region_for_hex(hex)) <= ceiling }
+        end
+
+        def home_token_cost_ceiling(corporation)
+          costs = home_token_candidate_hexes(corporation).map { |hex| track_rights_cost(region_for_hex(hex)) }
+          return if costs.empty?
+          return corporation.cash if costs.any? { |cost| cost <= corporation.cash }
+
+          costs.min
+        end
+
+        def pay_home_token_shortfall!(corporation, region)
+          cost = track_rights_cost(region)
+          shortfall = cost - corporation.cash
+          return unless shortfall.positive?
+
+          president = corporation.owner
+          president.spend(shortfall, corporation)
+          @log << "#{president.name} pays #{format_currency(shortfall)} of #{corporation.name}'s "\
+                  "#{format_currency(cost)} #{region} track rights"
+        end
+
+        def home_token_candidate_hexes(corporation)
           available_regions = self.class::NATIONAL_REGION_HEXES.select { |key, _| @minor_available_regions.include?(key) }
           region_hexes = available_regions.values.flatten
 
@@ -1228,7 +1255,6 @@ module Engine
             .reject { |hex| self.class::MINOR_EXCLUDED_HOME_CITIES.include?(hex.coordinates) }
             .reject { |hex| railroad_home_hexes.include?(hex.coordinates) }
             .reject { |hex| minor_tokened?(hex) }
-            .select { |hex| track_rights_cost(region_for_hex(hex)) <= corporation.cash }
         end
 
         def railroad_home_hexes
