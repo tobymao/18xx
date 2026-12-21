@@ -62,11 +62,11 @@ module Engine
         private
 
         def walk_track(node, skip_paths:, corporation:, **opts, &block)
-          if @game.lille_ferry_and_land_agree?(corporation)
+          lille = @game.lille_city
+          if !lille || @game.can_use_lille_ferry?(corporation)
             return node.walk(skip_paths: skip_paths, corporation: corporation, **opts, &block)
           end
 
-          lille = @game.lille_city
           walker = proc do |path, visited_paths, visited|
             result = yield(path, visited_paths, visited)
             next result unless path.nodes.include?(lille)
