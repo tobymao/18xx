@@ -2781,7 +2781,11 @@ module Engine
         end
 
         def wcf_overrides_blocking?(corporation)
-          !lille_city.nil? && wcf_ferry_open?(corporation) == lille_city.blocks?(corporation)
+          return false unless lille_city
+
+          ferry_open_through_full_lille = !wcf_placeholder.nil? && lille_city.blocks?(corporation)
+          ferry_closed_through_open_lille = !wcf_ferry_open?(corporation) && !lille_city.blocks?(corporation)
+          ferry_open_through_full_lille || ferry_closed_through_open_lille
         end
 
         def remove_wcf_placeholder!
