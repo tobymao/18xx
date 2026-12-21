@@ -19,13 +19,8 @@ module Engine
 
           def buyable_items(entity)
             return [] unless entity == @round.current_operator
-            return [] if buy_trains_reached?
 
             @items.select { |sea, _item| @game.can_buy_port_authority?(entity, sea) }.values
-          end
-
-          def buy_trains_reached?
-            @round.steps.find { |step| step.is_a?(TransferTokens) }.passed?
           end
 
           def item_str(item)

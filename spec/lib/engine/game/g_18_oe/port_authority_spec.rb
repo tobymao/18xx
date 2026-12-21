@@ -118,7 +118,7 @@ describe 'G18OE port authorities (§11.3.5)' do
     item = item_for(:north_sea)
     pass_to_step!(Engine::Game::G18OE::Step::BuyTrain)
 
-    expect(step.buyable_items(major)).to be_empty
+    expect(step).to be_passed
     expect(round.actions_for(major)).not_to include('special_buy')
     expect { act!(round, Engine::Action::SpecialBuy.new(major, item: item)) }.to raise_error(Engine::GameError)
   end
@@ -129,6 +129,23 @@ describe 'G18OE port authorities (§11.3.5)' do
     act!(round, Engine::Action::BuyTrain.new(major, train: train, price: train.price))
     pass_to_step!(Engine::Game::G18OE::Step::IssueShares)
 
+    expect(round.actions_for(major)).not_to include('special_buy')
+  end
+
+  it 'offers no purchase after a skipped Buy Trains step' do
+    allow(round_step(round, Engine::Game::G18OE::Step::BuyTrain)).to receive(:actions).and_return([])
+    pass_to_step!(Engine::Game::G18OE::Step::IssueShares)
+
+    expect(round.actions_for(major)).not_to include('special_buy')
+  end
+
+  it 'offers no purchase when an earlier step blocks again after Buy Trains' do
+    pass_to_step!(Engine::Game::G18OE::Step::BuyTrain)
+    discard = round_step(round, Engine::Step::DiscardTrain)
+    allow(discard).to receive_messages(active?: true, blocking?: true)
+    round.clear_cache!
+
+    expect(round.active_step).to eq(discard)
     expect(round.actions_for(major)).not_to include('special_buy')
   end
 
