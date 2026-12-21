@@ -35,8 +35,8 @@ module Engine
             train[:name] == '7+7' ? 'unlimited' : super
           end
 
-          def with_unlimited_level_7_event(trains)
-            trains
+          def with_unlimited_level_7_event(train)
+            train
           end
         end
       end

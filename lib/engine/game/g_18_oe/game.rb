@@ -1743,15 +1743,13 @@ module Engine
         end
 
         def game_trains
-          with_unlimited_level_7_event(super)
+          super.map { |train| with_unlimited_level_7_event(train) }
         end
 
-        def with_unlimited_level_7_event(trains)
-          trains.map do |train|
-            next train unless train[:name] == level_7_train_name
+        def with_unlimited_level_7_event(train)
+          return train unless train[:name] == level_7_train_name
 
-            train.merge(events: [*train[:events], { 'type' => 'unlimited_level_7s_available', 'when' => num_trains(train) }])
-          end
+          train.merge(events: [*train[:events], { 'type' => 'unlimited_level_7s_available', 'when' => num_trains(train) }])
         end
 
         def event_unlimited_level_7s_available!
