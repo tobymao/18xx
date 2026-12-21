@@ -106,22 +106,8 @@ module Engine
             end
 
             bundle = bundles.find { |b| b.shares == action.bundle.shares && b.percent == action.bundle.percent }
-            bundle ||= replayable_issue_bundle(action) if action.type == 'sell_shares' && @game.loading
             raise GameError, "#{action.entity.name} cannot trade those shares" unless bundle
 
-            bundle
-          end
-
-          def replayable_issue_bundle(action)
-            bundle = action.bundle
-            custodial = @game.custodial_share(action.entity)
-            return if !custodial || !bundle.shares.include?(custodial)
-            return if bundle.corporation != action.entity
-            return if bundle.owner != action.entity
-            return if bundle.shares.uniq.size != bundle.shares.size
-            return if bundle.percent != bundle.shares.sum(&:percent) && !bundle.presidents_share
-
-            bundle.share_price = @issue_price
             bundle
           end
         end
