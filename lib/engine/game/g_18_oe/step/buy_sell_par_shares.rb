@@ -527,7 +527,20 @@ module Engine
 
             # Any player owning ≥50% (president's share, or both 25% non-president
             # shares) may trigger conversion.
-            corporation.president?(player) || corporation.share_holders[player] >= 50
+            return true if corporation.president?(player)
+
+            corporation.share_holders[player] >= 50 && can_buy_major_share?(corporation, player)
+          end
+
+          def can_buy_major_share?(corporation, player)
+            sale_value = player.shares_by_corporation.sum { |corp, _| @game.value_for_sellable(player, corp) }
+            return false if sale_value.zero? && @game.num_certs(player) >= @game.cert_limit(player)
+
+            player.cash + sale_value >= major_par_price(corporation).price
+          end
+
+          def major_par_price(corporation)
+            @game.stock_market.find_relative_share_price(corporation.par_price, corporation, %i[right right up])
           end
 
           def float_major(corporation)
@@ -542,9 +555,7 @@ module Engine
             end
 
             # Step 3: Locate the major par cell (right×2, up×1 from the regional's current par)
-            target_price = @game.stock_market.find_relative_share_price(
-              corporation.par_price, corporation, %i[right right up]
-            )
+            target_price = major_par_price(corporation)
 
             # Step 4: Move stock market token to major par cell and update par_price.
             # Directly calling move() avoids relying on three incremental moves from
