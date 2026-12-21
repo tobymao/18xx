@@ -628,8 +628,11 @@ module Engine
           end
 
           def sellable_bundles(player, corporation)
+            bundles = @game.sellable_bundles(player, corporation)
+            return bundles if bundles.empty?
+
             price = sale_price(corporation)
-            @game.sellable_bundles(player, corporation).each { |bundle| bundle.share_price = price }
+            bundles.each { |bundle| bundle.share_price = price }
           end
 
           def process_sell_shares(action, held: false)
@@ -718,7 +721,7 @@ module Engine
           private
 
           def sale_price(corporation)
-            @sale_prices[corporation] || corporation.share_price.price
+            @sale_prices[corporation] || corporation.share_price&.price
           end
 
           def converting_actions(entity)

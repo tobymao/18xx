@@ -572,6 +572,40 @@ describe 'Assets' do
       expect(html).not_to include('Select a track rights zone for', 'cannot be continued')
     end
 
+    it 'renders an 18OE stock round with a floated minor and a regional without error' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+
+        game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+        game.instance_variable_set(:@turn, 2)
+        game.instance_variable_set(:@round, game.stock_round)
+        round = game.round
+        player = round.current_entity
+        minor = game.corporation_by_id('K')
+        game.share_pool.buy_shares(player, minor.shares.first.to_bundle, exchange: :free)
+        game.bank.spend(120, minor)
+        game.claim_region!(minor, 'UK')
+        game.minor_regional_order << minor
+        regional = game.corporation_by_id('LNWR')
+        game.bank.spend(2000, player)
+        par_price = round.active_step.get_par_prices(player, regional).find { |price| price.price == 60 }
+        game.par_corporation(regional, par_price)
+        game.share_pool.buy_shares(player, regional.shares.first)
+        game.place_home_token(regional)
+        game.minor_regional_order << regional
+        round.send(:clear_cache!)
+        user = { 'id' => player.id, 'name' => player.name, 'settings' => { 'consent' => true } }
+        data = { 'id' => 1, 'title' => '18OE', 'actions' => [], 'loaded' => true,
+                 'status' => 'active', 'user' => user,
+                 'players' => game.players.map { |p| { 'id' => p.id, 'name' => p.name } } }
+        View::GamePage.html(game: game, game_data: data, user: user, app_route: '/game/1')
+      RUBY
+      html = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(html).to include('Stock Round')
+      expect(html).not_to include('cannot be continued')
+    end
+
     it 'swaps the 18OE map legend to limited assets after the major phase starts' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'

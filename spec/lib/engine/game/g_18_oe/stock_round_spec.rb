@@ -79,6 +79,59 @@ describe 'G18OE stock round (§4, §10)' do
     expect(rival.cash).to eq(cash + rival_price)
   end
 
+  it 'locks each corporation independently when sales are interleaved (§10.1)' do
+    second = start_regional!(game, 'PLM', president, par: 75)
+    Engine::Game::G18OE::Step::BuySellParShares.new(game, []).float_major(second)
+    take_treasury_shares!(game, president, major, 2)
+    take_treasury_shares!(game, president, second, 2)
+    first_price = major.share_price.price
+    second_price = second.share_price.price
+    cash = president.cash
+
+    sell_one!(president, major)
+    expect(step.sellable_bundles(president, major).map(&:share_price).uniq).to eq([first_price])
+    sell_one!(president, second)
+    expect(step.sellable_bundles(president, major).map(&:share_price).uniq).to eq([first_price])
+    expect(step.sellable_bundles(president, second).map(&:share_price).uniq).to eq([second_price])
+    sell_one!(president, major)
+
+    expect(first_price).not_to eq(second_price)
+    expect(president.cash).to eq(cash + (2 * first_price) + second_price)
+    expect(major.share_price.price).to be < first_price
+    expect(second.share_price.price).to be < second_price
+  end
+
+  it 'returns no sellable bundles for a floated minor or a regional (§10.1)' do
+    minor = start_minor!(game, 'K', president, 'UK')
+    regional = start_regional!(game, 'PLM', president)
+
+    expect(minor.ipoed).to be(true)
+    expect(minor.share_price).to be_nil
+    expect(step.sellable_bundles(president, minor)).to eq([])
+    expect(step.sellable_bundles(president, regional)).to eq([])
+  end
+
+  it 'locks the share value when a BBBT-protected sale is processed after the response (§10.1)' do
+    bbbt_owner = game.players.find { |player| player != president }
+    give_company!(bbbt_owner, game.company_by_id('BBBT'))
+    take_treasury_shares!(game, president, major, 2)
+    price = major.share_price.price
+    cash = president.cash
+
+    sell_one!(president, major)
+    expect(round.active_step).to be_a(Engine::Game::G18OE::Step::BBBTResponse)
+    expect(president.cash).to eq(cash)
+    act!(round, Engine::Action::Pass.new(bbbt_owner))
+
+    expect(president.cash).to eq(cash + price)
+    expect(step.sellable_bundles(president, major).map(&:share_price).uniq).to eq([price])
+
+    sell_one!(president, major)
+    act!(round, Engine::Action::Pass.new(bbbt_owner)) if round.active_step.is_a?(Engine::Game::G18OE::Step::BBBTResponse)
+
+    expect(president.cash).to eq(cash + (2 * price))
+  end
+
   it 'keeps the Open Market at 50% or less (§10.1)' do
     take_treasury_shares!(game, president, major, 1)
     to_pool!(major, 5)

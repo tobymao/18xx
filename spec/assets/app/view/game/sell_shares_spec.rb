@@ -10,6 +10,7 @@ describe View::Game::SellShares do
   let(:game) { new_game }
   let(:round) { stock_round!(game) }
   let(:player) { round.current_entity }
+  let(:step) { round.active_step }
   let(:major) { start_major!(game, 'LNWR', player) }
   let(:nodes) { [] }
 
@@ -23,8 +24,9 @@ describe View::Game::SellShares do
     act!(round, Engine::Action::SellShares.new(player, shares: [share], percent: share.percent))
   end
 
-  def render_buttons
-    component = described_class.new(nil, game: game, player: player, corporation: major)
+  def render_buttons(corporation = major)
+    nodes.clear
+    component = described_class.new(nil, game: game, player: player, corporation: corporation)
     allow(component).to receive(:h) do |tag, props = {}, children = nil|
       node = [tag, props, children]
       nodes << node
@@ -41,5 +43,18 @@ describe View::Game::SellShares do
     expect(major.share_price.price).to be < price
     amounts = render_buttons.map { |text| text[/\(([^)]+)\)/, 1] }
     expect(amounts).to contain_exactly(game.format_currency(price), game.format_currency(price * 2))
+  end
+
+  it 'renders without error for a floated minor and a regional (§10.1)' do
+    minor = start_minor!(game, 'K', player, 'UK')
+    regional = start_regional!(game, 'PLM', player)
+
+    expect(minor.ipoed).to be(true)
+    expect(minor.share_price).to be_nil
+    [minor, regional].each do |corporation|
+      expect(step.sellable_bundles(player, corporation)).to eq([])
+      expect { render_buttons(corporation) }.not_to raise_error
+      expect(render_buttons(corporation)).to eq([])
+    end
   end
 end
