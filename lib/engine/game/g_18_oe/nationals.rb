@@ -51,7 +51,10 @@ module Engine
 
         def national_formation_done!(player)
           @national_formation_queue.delete(player)
-          clear_rusted_at_phase_change! if @national_formation_queue.empty?
+          return unless @national_formation_queue.empty?
+
+          clear_rusted_at_phase_change!
+          remove_rusted_2_plus_2s!
         end
 
         def forced_national_choice

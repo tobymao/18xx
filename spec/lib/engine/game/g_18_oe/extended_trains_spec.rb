@@ -46,9 +46,8 @@ describe 'G18OE Extended Full Game trains (Playbook §5.6)' do
   end
 
   it 'removes four rusted 2+2s from the Locomotive Works when Pullmans become available' do
-    regional = start_regional!(game, 'GWR', player)
     buyer = start_major!(game, 'LNWR', player)
-    starters.each { |train| game.buy_train(regional, train, :free) }
+    starters.each { |train| game.buy_train(buyer, train, :free) }
 
     buy_first_four!(buyer)
 
@@ -56,16 +55,34 @@ describe 'G18OE Extended Full Game trains (Playbook §5.6)' do
     expect(starters.count { |train| train.rusted && train.owner.nil? }).to eq(4)
   end
 
-  it 'keeps the rusted 2+2s of a major converting when Phase 4 begins (§5.2)' do
-    regional = start_regional!(game, 'GWR', player)
-    major = start_major!(game, 'LNWR', player)
-    starters[0...-1].each { |train| game.buy_train(regional, train, :free) }
-    game.buy_train(major, starters.last, :free)
+  describe 'when nationals may form at Phase 4' do
+    let(:major) { start_major!(game, 'LNWR', player) }
+    let(:held) { starters.last(4) }
 
-    buy_first_four!(major)
-    game.form_national!(major)
+    before do
+      held.each { |train| game.buy_train(major, train, :free) }
+      round = enter_round!(game, game.operating_round(1))
+      round.instance_variable_set(:@current_operator, major)
+      buy_first_four!(major)
+    end
 
-    expect(major.trains).to include(starters.last)
-    expect(starters.count { |train| train.rusted && train.owner.nil? }).to eq(4)
+    it 'waits for national formation to end before removing four rusted 2+2s' do
+      expect(game.national_formation_player).to eq(player)
+      expect(starters.count { |train| train.rusted && train.owner.nil? }).to eq(0)
+    end
+
+    it 'keeps the rusted 2+2s of a major converting to a national (§5.2)' do
+      game.form_national!(major)
+      game.national_formation_done!(player)
+
+      expect(major.trains).to include(*held)
+      expect(starters.count { |train| train.rusted && train.owner.nil? }).to eq(4)
+    end
+
+    it 'can remove the rusted 2+2s of a major that does not convert' do
+      game.national_formation_done!(player)
+
+      expect(held.all? { |train| train.owner.nil? }).to be(true)
+    end
   end
 end

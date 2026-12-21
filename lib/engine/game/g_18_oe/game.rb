@@ -1639,7 +1639,8 @@ module Engine
         end
 
         def event_pullmans_available!
-          remove_rusted_2_plus_2s! if extended_full_game?
+          @rusted_2_plus_2s_pending_removal = extended_full_game?
+          remove_rusted_2_plus_2s! unless national_formation_player
 
           holder = minor_m_holder
           return unless holder
@@ -1652,7 +1653,10 @@ module Engine
         end
 
         def remove_rusted_2_plus_2s!
-          rusted_2_plus_2s = @rusted_at_phase_change.flat_map { |owner, trains| owner.type == :major ? [] : trains }
+          return unless @rusted_2_plus_2s_pending_removal
+
+          @rusted_2_plus_2s_pending_removal = false
+          rusted_2_plus_2s = @depot.rusted_trains.select { |train| train.sym == reserved_train_name }
           rusted_2_plus_2s.last(self.class::EXTENDED_ADDITIONAL_PULLMANS).each do |train|
             remove_train(train)
             train.owner = nil
