@@ -2749,13 +2749,9 @@ module Engine
             raise GameError, 'Route is not connected' if a[:right].blocks?(corporation)
           end
 
-          ferry_open = wcf_restricted?(corporation)
-          ferry_closed = wcf_ferry_closed?(corporation)
           connected = land_stretches(route.connection_data).all? do |paths|
             paths.each_cons(2).all? do |a, b|
-              next !ferry_closed if (ferry_open || ferry_closed) && wcf_pass?(a, b)
-
-              a.connects_to?(b, corporation)
+              wcf_pass?(a, b) ? wcf_ferry_open?(corporation) : a.connects_to?(b, corporation)
             end
           end
           raise GameError, 'Route is not connected' unless connected
@@ -2774,15 +2770,25 @@ module Engine
           path.exits.include?(ports['N31'].keys.first)
         end
 
-        def wcf_restricted?(corporation)
-          wcf_placeholder && lille_city.blocks?(corporation)
+        def wcf_ferry_open?(corporation)
+          return true if wcf_placeholder
+          return lille_city.tokened_by?(corporation) if wcf_token_placed?
+
+          !lille_city.blocks?(corporation)
         end
 
-        def wcf_ferry_closed?(corporation)
-          lille = lille_city
-          return false if !lille || lille.tokened_by?(corporation)
+        def wcf_token_placed?
+          lille_city.extra_tokens.any? { |token| token.corporation && token.type != :pass_through }
+        end
 
-          lille.extra_tokens.any? { |token| token.corporation && token.type != :pass_through }
+        def lille_pass?(entering, leaving, corporation)
+          return wcf_ferry_open?(corporation) if wcf_path?(entering) != wcf_path?(leaving)
+
+          !lille_city.blocks?(corporation)
+        end
+
+        def wcf_overrides_blocking?(corporation)
+          !lille_city.nil? && wcf_ferry_open?(corporation) == lille_city.blocks?(corporation)
         end
 
         def remove_wcf_placeholder!

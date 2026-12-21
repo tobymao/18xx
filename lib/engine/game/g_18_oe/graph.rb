@@ -62,34 +62,25 @@ module Engine
         private
 
         def walk_track(node, skip_paths:, corporation:, **opts, &block)
-          ferry_open = @game.wcf_restricted?(corporation)
-          ferry_closed = @game.wcf_ferry_closed?(corporation)
-          return node.walk(skip_paths: skip_paths, corporation: corporation, **opts, &block) if !ferry_open && !ferry_closed
+          unless @game.wcf_overrides_blocking?(corporation)
+            return node.walk(skip_paths: skip_paths, corporation: corporation, **opts, &block)
+          end
 
           lille = @game.lille_city
-          land_paths, ferry_paths = lille.paths.partition { |other| !@game.wcf_path?(other) }
           walker = proc do |path, visited_paths, visited|
             result = yield(path, visited_paths, visited)
-            at_lille = path.nodes.include?(lille)
-            if result != :abort && at_lille && !visited[lille]
+            next result unless path.nodes.include?(lille)
+
+            if result != :abort && !visited[lille]
+              closed = lille.paths.reject { |exit| @game.lille_pass?(path, exit, corporation) }
               ferry_arrival = @game.wcf_path?(path)
-              exits = if ferry_open
-                        ferry_arrival ? land_paths : ferry_paths
-                      elsif ferry_arrival || lille.blocks?(corporation)
-                        []
-                      else
-                        land_paths
-                      end
-              unless exits.empty?
-                closed_paths = (lille.paths - exits).to_h { |other| [other, true] }
-                lille.walk(**opts.merge(visited: ferry_arrival ? visited : visited.dup,
-                                        visited_paths: ferry_arrival ? visited_paths : visited_paths.dup,
-                                        corporation: corporation,
-                                        skip_paths: (skip_paths || {}).merge(closed_paths),
-                                        counter: Hash.new(0)), &walker)
-              end
+              lille.walk(**opts.merge(visited: ferry_arrival ? visited : visited.dup,
+                                      visited_paths: ferry_arrival ? visited_paths : visited_paths.dup,
+                                      corporation: corporation,
+                                      skip_paths: (skip_paths || {}).merge(closed.to_h { |exit| [exit, true] }),
+                                      counter: Hash.new(0)), &walker)
             end
-            ferry_closed && at_lille ? :abort : result
+            :abort
           end
           node.walk(skip_paths: skip_paths, corporation: corporation, **opts.merge(pruner: nil), &walker)
         end
