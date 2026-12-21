@@ -6,6 +6,25 @@ require_relative 'helpers'
 describe 'G18OE scenario framework' do
   include G18OESpecHelpers
 
+  describe 'Minor D +£40 token (§15.4)' do
+    let(:fr_sp) { new_game(%w[a b], klass: Engine::Game::G18OEFRSP::Game) }
+    let(:first_level_5) { fr_sp.depot.upcoming.find { |train| train.name == '5' } }
+
+    it 'keeps the Minor D token event on the first level 5 train' do
+      expect(first_level_5.events).to include({ 'type' => 'minor_d_token' })
+    end
+
+    it 'removes the +£20 token when the first level 5 train is bought' do
+      give_company!(fr_sp.players.first, fr_sp.minor_d_private)
+      hex = fr_sp.hex_by_id('N31')
+      fr_sp.place_minor_d_token!(hex)
+      fr_sp.phase.buying_train!(fr_sp.corporation_by_id('D'), first_level_5, fr_sp.depot)
+
+      expect(hex.assigned?(fr_sp.class::MINOR_D_20_TOKEN)).to be(false)
+      expect(fr_sp.minor_d_token_name).to eq('+£40')
+    end
+  end
+
   describe 'partially playable hexes (BGG 1164347)' do
     it 'does not add out-of-play neighbors as nil connected hexes' do
       ru_ah = Engine::Game::G18OERUAH::Game.new(%w[a b], seed: 1)
