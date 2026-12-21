@@ -55,7 +55,7 @@ describe 'G18OE unlimited level 7 trains' do
     expect(game.depot.trains.none?(&:unlimited)).to be(true)
   end
 
-  it 'adds an unlimited 7+7 without a 4D side when the last level 7 is bought' do
+  it 'adds an unlimited 7+7 when the last level 7 is bought' do
     buy_level_7s!(variant: '4D')
 
     expect(unlimited_level_7.variants.keys).to eq(['7+7'])

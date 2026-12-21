@@ -134,7 +134,7 @@ module Engine
           'national_formation' => ['National Formation', 'Players may convert majors to nationals'],
           'minor_d_token' => ['Minor D +£40 Token', 'Minor D\'s +£20 token is removed; its +£40 token may be placed'],
           'level_8_available' => ['Level 8 Trains Available', 'Level 8 trains may be bought'],
-          'unlimited_level_7s_available' => ['Unlimited 7+7 Trains', 'Unlimited 7+7 trains without a 4D side may be bought'],
+          'unlimited_level_7s_available' => ['Unlimited 7+7 Trains', 'Unlimited 7+7 trains may be bought'],
           'consolidation_triggered' => [
             'Consolidation Round',
             'Consolidation round follows at end of current OR set; minors and regionals must merge or be abandoned',
