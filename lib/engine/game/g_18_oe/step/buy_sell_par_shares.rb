@@ -29,6 +29,7 @@ module Engine
             @sold = false
             @private_action_used = false
             @round.pending_bbbt_action = nil
+            @sale_prices = {}
           end
 
           def actions(entity)
@@ -625,6 +626,14 @@ module Engine
             others + minors
           end
 
+          def sellable_bundles(player, corporation)
+            bundles = @game.sellable_bundles(player, corporation)
+            return bundles if bundles.empty?
+
+            price = sale_price(corporation)
+            bundles.each { |bundle| bundle.share_price = price }
+          end
+
           def process_sell_shares(action, held: false)
             if !held && protection_prompt?(action)
               raise GameError, "Cannot sell shares of #{action.bundle.corporation.name}" unless
@@ -634,7 +643,10 @@ module Engine
               return
             end
 
+            price = sale_price(action.bundle.corporation)
+            action.bundle.share_price = price
             super(action)
+            @sale_prices[action.bundle.corporation] = price
             @sold = true
           end
 
@@ -706,6 +718,10 @@ module Engine
           end
 
           private
+
+          def sale_price(corporation)
+            @sale_prices[corporation] || corporation.share_price&.price
+          end
 
           def converting_actions(entity)
             actions = []
