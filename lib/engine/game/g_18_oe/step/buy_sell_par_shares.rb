@@ -420,7 +420,6 @@ module Engine
             return false if seller == @game.bbbt_owner
 
             corporation = action.bundle.corporation
-            return false unless corporation.president?(seller)
 
             @game.protectable?(corporation)
           end
