@@ -230,4 +230,18 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(player.companies).not_to include(wcf)
     expect(wcf.abilities).to be_empty
   end
+
+  it 'keeps the White Cliffs Ferry position open when WCF is removed before use (§14.7, BGG t/1372761)' do
+    placeholder = game.wcf_placeholder
+    lille = game.lille_city
+    wcf
+
+    choose!(player, 'remove_private', wcf)
+
+    expect(wcf.closed?).to be(true)
+    expect(wcf.owner).to be_nil
+    expect(wcf.abilities).to be_empty
+    expect(game.wcf_placeholder).to eq(placeholder)
+    expect(lille.extra_tokens).to eq([placeholder])
+  end
 end

@@ -24,6 +24,7 @@ module Engine
         ORIENT_EXPRESS_DESTINATIONS = %w[Constantinople].freeze
 
         TRACK_RIGHTS_ZONES = %w[RU AH IT BRS].freeze
+        MIN_REMAINING_REGIONALS = 10
         BALKAN_ZONES = %w[GR OTT].freeze
         NATIONAL_REGION_HEXES = G18OERUAH::Game::NATIONAL_REGION_HEXES.merge(
           'BRS' => G18OE::Map::BALKAN_REGION_HEXES['BRS'],
