@@ -96,7 +96,7 @@ module Engine
             if @game.fulfilled_train_obligation?(entity)
               return [] unless @game.non_starter_trains_available?
 
-              trains.reject { |t| t.name == @game.reserved_train_name }
+              trains.reject { |t| @game.reserved_train?(t) }
             else
               trains.select { |t| t.name == @game.reserved_train_name && t.from_depot? }
             end

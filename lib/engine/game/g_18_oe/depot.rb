@@ -8,7 +8,7 @@ module Engine
       class Depot < Engine::Depot
         def min_depot_train(entity = @game.round.current_operator)
           trains = depot_trains.reject { |train| train.rusted || @game.extra_train?(train) }
-          trains = trains.reject { |train| train.name == @game.reserved_train_name } if @game.fulfilled_train_obligation?(entity)
+          trains = trains.reject { |train| @game.reserved_train?(train) } if @game.fulfilled_train_obligation?(entity)
           trains.min_by(&:price)
         end
 
