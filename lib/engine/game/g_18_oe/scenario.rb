@@ -8,7 +8,6 @@ module Engine
         EXTRA_HEXES = [].freeze
         BALKAN_ZONES = [].freeze
         RELOCATED_REGIONALS = {}.freeze
-        MAX_REGIONAL_REMOVALS = 1
 
         def setup
           super
