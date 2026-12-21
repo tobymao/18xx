@@ -39,6 +39,7 @@ describe 'G18OE stock market grid of the Info Board (§4, §4.4)' do
 
   it 'moves DOWN one row and does not move where nothing lies below' do
     expect(price(market.down(nil, [3, 4]))).to eq(80)
+    expect(price(market.down(nil, [6, 0]))).to eq(40)
     expect(market.down(nil, [8, 0])).to eq([8, 0])
     expect(price(market.down(nil, [8, 4]))).to eq(60)
   end
@@ -52,7 +53,13 @@ describe 'G18OE stock market grid of the Info Board (§4, §4.4)' do
     expect(price(market.left(nil, [3, 5]))).to eq(90)
     expect(price(market.left(nil, [0, 3]))).to eq(100)
     expect(price(market.left(nil, [3, 0]))).to eq(60)
-    expect(price(market.left(nil, [7, 1]))).to eq(40)
+    expect(price(market.left(nil, [7, 0]))).to eq(30)
+  end
+
+  it 'does not move LEFT from any £50 space (§4.4)' do
+    [[6, 0], [7, 1], [8, 2]].each do |coordinates|
+      expect(market.left(nil, coordinates)).to eq(coordinates)
+    end
   end
 
   it 'moves RIGHT one field and UP at the right edge' do

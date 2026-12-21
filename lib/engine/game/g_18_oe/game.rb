@@ -503,6 +503,7 @@ module Engine
         }.freeze
 
         MAX_FLOATED_REGIONALS = 18
+        MIN_REMAINING_REGIONALS = 18
         ORIENT_EXPRESS_ORIGINS = %w[Paris London Berlin Madrid Sankt-Peterburg].freeze
         ORIENT_EXPRESS_DESTINATIONS = %w[Constantinople].freeze
         MINOR_D_20_TOKEN = 'D+20'
@@ -642,6 +643,10 @@ module Engine
 
         def wcf_position_token?(corporation)
           lille_city&.extra_tokens&.any? { |token| token.corporation == corporation && token.type != :pass_through }
+        end
+
+        def wcf_position_occupied?
+          lille_city&.extra_tokens&.any? { |token| token.corporation && token.type != :pass_through }
         end
 
         def pass_through_token_definitions
@@ -1043,7 +1048,7 @@ module Engine
             clear_custodial_share!
             @round.protected_corporation = nil if @round.respond_to?(:protected_corporation=)
           when 'WCF'
-            remove_wcf_placeholder!
+            remove_wcf_placeholder! if wcf_position_occupied?
           when 'D'
             remove_minor_d_token!
           end
@@ -1528,8 +1533,20 @@ module Engine
           @depot.reclaim_train(train)
         end
 
+        def ability_usable?(ability)
+          return false if ability.type == :choose_ability &&
+                          ability.owner == swift_metropolitan_private &&
+                          !rusted_swift_metropolitan_train
+
+          super
+        end
+
+        def rusted_swift_metropolitan_train
+          @depot.rusted_trains.find { |train| train.name == reserved_train_name }
+        end
+
         def acquire_swift_metropolitan_train!(corporation)
-          train = @depot.rusted_trains.find { |t| t.name == '2+2' }
+          train = rusted_swift_metropolitan_train
           raise GameError, 'No rusted 2+2 remains in the Locomotive Works' unless train
 
           buy_train(corporation, train, :free)
@@ -1807,9 +1824,13 @@ module Engine
           @max_floated_regionals ||= game_corporations.count { |corporation| corporation[:type] == 'regional' }
         end
 
+        def min_remaining_regionals
+          self.class::MIN_REMAINING_REGIONALS
+        end
+
         def removable_regional?(corporation)
-          return false if corporation.type != :regional || corporation.ipoed
-          return false unless @corporations.count { |c| c.type == :regional } > max_floated_regionals
+          return false if extended_full_game? || corporation.type != :regional || corporation.ipoed
+          return false unless @corporations.count { |c| c.type == :regional } > min_remaining_regionals
 
           !@removed_regional_zones.include?(self.class::CORPORATIONS_TRACK_RIGHTS[corporation.id])
         end
@@ -2449,6 +2470,10 @@ module Engine
 
         def white_cliffs_ferry_private
           company_by_id('WCF')
+        end
+
+        def swift_metropolitan_private
+          company_by_id('SML')
         end
 
         def hochberg_private

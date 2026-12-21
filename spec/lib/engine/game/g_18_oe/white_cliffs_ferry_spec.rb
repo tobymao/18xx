@@ -101,6 +101,8 @@ describe 'G18OE White Cliffs Ferry (§11.2.2, §14.7)' do
 
         expect(wcf).to be_closed
         expect(owner.companies).not_to include(wcf)
+        expect(game.wcf_placeholder).to be_nil
+        expect(lille.extra_tokens.map(&:corporation)).to eq([operator])
       end
 
       it 'closes the private once used (§14.7)' do
