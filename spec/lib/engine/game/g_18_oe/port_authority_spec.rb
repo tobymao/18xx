@@ -90,9 +90,13 @@ describe 'G18OE port authorities (§11.3.5)' do
     expect(step.buyable_items(major)).to be_empty
   end
 
-  it 'offers the purchase in every step of the turn, Buy Trains included' do
+  def pass_to_step!(klass)
+    act!(round, Engine::Action::Pass.new(major)) until round.active_step.is_a?(klass)
+  end
+
+  it 'offers the purchase in every step of the turn before Buy Trains' do
     round
-    %w[Track Route BuyTrain].each do |name|
+    %w[Track Route].each do |name|
       klass = Engine::Game::G18OE::Step.const_get(name)
       target = round_step(round, klass)
       allow(target).to receive(:active?).and_return(true)
@@ -100,6 +104,49 @@ describe 'G18OE port authorities (§11.3.5)' do
       round.steps.each { |s| allow(s).to receive(:blocking?).and_return(false) unless s == target }
       expect(round.actions_for(major)).to include('special_buy')
     end
+  end
+
+  it 'offers the purchase while transferring tokens' do
+    allow(game).to receive(:port_authority_sales).and_return([[double('seller'), :north_sea]])
+    pass_to_step!(Engine::Game::G18OE::Step::TransferTokens)
+
+    expect(round.actions_for(major)).to include('special_buy')
+  end
+
+  it 'offers no purchase once the Buy Trains step is reached' do
+    round
+    item = item_for(:north_sea)
+    pass_to_step!(Engine::Game::G18OE::Step::BuyTrain)
+
+    expect(step).to be_passed
+    expect(round.actions_for(major)).not_to include('special_buy')
+    expect { act!(round, Engine::Action::SpecialBuy.new(major, item: item)) }.to raise_error(Engine::GameError)
+  end
+
+  it 'offers no purchase after the Buy Trains step' do
+    pass_to_step!(Engine::Game::G18OE::Step::BuyTrain)
+    train = round.active_step.buyable_trains(major).first
+    act!(round, Engine::Action::BuyTrain.new(major, train: train, price: train.price))
+    pass_to_step!(Engine::Game::G18OE::Step::IssueShares)
+
+    expect(round.actions_for(major)).not_to include('special_buy')
+  end
+
+  it 'offers no purchase after a skipped Buy Trains step' do
+    allow(round_step(round, Engine::Game::G18OE::Step::BuyTrain)).to receive(:actions).and_return([])
+    pass_to_step!(Engine::Game::G18OE::Step::IssueShares)
+
+    expect(round.actions_for(major)).not_to include('special_buy')
+  end
+
+  it 'offers no purchase when an earlier step blocks again after Buy Trains' do
+    pass_to_step!(Engine::Game::G18OE::Step::BuyTrain)
+    discard = round_step(round, Engine::Step::DiscardTrain)
+    allow(discard).to receive_messages(active?: true, blocking?: true)
+    round.clear_cache!
+
+    expect(round.active_step).to eq(discard)
+    expect(round.actions_for(major)).not_to include('special_buy')
   end
 
   it 'offers nothing to a major that is not the operating entity' do
