@@ -2782,7 +2782,7 @@ module Engine
           !lille_city.blocks?(corporation)
         end
 
-        def lille_pass?(entering, leaving, corporation)
+        def can_continue_through_lille?(entering, leaving, corporation)
           return can_use_lille_ferry?(corporation) if wcf_path?(entering) != wcf_path?(leaving)
 
           can_pass_through_lille_by_land?(corporation)

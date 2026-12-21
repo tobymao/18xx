@@ -263,7 +263,7 @@ module Engine
         def node_exits(node, path)
           return node.paths unless node == @lille
 
-          node.paths.select { |other| @game.lille_pass?(path, other, @corporation) }
+          node.paths.select { |other| @game.can_continue_through_lille?(path, other, @corporation) }
         end
 
         def build_anchors!

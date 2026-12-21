@@ -72,7 +72,7 @@ module Engine
             next result unless path.nodes.include?(lille)
 
             if result != :abort && !visited[lille]
-              closed = lille.paths.reject { |exit| @game.lille_pass?(path, exit, corporation) }
+              closed = lille.paths.reject { |exit| @game.can_continue_through_lille?(path, exit, corporation) }
               ferry_arrival = @game.wcf_path?(path)
               lille.walk(**opts.merge(visited: ferry_arrival ? visited : visited.dup,
                                       visited_paths: ferry_arrival ? visited_paths : visited_paths.dup,
