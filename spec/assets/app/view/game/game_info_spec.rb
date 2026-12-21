@@ -34,4 +34,21 @@ describe View::Game::GameInfo do
 
     expect(quantity_for_two_trains).to eq('0')
   end
+
+  context 'when unlimited trains follow limited trains of the same type' do
+    let(:game) { Engine::Game::G18OE::Game.new(%w[a b c]) }
+
+    it 'describes the row by the unlimited train once the limited ones are gone' do
+      corporation = game.corporations.first
+      game.depot.upcoming.select { |train| train.sym == '7+7' }.each do |train|
+        game.buy_train(corporation, train, :free)
+        game.phase.buying_train!(corporation, train, game.depot)
+      end
+      component.send(:trains)
+      index = nodes.index { |tag, children| tag == :td && children.to_s.delete('→').start_with?('7+7') }
+
+      expect(nodes[index][1].delete('→')).to eq('7+7')
+      expect(nodes[index + 2][1]).to eq('∞')
+    end
+  end
 end
