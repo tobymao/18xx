@@ -1584,10 +1584,6 @@ module Engine
           game_trains.find { |train| train[:name] == self.class::PULLMAN }[:num]
         end
 
-        def pullman_phase
-          game_trains.find { |train| train[:name] == self.class::PULLMAN }[:available_on]
-        end
-
         def extended_pullman_count
           standard_pullman_count + self.class::EXTENDED_ADDITIONAL_PULLMANS
         end
@@ -1649,6 +1645,8 @@ module Engine
         end
 
         def event_pullmans_available!
+          @replaced_2_plus_2s_pending_removal = true
+
           holder = minor_m_holder
           return unless holder
 
@@ -1660,6 +1658,9 @@ module Engine
         end
 
         def remove_2_plus_2s_replaced_by_pullmans!
+          return if !extended_full_game? || !@replaced_2_plus_2s_pending_removal
+
+          @replaced_2_plus_2s_pending_removal = false
           rusted_2_plus_2s = @depot.rusted_trains.select { |train| train.sym == reserved_train_name }
           rusted_2_plus_2s.last(self.class::EXTENDED_ADDITIONAL_PULLMANS).each do |train|
             remove_train(train)

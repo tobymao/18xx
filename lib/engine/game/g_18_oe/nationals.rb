@@ -51,7 +51,7 @@ module Engine
 
         def finish_national_formation!
           clear_rusted_at_phase_change!
-          remove_2_plus_2s_replaced_by_pullmans! if extended_full_game? && @phase.name == pullman_phase
+          remove_2_plus_2s_replaced_by_pullmans!
         end
 
         def forced_national_choice
