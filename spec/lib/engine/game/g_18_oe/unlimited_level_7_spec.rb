@@ -16,7 +16,7 @@ describe 'G18OE unlimited level 7 trains' do
   end
   let(:step) { round_step(round, Engine::Game::G18OE::Step::BuyTrain) }
 
-  def level_7s
+  def level_7s(game = self.game)
     game.depot.upcoming.select { |train| train.sym == '7+7' }
   end
 
@@ -24,64 +24,58 @@ describe 'G18OE unlimited level 7 trains' do
     level_7s.find(&:unlimited)
   end
 
-  def base_level_7s
-    level_7s.reject(&:unlimited)
+  def event_positions(game)
+    level_7s(game).each_index.select do |index|
+      level_7s(game)[index].events.any? { |event| event['type'] == 'unlimited_level_7s_available' }
+    end
   end
 
-  def reach_level_7_phase!
+  def buy_level_7s!(variant: '7+7')
     game.depot.upcoming.take_while { |train| train.sym != '7+7' }.each { |train| game.depot.remove_train(train) }
     game.phase.next! until game.phase.name == '7'
+    level_7s.each do |train|
+      train.variant = variant
+      game.buy_train(major, train, :free)
+      game.phase.buying_train!(major, train, game.depot)
+    end
   end
 
-  it 'adds an unlimited 7+7 without a 4D side after the level 8 trains' do
-    level_8s = game.depot.upcoming.select { |train| train.sym == '8+8' }
+  def empty_trains!(corporation)
+    corporation.trains.dup.each { |train| game.depot.reclaim_train(train) }
+    game.depot.discarded.clear
+  end
 
-    expect(base_level_7s.size).to eq(14)
-    expect(base_level_7s).to all(satisfy { |train| train.variants.keys == %w[7+7 4D] })
+  it 'puts the unlimited 7+7 event on the last level 7 card' do
+    expect(event_positions(game)).to eq([13])
+    expect(event_positions(new_game(optional_rules: [:extended_full_game]))).to eq([16])
+    expect(event_positions(new_game(%w[a b], klass: Engine::Game::G18OEUKFR::Game))).to eq([3])
+  end
+
+  it 'adds no unlimited 7+7 before the last level 7 is bought' do
+    expect(game.depot.trains.none?(&:unlimited)).to be(true)
+  end
+
+  it 'adds an unlimited 7+7 without a 4D side when the last level 7 is bought' do
+    buy_level_7s!(variant: '4D')
+
     expect(unlimited_level_7.variants.keys).to eq(['7+7'])
     expect(unlimited_level_7.price).to eq(750)
-    expect(game.depot.upcoming.index(unlimited_level_7)).to be > game.depot.upcoming.index(level_8s.last)
-    expect(game.depot.trains.map(&:id).uniq.size).to eq(game.depot.trains.size)
+    expect(unlimited_level_7.level).to eq(7)
+    expect(game.depot.depot_trains).to include(unlimited_level_7)
+    expect(game.train_by_id(unlimited_level_7.id)).to eq(unlimited_level_7)
   end
 
-  it 'keeps the base level 7 count in the extended full game' do
-    game = new_game(optional_rules: [:extended_full_game])
-    level_7s = game.depot.upcoming.select { |train| train.sym == '7+7' }
-
-    expect(level_7s.count(&:unlimited)).to eq(1)
-    expect(level_7s.count { |train| !train.unlimited }).to eq(17)
-  end
-
-  it 'keeps the base level 7 count in a scenario' do
-    game = new_game(%w[a b], klass: Engine::Game::G18OEUKFR::Game)
-    level_7s = game.depot.upcoming.select { |train| train.sym == '7+7' }
-
-    expect(level_7s.count(&:unlimited)).to eq(1)
-    expect(level_7s.count { |train| !train.unlimited }).to eq(4)
-    expect(level_7s.find(&:unlimited).events).to be_empty
-  end
-
-  it 'is offered only after the base level 7s are gone' do
-    reach_level_7_phase!
-    game.event_level_8_available!
-
-    expect(step.buyable_trains(major)).not_to include(unlimited_level_7)
-    expect(step.buyable_trains(major)).to include(base_level_7s.first)
-  end
-
-  it 'is the cheapest train a trainless major must buy once the base level 7s are gone' do
-    reach_level_7_phase!
-    base_level_7s.each { |train| game.depot.remove_train(train) }
-    game.event_level_8_available!
+  it 'is the cheapest train a trainless major must buy' do
+    buy_level_7s!
+    empty_trains!(major)
 
     expect(step.must_buy_train?(major)).to be(true)
     expect(game.depot.min_depot_train(major)).to eq(unlimited_level_7)
   end
 
   it 'leaves another unlimited 7+7 in the Locomotive Works when one is bought' do
-    reach_level_7_phase!
-    base_level_7s.each { |train| game.depot.remove_train(train) }
-    game.event_level_8_available!
+    buy_level_7s!
+    empty_trains!(major)
     bought = unlimited_level_7
     fund!(game, major, 750)
 

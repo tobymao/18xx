@@ -31,12 +31,12 @@ module Engine
     context 'with an unlimited train that has variants and several originals' do
       let(:game_class) do
         Class.new(Game::G18OE::Game) do
-          def game_trains
-            super.uniq { |train| train[:name] }
-          end
-
           def num_trains(train)
             train[:name] == '7+7' ? 'unlimited' : super
+          end
+
+          def with_unlimited_level_7_event(trains)
+            trains
           end
         end
       end

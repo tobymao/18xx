@@ -34,15 +34,4 @@ describe View::Game::GameInfo do
 
     expect(quantity_for_two_trains).to eq('0')
   end
-
-  context 'when a train name has a limited and an unlimited definition' do
-    let(:game) { Engine::Game::G18OE::Game.new(%w[a b c]) }
-
-    it 'shows each definition in its own row' do
-      component.send(:trains)
-      names = nodes.each_index.select { |i| nodes[i][0] == :td && nodes[i][1].to_s.delete('→').start_with?('7+7') }
-
-      expect(names.map { |i| nodes[i + 2][1] }).to eq(['14 / 14', '∞'])
-    end
-  end
 end

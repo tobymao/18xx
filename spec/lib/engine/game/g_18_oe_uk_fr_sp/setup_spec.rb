@@ -37,13 +37,13 @@ describe 'G18OE UK-France-Spain scenario (PB 6.2, 6.2.1)' do
   end
 
   it 'uses the medium train counts, 15 level 2 to 4 level 8 (PB 6.2)' do
-    counts = game.depot.trains.reject(&:unlimited).group_by(&:name).transform_values(&:size)
+    counts = game.depot.trains.group_by(&:name).transform_values(&:size)
 
     expect(counts).to include('2+2' => 15, '3' => 10, '4' => 5, '5' => 4, '6' => 3, '7+7' => 7, '8+8' => 4)
   end
 
   it 'puts the Level 8 card under the second level 7 train, not the first (PB 6.2)' do
-    sevens = game.depot.trains.select { |train| train.name == '7+7' && !train.unlimited }
+    sevens = game.depot.trains.select { |train| train.name == '7+7' }
 
     expect(sevens.map { |train| train.events.any? { |event| event['type'] == 'level_8_available' } })
       .to eq([false, true, false, false, false, false, false])

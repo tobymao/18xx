@@ -287,7 +287,7 @@ describe 'G18OE buy trains (§11.6)' do
     level_7s = game.depot.upcoming.select { |t| t.name == '7+7' }
     expected = Array.new(level_7s.size) { |i| i == 3 ? ['level_8_available'] : [] }
 
-    expect(level_7s.map { |t| t.events.map { |e| e['type'] } }).to eq(expected)
+    expect(level_7s.map { |t| t.events.map { |e| e['type'] } & ['level_8_available'] }).to eq(expected)
   end
 
   it 'makes level 8 trains buyable once the event fires' do
