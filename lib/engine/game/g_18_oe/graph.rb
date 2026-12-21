@@ -18,6 +18,7 @@ module Engine
 
         def clear
           super
+          @routes.clear
           @sea_connectivityes.clear
           @corporation_ports = nil
         end
