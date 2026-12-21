@@ -2249,7 +2249,11 @@ module Engine
         def issuable_shares(entity)
           return [] if !entity.corporation? || entity.type != :major
 
-          bundles_for_corporation(entity, entity)
+          shares = entity.treasury_shares
+          if (custodial = custodial_share(entity))
+            shares = shares.reject { |share| share == custodial }
+          end
+          bundles_for_corporation(entity, entity, shares: shares)
             .select { |bundle| @share_pool.fit_in_bank?(bundle) }
         end
 
