@@ -81,6 +81,7 @@ module Engine
         }.freeze
 
         RESERVED_TRAIN = '2+2'
+        LEVEL_7_TRAIN = '7+7'
         CERT_LIMIT = { 2 => 72, 3 => 48, 4 => 36, 5 => 29, 6 => 24, 7 => 20 }.freeze
         # Standard game: £5,400 total / num_players, rounded up to nearest £5.
         # 2-player variant uses without-concessions formula (£5,200 / 2 = £2,600).
@@ -133,6 +134,7 @@ module Engine
           'national_formation' => ['National Formation', 'Players may convert majors to nationals'],
           'minor_d_token' => ['Minor D +£40 Token', 'Minor D\'s +£20 token is removed; its +£40 token may be placed'],
           'level_8_available' => ['Level 8 Trains Available', 'Level 8 trains may be bought'],
+          'unlimited_level_7s_available' => ['Unlimited 7+7 Trains', 'Unlimited 7+7 trains may be bought'],
           'consolidation_triggered' => [
             'Consolidation Round',
             'Consolidation round follows at end of current OR set; minors and regionals must merge or be abandoned',
@@ -1739,6 +1741,31 @@ module Engine
 
         def level8_train_available?
           @level_8_available || false
+        end
+
+        def level_7_train_name
+          self.class::LEVEL_7_TRAIN
+        end
+
+        def game_trains
+          with_unlimited_level_7_event(super)
+        end
+
+        def with_unlimited_level_7_event(trains)
+          trains.map do |train|
+            next train unless train[:name] == level_7_train_name
+
+            train.merge(events: [*train[:events], { 'type' => 'unlimited_level_7s_available', 'when' => num_trains(train) }])
+          end
+        end
+
+        def event_unlimited_level_7s_available!
+          definition = game_trains.find { |train| train[:name] == level_7_train_name }
+          index = @depot.trains.count { |train| train.sym == level_7_train_name }
+          train = self.class::TRAIN_CLASS.new(**definition.except(:variants, :events, :num), unlimited: true, index: index)
+          @depot.insert_train(train)
+          update_trains_cache
+          @log << '-- Event: Unlimited 7+7 trains are now available --'
         end
 
         def event_level_8_available!
