@@ -16,6 +16,7 @@ module Engine
               return false if bought?
               return false if bundle.corporation.operated?
               return false unless bundle.corporation.ipoed
+              return false unless @game.started_this_round?(bundle.corporation)
             end
             super
           end
