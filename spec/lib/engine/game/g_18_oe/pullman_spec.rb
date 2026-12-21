@@ -414,6 +414,25 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect(offered.map(&:name)).to include('P')
     end
 
+    it 'sends a non-M minor Pullman to the Open Market where another RR can buy it' do
+      non_m = start_minor!(game, 'G', player, 'UK')
+      held = give!(non_m, pullman_card)
+      three = give!(non_m, game.depot.upcoming.find { |t| t.name == '3' })
+      buyer = fund!(game, start_major!(game, 'GWR', player), 500)
+      round = operate_as!(enter_round!(game, game.operating_round(1)), buyer)
+      step = round_step(round, Engine::Game::G18OE::Step::BuyTrain)
+
+      game.abandon_minor!(non_m)
+
+      expect(non_m.trains).to be_empty
+      expect(game.pullman(non_m)).to be_nil
+      expect(game.depot.discarded).to include(held, three)
+      expect(step.buyable_trains(buyer)).to include(held)
+      step.process_buy_train(Engine::Action::BuyTrain.new(buyer, train: held, price: held.price))
+      expect(game.pullman(buyer)).to eq(held)
+      expect(game.depot.discarded).not_to include(held)
+    end
+
     it 'has no room for a RR at its train limit without a Pullman when only abandoned M holds one' do
       give!(m, pullman_card)
       game.abandon_minor!(m)
