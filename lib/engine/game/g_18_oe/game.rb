@@ -1523,37 +1523,23 @@ module Engine
           train.equal?(@minor_m_pullman)
         end
 
-        def transfer_minor_trains!(minor, major)
-          trains = transfer(:trains, minor, major)
-          return trains unless national?(major)
-
-          train = trains.find { |t| swift_metropolitan_train?(t) }
-          return trains unless train
-
-          major.trains.delete(train)
-          train.owner = minor
-          minor.trains << train
-          @crowded_corps = nil
-          trains.delete(train)
-          trains
-        end
-
         def add_minor_charter!(minor, major, trains = nil)
           @merged_minors[major] << minor
           @share_pool.transfer_shares(minor.presidents_share.to_bundle, major)
           unless minor.trains.empty?
-            trains = transfer_minor_trains!(minor, major)
-            @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}" unless trains.empty?
+            trains = transfer(:trains, minor, major)
+            @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
           end
           pullmans = major.trains.select { |train| pullman?(train) }
           discard_pullman!(major, pullmans.find { |train| !minor_m_pullman?(train) }) if pullmans.size > 1
           return unless major.type == :major
 
           pay_minor_a_bonus!(minor, major) if minor.id == 'A'
-          assets = { abilities: minor.abilities.dup, companies: minor.companies.dup }
-          swift_train = trains&.find { |train| swift_metropolitan_train?(train) }
-          assets[:swift_metropolitan_train] = swift_train if swift_train
-          @minor_charter_assets[minor] = assets
+          @minor_charter_assets[minor] = {
+            abilities: minor.abilities.dup,
+            companies: minor.companies.dup,
+            swift_metropolitan_train: trains&.find { |train| swift_metropolitan_train?(train) },
+          }
           minor.abilities.dup.each do |ability|
             minor.remove_ability(ability)
             major.add_ability(ability)
@@ -1633,6 +1619,13 @@ module Engine
 
         def swift_metropolitan_train?(train)
           train.equal?(@swift_metropolitan_train)
+        end
+
+        def return_swift_metropolitan_train!(corporation, minor)
+          corporation.trains.delete(@swift_metropolitan_train)
+          @swift_metropolitan_train.owner = minor
+          minor.trains << @swift_metropolitan_train
+          @log << "#{minor.name}'s #{@swift_metropolitan_train.name} returns to #{minor.name}'s charter"
         end
 
         def rust?(train, purchased_train)

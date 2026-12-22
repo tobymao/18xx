@@ -147,7 +147,9 @@ module Engine
               @round.merge_trains[:trains].select { |train| @game.pullman?(train) }.each do |train|
                 @game.discard_pullman!(major, train)
               end
-              @game.nationalize_swift_metropolitan_train! if major.trains.include?(@game.swift_metropolitan_train)
+              if @round.merge_trains[:trains].any? { |train| @game.swift_metropolitan_train?(train) }
+                @game.return_swift_metropolitan_train!(major, minor)
+              end
               @game.abandon_minor!(minor)
             else
               @game.add_minor_charter!(minor, major, @round.merge_trains[:trains])
@@ -202,8 +204,8 @@ module Engine
           def move_trains!(minor, major)
             return [] if minor.trains.empty?
 
-            trains = @game.transfer_minor_trains!(minor, major)
-            @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}" unless trains.empty?
+            trains = @game.transfer(:trains, minor, major)
+            @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
             trains
           end
         end
