@@ -191,14 +191,14 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
 
       it 'does not count a lay that would leave the reserved 2+2 unpayable' do
         allow(game).to receive(:reserved_train_due?).and_return(true)
-        money!(48, game.reserved_train_price - 1)
+        money!(48, game.reserved_train_price(entity) - 1)
 
         expect(game.home_connectable?(entity, 1)).to be(false)
       end
 
       it 'counts a lay that leaves the reserved 2+2 payable with the president cash' do
         allow(game).to receive(:reserved_train_due?).and_return(true)
-        money!(48, game.reserved_train_price)
+        money!(48, game.reserved_train_price(entity))
 
         expect(game.home_connectable?(entity, 1)).to be(true)
       end

@@ -35,7 +35,7 @@ module Engine
           def choice_name
             entity = current_entity
             if insolvency?(entity)
-              shortfall = @game.format_currency(@game.reserved_train_price - entity.cash - entity.owner.cash)
+              shortfall = @game.format_currency(@game.reserved_train_price(entity) - entity.cash - entity.owner.cash)
               return "#{entity.owner.name} cannot cover #{entity.name}'s #{shortfall} shortfall for its reserved " \
                      "#{@game.reserved_train_name}"
             end

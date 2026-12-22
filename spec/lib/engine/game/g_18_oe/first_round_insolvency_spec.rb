@@ -202,6 +202,34 @@ describe 'G18OE declaring first-round insolvency (§11.6.5)' do
     end
   end
 
+  describe 'a Minor J' do
+    let(:minor) { start_minor!(game, 'J', player, 'IT') }
+    let(:round) do
+      minor
+      enter_round!(game, game.operating_round(1))
+    end
+
+    it 'is not insolvent when the treasury and president cover the discounted reserved 2+2' do
+      prepare!(minor, treasury: 95, president: 3)
+
+      expect(game.depot.min_depot_price(minor)).to eq(90)
+      expect(game.first_round_insolvency?(minor)).to be(false)
+      expect(step.actions(minor)).not_to include('choose')
+    end
+
+    it 'charges the discounted price for the reserved 2+2 when insolvent' do
+      prepare!(minor, treasury: 80, president: 5)
+
+      expect(game.first_round_insolvency?(minor)).to be(true)
+      expect(step.choice_name).to eq("#{player.name} cannot cover J's £5 shortfall for its reserved 2+2")
+
+      declare!(minor)
+
+      expect(game.insolvency_debt(minor)).to eq(5)
+      expect(game.log.map(&:message)).to include(/J receives a 2\+2 for £90 with £5 unpaid/)
+    end
+  end
+
   describe 'in the operating round' do
     it 'moves on to the next railroad after the declaration' do
       other = start_regional!(game, 'GWR', player)
@@ -649,7 +677,7 @@ describe 'G18OE final-review fixes for insolvent railroads (§11.6.5)' do
   describe 'reserved_train' do
     it 'is the depot train named for the reservation' do
       expect(game.reserved_train.name).to eq('2+2')
-      expect(game.reserved_train_price).to eq(game.reserved_train.price)
+      expect(game.reserved_train_price(game.corporation_by_id('LNWR'))).to eq(game.reserved_train.price)
     end
   end
 end
