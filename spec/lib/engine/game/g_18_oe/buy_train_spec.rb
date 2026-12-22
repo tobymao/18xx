@@ -255,6 +255,13 @@ describe 'G18OE buy trains (§11.6)' do
     expect(ability.discounted_price(card('3'), 225)).to eq(202)
   end
 
+  it "prices Minor J's cheapest train with its discount applied once" do
+    j = start_minor!(game, 'J', player, 'IT')
+    operate_as!(round, j)
+
+    expect(step.cheapest_train_price(j)).to eq(90)
+  end
+
   it 'allows buying from other railroads only in the Major RR Phase (§8.2, §8.3)' do
     expect(game.can_buy_train_from_others?).to be(false)
 
