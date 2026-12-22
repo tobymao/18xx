@@ -138,7 +138,6 @@ module Engine
               @log << "#{minor.name} merges into #{major.name} by track connection; #{minor.owner.name} receives no share"
             end
             @game.minor_merged
-            @game.record_minor_m_pullman!(minor)
             transfer_treasury(minor, cash_recipient)
             @round.merge_trains = { corporation: major, trains: move_trains!(minor, major) }
             @game.minor_regional_order.delete(minor)
@@ -146,7 +145,7 @@ module Engine
             clear_merge!
             if @game.national?(major)
               @round.merge_trains[:trains].select { |train| @game.pullman?(train) }.each do |train|
-                @game.discard_pullman!(major, train, minor)
+                @game.discard_pullman!(major, train)
               end
               @game.nationalize_swift_metropolitan_train! if major.trains.include?(@game.swift_metropolitan_train)
               @game.abandon_minor!(minor)

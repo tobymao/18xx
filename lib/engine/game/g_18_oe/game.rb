@@ -1491,8 +1491,7 @@ module Engine
 
         def abandon_minor!(minor)
           @log << "#{minor.name} is abandoned"
-          minor.trains.reject { |train| minor == minor_m && pullman?(train) }.each { |train| @depot.reclaim_train(train) }
-          record_minor_m_pullman!(minor)
+          minor.trains.reject { |train| minor_m_pullman?(train) }.each { |train| @depot.reclaim_train(train) }
           minor.placed_tokens.each { |token| remove_token_from_play!(token) }
           return_minor_d_token!(minor)
           minor.spend(minor.cash, @bank) if minor.cash.positive?
@@ -1517,25 +1516,13 @@ module Engine
         end
 
         def minor_m_pullman?(train)
-          minor = minor_m
-          return false unless minor
-          return false unless train.equal?(@minor_m_pullman)
-
-          minor.trains.include?(train) ||
-            @merged_minors.any? { |corporation, minors| minors.include?(minor) && corporation.trains.include?(train) }
-        end
-
-        def record_minor_m_pullman!(minor)
-          return unless minor == minor_m
-
-          @minor_m_pullman = pullman(minor)
+          train.equal?(@minor_m_pullman)
         end
 
         def add_minor_charter!(minor, major)
           @merged_minors[major] << minor
           @share_pool.transfer_shares(minor.presidents_share.to_bundle, major)
           unless minor.trains.empty?
-            record_minor_m_pullman!(minor)
             trains = transfer(:trains, minor, major)
             @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
           end
@@ -1666,11 +1653,21 @@ module Engine
           corporation.trains.find { |train| pullman?(train) }
         end
 
-        def discard_pullman!(corporation, train = pullman(corporation), merging_minor = nil)
+        def buy_train(operator, train, price = nil)
+          super
+          assign_minor_m_pullman!(train) if operator == minor_m && pullman?(train)
+        end
+
+        def assign_minor_m_pullman!(train)
+          train.buyable = false
+          @minor_m_pullman = train
+        end
+
+        def discard_pullman!(corporation, train = pullman(corporation))
           return unless train
 
-          minor = minor_m
-          if minor && (merging_minor == minor || minor_m_pullman?(train))
+          if minor_m_pullman?(train)
+            minor = minor_m
             corporation.trains.delete(train)
             train.owner = minor
             minor.trains << train
@@ -1739,8 +1736,7 @@ module Engine
           return unless pullman_card
 
           buy_train(holder, pullman_card, :free)
-          pullman_card.buyable = false
-          @minor_m_pullman = pullman_card
+          assign_minor_m_pullman!(pullman_card)
           @log << "#{holder.name} receives a free Pullman"
         end
 
