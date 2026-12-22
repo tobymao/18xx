@@ -241,6 +241,43 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
     end
   end
 
+  describe 'when the minor holding it is abandoned' do
+    let(:other) { start_major!(game, 'GWR', game.players[1]) }
+
+    before do
+      advance_to_phase_4!
+      rust_two_plus_twos!
+      allow(game).to receive(:major_phase?).and_return(true)
+    end
+
+    def buy_step_for(corporation)
+      round = operate_as!(enter_round!(game, game.operating_round(1)), corporation)
+      round_step(round, Engine::Game::G18OE::Step::BuyTrain)
+    end
+
+    it 'places it on the Open Market but no RR may buy it (§14.10, §9.5)' do
+      train = use_sml!(minor)
+      game.depot.rusted_trains.each do |rusted|
+        next unless rusted.name == '2+2'
+
+        game.depot.remove_train(rusted)
+        rusted.owner = nil
+      end
+      buy_step = buy_step_for(other)
+
+      game.abandon_minor!(minor)
+
+      expect(train.owner).to eq(game.depot)
+      expect(game.depot.discarded).to include(train)
+      expect(game.depot.depot_trains).not_to include(train)
+      expect(game.depot.available(other)).not_to include(train)
+      expect(buy_step.buyable_trains(other)).not_to include(train)
+      expect do
+        buy_step.process_buy_train(Engine::Action::BuyTrain.new(other, train: train, price: 100, variant: '2+2'))
+      end.to raise_error(Engine::GameError, /Not a buyable train/)
+    end
+  end
+
   describe 'repeating revenue in the abbreviated final OR (§13)' do
     before do
       advance_to_phase_4!

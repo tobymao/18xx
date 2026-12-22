@@ -22,6 +22,12 @@ module Engine
           @discarded.select(&:rusted)
         end
 
+        def depot_trains(clear: false)
+          @depot_trains = nil if clear
+          @depot_trains ||= available_upcoming_trains +
+                            @discarded.reject { |train| @game.swift_metropolitan_train?(train) }.uniq(&:name)
+        end
+
         def other_trains(corporation)
           super.reject { |train| @game.swift_metropolitan_train?(train) }
         end
