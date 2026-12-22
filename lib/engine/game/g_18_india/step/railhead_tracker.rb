@@ -26,7 +26,7 @@ module Engine
 
             corp = @round.current_operator
             railheads = corp.placed_tokens.map(&:city)
-            placed_paths = @round.laid_yellow_hexes.map(&:tile).map(&:paths) # paths on all previously laid yellow hexes
+            placed_paths = @round.laid_yellow_hexes.map { |hex| hex.tile.paths } # paths on all previously laid yellow hexes
 
             next_hexes = []
             railheads.each do |railhead|

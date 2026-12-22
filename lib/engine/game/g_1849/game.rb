@@ -560,7 +560,7 @@ module Engine
 
         def check_other(route)
           check_e_train_track_type(route)
-          return unless route.stops.map(&:hex).map(&:id).intersect?(PORT_HEXES)
+          return unless route.stops.map { |stop| stop.hex.id }.intersect?(PORT_HEXES)
 
           raise GameError, 'Route must include two non-port stops.' unless route.stops.size > 2
         end
