@@ -220,8 +220,8 @@ module Engine
       def pay_all_tile_income(company, ability)
         income = ability.income
         @game.bank.spend(income, company.owner)
-        @log << "#{company.owner.name} earns #{@game.format_currency(income)}"\
-                " for the tile built by #{company.name}"
+        @log << "#{company.owner.name} earns #{@game.format_currency(income)} "\
+                "for the tile built by #{company.name}"
       end
 
       def pay_terrain_tile_income(company, ability, terrain, entity, spender)
@@ -231,8 +231,8 @@ module Engine
         # If multiple borders are connected bonus counts each individually
         income = ability.income * terrain.count { |t| t == ability.terrain }
         @game.bank.spend(income, company.owner)
-        @log << "#{company.owner.name} earns #{@game.format_currency(income)}"\
-                " for the #{ability.terrain} tile built by #{company.name}"
+        @log << "#{company.owner.name} earns #{@game.format_currency(income)} "\
+                "for the #{ability.terrain} tile built by #{company.name}"
       end
 
       def update_tile_lists(tile, old_tile)
@@ -249,9 +249,9 @@ module Engine
 
         @log << "#{spender.name}"\
                 "#{" (#{entities.map(&:sym).join('+')})" if spender != entity && entity.company?}"\
-                "#{" spends #{@game.format_currency(cost)} and" unless cost.zero?}"\
-                " lays tile ##{tile.name}"\
-                " with rotation #{rotation} on #{hex.name}"\
+                "#{" spends #{@game.format_currency(cost)} and" unless cost.zero?} "\
+                "lays tile ##{tile.name} "\
+                "with rotation #{rotation} on #{hex.name}"\
                 "#{" (#{tile.location_name})" unless tile.location_name.to_s.empty?}"
       end
 
@@ -314,8 +314,8 @@ module Engine
 
           discount = [a.discount, cost].min
           if discount.positive?
-            @log << "#{spender.name} receives a discount of #{@game.format_currency(discount)} from" \
-                    " #{a.owner.name}"
+            @log << "#{spender.name} receives a discount of #{@game.format_currency(discount)} from " \
+                    "#{a.owner.name}"
           end
           return discount
         end

@@ -169,8 +169,8 @@ module Engine
           def win_bid(winner, _corporation)
             return unless winner
 
-            @game.log << "#{winner.entity.name} wins the auction of #{winner.corporation.name}"\
-                         " for #{@game.format_currency(winner.price)}"
+            @game.log << "#{winner.entity.name} wins the auction of #{winner.corporation.name} "\
+                         "for #{@game.format_currency(winner.price)}"
             @winner = winner
           end
 
@@ -188,8 +188,8 @@ module Engine
               id
             end
 
-            @game.log << "Bank liquidates #{acquired_corp.name} for $0,"\
-                         " removing tokens (#{tokens.size}: hexes #{tokens.compact})"
+            @game.log << "Bank liquidates #{acquired_corp.name} for $0, "\
+                         "removing tokens (#{tokens.size}: hexes #{tokens.compact})"
 
             settle_president(acquired_corp)
           end
@@ -535,8 +535,8 @@ module Engine
               corporation.spend(corporation.cash, @game.bank) if corporation.cash.positive?
               corporation.loans.clear
 
-              @game.log << "#{corporation.name} is being liquidated, bank offers $0, corporation had"\
-                           " #{@game.format_currency(@liquidation_cash)} and #{@liquidation_loans.size} loans"
+              @game.log << "#{corporation.name} is being liquidated, bank offers $0, corporation had "\
+                           "#{@game.format_currency(@liquidation_cash)} and #{@liquidation_loans.size} loans"
               @mode = :liquidate
               auction_entity(corporation)
               :liquidate

@@ -109,9 +109,9 @@ module Engine
             merging_sorted = @round.merging.sort
             if (previous_proposer = @round.proposed_mergers[merging_sorted])
               # Filtering proposals would be quite complex as it can be 2 long or 3 long, this is easy.
-              @game.log << "#{previous_proposer.name} already proposed the same exact merger of"\
-                           " #{@round.merging.map(&:name).join(', ')}."\
-                           ' This is against the rules, clearing proposal.'
+              @game.log << "#{previous_proposer.name} already proposed the same exact merger of "\
+                           "#{@round.merging.map(&:name).join(', ')}. "\
+                           'This is against the rules, clearing proposal.'
               @round.merging = nil
               return
             end
@@ -227,8 +227,8 @@ module Engine
               if @round.merging.empty?
                 "#{action.entity.name} proposing merge of #{action.corporation.name}"
               else
-                "#{action.entity.name} adds #{action.corporation.name}"\
-                  " to proposed merge of #{@round.merging.map(&:name).join(', ')}"
+                "#{action.entity.name} adds #{action.corporation.name} "\
+                  "to proposed merge of #{@round.merging.map(&:name).join(', ')}"
               end
             @round.merging << action.corporation
 

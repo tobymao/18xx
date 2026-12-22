@@ -194,8 +194,8 @@ module Engine
             if actions(entity).include?('buy_shares') &&
                 program.until_condition == 'float' && !@game.phase.status.include?('facing_6') && corporation.floatable?
               return [Action::ProgramDisable.new(
-                entity, reason: "#{corporation.name} has enough shares sold to operate next OR"\
-                                " unless all of the #{train_to_operate} trains are sold out"
+                entity, reason: "#{corporation.name} has enough shares sold to operate next OR "\
+                                "unless all of the #{train_to_operate} trains are sold out"
               )]
             end
             super

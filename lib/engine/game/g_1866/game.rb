@@ -949,8 +949,8 @@ module Engine
             loan_str = "#{corporation.name} loans double in value (#{format_currency(game_end_loan)})."
             if corporation_cash.negative?
               player = corporation.owner
-              @log << "#{loan_str} #{corporation.name} pays #{format_currency(corporation.cash)}, and #{player.name}"\
-                      " have to contribute #{format_currency(corporation_cash.abs)}"
+              @log << "#{loan_str} #{corporation.name} pays #{format_currency(corporation.cash)}, and #{player.name} "\
+                      "have to contribute #{format_currency(corporation_cash.abs)}"
               player_spend(player, corporation_cash.abs)
               corporation.spend(corporation.cash, @bank) if corporation.cash.positive?
             else
@@ -1609,8 +1609,8 @@ module Engine
             next if hex_operating_rights?(corporation, token.hex)
 
             next_token = corporation.placed_tokens.last
-            @log << "#{corporation.name} doesn't have operations right to the hex #{token.hex.name}, it's token "\
-                    ' comes back to the charter'
+            @log << "#{corporation.name} doesn't have operations right to the hex #{token.hex.name}, it's token  "\
+                    'comes back to the charter'
             token.remove!
             next if token == next_token
 
@@ -2225,8 +2225,8 @@ module Engine
 
           company.name = name
           company.desc = if @round.operating?
-                           'Buy/Sell a stock turn token. If set to a higher price than the current operating value, it enters'\
-                             ' play as already operated. T = Top row, M = Middle row, and B = Bottom row.'
+                           'Buy/Sell a stock turn token. If set to a higher price than the current operating value, it enters '\
+                             'play as already operated. T = Top row, M = Middle row, and B = Bottom row.'
                          else
                            'Buy a stock turn token. T = Top row, M = Middle row and B = Bottom row.'
                          end

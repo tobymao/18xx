@@ -42,8 +42,8 @@ module Engine
            ].freeze
 
         MARKET_TEXT = Base::MARKET_TEXT.merge(
-           safe_par: 'Minimum Price for a 2($53), 5($74) and 10($120) share'\
-                     ' corporation taking maximum loans to ensure it avoids acquisition',
+           safe_par: 'Minimum Price for a 2($53), 5($74) and 10($120) share '\
+                     'corporation taking maximum loans to ensure it avoids acquisition',
            acquisition: 'Acquisition (Dividends needed to move right: $20: ➤, $40: ➤➤, $60: ➤➤➤, $80: ➤➤➤➤)'
          ).freeze
 

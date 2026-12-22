@@ -421,8 +421,8 @@ module Engine
             owners[t.owner.name] += 1 if t.owner && t.owner != @depot
           end
 
-          @log << "-- Event: #{name} trains downgrade to #{downgrade_name} trains" \
-                  " (#{owners.map { |c, t| "#{c} x#{t}" }.join(', ')}) --"
+          @log << "-- Event: #{name} trains downgrade to #{downgrade_name} trains " \
+                  "(#{owners.map { |c, t| "#{c} x#{t}" }.join(', ')}) --"
         end
 
         def form_sbb!
@@ -450,8 +450,8 @@ module Engine
 
             num_trains = corp.trains.size
             if num_trains.positive?
-              @log << "#{sbb.name} receives #{num_trains} train#{'s' unless num_trains == 1}:" \
-                      " #{corp.trains.map(&:name).join(', ')}"
+              @log << "#{sbb.name} receives #{num_trains} train#{'s' unless num_trains == 1}: " \
+                      "#{corp.trains.map(&:name).join(', ')}"
               transfer(:trains, corp, sbb)
             end
 

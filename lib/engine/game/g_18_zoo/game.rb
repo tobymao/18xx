@@ -244,11 +244,11 @@ module Engine
 
         STATUS_TEXT = Base::STATUS_TEXT.merge(
           'ipo_9' => ['IPO 9 (bonus)',
-                      'Corporation gets 5$N bonus in the treasury; must place a yellow or a green'\
-                      ' track in the Home and up to 2 yellow tracks'],
+                      'Corporation gets 5$N bonus in the treasury; must place a yellow or a green '\
+                      'track in the Home and up to 2 yellow tracks'],
           'ipo_12' => ['IPO 12 (bonus)',
-                       'Corporation gets 10$N bonus in the treasury; must place a yellow or a green'\
-                       ' or a brown track in the Home and up to 4 yellow tracks'],
+                       'Corporation gets 10$N bonus in the treasury; must place a yellow or a green '\
+                       'or a brown track in the Home and up to 4 yellow tracks'],
           'grey_homes' => ['Grey Homes',
                            '3 Grey tracks available; upgrade HOME of GIRAFFES, TIGERS and BROWN BEARS'],
         ).freeze
@@ -514,8 +514,8 @@ module Engine
                                                      .find { |c| !c.ipoed }
             @near_families_purchasable = [{ direction: 'next', id: next_corporation.id },
                                           { direction: 'reverse', id: previous_corporation.id }]
-            @log << "Near family rule: next choice is either #{previous_corporation.full_name} or"\
-                    " #{next_corporation.full_name} (choosing one excludes the other one)"
+            @log << "Near family rule: next choice is either #{previous_corporation.full_name} or "\
+                    "#{next_corporation.full_name} (choosing one excludes the other one)"
           else
             if @corporations.count(&:ipoed) == 2
               @near_families_direction = @near_families_purchasable.find { |c| c[:id] == corporation.id }[:direction]
@@ -781,8 +781,8 @@ module Engine
           # Route cannot use Hole as off-board and as pass-through, or used twice
           count_holes = holes_in_route.size
           if count_holes > 2
-            raise GameError, 'Hole cannot be used as a terminal and as a tunnel at the same time; neither can be used'\
-                             ' multiple times as tunnel with the same squirrel (train)'
+            raise GameError, 'Hole cannot be used as a terminal and as a tunnel at the same time; neither can be used '\
+                             'multiple times as tunnel with the same squirrel (train)'
           end
 
           # Route cannot go in and out from the same hex
@@ -858,10 +858,10 @@ module Engine
           if holes_assignment
             c1 = @holes.first.coordinates
             c2 = @holes.last.coordinates
-            help << "Off-boards #{c1}, #{c2} are special: they can be used at the beginning or end of a route, and"\
-                    ' may also be passed through. Click on it to use it as a beginning or end of a route. Click on'\
-                    " the first stop out of the off-board #{c1} and the first stop out of the off-board #{c2} to run"\
-                    ' a route through.'
+            help << "Off-boards #{c1}, #{c2} are special: they can be used at the beginning or end of a route, and "\
+                    'may also be passed through. Click on it to use it as a beginning or end of a route. Click on '\
+                    "the first stop out of the off-board #{c1} and the first stop out of the off-board #{c2} to run "\
+                    'a route through.'
           end
           if corn_assignment
             help << 'Any train running in a city which has a "Wheat" token increase route value by '\
@@ -1008,15 +1008,15 @@ module Engine
                              end
 
           @timeline = [
-            "ZOOTicket: the current value is #{format_currency(@ticket_zoo_current_value)}."\
-            ' Numbers 4,5,6…20 on the timeline are the value of a single ZOOTicket during each round'\
-            ' (i.e. a ZOOTicket is worth 9$N in the OR 2.2). At the end of game each non-sold ZOOTicket is worth'\
-            ' 20$N.',
+            "ZOOTicket: the current value is #{format_currency(@ticket_zoo_current_value)}. "\
+            'Numbers 4,5,6…20 on the timeline are the value of a single ZOOTicket during each round '\
+            '(i.e. a ZOOTicket is worth 9$N in the OR 2.2). At the end of game each non-sold ZOOTicket is worth '\
+            '20$N.',
           ]
           @timeline << "NEARBY FAMILY: #{near_family_text}" if near_family_text
           @timeline << 'SR 3: at the start of SR 3 the reserved R shares are available to buy.'
-          @timeline << 'END: if during a forced train purchase the player doesn\'t have enough money, the bank covers'\
-                       ' the expense; the player gets a penalty equal to twice what the bank paid'
+          @timeline << 'END: if during a forced train purchase the player doesn\'t have enough money, the bank covers '\
+                       'the expense; the player gets a penalty equal to twice what the bank paid'
         end
 
         def rust?(train, purchased_train)

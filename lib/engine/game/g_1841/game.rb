@@ -1684,16 +1684,16 @@ module Engine
             min_to_remove = map_token_cnt - max_placed
             max_to_remove = map_token_cnt - min_placed
 
-            @log << "#{@merger_target.name} will have #{total_token_cnt} tokens."\
-                    " Up to #{max_unplaced} tokens can be on the charter."
-            @log << "Any token of #{@merger_corpa.name} or #{@merger_corpb.name} left on the map will be"\
-                    " automatically replaced by a token of #{@merger_target.name}"
+            @log << "#{@merger_target.name} will have #{total_token_cnt} tokens. "\
+                    "Up to #{max_unplaced} tokens can be on the charter."
+            @log << "Any token of #{@merger_corpa.name} or #{@merger_corpb.name} left on the map will be "\
+                    "automatically replaced by a token of #{@merger_target.name}"
           end
 
           if max_to_remove.positive?
             @log << if min_to_remove == max_to_remove
-                      "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name}"\
-                        " and/or #{@merger_corpb.name} from map"
+                      "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name} "\
+                        "and/or #{@merger_corpb.name} from map"
                     else
                       "Must remove #{min_to_remove} to #{max_to_remove} tokens of "\
                         "#{@merger_corpa.name} and/or #{@merger_corpb.name} from map"
@@ -2772,8 +2772,8 @@ module Engine
                              " : Game Ends at conclusion of #{round_end.short_name} #{turn}.#{@phase.operating_rounds}"
                            end
                          when :one_more_full_or_set
-                           " : Game Ends at conclusion of #{round_end.short_name}"\
-                           " #{@final_turn}.#{final_operating_rounds}"
+                           " : Game Ends at conclusion of #{round_end.short_name} "\
+                           "#{@final_turn}.#{final_operating_rounds}"
                          when :current_turn
                            if @round.is_a?(Round::Operating)
                              ' : Game Ends at conclusion of this turn'

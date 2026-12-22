@@ -181,8 +181,8 @@ module Engine
             source.trains.each { |train| train.operated = false } if source.operating_history[[@game.turn, @round.round_num]].nil?
             transferred = @game.transfer(:trains, source, destination)
 
-            @game.log << "#{destination.name} takes #{transferred.map(&:name).join(', ')}"\
-                         " train#{'s' unless transferred.one?} from #{source.name}"
+            @game.log << "#{destination.name} takes #{transferred.map(&:name).join(', ')} "\
+                         "train#{'s' unless transferred.one?} from #{source.name}"
           end
 
           # The owned Corporation's Treasury, rounded down to the nearest $10
@@ -199,8 +199,8 @@ module Engine
             return unless remaining_cash.positive?
 
             source.spend(remaining_cash, destination)
-            @game.log << "#{destination.name} takes #{@game.format_currency(remaining_cash)}"\
-                         " from #{source.name} remaining cash"
+            @game.log << "#{destination.name} takes #{@game.format_currency(remaining_cash)} "\
+                         "from #{source.name} remaining cash"
           end
 
           def payout_shareholders(source, payout)

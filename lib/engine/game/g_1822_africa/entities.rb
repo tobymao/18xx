@@ -32,8 +32,8 @@ module Engine
           {
             name: 'P4 (Pullman)',
             sym: 'P4',
-            desc: 'MAJOR/MINOR, Phase 3. A "Pullman" carriage that can be added to another train owned by the company.'\
-                  ' It converts the train into a + train. Does not count against train limit and does not count '\
+            desc: 'MAJOR/MINOR, Phase 3. A "Pullman" carriage that can be added to another train owned by the company. '\
+                  'It converts the train into a + train. Does not count against train limit and does not count '\
                   'as a train for the purposes of train ownership. Can’t be sold to another company.',
             value: 0,
             revenue: 10,

@@ -322,8 +322,8 @@ module Engine
           return if block == @corporation_blocks.last
 
           next_block = @corporation_blocks[@corporation_blocks.index(block) + 1]
-          @log << 'All shares of the current block have been sold.'\
-                  " The next block is now available, starting with #{next_block.first.name}"
+          @log << 'All shares of the current block have been sold. '\
+                  "The next block is now available, starting with #{next_block.first.name}"
           next_block.each { |corp_to_ipo| corp_to_ipo.ipoed = true }
         end
 

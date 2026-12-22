@@ -52,8 +52,8 @@ module Engine
           player == @auction_triggerer || max_bid(player, @auctioning) >= min
         end
         cannot_bid.each do |player|
-          @game.log << "#{player.name} cannot bid #{@game.format_currency(min)}"\
-                       " and is out of the auction for #{@auctioning.name}"
+          @game.log << "#{player.name} cannot bid #{@game.format_currency(min)} "\
+                       "and is out of the auction for #{@auctioning.name}"
         end
         resolve_bids
       end
@@ -76,8 +76,8 @@ module Engine
           player == bid.entity || max_bid(player, @auctioning) >= min
         end
         passing.each do |player|
-          @game.log << "#{player.name} cannot bid #{@game.format_currency(min)}"\
-                       " and is out of the auction for #{@auctioning.name}"
+          @game.log << "#{player.name} cannot bid #{@game.format_currency(min)} "\
+                       "and is out of the auction for #{@auctioning.name}"
           remove_from_auction(player)
         end
       end

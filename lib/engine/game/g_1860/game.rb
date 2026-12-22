@@ -828,8 +828,8 @@ module Engine
                          when :full_or
                            " : Game Ends at conclusion of #{round_end.short_name} #{turn}.#{operating_rounds}"
                          when :one_more_full_or_set
-                           " : Game Ends at conclusion of #{round_end.short_name}"\
-                           " #{@final_turn}.#{final_operating_rounds}"
+                           " : Game Ends at conclusion of #{round_end.short_name} "\
+                           "#{@final_turn}.#{final_operating_rounds}"
                          end
           end
 

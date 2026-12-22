@@ -744,8 +744,8 @@ module Engine
             end
 
             if remaining_fine.positive? && can_sell_any_shares?(player)
-              @log << "-- #{player.name} owes #{format_currency(remaining_fine)} on all obligations and is required"\
-                      ' to sell some or all assets --'
+              @log << "-- #{player.name} owes #{format_currency(remaining_fine)} on all obligations and is required "\
+                      'to sell some or all assets --'
               @round.pending_forced_sales << {
                 entity: player,
                 amount: remaining_fine,
