@@ -109,12 +109,10 @@ module Engine
         TILE_RESERVATION_BLOCKS_OTHERS = :always
         TOKEN_PLACEMENT_ON_TILE_LAY_ENTITY = :owner
         REVISITABLE_NODES = %w[town double_town].freeze
-        # bank-break ends current OR; first level-8 purchase ends after the final OR set following an SR
         GAME_END_CHECK = { bank: :current_or, final_phase: :one_more_full_or_set }.freeze
         GAME_END_REASONS_TIMING_TEXT = Base::GAME_END_REASONS_TIMING_TEXT.merge(
-          one_more_full_or_set:
-            'Finish the current OR set, play an SR, then the final two ORs ' \
-            '(three if level 8 was bought in the second OR of a set)',
+          one_more_full_or_set: 'Finish the current OR set, play an SR, then two more ORs ' \
+                                '(three if level 8 was bought in the second OR of a set)',
         ).freeze
         # Physical game includes 20×£5,000 notes set aside at setup; injected when first level-8 bought
         REMAINDER_CASH = 100_000
@@ -146,8 +144,7 @@ module Engine
           ],
           'remainder_cash_added' => [
             'Remainder Cash Added',
-            '£100,000 remainder cash added to bank; finish the current OR set, play an SR, ' \
-            'then the final two ORs (three if level 8 was bought in the second OR of a set)',
+            '£100,000 remainder cash added to bank',
           ]
         ).freeze
 
@@ -1788,7 +1785,7 @@ module Engine
           @remainder_cash_added = true
           remainder = self.class::REMAINDER_CASH
           @bank.add_cash(remainder)
-          @log << "-- Event: #{self.class::EVENTS_TEXT['remainder_cash_added'][1]} --"
+          @log << "-- Event: #{format_currency(remainder)} remainder cash added to bank --"
         end
 
         # UP movement at end of SR: only for majors and nationals that are fully player-held
