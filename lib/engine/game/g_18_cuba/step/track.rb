@@ -13,6 +13,10 @@ module Engine
           include RentFcStation
           include SkipForNational
 
+          def can_rent_fc_station?(entity)
+            super && can_lay_tile?(entity)
+          end
+
           def fc_rental_useful?(entity)
             @game.fc_rental_opens_hex?(entity)
           end

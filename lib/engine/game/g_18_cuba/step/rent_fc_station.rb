@@ -11,10 +11,11 @@ module Engine
           end
 
           def actions(entity)
-            return super unless can_rent_fc_station?(entity)
-            return super if !@game.loading && fc_rentable_cities(entity).empty?
+            actions = super
+            return actions unless can_rent_fc_station?(entity)
+            return actions if !@game.loading && fc_rentable_cities(entity).empty?
 
-            super | %w[choose pass]
+            actions | %w[choose pass]
           end
 
           def can_rent_fc_station?(entity)
