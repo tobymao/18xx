@@ -540,11 +540,6 @@ module Engine
           @phase.status.include?('two_tile_lays') ? self.class::TWO_TILE_LAYS : self.class::YELLOW_TILE_LAY
         end
 
-        def place_home_token(corporation)
-          super
-          clear_graph_for_entity(corporation)
-        end
-
         def corp_groups
           @corp_groups ||= CORP_GROUPS.transform_values { |syms| syms.map { |s| corporation_by_id(s) } }
         end

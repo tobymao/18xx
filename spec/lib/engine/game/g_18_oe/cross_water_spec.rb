@@ -149,20 +149,45 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
   end
 
   describe 'home token placement (§11.1.3, §11.1.6)' do
-    it 'invalidates a cached sea network when a home token blocks a route' do
+    it 'clears a cached sea network when a home token makes a hex unreachable' do
       token!('I50', dsj)
       game.clear_graph
       lnwr = game.corporation_by_id('LNWR')
       hex = game.hex_by_id('J29')
       tile = game.tiles.find { |t| t.name == '3' && !t.hex }
-      cached = game.graph.sea_connectivity(dsj)
 
       expect(game.cross_water_tile_fee(dsj, hex, tile)).to eq(40)
 
       game.place_home_token(lnwr)
 
-      expect(game.graph.sea_connectivity(dsj)).not_to equal(cached)
-      expect(game.cross_water_tile_fee(dsj, hex, tile)).to eq(0)
+      connectivity = game.graph.sea_connectivity(dsj)
+      expect(game.graph.connected_hexes(dsj)).not_to have_key(hex)
+      expect(connectivity.tile_cost(hex, tile)).to be_nil
+      expect(connectivity.tile_cost(game.hex_by_id('I50'), tile)).to eq(0)
+    end
+
+    it 'raises the cached cross-water fee when a home token blocks the cheaper sea route' do
+      lay!('AA20', '6', 5)
+      lay!('AC10', '4', 4)
+      lay!('AC12', '4', 1)
+      lay!('AC6', 'OE1', 4)
+      lay!('AC8', '57', 4)
+      lay!('AD15', '58', 2)
+      lay!('AD17', '621', 1)
+      token!('AA20', dsj)
+      game.clear_graph
+
+      hex = game.hex_by_id('AC14')
+      tile = game.tiles.find { |t| t.name == '8' && !t.hex }
+      tile.rotate!(5)
+
+      expect(game.cross_water_tile_fee(dsj, hex, tile)).to eq(10)
+
+      game.place_home_token(game.corporation_by_id('MZA'))
+
+      expect(game.graph.connected_hexes(dsj)).to have_key(hex)
+      expect(game.graph.sea_connectivity(dsj).tile_cost(hex, tile)).to eq(4)
+      expect(game.cross_water_tile_fee(dsj, hex, tile)).to eq(20)
     end
   end
 
