@@ -1954,7 +1954,8 @@ module Engine
         end
 
         def reserve_share!(corporation)
-          share = corporation.ipo_shares.reject(&:president).last
+          custodial = custodial_share(corporation)
+          share = corporation.ipo_shares.reject { |s| s.president || s == custodial }.last
           @reserved_shares << share
           refresh_reserved_shares!([share])
           add_reservation_card!(share)
