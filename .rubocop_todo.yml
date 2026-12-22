@@ -1,6 +1,5 @@
-# Cops that flag existing code since the update from rubocop 1.27. Lint and Performance cops skip only the
-# files that fail them, so they still check new code; the rest are off. Remove a file or an entry in the PR
-# that fixes its offenses.
+# Cops that flag existing code since the update from rubocop 1.27. All are off, so new code isn't checked
+# either. Remove an entry in the PR that fixes its offenses.
 
 Layout/LineContinuationSpacing:
   Enabled: false
