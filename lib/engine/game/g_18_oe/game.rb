@@ -1387,16 +1387,18 @@ module Engine
         def upgrade_cost(tile, hex, entity, spender, log: true)
           return 0 if national?(entity) || hex.assigned?(self.class::BRANDT_TOKEN)
 
-          base_cost = tile.upgrades.sum(&:cost)
-          return super(tile, hex, entity, spender) if base_cost.zero?
+          terrain_cost(tile, hex, entity, spender, log: log)
+        end
 
+        def terrain_cost(tile, hex, entity, spender, log: true)
+          base_cost = tile.upgrades.sum(&:cost)
           zone_match = track_rights_zones(entity).any? do |zone|
             self.class::ZONE_DISCOUNT_ZONES.include?(zone) &&
               self.class::NATIONAL_REGION_HEXES[zone].include?(hex.coordinates)
           end
 
           terrain_minor = terrain_discount_minor(entity, tile)
-          return super(tile, hex, entity, spender) if !zone_match && !terrain_minor
+          return base_cost if !zone_match && !terrain_minor
 
           multiplier = if zone_match
                          1 - (terrain_minor ? self.class::ZONE_TERRAIN_DISCOUNT_RATE : self.class::ZONE_DISCOUNT_RATE)
@@ -2604,13 +2606,10 @@ module Engine
           end
         end
 
-        def brandt_removal_cost(corporation, hex)
+        def brandt_removal_cost(corporation, hex, log: false)
           return 0 if national?(corporation)
 
-          cost = hex.original_tile.upgrades.sum(&:cost)
-          return cost unless terrain_discount_minor(corporation, hex.original_tile)
-
-          (cost * self.class::TERRAIN_COST_MULTIPLIER).floor
+          terrain_cost(hex.original_tile, hex, corporation, corporation, log: log)
         end
 
         def brandt_removal_points(hex)
@@ -2619,7 +2618,7 @@ module Engine
 
         def remove_brandt_token!(corporation, hex)
           company = brandt_private
-          cost = brandt_removal_cost(corporation, hex)
+          cost = brandt_removal_cost(corporation, hex, log: true)
           corporation.spend(cost, bank) if cost.positive?
           clear_brandt_token!(hex)
           @log << "#{corporation.name} removes the Brandt & Brandau token from #{hex.name}" \
