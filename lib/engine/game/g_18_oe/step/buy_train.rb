@@ -24,6 +24,10 @@ module Engine
             super && !forced_national?(entity) && !insolvency?(entity)
           end
 
+          def cheapest_train_price(entity)
+            @depot.min_depot_price(entity)
+          end
+
           def forced_national?(entity)
             @game.forced_national_conversion?(entity)
           end
