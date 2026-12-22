@@ -65,6 +65,33 @@ module Engine
         expect(game.miami_scores_zero?).to be(false)
       end
 
+      describe 'with the Key West token placed' do
+        let(:fecr_route) { Struct.new(:phase, :train, :corporation).new(game.phase, game.depot.trains.first, game.fecr_corp) }
+
+        before { game.place_miami_token }
+
+        it 'adds $50 for the FECR even while Miami scores $0' do
+          expect(game.miami_scores_zero?).to be(true)
+          expect(game.miami_revenue(fecr_route, [other_stop, miami_stop])).to eq(-printed_value + 50)
+        end
+
+        it 'adds $50 for the FECR once Miami pays its printed value' do
+          run_with(other_stop, miami_stop)
+          next_round
+
+          expect(game.miami_scores_zero?).to be(false)
+          expect(game.miami_revenue(fecr_route, [other_stop, miami_stop])).to eq(50)
+        end
+
+        it 'adds nothing for another corporation' do
+          expect(game.miami_revenue(route, [other_stop, miami_stop])).to eq(-printed_value)
+        end
+
+        it 'adds nothing for the FECR when the route does not reach Miami' do
+          expect(game.miami_revenue(fecr_route, [other_stop])).to eq(0)
+        end
+      end
+
       it 'tells the players when Miami is first reached, and only then' do
         run_with(other_stop)
         expect(game.log.map(&:message).grep(/Miami/)).to be_empty
