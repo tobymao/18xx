@@ -85,23 +85,28 @@ module Engine
           def buyable_trains(entity)
             return [] if @game.national?(entity)
 
-            trains = super.reject(&:rusted)
-            trains = trains.reject { |t| @game.pullman?(t) && t.owned_by_corporation? } if cannot_afford_transfer?(entity)
-            trains = trains.reject { |t| @game.pullman?(t) } if @game.pullman(entity)
-            trains = trains.reject { |t| t.owned_by_corporation? && @game.national?(t.owner) }
-            trains = trains.select { |t| @game.pullman?(t) } if at_train_limit?(entity)
+            obligation_active = @game.train_obligation_active?
+            obligation_fulfilled = obligation_active && @game.fulfilled_train_obligation?(entity)
+            return [] if obligation_fulfilled && !@game.non_starter_trains_available?
 
-            # Level 8 trains visible via available_on:'7+7' but gated until 4th L7 purchase (§11.6)
-            trains = trains.reject { |t| t.name == '8+8' } unless @game.level8_train_available?
+            obligation_pending = obligation_active && !obligation_fulfilled
+            reserved_train_name = @game.reserved_train_name if obligation_pending
+            cannot_afford_transfer = cannot_afford_transfer?(entity)
+            owns_pullman = @game.pullman(entity)
+            at_train_limit = at_train_limit?(entity)
+            level8_available = @game.level8_train_available?
 
-            return trains unless @game.train_obligation_active?
+            super.reject do |train|
+              pullman = @game.pullman?(train)
+              owned_by_corporation = train.owned_by_corporation?
 
-            if @game.fulfilled_train_obligation?(entity)
-              return [] unless @game.non_starter_trains_available?
-
-              trains.reject { |t| @game.reserved_train?(t) }
-            else
-              trains.select { |t| t.name == @game.reserved_train_name && t.from_depot? }
+              train.rusted ||
+                (pullman && (owns_pullman || (cannot_afford_transfer && owned_by_corporation))) ||
+                (!pullman && at_train_limit) ||
+                (owned_by_corporation && @game.national?(train.owner)) ||
+                (!level8_available && train.name == '8+8') ||
+                (obligation_fulfilled && @game.reserved_train?(train)) ||
+                (obligation_pending && (train.name != reserved_train_name || !train.from_depot?))
             end
           end
 
