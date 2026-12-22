@@ -2095,7 +2095,7 @@ module Engine
           return pullman_route_distance_str(route) if route.train.name[-1] == '+'
           return e_route_distance_str(route) if route.train.name == 'E'
 
-          super(route)
+          super
         end
 
         private

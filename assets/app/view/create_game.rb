@@ -439,12 +439,7 @@ module View
     def render_game_type
       if @is_async.nil?
         is_async = setting_for(:is_async)
-        @is_async =
-          if is_async.nil?
-            true
-          else
-            is_async
-          end
+        @is_async = is_async.nil? || is_async
       end
 
       h(:div, { style: { padding: '0.5rem' } }, [
@@ -478,7 +473,7 @@ module View
 
         if min_players < @min_p[title] || max_players > @max_p[title] || min_players > max_players
           min = @min_p[title] == @max_p[title] ? '' : "within #{@min_p[title]}-"
-          player_s = "player#{@max_p[title] == 1 ? '' : 's'}"
+          player_s = "player#{'s' unless @max_p[title] == 1}"
           return store(:flash_opts, "Invalid player count. Must be #{min}#{@max_p[title]} #{player_s}.")
         end
       end

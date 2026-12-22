@@ -28,14 +28,6 @@ Lint/NonAtomicFileOperation:
   Exclude:
     - 'lib/assets.rb'
 
-Lint/RedundantCopDisableDirective:
-  Exclude:
-    - 'lib/engine/part/revenue_center.rb'
-
-Lint/RedundantRequireStatement:
-  Exclude:
-    - 'lib/disposable_email.rb'
-
 Lint/RedundantSafeNavigation:
   Exclude:
     - 'assets/app/view/game_card.rb'
@@ -51,21 +43,12 @@ Lint/SharedMutableDefault:
   Exclude:
     - 'lib/user_stats.rb'
 
-Lint/UselessAssignment:
-  Exclude:
-    - 'assets/app/view/game/buy_trains.rb'
-    - 'lib/engine/game/g_18_royal_gorge/step/route.rb'
-
 Lint/UselessConstantScoping:
   Exclude:
     - 'assets/app/view/chat.rb'
     - 'lib/engine/game/g_1824/game.rb'
     - 'lib/engine/game/g_1858_switzerland/game.rb'
     - 'lib/engine/game/g_18_zoo/game.rb'
-
-Lint/UselessNumericOperation:
-  Exclude:
-    - 'lib/engine/game/g_18_usa/step/dividend.rb'
 
 Lint/UselessOr:
   Exclude:
@@ -101,9 +84,6 @@ Performance/StringInclude:
   Exclude:
     - 'scripts/migrate_endgames.rb'
 
-Style/ArgumentsForwarding:
-  Enabled: false
-
 Style/BitwisePredicate:
   Enabled: false
 
@@ -122,12 +102,6 @@ Style/DigChain:
 Style/DirectiveScope:
   Enabled: false
 
-Style/EmptyStringInsideInterpolation:
-  Enabled: false
-
-Style/FetchEnvVar:
-  Enabled: false
-
 Style/HashExcept:
   Enabled: false
 
@@ -135,9 +109,6 @@ Style/HashSlice:
   Enabled: false
 
 Style/InverseMethods:
-  Enabled: false
-
-Style/KeywordArgumentsMerging:
   Enabled: false
 
 Style/MapCompactWithConditionalBlock:
@@ -164,25 +135,10 @@ Style/ReduceToHash:
 Style/RedundantArgument:
   Enabled: false
 
-Style/RedundantArrayConstructor:
-  Enabled: false
-
-Style/RedundantCondition:
-  Enabled: false
-
-Style/RedundantConstantBase:
-  Enabled: false
-
 Style/RedundantEach:
   Enabled: false
 
 Style/RedundantFilterChain:
-  Enabled: false
-
-Style/RedundantRegexpArgument:
-  Enabled: false
-
-Style/RedundantSelf:
   Enabled: false
 
 Style/SafeNavigation:
@@ -194,19 +150,10 @@ Style/SafeNavigationChainLength:
 Style/SelectByKind:
   Enabled: false
 
-Style/SelfAssignment:
-  Enabled: false
-
-Style/SuperArguments:
-  Enabled: false
-
 Style/SymbolProc:
   Enabled: false
 
 Style/TallyMethod:
-  Enabled: false
-
-Style/TimeNow:
   Enabled: false
 
 Style/YodaCondition:

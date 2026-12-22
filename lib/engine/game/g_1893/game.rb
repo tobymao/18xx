@@ -1298,7 +1298,7 @@ module Engine
             next unless bond?(c)
 
             c.name = if c.owner == @bank
-                       "#{bonds_count} Anleihen#{bonds_count.positive? ? 's' : ''} der Stadt Köln"
+                       "#{bonds_count} Anleihen#{'s' if bonds_count.positive?} der Stadt Köln"
                      else
                        'Anleihen der Stadt Köln'
                      end

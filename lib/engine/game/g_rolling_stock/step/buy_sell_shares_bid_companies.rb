@@ -82,7 +82,7 @@ module Engine
                     else
                       "#{entity.name} auctions #{company.sym} for #{@game.format_currency(price)}"
                     end
-            super(action)
+            super
 
             resolve_bids
           end

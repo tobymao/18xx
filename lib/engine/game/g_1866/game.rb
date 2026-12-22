@@ -1876,8 +1876,8 @@ module Engine
           to_price = entity.share_price.price
           return if from_price == to_price && from_suffix == to_suffix
 
-          from = "#{format_currency(from_price)}#{from_suffix == to_suffix ? '' : from_suffix}"
-          to = "#{format_currency(to_price)}#{from_suffix == to_suffix ? '' : to_suffix}"
+          from = "#{format_currency(from_price)}#{from_suffix unless from_suffix == to_suffix}"
+          to = "#{format_currency(to_price)}#{to_suffix unless from_suffix == to_suffix}"
           @log << "#{entity.name}'s share price changes from #{from} to #{to}"
         end
 

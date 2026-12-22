@@ -35,7 +35,7 @@ module Engine
       @events = (opts[:events] || []).select { |e| @index == (e['when'] || 1) - 1 }
       @reserved = opts[:reserved] || false
       @extra = opts[:extra] || false
-      @requires_token = opts[:requires_token].nil? ? true : opts[:requires_token]
+      @requires_token = opts[:requires_token].nil? || opts[:requires_token]
       @unlimited = opts[:unlimited]
       @opts = opts
       init_variants(opts[:variants])
@@ -72,9 +72,7 @@ module Engine
       }
 
       # Primary variant should be at the head of the list.
-      @variants = Array([@variant, *variants])
-                       .group_by { |v| v[:name] }
-                       .transform_values(&:first)
+      @variants = [@variant, *variants].group_by { |v| v[:name] }.transform_values(&:first)
     end
 
     def variant=(new_variant)

@@ -343,7 +343,7 @@ module Engine
                 sym: share.id,
                 name: director ? "#{corporation.id} Director" : "#{corporation.id} Share",
                 value: CORPORATION_PRICES[corporation.id] * share.percent / 10,
-                desc: "#{share.percent}% of #{corporation.name}#{director ? " (Director's Certificate)" : ''}. "\
+                desc: "#{share.percent}% of #{corporation.name}#{" (Director's Certificate)" if director}. "\
                       "#{home_description(corporation)}",
                 type: director ? :director : :share,
                 color: corporation.color,

@@ -66,7 +66,7 @@ module Engine
       @float_percent = opts[:float_percent] || 60
       @float_excludes_market = opts[:float_excludes_market] || false
       @float_includes_reserved = opts[:float_includes_reserved] || false
-      @floatable = opts[:floatable].nil? ? true : opts[:floatable]
+      @floatable = opts[:floatable].nil? || opts[:floatable]
       @floated = false
       @max_ownership_percent = opts[:max_ownership_percent] || 60
       @min_price = opts[:min_price]

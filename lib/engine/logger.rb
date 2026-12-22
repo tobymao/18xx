@@ -22,5 +22,5 @@ end
 if RUBY_ENGINE == 'opal'
   # see `App#setup_logger` in assets/app/app.rb for browser logger setup
 else
-  Engine::Logger.set_level(ENV['ENGINE_LOG_LEVEL'], ENV['RACK_ENV'] == 'production')
+  Engine::Logger.set_level(ENV.fetch('ENGINE_LOG_LEVEL', nil), ENV['RACK_ENV'] == 'production')
 end

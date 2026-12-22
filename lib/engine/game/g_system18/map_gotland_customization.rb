@@ -582,7 +582,7 @@ module Engine
             unfloated_count = corporations.count { |c| !c.floated? && c.floatable }
             if unfloated_count.positive?
               log << 'No new corporations floated during stock round'
-              log << "Exporting unfloated corporations count #{unfloated_count} train#{unfloated_count > 1 ? 's' : ''}"
+              log << "Exporting unfloated corporations count #{unfloated_count} train#{'s' if unfloated_count > 1}"
               unfloated_count.times do
                 depot.export! unless depot.upcoming.empty?
               end

@@ -26,12 +26,12 @@ module Engine
         @count = count
         @count_per_or = count_per_or
         @count_this_or = 0
-        @use_across_ors = use_across_ors.nil? ? true : use_across_ors
+        @use_across_ors = use_across_ors.nil? || use_across_ors
         @used = false
         @remove = remove&.to_s
         @start_count = @count
         @passive = passive.nil? ? @when.empty? : passive
-        @remove_when_used_up = remove_when_used_up.nil? ? true : remove_when_used_up
+        @remove_when_used_up = remove_when_used_up.nil? || remove_when_used_up
 
         setup(**opts)
       end

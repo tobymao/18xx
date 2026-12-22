@@ -579,7 +579,7 @@ module Engine
           end
 
           unless minor.trains.empty?
-            trains_str = "#{minor.trains.map(&:name).join(', ')} train#{minor.trains.size > 1 ? 's' : ''}"
+            trains_str = "#{minor.trains.map(&:name).join(', ')} train#{'s' if minor.trains.size > 1}"
             @log << "#{prussian.name} receives #{trains_str}"
             minor.trains.dup.each { |t| buy_train(prussian, t, :free) }
           end

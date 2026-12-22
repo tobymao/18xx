@@ -244,7 +244,7 @@ module View
           partial = @current_entity.cash < @current_entity.debt
           amount = [@current_entity.cash, @current_entity.debt].min
           [h(:button, { on: { click: payoffdebt } },
-             "Pay off debt#{partial ? ' (Partial)' : ''} - #{@game.format_currency(amount)}")]
+             "Pay off debt#{' (Partial)' if partial} - #{@game.format_currency(amount)}")]
         end
 
         def render_payoff_player_debt_partial_button
