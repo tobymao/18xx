@@ -540,6 +540,15 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
         expect(minor_f.abilities.first.count_this_or).to eq(1)
         expect(token_hex.assigned?('BBE')).to be(false)
       end
+
+      it "applies Minor F's terrain discount to the removal price and payment (errata)" do
+        expect(game.brandt_removal_cost(minor_f, token_hex)).to eq(30)
+        expect(removal_step.choices).to include('J23' => 'Remove B&B token on J23 (£30, 1 pt)')
+        cash = minor_f.cash
+        choose!(minor_f, 'J23')
+
+        expect(cash - minor_f.cash).to eq(30)
+      end
     end
 
     describe 'closing' do

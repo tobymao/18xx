@@ -2607,7 +2607,10 @@ module Engine
         def brandt_removal_cost(corporation, hex)
           return 0 if national?(corporation)
 
-          hex.original_tile.upgrades.sum(&:cost)
+          cost = hex.original_tile.upgrades.sum(&:cost)
+          return cost unless terrain_discount_minor(corporation, hex.original_tile)
+
+          (cost * self.class::TERRAIN_COST_MULTIPLIER).floor
         end
 
         def brandt_removal_points(hex)
