@@ -124,8 +124,9 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
       connectivity.instance_variable_set(:@game, game)
       connectivity.instance_variable_set(:@corporation, dsj)
       connectivity.instance_variable_set(:@edges, graph)
+      connectivity.instance_variable_set(:@lille_crossings, [])
       game.instance_variable_get(:@port_authorities)[dsj] = seas
-      connectivity.send(:reduced_costs, [:departure]).fetch(:arrival)
+      connectivity.send(:cost_layers, [:departure]).last.fetch(:arrival)
     end
 
     it 'uses up to two zones from each owned sea' do
