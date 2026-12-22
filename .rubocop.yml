@@ -160,6 +160,10 @@ Style/CommandLiteral:
   Enabled: true
   EnforcedStyle: mixed
 
+# clamp raises when low > high, but -a would still rewrite an if/elsif/else that allows it
+Style/ComparableClamp:
+  SafeAutoCorrect: false
+
 Style/Documentation:
   Enabled: false
 
