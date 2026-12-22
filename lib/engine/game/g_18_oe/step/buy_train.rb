@@ -175,8 +175,10 @@ module Engine
             end
 
             reserved = train.name == @game.reserved_train_name && train.from_depot?
+            open_market = reserved && @depot.discarded.include?(train)
             royalty = @game.pullman?(train) && train.from_depot? && !@depot.discarded.include?(train)
             super
+            @game.release_orphaned_reserved_train!(action.entity) if open_market
             @game.pay_pullman_royalty! if royalty
             @game.fulfill_train_obligation!(action.entity) if reserved
           end

@@ -1116,6 +1116,18 @@ module Engine
           train.name == reserved_train_name && train.from_depot? && !@depot.discarded.include?(train)
         end
 
+        def release_orphaned_reserved_train!(entity)
+          return unless train_obligation_active?
+          return if fulfilled_train_obligation?(entity)
+
+          fulfill_train_obligation!(entity)
+          train = @depot.upcoming.find { |candidate| candidate.name == reserved_train_name }
+          return unless train
+
+          @depot.reclaim_train(train)
+          @log << "#{entity.name}'s reserved #{train.name} goes to the Open Market"
+        end
+
         def non_starter_trains_available?
           major_phase? && @first_or_complete
         end
@@ -1494,6 +1506,7 @@ module Engine
 
         def abandon_minor!(minor)
           @log << "#{minor.name} is abandoned"
+          release_orphaned_reserved_train!(minor)
           minor.trains.reject { |train| minor_m_pullman?(train) }.each { |train| @depot.reclaim_train(train) }
           minor.placed_tokens.each { |token| remove_token_from_play!(token) }
           return_minor_d_token!(minor)
@@ -1523,6 +1536,7 @@ module Engine
         end
 
         def add_minor_charter!(minor, major)
+          release_orphaned_reserved_train!(minor)
           @merged_minors[major] << minor
           @share_pool.transfer_shares(minor.presidents_share.to_bundle, major)
           unless minor.trains.empty?
