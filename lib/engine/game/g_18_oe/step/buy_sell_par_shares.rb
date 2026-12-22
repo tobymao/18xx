@@ -448,6 +448,9 @@ module Engine
           end
 
           def can_buy_any_from_ipo?(entity)
+            return true if @game.corporations.any? do |corporation|
+              corporation.ipoed && corporation.reserved_shares.any? { |share| can_buy?(entity, share.to_bundle) }
+            end
             return super if @game.major_phase?
 
             @game.corporations.any? do |corporation|
