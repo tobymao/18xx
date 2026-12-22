@@ -81,7 +81,7 @@ module Engine
           return if shares.empty?
           return if corporation.type == :regional && shares.size != 2
 
-          shares.last
+          unreserved_treasury_share(corporation)
         end
 
         def reserve_custodial_corporations(player)
