@@ -668,8 +668,8 @@ module Engine
         end
 
         def destination_bonus(routes)
-          full_pay_routes = routes.reject { |route| half_pay_train?(route.train) }
-          super(full_pay_routes) || super
+          half_pay_routes, full_pay_routes = routes.partition { |route| half_pay_train?(route.train) }
+          super(full_pay_routes) || super(half_pay_routes)
         end
 
         def half_pay_train?(train)

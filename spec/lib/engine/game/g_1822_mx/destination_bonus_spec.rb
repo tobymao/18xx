@@ -56,6 +56,12 @@ module Engine
       expect(total_revenue([full_pay_train, half_pay_train])).to eq(90)
     end
 
+    it 'treats a half-pay train with a Pullman attached the same way' do
+      half_pay_train.name += '+'
+
+      expect(total_revenue([full_pay_train, half_pay_train])).to eq(90)
+    end
+
     it 'gives the destination bonus to the half-pay train when it is the only one that earns it' do
       expect(total_revenue([half_pay_train])).to eq(40)
     end
