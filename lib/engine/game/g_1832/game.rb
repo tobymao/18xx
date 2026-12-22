@@ -434,7 +434,7 @@ module Engine
           original_price = corporation.share_price
           original_place = original_price.corporations.index(corporation)
 
-          @share_pool.sell_shares(bundle)
+          super(bundle, allow_president_change: allow_president_change, swap: swap, movement: :none)
           drop_share_price_for_sale(bundle)
           @sell_queue << [bundle, president, seller, original_price, original_place]
         end
