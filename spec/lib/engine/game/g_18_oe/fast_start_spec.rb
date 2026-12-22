@@ -146,17 +146,12 @@ describe 'G18OE Fast Start' do
         expect(game.last_turn_start_action_id).to eq(index)
       end
 
-      undo_target = if game.turn_start_action_id != game.last_game_action_id
-                      game.turn_start_action_id
-                    else
-                      game.last_turn_start_action_id
-                    end
-      restarted = game.process_action(Engine::Action::Undo.new(game.current_entity, action_id: undo_target))
+      restarted = game.process_action(Engine::Action::Undo.new(game.current_entity, action_id: game.last_turn_start_action_id))
 
       expect(restarted.exception).to be_nil
       expect(restarted.round).to be_a(Engine::Round::G18OE::FastStart)
       expect(restarted.round.current_entity.sym).to eq(charters[4].sym)
-      expect(charters.first(5).map { |charter| restarted.corporation_by_id(charter.sym).cash })
+      expect(charters.map { |charter| restarted.corporation_by_id(charter.sym).cash })
         .to eq([130, 140, 150, 160, 120])
     end
 
