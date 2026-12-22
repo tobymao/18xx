@@ -19,6 +19,13 @@ module Engine
             super.merge(redeemed_percent: Hash.new(0))
           end
 
+          def can_gain?(entity, bundle, exchange: false)
+            return super unless exchange
+
+            london = @game.london_company
+            london.owner == entity && exchange_step.can_exchange?(london, bundle)
+          end
+
           def actions(entity)
             return corporate_actions(entity) if entity.corporation? && entity.owned_by?(current_entity)
 
@@ -73,6 +80,10 @@ module Engine
           end
 
           private
+
+          def exchange_step
+            @round.steps.find { |step| step.is_a?(G1832::Step::Exchange) }
+          end
 
           def redeemable_market_share(corporation, shares)
             certificates = shares.reject(&:president)

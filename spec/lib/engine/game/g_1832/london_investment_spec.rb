@@ -43,6 +43,11 @@ module Engine
       game.send(:next_round!) until game.round.stock? && game.round != first_round
     end
 
+    def corporation_row_offers_exchange?(corporation)
+      share = corporation.ipo_shares.reject(&:president).first
+      game.round.active_step.can_gain?(game.current_entity, share, exchange: true)
+    end
+
     before { game.send(:next_round!) }
 
     describe 'exchanging P4 for a share' do
@@ -89,6 +94,39 @@ module Engine
         expect(exchange_step.can_exchange?(london, next_share(corporation('CG')))).to be(false)
         expect(exchange_step.can_exchange?(london, next_share(corporation('SALR')))).to be(true)
         expect(exchange_step.can_exchange?(london)).to be(true)
+      end
+    end
+
+    describe 'the exchange offered on a corporation in the stock round' do
+      before { own_london }
+
+      it 'is offered for a corporation started in this stock round' do
+        start(corporation('CG'), 1)
+
+        expect(corporation_row_offers_exchange?(corporation('CG'))).to be(true)
+      end
+
+      it 'is not offered for a corporation started in an earlier stock round' do
+        start(corporation('CG'), 1)
+        next_stock_round
+        own_london
+
+        expect(corporation_row_offers_exchange?(corporation('CG'))).to be(false)
+      end
+
+      it 'is not offered once P4 has invested in a corporation' do
+        start(corporation('CG'), 1)
+        start(corporation('SALR'), 1)
+        game.p4_invested_in = corporation('CG')
+
+        expect(corporation_row_offers_exchange?(corporation('SALR'))).to be(false)
+      end
+
+      it 'is not offered to a player who does not own P4' do
+        start(corporation('CG'), 1)
+        share = corporation('CG').ipo_shares.reject(&:president).first
+
+        expect(game.round.active_step.can_gain?(other_player, share, exchange: true)).to be(false)
       end
     end
   end
