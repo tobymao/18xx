@@ -150,7 +150,7 @@ module Engine
               @game.nationalize_swift_metropolitan_train! if major.trains.include?(@game.swift_metropolitan_train)
               @game.abandon_minor!(minor)
             else
-              @game.add_minor_charter!(minor, major)
+              @game.add_minor_charter!(minor, major, @round.merge_trains[:trains])
               @round.pending_acquisition = { minor: minor, corporation: major }
               @round.steps.find { |step| step.is_a?(MergeToken) }.resolve_forced!
             end
@@ -202,8 +202,8 @@ module Engine
           def move_trains!(minor, major)
             return [] if minor.trains.empty?
 
-            trains = @game.transfer(:trains, minor, major)
-            @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
+            trains = @game.transfer_minor_trains!(minor, major)
+            @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}" unless trains.empty?
             trains
           end
         end

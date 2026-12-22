@@ -1494,7 +1494,8 @@ module Engine
 
         def abandon_minor!(minor)
           @log << "#{minor.name} is abandoned"
-          minor.trains.reject { |train| minor_m_pullman?(train) }.each { |train| @depot.reclaim_train(train) }
+          minor.trains.reject { |train| minor_m_pullman?(train) || swift_metropolitan_train?(train) }
+               .each { |train| @depot.reclaim_train(train) }
           minor.placed_tokens.each { |token| remove_token_from_play!(token) }
           return_minor_d_token!(minor)
           minor.spend(minor.cash, @bank) if minor.cash.positive?
@@ -1522,19 +1523,37 @@ module Engine
           train.equal?(@minor_m_pullman)
         end
 
-        def add_minor_charter!(minor, major)
+        def transfer_minor_trains!(minor, major)
+          trains = transfer(:trains, minor, major)
+          return trains unless national?(major)
+
+          train = trains.find { |t| swift_metropolitan_train?(t) }
+          return trains unless train
+
+          major.trains.delete(train)
+          train.owner = minor
+          minor.trains << train
+          @crowded_corps = nil
+          trains.delete(train)
+          trains
+        end
+
+        def add_minor_charter!(minor, major, trains = nil)
           @merged_minors[major] << minor
           @share_pool.transfer_shares(minor.presidents_share.to_bundle, major)
           unless minor.trains.empty?
-            trains = transfer(:trains, minor, major)
-            @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}"
+            trains = transfer_minor_trains!(minor, major)
+            @log << "#{major.name} takes #{trains.map(&:name).join(', ')} from #{minor.name}" unless trains.empty?
           end
           pullmans = major.trains.select { |train| pullman?(train) }
           discard_pullman!(major, pullmans.find { |train| !minor_m_pullman?(train) }) if pullmans.size > 1
           return unless major.type == :major
 
           pay_minor_a_bonus!(minor, major) if minor.id == 'A'
-          @minor_charter_assets[minor] = { abilities: minor.abilities.dup, companies: minor.companies.dup }
+          assets = { abilities: minor.abilities.dup, companies: minor.companies.dup }
+          swift_train = trains&.find { |train| swift_metropolitan_train?(train) }
+          assets[:swift_metropolitan_train] = swift_train if swift_train
+          @minor_charter_assets[minor] = assets
           minor.abilities.dup.each do |ability|
             minor.remove_ability(ability)
             major.add_ability(ability)

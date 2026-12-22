@@ -154,6 +154,13 @@ module Engine
           share.owner.shares_by_corporation[minor] << share
           minor.ipoed = true
           minor.floated = true
+          if (train = assets[:swift_metropolitan_train])
+            corporation.trains.delete(train)
+            train.owner = minor
+            minor.trains << train
+            @crowded_corps = nil
+            @log << "#{minor.name}'s #{train.name} returns to #{minor.name}'s charter"
+          end
           abandon_minor!(minor)
         end
 
