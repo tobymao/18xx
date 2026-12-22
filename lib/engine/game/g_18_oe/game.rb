@@ -1953,9 +1953,14 @@ module Engine
             corporation.ipo_shares.count { |share| !share.president } == 2
         end
 
+        def unreserved_treasury_share(corporation)
+          corporation.treasury_shares.reject do |share|
+            share.president || share == reserved_share(corporation) || share == custodial_share(corporation)
+          end.last
+        end
+
         def reserve_share!(corporation)
-          custodial = custodial_share(corporation)
-          share = corporation.ipo_shares.reject { |s| s.president || s == custodial }.last
+          share = unreserved_treasury_share(corporation)
           @reserved_shares << share
           refresh_reserved_shares!([share])
           add_reservation_card!(share)
