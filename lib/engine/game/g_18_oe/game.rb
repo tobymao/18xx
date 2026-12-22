@@ -1653,11 +1653,6 @@ module Engine
           corporation.trains.find { |train| pullman?(train) }
         end
 
-        def assign_minor_m_pullman!(train)
-          train.buyable = false
-          @minor_m_pullman = train
-        end
-
         def discard_pullman!(corporation, train = pullman(corporation))
           return unless train
 
@@ -1731,7 +1726,8 @@ module Engine
           return unless pullman_card
 
           buy_train(holder, pullman_card, :free)
-          assign_minor_m_pullman!(pullman_card)
+          pullman_card.buyable = false
+          @minor_m_pullman = pullman_card
           @log << "#{holder.name} receives a free Pullman"
         end
 

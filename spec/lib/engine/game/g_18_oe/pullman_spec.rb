@@ -302,6 +302,15 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         expect(game.pullman(major)).not_to be_nil
       end
 
+      it 'does not let M buy a Pullman from itself' do
+        card = pullman_card
+        fund!(game, m, 500)
+
+        expect(step.buyable_trains(m)).not_to include(card)
+        expect(step.pullman_buyable?(m)).to be(false)
+        expect { buy!(m, card, 150) }.to raise_error(Engine::GameError, /cannot buy its own Pullman/)
+      end
+
       it 'pays the royalty to the major M merged into' do
         other = start_major!(game, 'GWR', player)
         game.merged_minors[other] << m
@@ -414,19 +423,6 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect(game.depot.discarded).not_to include(held)
       expect(offered).not_to include(held)
       expect(offered.map(&:name)).to include('P')
-    end
-
-    it 'keeps a Pullman M bought after Phase 4 when M is abandoned' do
-      game.event_pullmans_available!
-      minor_m = start_minor!(game, 'M', player, 'RU')
-      held = pullman_card
-      fund!(game, minor_m, 500)
-      buy_train_in_operating_round!(game, minor_m, held)
-
-      game.abandon_minor!(minor_m)
-
-      expect(game.pullman(minor_m)).to equal(held)
-      expect(game.depot.discarded).not_to include(held)
     end
 
     it 'sends a non-M minor Pullman to the Open Market where another RR can buy it' do

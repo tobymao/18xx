@@ -89,6 +89,7 @@ module Engine
             trains = trains.reject { |t| @game.pullman?(t) && t.owned_by_corporation? } if cannot_afford_transfer?(entity)
             trains = trains.reject { |t| @game.pullman?(t) } if @game.pullman(entity)
             trains = trains.reject { |t| abandoned_minor_train?(t) }
+            trains = trains.reject { |t| minor_m_buying_from_itself?(entity, t) }
             trains = trains.reject { |t| t.owned_by_corporation? && @game.national?(t.owner) }
             trains = trains.select { |t| @game.pullman?(t) } if at_train_limit?(entity)
 
@@ -119,7 +120,17 @@ module Engine
           end
 
           def pullman_buyable?(entity)
-            !@game.pullman(entity) && @depot.available(entity).any? { |t| @game.pullman?(t) && !abandoned_minor_train?(t) }
+            !@game.pullman(entity) && @depot.available(entity).any? do |t|
+              @game.pullman?(t) && !abandoned_minor_train?(t) && !minor_m_buying_from_itself?(entity, t)
+            end
+          end
+
+          def pullman_from_minor_m?(train)
+            @game.pullman?(train) && train.from_depot? && !@depot.discarded.include?(train)
+          end
+
+          def minor_m_buying_from_itself?(entity, train)
+            entity == @game.minor_m && pullman_from_minor_m?(train)
           end
 
           def abandoned_minor_train?(train)
@@ -171,14 +182,16 @@ module Engine
               raise GameError, "#{action.entity.name} already owns a Pullman"
             end
             raise GameError, "#{train.owner.name} is abandoned and its trains cannot be bought" if abandoned_minor_train?(train)
+            if minor_m_buying_from_itself?(action.entity, train)
+              raise GameError, "#{action.entity.name} cannot buy its own Pullman"
+            end
             if !@game.pullman?(train) && at_train_limit?(action.entity)
               raise GameError, "#{action.entity.name} has no room for another train"
             end
 
             reserved = train.name == @game.reserved_train_name && train.from_depot?
-            royalty = @game.pullman?(train) && train.from_depot? && !@depot.discarded.include?(train)
+            royalty = pullman_from_minor_m?(train)
             super
-            @game.assign_minor_m_pullman!(train) if @game.pullman?(train) && action.entity == @game.minor_m
             @game.pay_pullman_royalty! if royalty
             @game.fulfill_train_obligation!(action.entity) if reserved
           end

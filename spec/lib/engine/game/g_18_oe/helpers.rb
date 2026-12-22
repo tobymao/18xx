@@ -111,12 +111,4 @@ module G18OESpecHelpers
   def round_step(round, klass)
     round.steps.find { |s| s.is_a?(klass) }
   end
-
-  def buy_train_in_operating_round!(game, entity, train)
-    previous = game.round
-    round = operate_as!(enter_round!(game, game.operating_round(1)), entity)
-    action = Engine::Action::BuyTrain.new(entity, train: train, price: train.price)
-    round_step(round, Engine::Game::G18OE::Step::BuyTrain).process_buy_train(action)
-    enter_round!(game, previous)
-  end
 end
