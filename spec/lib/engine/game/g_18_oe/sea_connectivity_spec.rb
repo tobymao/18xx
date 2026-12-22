@@ -92,6 +92,48 @@ describe 'G18OE sea reach (§11.3.6, §11.3.7)' do
     expect(network(sfr).tile_cost(game.hex_by_id('AB41'), tile)).to eq(1)
   end
 
+  it 'prices track and a city beyond a full Lille reached by ferry (§11.2.2)' do
+    token!('I50', dsj)
+    lay!('N31', 'OE33', 0)
+    lay!('O30', '57', 0)
+    lay!('O32', '9', 2)
+    lille = game.lille_city
+    %w[PLM MZA].first(lille.normal_slots).each do |id|
+      holder = game.corporation_by_id(id)
+      lille.place_token(holder, holder.next_token, free: true, check_tokenable: false)
+    end
+    game.clear_graph
+    tile = game.tiles.find { |t| t.name == '8' && !t.hex }.tap { |t| t.rotate!(2) }
+
+    expect(network.tile_cost(game.hex_by_id('O32'), tile)).to eq(6)
+    expect(network.city_cost(game.hex_by_id('O30').tile.cities.first)).to eq(6)
+    expect(game.cross_water_tile_fee(dsj, game.hex_by_id('O32'), tile)).to eq(30)
+    expect(game.cross_water_token_fee(dsj, game.hex_by_id('O30').tile.cities.first)).to eq(120)
+
+    game.remove_wcf_placeholder!
+    wcf_owner = game.corporation_by_id('B')
+    lille.place_token(wcf_owner, wcf_owner.next_token, free: true, check_tokenable: false, extra_slot: true)
+    game.clear_graph
+    expect(network.tile_cost(game.hex_by_id('O32'), tile)).to be_nil
+  end
+
+  it 'does not pass a full Lille by land through its ferry island (§11.2.2)' do
+    token!('I50', dsj)
+    lay!('N31', 'OE33', 0)
+    lay!('O30', '57', 0)
+    lay!('O32', '9', 2)
+    token!('O30', dsj)
+    lille = game.lille_city
+    %w[PLM MZA].first(lille.normal_slots).each do |id|
+      holder = game.corporation_by_id(id)
+      lille.place_token(holder, holder.next_token, free: true, check_tokenable: false)
+    end
+    game.clear_graph
+    tile = game.tiles.find { |t| t.name == '8' && !t.hex }.tap { |t| t.rotate!(2) }
+
+    expect(network.tile_cost(game.hex_by_id('O32'), tile)).to eq(6)
+  end
+
   it 'connects an offshore city directly at one zone (§11.3.6)' do
     token!('I50', dsj)
     christiania = game.hex_by_id('C48').tile.cities.first

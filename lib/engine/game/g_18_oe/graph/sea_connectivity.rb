@@ -144,6 +144,18 @@ module Engine
           @game.sea_zone_neighbors.each do |zone, others|
             others.each { |other| @edges[zone] << [other, SEA_ZONE_WATER_DISTANCE, @game.sea(other)] }
           end
+          link_lille_ferry!
+        end
+
+        def link_lille_ferry!
+          return unless @lille&.blocks?(@corporation)
+
+          ferry_paths, land_paths = @lille.paths.partition { |path| @game.wcf_path?(path) }
+          ferry_paths.product(land_paths).each do |ferry_path, land_path|
+            next unless @game.can_continue_through_lille?(ferry_path, land_path, @corporation)
+
+            @edges[island_of(ferry_path)] << [island_of(land_path), 0]
+          end
         end
 
         def link!(first, second, weight, ferry_sea = nil)
