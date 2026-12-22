@@ -1653,11 +1653,6 @@ module Engine
           corporation.trains.find { |train| pullman?(train) }
         end
 
-        def buy_train(operator, train, price = nil)
-          super
-          assign_minor_m_pullman!(train) if operator == minor_m && pullman?(train)
-        end
-
         def assign_minor_m_pullman!(train)
           train.buyable = false
           @minor_m_pullman = train

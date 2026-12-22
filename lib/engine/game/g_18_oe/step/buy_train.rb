@@ -178,6 +178,7 @@ module Engine
             reserved = train.name == @game.reserved_train_name && train.from_depot?
             royalty = @game.pullman?(train) && train.from_depot? && !@depot.discarded.include?(train)
             super
+            @game.assign_minor_m_pullman!(train) if @game.pullman?(train) && action.entity == @game.minor_m
             @game.pay_pullman_royalty! if royalty
             @game.fulfill_train_obligation!(action.entity) if reserved
           end

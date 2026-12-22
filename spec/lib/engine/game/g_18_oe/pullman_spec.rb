@@ -421,7 +421,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       minor_m = start_minor!(game, 'M', player, 'RU')
       held = pullman_card
       fund!(game, minor_m, 500)
-      game.buy_train(minor_m, held, 150)
+      buy_train_in_operating_round!(game, minor_m, held)
 
       game.abandon_minor!(minor_m)
 

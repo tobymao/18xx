@@ -229,7 +229,7 @@ describe 'G18OE merging a minor into a national (§10.5)' do
     m = start_minor!(game, 'M', player, 'SP')
     card = game.depot.upcoming.find { |t| game.pullman?(t) }
     fund!(game, m, 500)
-    game.buy_train(m, card, 150)
+    buy_train_in_operating_round!(game, m, card)
     target = national
     own = game.pullman(target)
     merge!(target, merging: m)
@@ -245,7 +245,7 @@ describe 'G18OE merging a minor into a national (§10.5)' do
     m = start_minor!(game, 'M', player, 'SP')
     card = game.depot.upcoming.find { |t| game.pullman?(t) }
     fund!(game, m, 500)
-    game.buy_train(m, card, 150)
+    buy_train_in_operating_round!(game, m, card)
     major = start_major!(game, 'LNWR', player)
     merge!(major, merging: m)
     game.form_national!(major)
