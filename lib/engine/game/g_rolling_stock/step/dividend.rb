@@ -52,8 +52,8 @@ module Engine
             total = num_shares * amount
 
             corporation.spend(total, player)
-            @log << "#{player.name} has #{num_shares} share#{'s' if num_shares > 1} of #{corporation.name}"\
-                    " and receives #{@game.format_currency(total)}"
+            @log << "#{player.name} has #{num_shares} share#{'s' if num_shares > 1} of #{corporation.name} "\
+                    "and receives #{@game.format_currency(total)}"
           end
 
           def payout_market(corporation, amount)
@@ -64,8 +64,8 @@ module Engine
 
             total = num_shares * amount
             corporation.spend(total, @game.bank)
-            @log << "The Market has #{num_shares} share#{'s' if num_shares > 1} of #{corporation.name}"\
-                    " and receives #{@game.format_currency(total)}"
+            @log << "The Market has #{num_shares} share#{'s' if num_shares > 1} of #{corporation.name} "\
+                    "and receives #{@game.format_currency(total)}"
           end
 
           def help_str(max)

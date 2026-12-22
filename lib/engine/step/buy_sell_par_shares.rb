@@ -501,8 +501,8 @@ module Engine
 
           if shares_by_percent.size != 1
             return [Action::ProgramDisable.new(entity,
-                                               reason: 'Shares of different sizes exist, cannot auto buy'\
-                                                       " #{corporation.name} from #{source}")]
+                                               reason: 'Shares of different sizes exist, cannot auto buy '\
+                                                       "#{corporation.name} from #{source}")]
           end
 
           share = shares_by_percent.values.first.first

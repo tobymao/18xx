@@ -40,17 +40,17 @@ module Engine
                                  "Other hex missing from:#{hex.name}:#{border.edge}"
             other_border = other_hex.tile.borders.find { |b| b.edge == Hex.invert(border.edge) }
             expect(other_border).to be_truthy,
-                                    "Other Hex missing border from:#{hex.name}:#{border.edge}"\
-                                    " to other:#{other_hex.name}:#{Hex.invert(border.edge)}"
+                                    "Other Hex missing border from:#{hex.name}:#{border.edge} "\
+                                    "to other:#{other_hex.name}:#{Hex.invert(border.edge)}"
             expect(border.type).to eq(other_border.type),
-                                   "Border types mismatch from:#{hex.name}:#{border.edge}"\
-                                   " other:#{other_hex.name}:#{Hex.invert(border.edge)}"
+                                   "Border types mismatch from:#{hex.name}:#{border.edge} "\
+                                   "other:#{other_hex.name}:#{Hex.invert(border.edge)}"
             expect(border.color).to eq(other_border.color),
-                                    "Border colors mismatch from:#{hex.name}:#{border.edge}"\
-                                    " other:#{other_hex.name}:#{Hex.invert(border.edge)}"
+                                    "Border colors mismatch from:#{hex.name}:#{border.edge} "\
+                                    "other:#{other_hex.name}:#{Hex.invert(border.edge)}"
             expect(border.cost).to eq(other_border.cost),
-                                   "Border costs mismatch from:#{hex.name}:#{border.edge}"\
-                                   " other:#{other_hex.name}:#{Hex.invert(border.edge)}"
+                                   "Border costs mismatch from:#{hex.name}:#{border.edge} "\
+                                   "other:#{other_hex.name}:#{Hex.invert(border.edge)}"
           end
         end
       end

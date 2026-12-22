@@ -2,9 +2,6 @@
 # files that fail them, so they still check new code; the rest are off. Remove a file or an entry in the PR
 # that fixes its offenses.
 
-Layout/LineContinuationLeadingSpace:
-  Enabled: false
-
 Layout/LineContinuationSpacing:
   Enabled: false
 

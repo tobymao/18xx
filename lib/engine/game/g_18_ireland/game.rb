@@ -344,8 +344,8 @@ module Engine
                   'Narrow gauge track is automatically added to connected revenue centers.']
 
           if shannon
-            help << "#{self.class::SHANNON_COMPANY} automatically adds the value (including Narrow Gauge) of"\
-                    ' Dromod or Limerick to the other city for one train.'
+            help << "#{self.class::SHANNON_COMPANY} automatically adds the value (including Narrow Gauge) of "\
+                    'Dromod or Limerick to the other city for one train.'
           end
           help
         end
@@ -560,8 +560,8 @@ module Engine
           super
           return if @extra_trains.empty?
 
-          @log << "-- Event: Rusted trains become #{@extra_trains.uniq.join(', ')},"\
-                  ' and are available from the bank pool'
+          @log << "-- Event: Rusted trains become #{@extra_trains.uniq.join(', ')}, "\
+                  'and are available from the bank pool'
         end
 
         def get_par_prices(entity, _corp)

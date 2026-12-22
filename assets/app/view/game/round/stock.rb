@@ -287,8 +287,8 @@ module View
                                                            corporations: @step.merging_corporations))
           end
 
-          text = 'The merger has failed. The President did not have a share to donate to the system.' \
-                 " Press the 'Merge Failed' button to continue. You will not be able to undo to this point afterwards."
+          text = 'The merger has failed. The President did not have a share to donate to the system. ' \
+                 "Press the 'Merge Failed' button to continue. You will not be able to undo to this point afterwards."
           [h(:div, text),
            h(:button, { on: { click: failed_merge } }, 'Merge Failed')]
         end

@@ -90,8 +90,8 @@ module Engine
             end
 
             @log << if @game.premium.positive?
-                      "#{player.name} buys #{company.name} for #{@game.format_currency(price + @game.premium)}"\
-                        " (premium: #{@game.format_currency(@game.premium)})"
+                      "#{player.name} buys #{company.name} for #{@game.format_currency(price + @game.premium)} "\
+                        "(premium: #{@game.format_currency(@game.premium)})"
                     else
                       "#{player.name} buys #{company.name} for #{@game.format_currency(price)}"
                     end

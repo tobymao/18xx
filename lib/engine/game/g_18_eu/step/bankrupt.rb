@@ -56,8 +56,8 @@ module Engine
             end
 
             unless transferred.empty?
-              @game.log << "#{corporation.name} places #{transferred.map(&:name).join(', ')}"\
-                           " train#{'s' unless transferred.one?} into the pool"
+              @game.log << "#{corporation.name} places #{transferred.map(&:name).join(', ')} "\
+                           "train#{'s' unless transferred.one?} into the pool"
             end
 
             @game.close_corporation(corporation)

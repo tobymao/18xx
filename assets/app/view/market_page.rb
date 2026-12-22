@@ -16,8 +16,8 @@ module View
       unless game
         return h(:div, [
                    h(:p, "Loading game: #{game_title}"),
-                   h(:p, "If you're still reading this, the game data is loading"\
-                         ' slowly or you emight have entered an invalid game title'),
+                   h(:p, "If you're still reading this, the game data is loading "\
+                         'slowly or you emight have entered an invalid game title'),
                  ])
       end
 

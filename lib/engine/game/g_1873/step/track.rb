@@ -214,9 +214,9 @@ module Engine
 
             @log << "#{spender.name}"\
                     "#{" (#{entity.sym})" unless spender == entity}"\
-                    "#{" spends #{@game.format_currency(cost)} and" unless cost.zero?}"\
-                    " lays tile ##{tile.name}"\
-                    " with rotation #{rotation} on #{hex.name}"\
+                    "#{" spends #{@game.format_currency(cost)} and" unless cost.zero?} "\
+                    "lays tile ##{tile.name} "\
+                    "with rotation #{rotation} on #{hex.name}"\
                     "#{" (#{tile.location_name})" unless tile.location_name.to_s.empty?}"
 
             return if !reimburse || !cost.positive?

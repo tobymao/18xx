@@ -19,12 +19,12 @@ module Engine
           name: 'Crédit Mobilier',
           value: 40,
           revenue: 10,
-          desc: 'If the Union Pacific purchases this private company, it may pay up to triple the face value to the'\
-                ' owner of the Crédit Mobilier. If the Crédit Mobilier is owned by any corporation, the president always'\
-                ' gets the $10 income. The corporation owning the Crédit Mobilier may do one extra yellow tile lay west'\
-                ' of the Mississippi River.'\
-                ' This company survives until phase six as a non-revenue paying company if the extra track lay has not'\
-                ' yet been used.',
+          desc: 'If the Union Pacific purchases this private company, it may pay up to triple the face value to the '\
+                'owner of the Crédit Mobilier. If the Crédit Mobilier is owned by any corporation, the president always '\
+                'gets the $10 income. The corporation owning the Crédit Mobilier may do one extra yellow tile lay west '\
+                'of the Mississippi River. '\
+                'This company survives until phase six as a non-revenue paying company if the extra track lay has not '\
+                'yet been used.',
           sym: 'CM',
           abilities: [
             {
@@ -44,11 +44,11 @@ module Engine
           name: 'Mississippi River Bridge Company',
           value: 40,
           revenue: 10,
-          desc: 'This private company gives the purchasing company a free bridge over the Mississippi River at'\
-                ' St. Louis (i.e: a free track lay in the St. Louis hex. For the Missouri Pacific this track lay'\
-                ' is in addition to and may be performed before its normal track lay/upgrade.'\
-                ' This private company may be sold during phase two for from half to full face value. If a company'\
-                ' uses this private to lay the St. Louis hex, it may not upgrade that hex in the same operating turn.',
+          desc: 'This private company gives the purchasing company a free bridge over the Mississippi River at '\
+                'St. Louis (i.e: a free track lay in the St. Louis hex. For the Missouri Pacific this track lay '\
+                'is in addition to and may be performed before its normal track lay/upgrade. '\
+                'This private company may be sold during phase two for from half to full face value. If a company '\
+                'uses this private to lay the St. Louis hex, it may not upgrade that hex in the same operating turn.',
           sym: 'MRB',
           abilities: [
             {
@@ -70,10 +70,10 @@ module Engine
           name: 'Gant Brothers Construction Company',
           value: 50,
           revenue: 10,
-          desc: 'The owning corporation may purchase an additional yellow track lay each turn for $30. The'\
-                ' corporation must also pay any additional terrain costs. This track lay is in addition to any'\
-                ' track lay or upgrade it is allowed to do.'\
-                ' This company survives until phase six as a non-revenue paying company.',
+          desc: 'The owning corporation may purchase an additional yellow track lay each turn for $30. The '\
+                'corporation must also pay any additional terrain costs. This track lay is in addition to any '\
+                'track lay or upgrade it is allowed to do. '\
+                'This company survives until phase six as a non-revenue paying company.',
           sym: 'GBC',
           abilities: [
             {
@@ -94,19 +94,16 @@ module Engine
           name: 'Mesabi Mining Company',
           value: 80,
           revenue: 15,
-          desc: 'Comes with a Mesabi Range token.'\
-                ' '\
-                ' The Mesabi Mining Company gives the owning corporation a token for the Mesabi Range without further'\
-                ' cost. When other corporations connect to the Mesabi Range, the corporation owning the Mesabi Mining'\
-                ' Company receives $40 (half of the $80 connection fee). The owning corporation stops receiving this'\
-                ' payment when the private company is closed.'\
-                ' '\
-                ' This company may be bought in during phase two from half to full face value. '\
-                ' '\
-                ' The company closes on the first 5T, but the owning corporation always has the right to the Mesabi'\
-                ' Range. No corporation may connect to the Mesabi Range until the Mesabi Mining Company has been bought'\
-                ' into a corporation or closed by the sale of the first 5T. There are four Mesabi Range tokens. Max one'\
-                ' per corporation.',
+          desc: 'Comes with a Mesabi Range token.  '\
+                'The Mesabi Mining Company gives the owning corporation a token for the Mesabi Range without further '\
+                'cost. When other corporations connect to the Mesabi Range, the corporation owning the Mesabi Mining '\
+                'Company receives $40 (half of the $80 connection fee). The owning corporation stops receiving this '\
+                'payment when the private company is closed.  '\
+                'This company may be bought in during phase two from half to full face value.   '\
+                'The company closes on the first 5T, but the owning corporation always has the right to the Mesabi '\
+                'Range. No corporation may connect to the Mesabi Range until the Mesabi Mining Company has been bought '\
+                'into a corporation or closed by the sale of the first 5T. There are four Mesabi Range tokens. Max one '\
+                'per corporation.',
           sym: 'MRC',
           color: nil,
         },
@@ -114,11 +111,11 @@ module Engine
           name: 'Western Land Grant Company',
           value: 90,
           revenue: 20,
-          desc: 'The corporation owning the Western Land Grant is allowed extra construction of yellow track. During'\
-                ' the track laying phase, the owning corporation is allowed to lay a second tile which must be yellow. The'\
-                ' owning corporation may do this up to three times. Two of these track lays must be used west of the'\
-                ' Mississippi river, one may be used anywhere on the map. This company closes when all three track lays'\
-                ' have been used; otherwise it survives until phase six as a non-revenue paying company.',
+          desc: 'The corporation owning the Western Land Grant is allowed extra construction of yellow track. During '\
+                'the track laying phase, the owning corporation is allowed to lay a second tile which must be yellow. The '\
+                'owning corporation may do this up to three times. Two of these track lays must be used west of the '\
+                'Mississippi river, one may be used anywhere on the map. This company closes when all three track lays '\
+                'have been used; otherwise it survives until phase six as a non-revenue paying company.',
           sym: 'WLG',
           abilities: [{
             type: 'tile_lay',

@@ -51,8 +51,8 @@ module Engine
                 can_par_corporation?(player)
             end
             cannot_bid.each do |player|
-              @game.log << "#{player.name} cannot bid, buy a stock turn token or par a corporation"\
-                           " and is out of the auction for #{auctioning.name}"
+              @game.log << "#{player.name} cannot bid, buy a stock turn token or par a corporation "\
+                           "and is out of the auction for #{auctioning.name}"
               player.pass!
             end
             next_entity! if !@active_bidders.empty? && @auction_start_entity&.passed?
@@ -106,8 +106,8 @@ module Engine
                 highest_bid(@auctioning)&.entity == player
             end
             passing.each do |player|
-              @game.log << "#{player.name} cannot bid, buy a stock turn token or par a corporation"\
-                           " and is out of the auction for #{auctioning.name}"
+              @game.log << "#{player.name} cannot bid, buy a stock turn token or par a corporation "\
+                           "and is out of the auction for #{auctioning.name}"
               player.pass!
               remove_from_auction(player)
             end

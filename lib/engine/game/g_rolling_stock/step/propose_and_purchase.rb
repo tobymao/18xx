@@ -170,8 +170,8 @@ module Engine
             @round.offers << offer
 
             corp_owner = company.owner.corporation? ? " (#{responder.name})" : ''
-            @log << "#{corporation.name} (#{proposer.name}) offers to purchase #{company.sym} from"\
-                    " #{company.owner.name}#{corp_owner} for #{@game.format_currency(price)}"
+            @log << "#{corporation.name} (#{proposer.name}) offers to purchase #{company.sym} from "\
+                    "#{company.owner.name}#{corp_owner} for #{@game.format_currency(price)}"
           end
 
           # Offering to buy from FI requires asking all companies with higher share price first

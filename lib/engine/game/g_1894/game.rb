@@ -448,9 +448,9 @@ module Engine
             if action.city.hex.id == LONDON_BONUS_FERRY_SUPPLY_HEX
               action.entity.owner.add_ability(
                 Engine::Ability::Description.new(type: 'description', description: 'London bonus',
-                                                 desc_detail: 'The value of London (A10) is increased,'\
-                                                              ' for this corporation only,'\
-                                                              ' by the largest non-London, non-Luxembourg revenue on the route.')
+                                                 desc_detail: 'The value of London (A10) is increased, '\
+                                                              'for this corporation only, '\
+                                                              'by the largest non-London, non-Luxembourg revenue on the route.')
               )
               return
             end

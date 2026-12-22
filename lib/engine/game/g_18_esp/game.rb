@@ -1253,8 +1253,8 @@ module Engine
             city.remove_reservation!(nonsurvivor)
           end
 
-          @log << "Replaced #{nonsurvivor.name} token in #{city.hex.id} with #{survivor.name}"\
-                  ' token'
+          @log << "Replaced #{nonsurvivor.name} token in #{city.hex.id} with #{survivor.name} "\
+                  'token'
 
           if nonsurvivor.ipoed
             new_token.place(city)

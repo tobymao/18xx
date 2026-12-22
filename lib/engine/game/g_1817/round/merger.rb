@@ -46,8 +46,8 @@ module Engine
             tokens_needed.times { corporation.tokens << Engine::Token.new(corporation, price: 0) }
             if cost.positive?
               corporation.spend(cost, @game.bank)
-              @log << "#{corporation.name} pays #{@game.format_currency(cost)}"\
-                      " for #{tokens_needed} token#{'s' if tokens_needed > 1}"
+              @log << "#{corporation.name} pays #{@game.format_currency(cost)} "\
+                      "for #{tokens_needed} token#{'s' if tokens_needed > 1}"
             else
               @log << "#{corporation.name} acquires #{tokens_needed} token#{'s' if tokens_needed > 1}"
             end

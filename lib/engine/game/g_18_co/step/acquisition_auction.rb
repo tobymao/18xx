@@ -164,8 +164,8 @@ module Engine
 
             corporation = winning_bid.entity
             price = winning_bid.price
-            @log << "#{corporation.name} wins the auction for #{entity.name}"\
-                    " with a bid of #{@game.format_currency(price)}"
+            @log << "#{corporation.name} wins the auction for #{entity.name} "\
+                    "with a bid of #{@game.format_currency(price)}"
 
             corporation.spend(price, @game.bank)
 
