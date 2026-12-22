@@ -138,6 +138,10 @@ Performance/RangeInclude:
 Performance/RedundantEqualityComparisonBlock:
   Enabled: false
 
+# (a & b) == a on arrays would be rewritten to b.allbits?(a), which only Integer has
+Style/BitwisePredicate:
+  Enabled: false
+
 Style/ClassVars:
   Enabled: false
 

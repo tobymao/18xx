@@ -38,7 +38,7 @@ module JaroWinkler
       else
         codes1, codes2 = codes2, codes1 if codes1.length > codes2.length
         len1 = codes1.length
-        max_4 = len1 > 4 ? 4 : len1
+        max_4 = [len1, 4].min
         prefix = 0
         prefix += 1 while prefix < max_4 && codes1[prefix] == codes2[prefix]
         jaro_distance + (prefix * options[:weight] * (1 - jaro_distance))
@@ -54,8 +54,8 @@ module JaroWinkler
       return 0.0 if len1.zero? || len2.zero?
 
       if options[:ignore_case]
-        codes1.map! { |c| c >= 97 && c <= 122 ? c - 32 : c }
-        codes2.map! { |c| c >= 97 && c <= 122 ? c - 32 : c }
+        codes1.map! { |c| c.between?(97, 122) ? c - 32 : c }
+        codes2.map! { |c| c.between?(97, 122) ? c - 32 : c }
       end
 
       window = (len2 / 2) - 1

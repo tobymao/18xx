@@ -11,7 +11,7 @@ module Engine
             par_prices = super
             return par_prices unless corp == @game.rhe
 
-            par_prices.select { |p| p.price >= 70 && p.price <= 80 }
+            par_prices.select { |p| p.price.between?(70, 80) }
           end
         end
       end

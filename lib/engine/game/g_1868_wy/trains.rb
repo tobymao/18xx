@@ -28,7 +28,7 @@ module Engine
           phase_num = name.to_i
 
           events << { 'type' => 'remove_placed_coal_dt' } if phase_num >= 4
-          events << { 'type' => 'remove_unplaced_coal_dt' } if phase_num >= 3 && phase_num <= 7
+          events << { 'type' => 'remove_unplaced_coal_dt' } if phase_num.between?(3, 7)
 
           plus_cities, plus_towns = plus_name.split('+').map(&:to_i)
           {

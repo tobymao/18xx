@@ -24,15 +24,6 @@ Lint/AmbiguousRange:
 Naming/MethodName:
   Enabled: false
 
-Style/BitwisePredicate:
-  Enabled: false
-
-Style/ComparableBetween:
-  Enabled: false
-
-Style/ComparableClamp:
-  Enabled: false
-
 Style/ConcatArrayLiterals:
   Enabled: false
 
@@ -58,9 +49,6 @@ Style/MapIntoArray:
   Enabled: false
 
 Style/MapJoin:
-  Enabled: false
-
-Style/MinMaxComparison:
   Enabled: false
 
 Style/PartitionInsteadOfDoubleSelect:

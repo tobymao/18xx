@@ -337,7 +337,7 @@ module Engine
             taken <= 0
           end || 0
 
-          [[min_loan, interest].max, max_loan].min
+          interest.clamp(min_loan, max_loan)
         end
 
         def interest_rate
