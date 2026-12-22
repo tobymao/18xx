@@ -1999,7 +1999,10 @@ module Engine
         elsif home_token_can_be_cheater?
           @log << "#{corporation.name} places a token on #{hex.name}"
           city.place_token(corporation, token, cheater: true)
+        else
+          return
         end
+        clear_graph_for_entity(corporation)
       end
 
       def multiple_tokens_allowed_on_home_hex?
