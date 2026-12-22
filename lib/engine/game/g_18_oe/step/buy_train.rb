@@ -90,7 +90,6 @@ module Engine
             return [] if obligation_fulfilled && !@game.non_starter_trains_available?
 
             obligation_pending = obligation_active && !obligation_fulfilled
-            reserved_train_name = @game.reserved_train_name if obligation_pending
             cannot_afford_transfer = cannot_afford_transfer?(entity)
             owns_pullman = @game.pullman(entity)
             at_train_limit = at_train_limit?(entity)
@@ -106,7 +105,7 @@ module Engine
                 (owned_by_corporation && @game.national?(train.owner)) ||
                 (!level8_available && train.name == '8+8') ||
                 (obligation_fulfilled && @game.reserved_train?(train)) ||
-                (obligation_pending && (train.name != reserved_train_name || !train.from_depot?))
+                (obligation_pending && !@game.reserved_train?(train))
             end
           end
 
@@ -175,10 +174,8 @@ module Engine
             end
 
             reserved = train.name == @game.reserved_train_name && train.from_depot?
-            open_market = reserved && @depot.discarded.include?(train)
             royalty = @game.pullman?(train) && train.from_depot? && !@depot.discarded.include?(train)
             super
-            @game.release_orphaned_reserved_train!(action.entity) if open_market
             @game.pay_pullman_royalty! if royalty
             @game.fulfill_train_obligation!(action.entity) if reserved
           end

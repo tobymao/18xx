@@ -82,8 +82,8 @@ module Engine
           remove_corporation_port_authorities!(major)
           remove_corporation_orient_express_marker!(major)
           abandon_corporation_merged_minors!(major)
+          release_reserved_train!(major) unless fulfilled_train_obligation?(major)
           major.type = :national
-          release_orphaned_reserved_train!(major)
           nationalize_swift_metropolitan_train! if major.trains.include?(@swift_metropolitan_train)
           return_corporation_rusted_trains!(major)
           clear_graph
