@@ -72,6 +72,22 @@ describe 'G18OE ending the game (§13)' do
     expect(Engine::Game::G18OE::Game::GAME_END_CHECK).to eq(bank: :current_or, final_phase: :one_more_full_or_set)
   end
 
+  it 'describes the §13 endgame in the event description and timing row, and logs the same description' do
+    event_description =
+      '£100,000 remainder cash added to bank; finish the current OR set, play an SR, ' \
+      'then the final two ORs (three if level 8 was bought in the second OR of a set)'
+
+    expect(game.class::EVENTS_TEXT['remainder_cash_added'].last).to eq(event_description)
+    expect(game.class::GAME_END_REASONS_TIMING_TEXT[:one_more_full_or_set]).to eq(
+      'Finish the current OR set, play an SR, then the final two ORs ' \
+      '(three if level 8 was bought in the second OR of a set)',
+    )
+
+    game.event_remainder_cash_added!
+
+    expect(game.log.map(&:message)).to include("-- Event: #{event_description} --")
+  end
+
   [
     [Engine::Game::G18OE::Game, []],
     [Engine::Game::G18OEUKFR::Game, []],
