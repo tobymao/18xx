@@ -175,6 +175,51 @@ module Engine
       end
     end
 
+    describe 'when a player goes bankrupt and has to sell their shares' do
+      let(:operating_round) { game.send(:new_operating_round) }
+
+      before do
+        start(acl, player_a)
+        start(salr, player_b)
+        start(cg, player_c)
+        acl.floated = true
+        [salr, cg].each do |corporation|
+          corporation.instance_variable_set(:@operating_history, { [1, 1] => :ran })
+          give(player_a, corporation.ipo_shares.reject(&:president).first(1))
+        end
+        @originals = [salr, cg].to_h { |corporation| [corporation, corporation.share_price] }
+        allow(game).to receive(:operating_order).and_return([acl])
+        allow(game).to receive(:can_go_bankrupt?).and_return(true)
+        allow(game).to receive(:sellable_bundles) { |player, corporation| game.bundles_for_corporation(player, corporation) }
+        game.instance_variable_set(:@round, operating_round)
+        game.process_action(Action::Bankrupt.new(acl))
+      end
+
+      it 'does not end the game until the presidents have decided on the shares sold' do
+        expect(game.finished).to be(false)
+        expect(game.round.active_step).to be_a(Game::G1832::Step::PriceProtection)
+        expect(game.round.current_entity).to eq(player_b)
+        expect(game.sell_queue.size).to eq(2)
+      end
+
+      it 'ends the game after the last president has decided' do
+        bundle = game.sell_queue.first.first
+        game.process_action(Action::BuyShares.new(player_b, shares: bundle.shares, share_price: bundle.price_per_share,
+                                                            percent: bundle.percent))
+        game.process_action(Action::Pass.new(player_c))
+
+        expect(game.finished).to be(true)
+        expect(game.game_end_reason).to eq(:bankrupt)
+        expect(salr.share_price).to eq(@originals[salr])
+        expect(cg.share_price).not_to eq(@originals[cg])
+      end
+
+      it 'does not let the bankrupt player price protect their own sales' do
+        expect(game.round.current_entity).not_to eq(player_a)
+        expect(game.round.active_step.actions(player_a)).to be_empty
+      end
+    end
+
     describe 'when the president does not price protect' do
       before do
         start(salr, player_b)

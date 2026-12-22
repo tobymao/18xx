@@ -123,7 +123,7 @@ module Engine
 
         def operating_round(round_num)
           G1832::Round::Operating.new(self, [
-            Engine::Step::Bankrupt,
+            G1832::Step::Bankrupt,
             G1832::Step::Exchange,
             G1832::Step::BuyCompany,
             G1832::Step::Assign,
@@ -463,6 +463,12 @@ module Engine
           log_share_price(corporation, old_price)
           share_price_changed(corporation, old_price)
           recalculate_round_order
+        end
+
+        def end_game!(game_end_reason)
+          return unless @sell_queue.empty?
+
+          super
         end
 
         def close_corporation(corporation, quiet: false)
