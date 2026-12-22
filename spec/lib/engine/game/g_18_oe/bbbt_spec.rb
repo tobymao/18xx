@@ -102,14 +102,14 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
     context 'with a major' do
       let!(:major) { start_major!(game, 'LNWR', player) }
 
-      it 'moves the par marker and the market value together' do
+      it 'moves the par marker but keeps the market value' do
         choose!(player, 'bbbt_repar', bbbt)
         choose!(player, 'repar_120', major)
 
         expect(major.par_price.price).to eq(120)
-        expect(major.share_price.price).to eq(120)
-        expect(cell(game, 120, :convert_range).corporations).to include(major)
-        expect(cell(game, 75, :convert_range).corporations).not_to include(major)
+        expect(major.share_price.price).to eq(75)
+        expect(cell(game, 75, :convert_range).corporations).to include(major)
+        expect(cell(game, 120, :convert_range).corporations).not_to include(major)
         expect(major.treasury_shares.first.price).to eq(120)
       end
 
