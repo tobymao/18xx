@@ -22,9 +22,7 @@ module Engine
           @track_islands = track_cities.flat_map { |city| city.paths.map { |path| island_of(path) } }.compact
           build_anchors!
           build_edges!
-          starts = start_nodes
-          @costs = reduced_seas.empty? ? shortest_costs(starts) : reduced_costs(starts)
-          @reachable_anchors = reachable_nodes(starts)
+          @costs = reduced_seas.empty? ? shortest_costs(start_nodes) : reduced_costs(start_nodes)
         end
 
         def usable?(hex_id, exit)
@@ -109,7 +107,7 @@ module Engine
 
         def landing_anchors
           @anchors.keys.select do |hex_id, exit|
-            @anchors[[hex_id, exit]][:port] && usable?(hex_id, exit) && @reachable_anchors.key?([hex_id, exit])
+            @anchors[[hex_id, exit]][:port] && usable?(hex_id, exit) && @costs.key?([hex_id, exit])
           end
         end
 
@@ -150,24 +148,13 @@ module Engine
         end
 
         def link_lille_ferry!
-          lille = @lille
-          return unless lille
-          return unless lille.blocks?(@corporation)
+          return unless @lille&.blocks?(@corporation)
 
-          ferry_paths, land_paths = lille.paths.partition { |path| @game.wcf_path?(path) }
-          ferry_paths.each do |ferry_path|
-            from = island_of(ferry_path)
-            next unless from
+          ferry_paths, land_paths = @lille.paths.partition { |path| @game.wcf_path?(path) }
+          ferry_paths.product(land_paths).each do |ferry_path, land_path|
+            next unless @game.can_continue_through_lille?(ferry_path, land_path, @corporation)
 
-            land_paths.each do |land_path|
-              next unless @game.can_continue_through_lille?(ferry_path, land_path, @corporation)
-
-              to = island_of(land_path)
-              next unless to
-
-              @edges[from] << [to, 0, nil, false, true]
-              @edges[to] << [from, 0, nil, false, true]
-            end
+            @edges[island_of(ferry_path)] << [island_of(land_path), 0]
           end
         end
 
@@ -255,23 +242,6 @@ module Engine
             end
           end
           costs
-        end
-
-        def reachable_nodes(starts)
-          seen = starts.to_h { |node| [node, true] }
-          queue = starts.dup
-          index = 0
-          while index < queue.size
-            node = queue[index]
-            index += 1
-            @edges[node].each do |other, _weight, _sea, _ferry, lille|
-              next if lille || seen[other]
-
-              seen[other] = true
-              queue << other
-            end
-          end
-          seen
         end
 
         def build_islands!
