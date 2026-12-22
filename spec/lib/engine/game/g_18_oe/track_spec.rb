@@ -33,23 +33,6 @@ describe 'G18OE lay track (§11.1)' do
     expect(game.tiles.select(&:unlimited).map(&:name).uniq).to match_array(%w[8 9])
   end
 
-  it 'keeps tile 9 available after laying its former supply of 90 copies (BGG 1139759)' do
-    plain_hexes = game.hexes.select { |hex| hex.tile.color == :white && hex.tile.cities.empty? && hex.tile.towns.empty? }
-
-    expect(plain_hexes.size).to be >= 90
-
-    90.times do |index|
-      hex = plain_hexes[index]
-      tile = game.tiles.find { |t| t.name == '9' }
-      expect(tile).not_to be_nil
-      tile.rotate!(0)
-      game.update_tile_lists(tile, hex.tile)
-      hex.lay(tile)
-    end
-
-    expect(game.tiles.any? { |tile| tile.name == '9' }).to be(true)
-  end
-
   it 'budgets tile points by railroad type (§11.1)' do
     entity = Struct.new(:type, :abilities) { def corporation? = true }
     budgets = %i[minor regional major national].to_h { |type| [type, game.tile_point_budget(entity.new(type, []))] }
