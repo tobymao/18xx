@@ -239,6 +239,23 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(bbbt).to be_closed
     end
 
+    it 'offers the owner buy_shares when only the custodial share remains in a stock round' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      major = start_major!(game, 'PLM', player)
+      choose!(player, 'bbbt_custody', bbbt)
+      choose!(player, 'custody', major)
+      reservation = game.custodial_share(major)
+      [regional, major].each do |corporation|
+        (corporation.treasury_shares - [reservation]).each do |share|
+          game.share_pool.transfer_shares(Engine::ShareBundle.new(share), rival)
+        end
+      end
+      fund!(game, player)
+
+      expect(step.can_buy?(player, reservation.to_bundle)).to be(true)
+      expect(step.actions(player)).to include('buy_shares')
+    end
+
     it 'never lets a rival buy the reserved share' do
       allow(game).to receive(:major_phase?).and_return(true)
       reserve!
