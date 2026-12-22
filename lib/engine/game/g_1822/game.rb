@@ -1754,7 +1754,7 @@ module Engine
           # If multiple routes gets destination bonus, get the biggest one. If we got E trains
           # this is bigger then normal train.
           destination_bonus = routes.map { |r| calculate_destination_bonus(r) }.compact
-          destination_bonus.sort_by { |v| v[:revenue] }.reverse&.first
+          destination_bonus.reverse.max_by { |v| v[:revenue] }
         end
 
         def english_channel_visit(visits)

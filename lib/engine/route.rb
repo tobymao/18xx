@@ -256,8 +256,7 @@ module Engine
         .flat_map { |c| [c[:left], c[:right]] }
         .chunk(&:itself)
         .to_a # opal has a bug that needs this conversion from enum
-        .map(&:first)
-        .map(&:hex)
+        .map { |node, _| node.hex }
         .compact
     end
 

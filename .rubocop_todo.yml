@@ -24,28 +24,6 @@ Lint/AmbiguousRange:
 Naming/MethodName:
   Enabled: false
 
-Performance/MapMethodChain:
-  Exclude:
-    - 'lib/engine/game/g_1849/game.rb'
-    - 'lib/engine/game/g_1849_boot/game.rb'
-    - 'lib/engine/game/g_1858_switzerland/step/track.rb'
-    - 'lib/engine/game/g_18_ardennes/trains.rb'
-    - 'lib/engine/game/g_18_india/step/railhead_tracker.rb'
-    - 'lib/engine/route.rb'
-    - 'spec/lib/engine/game/g_1861/game_spec.rb'
-    - 'spec/lib/engine/game/g_18_oe/sea_auto_router_spec.rb'
-
-Performance/ReverseFirst:
-  Exclude:
-    - 'lib/engine/game/g_1822/game.rb'
-    - 'lib/engine/game/g_1822_ca/game.rb'
-    - 'lib/engine/game/g_1822_pnw/game.rb'
-    - 'lib/engine/game/g_18_ireland/game.rb'
-
-Performance/StringInclude:
-  Exclude:
-    - 'scripts/migrate_endgames.rb'
-
 Style/BitwisePredicate:
   Enabled: false
 

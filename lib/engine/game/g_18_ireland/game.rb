@@ -283,7 +283,7 @@ module Engine
           revenues = {}
 
           destination_bonus = routes.map { |r| calculate_shannon_revenue(r, revenues) }.compact
-          destination_bonus.sort_by { |v| v[:revenue] }.reverse&.first
+          destination_bonus.reverse.max_by { |v| v[:revenue] }
         end
 
         def narrow_gauge_revenue(route, stops)

@@ -1012,7 +1012,7 @@ module Engine
 
           # If multiple routes gets mill bonus, get the biggest one.
           mill_bonus = routes.map { |r| calculate_mill_bonus(r) }.compact
-          mill_bonus.sort_by { |v| v[:revenue] }.reverse&.first
+          mill_bonus.reverse.max_by { |v| v[:revenue] }
         end
 
         def mill_hex?(hex)
@@ -1033,7 +1033,7 @@ module Engine
 
           # If multiple routes gets lumber baron bonus, get the biggest one.
           lumber_baron_bonus = routes.map { |r| calculate_lumber_baron_bonus(r) }.compact
-          lumber_baron_bonus.sort_by { |v| v[:revenue] }.reverse&.first
+          lumber_baron_bonus.reverse.max_by { |v| v[:revenue] }
         end
 
         def calculate_lumber_baron_bonus(route)

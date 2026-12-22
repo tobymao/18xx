@@ -501,7 +501,7 @@ module Engine
           return unless receives_sawmill_bonus?(routes[0].train.owner)
 
           sawmill_bonuses = routes.map { |r| calculate_sawmill_bonus(r) }.compact
-          sawmill_bonuses.sort_by { |v| v[:revenue] }.reverse&.first
+          sawmill_bonuses.reverse.max_by { |v| v[:revenue] }
         end
 
         def calculate_sawmill_bonus(route)
