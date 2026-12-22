@@ -100,6 +100,10 @@ module Engine
           share
         end
 
+        def active_custodial_share
+          @custodial_share if custodial_share_active?
+        end
+
         def custodial_share_active?
           share = @custodial_share
           return false unless share

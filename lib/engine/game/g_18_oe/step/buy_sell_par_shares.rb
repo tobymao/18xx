@@ -448,14 +448,19 @@ module Engine
           end
 
           def can_buy_any_from_ipo?(entity)
-            return true if @game.corporations.any? do |corporation|
-              corporation.ipoed && corporation.reserved_shares.any? { |share| can_buy?(entity, share.to_bundle) }
-            end
+            return true if can_buy_custodial_share?(entity)
             return super if @game.major_phase?
 
             @game.corporations.any? do |corporation|
               @game.parred_regional?(corporation) && can_buy?(entity, corporation.presidents_share.to_bundle)
             end
+          end
+
+          def can_buy_custodial_share?(entity)
+            return false if entity != @game.bbbt_owner
+            return false unless (share = @game.active_custodial_share)
+
+            can_buy?(entity, share.to_bundle)
           end
 
           def can_buy?(entity, bundle)
