@@ -21,36 +21,6 @@ Lint/AmbiguousRange:
     - 'spec/assets/app/view/game/sea_crossings_spec.rb'
     - 'spec/lib/engine/game/g_18_junta/game_spec.rb'
 
-Lint/NonAtomicFileOperation:
-  Exclude:
-    - 'lib/assets.rb'
-
-Lint/RedundantSafeNavigation:
-  Exclude:
-    - 'assets/app/view/game_card.rb'
-    - 'lib/engine/part/double_town.rb'
-    - 'models/game.rb'
-    - 'scripts/validate_forking.rb'
-
-Lint/SafeNavigationConsistency:
-  Exclude:
-    - 'lib/engine/game/g_18_gb/step/buy_sell_par_shares.rb'
-
-Lint/SharedMutableDefault:
-  Exclude:
-    - 'lib/user_stats.rb'
-
-Lint/UselessConstantScoping:
-  Exclude:
-    - 'assets/app/view/chat.rb'
-    - 'lib/engine/game/g_1824/game.rb'
-    - 'lib/engine/game/g_1858_switzerland/game.rb'
-    - 'lib/engine/game/g_18_zoo/game.rb'
-
-Lint/UselessOr:
-  Exclude:
-    - 'queue.rb'
-
 Naming/MethodName:
   Enabled: false
 

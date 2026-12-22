@@ -149,7 +149,7 @@ def validate(**kwargs)
 
   total_games = selected_ids.size
   failed = data.count { |_id, g| g['exception'] }
-  total_time = data.sum { |_id, g| g['time']&.to_i || 0 }
+  total_time = data.sum { |_id, g| g['time'].to_i }
   avg_time = total_time / total_games
 
   data['summary'] = {

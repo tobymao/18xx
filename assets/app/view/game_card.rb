@@ -179,7 +179,7 @@ module View
     end
 
     def render_time_or_date(ts_key)
-      ts = Time.at(@gdata[ts_key]&.to_i || 0)
+      ts = Time.at(@gdata[ts_key].to_i)
       time_or_date = ts > Time.now - 82_800 ? ts.strftime('%T') : ts.strftime('%F')
       h(:span, { attrs: { title: ts.strftime('%F %T') } }, time_or_date)
     end

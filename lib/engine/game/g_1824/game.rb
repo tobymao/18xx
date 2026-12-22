@@ -85,6 +85,34 @@ module Engine
           6 => 'Wocheinerbahn',
         }.freeze
 
+        MOUNTAIN_RAILWAY_DEFINITION = {
+          sym: 'B%1$d',
+          name: 'B%1$d %2$s',
+          value: 120,
+          revenue: 25,
+          desc: 'When the first 3 train has been bought, during an SR, this Mountain Railway can be exchanged '\
+                'for a regular share in any Regional Railway. As soon as the first 4 train is bought all remaining '\
+                'Mountain Railways will directly do a mandatory exchange, in numerical ascending order. '\
+                'If no Regional Railway shares are available from IPO, this private is lost without compensation. '\
+                'A Mountain Railway cannot otherwise be sold. %1$s has order number: %2$d',
+          color: :gray,
+          meta: { type: :mountain_railway },
+          abilities: [
+            {
+              type: 'no_buy',
+              owner_type: 'player',
+            },
+            {
+              type: 'exchange',
+              description: 'Exchange for share in available Regional Railway',
+              corporations: %w[CL BH BK MS SB],
+              owner_type: 'player',
+              when: 'any', # Need to be able to use in SR and during forced exchange in OR
+              from: %w[ipo market],
+            },
+          ],
+        }.freeze
+
         # Modified from 1837 as 1824 does not have single shares in Pre-staatsbahn
         def company_header(company)
           return 'COAL COMPANY' if company.color == :black
@@ -811,34 +839,6 @@ module Engine
           possibly_return_kk_token
           @kk_to_form = false
         end
-
-        MOUNTAIN_RAILWAY_DEFINITION = {
-          sym: 'B%1$d',
-          name: 'B%1$d %2$s',
-          value: 120,
-          revenue: 25,
-          desc: 'When the first 3 train has been bought, during an SR, this Mountain Railway can be exchanged '\
-                'for a regular share in any Regional Railway. As soon as the first 4 train is bought all remaining '\
-                'Mountain Railways will directly do a mandatory exchange, in numerical ascending order. '\
-                'If no Regional Railway shares are available from IPO, this private is lost without compensation. '\
-                'A Mountain Railway cannot otherwise be sold. %1$s has order number: %2$d',
-          color: :gray,
-          meta: { type: :mountain_railway },
-          abilities: [
-            {
-              type: 'no_buy',
-              owner_type: 'player',
-            },
-            {
-              type: 'exchange',
-              description: 'Exchange for share in available Regional Railway',
-              corporations: %w[CL BH BK MS SB],
-              owner_type: 'player',
-              when: 'any', # Need to be able to use in SR and during forced exchange in OR
-              from: %w[ipo market],
-            },
-          ],
-        }.freeze
 
         def mountain_railway_definition(index)
           real_index = index + 1

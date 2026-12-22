@@ -284,6 +284,21 @@ module Engine
           ],
         ].freeze
 
+        RABBITS_UPGRADES = {
+          'X7' => %w[X26 X27 X28 X29 X30 X31],
+          'X8' => %w[X16 X19 X23 X24 X25 X28 X29 X30 X31],
+          'X9' => %w[X19 X20 X23 X24 X26 X27],
+        }.freeze
+
+        MOLES_UPGRADES = {
+          '7' => %w[80 82 83],
+          'X7' => %w[X80 X82 X83],
+          '8' => %w[80 81 82 83],
+          'X8' => %w[X80 X81 X82 X83],
+          '9' => %w[82 83],
+          'X9' => %w[X82 X83],
+        }.freeze
+
         attr_accessor :first_train_of_new_phase
         attr_reader :available_companies, :future_companies, :train_with_bandage
 
@@ -1357,27 +1372,12 @@ module Engine
             .reject { |t| %w[80 X80 81 X81 82 X82 83 X83].include?(t.name) }
         end
 
-        RABBITS_UPGRADES = {
-          'X7' => %w[X26 X27 X28 X29 X30 X31],
-          'X8' => %w[X16 X19 X23 X24 X25 X28 X29 X30 X31],
-          'X9' => %w[X19 X20 X23 X24 X26 X27],
-        }.freeze
-
         def all_potential_upgrades_for_rabbits(tile, _tile_manifest, company)
           @all_tiles
             .uniq(&:name)
             .select { |t| (RABBITS_UPGRADES[tile.name] || []).include?(t.name) }
             .select { |t| upgrades_to?(tile, t, true, selected_company: company) }
         end
-
-        MOLES_UPGRADES = {
-          '7' => %w[80 82 83],
-          'X7' => %w[X80 X82 X83],
-          '8' => %w[80 81 82 83],
-          'X8' => %w[X80 X81 X82 X83],
-          '9' => %w[82 83],
-          'X9' => %w[X82 X83],
-        }.freeze
 
         def all_potential_upgrades_for_moles(tile, _tile_manifest, company)
           @all_tiles
