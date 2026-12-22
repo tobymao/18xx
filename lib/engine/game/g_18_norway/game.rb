@@ -704,7 +704,7 @@ module Engine
           end
         end
 
-        def check_sale_timing(entity, bundle)
+        def check_sale_timing?(entity, bundle)
           return false if @turn <= 1 && !@round.operating?
 
           super

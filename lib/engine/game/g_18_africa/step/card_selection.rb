@@ -115,11 +115,11 @@ module Engine
             false
           end
 
-          def show_companies
+          def show_companies?
             true
           end
 
-          def show_map
+          def show_map?
             true
           end
 

@@ -173,7 +173,7 @@ module View
           return unless step.available_hex(entity, @tile.hex)
 
           assign_step = @game.round.step_for(entity, 'assign')
-          if assign_step.respond_to?(:available_city) && assign_step&.available_city(entity, @city, @tile.hex)
+          if assign_step.respond_to?(:available_city?) && assign_step&.available_city?(entity, @city, @tile.hex)
             event.JS.stopPropagation
             city_index = @tile.cities.index(@city)
             process_action(Engine::Action::Assign.new(entity, target: @tile.hex, city: city_index))

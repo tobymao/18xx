@@ -531,7 +531,7 @@ module Engine
           end
         end
 
-        def choices_for_bandage?(entity)
+        def choices_for_bandage(entity)
           return {} if @round.respond_to?(:entity_with_bandage) && @round.entity_with_bandage
 
           corporations = entity.player? ? @corporations.filter { |c| c.owner == entity } : [entity]
@@ -1079,14 +1079,14 @@ module Engine
           corporation.companies << patch
         end
 
-        def process_choose_bandage?(action)
+        def process_choose_bandage(action)
           train = train_by_id(action.choice['train_id'])
           assign_bandage(train)
 
           @log << "#{train.name} gets a patch, becomes a 1S"
         end
 
-        def process_remove_bandage?(action)
+        def process_remove_bandage(action)
           corporation = corporation_by_id(action.choice['corporation'])
           train = @train_with_bandage
           train.buyable = true

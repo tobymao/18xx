@@ -111,7 +111,7 @@ module Engine
             company.owner.cash
           end
 
-          def par_price_only(_corporation, _price)
+          def par_price_only?(_corporation, _price)
             true
           end
         end

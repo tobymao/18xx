@@ -630,7 +630,7 @@ module Engine
             .reject { |bundle| bundle.shares.size > 1 || entity.cash < bundle.price || !last_cert_last?(bundle) }
         end
 
-        def dumpable_on(bundle, would_be_pres)
+        def dumpable_on?(bundle, would_be_pres)
           return true unless bundle.presidents_share
           return false unless would_be_pres
 
@@ -680,7 +680,7 @@ module Engine
           (if corporation.president?(share_holder)
              bundles << Engine::ShareBundle.new(corporation.presidents_share, 10)
              would_be_pres = find_would_be_pres(share_holder, corporation)
-             bundles.select { |b| dumpable_on(b, would_be_pres) }
+             bundles.select { |b| dumpable_on?(b, would_be_pres) }
            else
              bundles
            end).sort_by(&:percent)

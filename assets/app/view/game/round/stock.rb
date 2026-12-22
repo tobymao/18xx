@@ -421,7 +421,7 @@ module View
           children << h(:div, props, @step.mergeable_type(@mergeable_entity))
 
           hidden_corps = false
-          @show_other_players = true if @step.show_other_players
+          @show_other_players = true if @step.show_other_players?
           @step.mergeable_entities.each do |target|
             if @show_other_players || target.owner == @mergeable_entity.owner || !target.owner
               children << h(Corporation, corporation: target, selected_corporation: @selected_corporation)

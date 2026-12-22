@@ -23,7 +23,7 @@ module Engine
           end
 
           def can_sell?(entity, bundle)
-            super && (@game.oscarian_era || bundle.corporation.floated?)
+            super && (@game.oscarian_era? || bundle.corporation.floated?)
           end
 
           def can_ipo_any?(entity)

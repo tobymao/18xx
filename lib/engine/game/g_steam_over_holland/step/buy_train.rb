@@ -62,7 +62,7 @@ module Engine
             !@game.issuable_shares(corporation).empty?
           end
 
-          def should_buy_train?(entity)
+          def train_buy_obligation(entity)
             :close_corp if can_close_corp?(entity)
           end
 

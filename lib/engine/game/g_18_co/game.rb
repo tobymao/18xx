@@ -1258,7 +1258,7 @@ module Engine
         def remove_corporations_if_no_home(city)
           tile = city.tile
 
-          return unless tile_has_max_stations(tile)
+          return unless tile_has_max_stations?(tile)
 
           @corporations.dup.each do |corp|
             next if corp.ipoed
@@ -1271,7 +1271,7 @@ module Engine
           end
         end
 
-        def tile_has_max_stations(tile)
+        def tile_has_max_stations?(tile)
           tile.color == :red || MAX_STATION_TILES.include?(tile.name)
         end
 

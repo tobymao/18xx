@@ -333,7 +333,7 @@ module Engine
 
         # Yellow Seattle has separate Seattle and Ballard cities which merge
         # into a single city from green.
-        def upgrade_ignore_num_cities(from)
+        def upgrade_ignore_num_cities?(from)
           from.color == :yellow && from.label.to_s == 'S'
         end
 

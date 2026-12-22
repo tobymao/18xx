@@ -142,7 +142,7 @@ module Engine
             'Available Tramways'
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
 

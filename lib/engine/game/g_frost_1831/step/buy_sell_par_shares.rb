@@ -64,7 +64,7 @@ module Engine
             bundle.shares.each { |share| share.transfer(faction) }
             @log << "#{entity.name} sells #{bundle.percent}% of #{faction.name} "\
                     "to the Parliament for #{@game.format_currency(price)}"
-            bundle.num_shares.times { @game.faction_influence_lose(faction.id) }
+            bundle.num_shares.times { @game.faction_influence_lose!(faction.id) }
 
             update_faction_president(faction)
           end

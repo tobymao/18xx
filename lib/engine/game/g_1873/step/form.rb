@@ -55,7 +55,7 @@ module Engine
             @round.pending_forms.first[:targets]
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 

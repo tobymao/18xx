@@ -40,11 +40,11 @@ module Engine
           route.hexes.any? { |hex| self.class::PORTS.include?(hex.id) }
         end
 
-        def check_for_goods_if_run_to_port(route, visits)
+        def check_for_goods_if_run_to_port?(route, visits)
           visits_include_port?(visits) || !train_with_goods?(route.train)
         end
 
-        def check_for_port_if_goods_attached(route, visits)
+        def check_for_port_if_goods_attached?(route, visits)
           !visits_include_port?(visits) || train_with_goods?(route.train)
         end
 

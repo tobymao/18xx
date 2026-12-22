@@ -107,7 +107,7 @@ module Engine
             entity.id == 'MZ' && @game.corporations.any? { |c| c.id == 'MZA' }
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 

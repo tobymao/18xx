@@ -79,7 +79,7 @@ module Engine
             'Cancel'
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
 

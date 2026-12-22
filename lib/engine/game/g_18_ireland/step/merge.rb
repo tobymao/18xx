@@ -342,7 +342,7 @@ module Engine
             end
           end
 
-          def show_other_players
+          def show_other_players?
             true # Could say this being true is actually the game...
           end
 
