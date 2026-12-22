@@ -148,6 +148,24 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
     end
   end
 
+  describe 'home token placement (§11.1.3, §11.1.6)' do
+    it 'invalidates a cached sea network when a home token blocks a route' do
+      token!('I50', dsj)
+      game.clear_graph
+      lnwr = game.corporation_by_id('LNWR')
+      hex = game.hex_by_id('J29')
+      tile = game.tiles.find { |t| t.name == '3' && !t.hex }
+      cached = game.graph.sea_connectivity(dsj)
+
+      expect(game.cross_water_tile_fee(dsj, hex, tile)).to eq(40)
+
+      game.place_home_token(lnwr)
+
+      expect(game.graph.sea_connectivity(dsj)).not_to equal(cached)
+      expect(game.cross_water_tile_fee(dsj, hex, tile)).to eq(0)
+    end
+  end
+
   describe 'laying across water (§11.1.3, §11.1.6)' do
     let(:player) { game.players.first }
 

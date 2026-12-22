@@ -264,17 +264,17 @@ module Engine
         end
 
         def clear_graph
-          @minor_graph.clear
-          @fc_bypass_graph.clear
+          @minor_graph&.clear
+          @fc_bypass_graph&.clear
           super
         end
 
         def clear_graph_for_entity(entity)
           if entity&.type == :minor
-            @minor_graph.clear
+            @minor_graph&.clear
           else
             super
-            @fc_bypass_graph.clear
+            @fc_bypass_graph&.clear
           end
         end
 
