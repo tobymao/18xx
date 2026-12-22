@@ -18,11 +18,12 @@ module Engine
           @parent = {}
           @island_ids = {}
           @lille = game.lille_city
+          @lille_transitions = {}
           build_islands!
           @track_islands = track_cities.flat_map { |city| city.paths.map { |path| island_of(path) } }.compact
           build_anchors!
           build_edges!
-          @costs = reduced_seas.empty? ? shortest_costs(start_nodes) : reduced_costs(start_nodes)
+          @base_costs, @costs = reduced_seas.empty? ? shortest_cost_layers(start_nodes) : reduced_cost_layers(start_nodes)
         end
 
         def usable?(hex_id, exit)
@@ -107,7 +108,7 @@ module Engine
 
         def landing_anchors
           @anchors.keys.select do |hex_id, exit|
-            @anchors[[hex_id, exit]][:port] && usable?(hex_id, exit) && @costs.key?([hex_id, exit])
+            @anchors[[hex_id, exit]][:port] && usable?(hex_id, exit) && @base_costs.key?([hex_id, exit])
           end
         end
 
@@ -154,8 +155,18 @@ module Engine
           ferry_paths.product(land_paths).each do |ferry_path, land_path|
             next unless @game.can_continue_through_lille?(ferry_path, land_path, @corporation)
 
-            @edges[island_of(ferry_path)] << [island_of(land_path), 0]
+            ferry_island = island_of(ferry_path)
+            land_island = island_of(land_path)
+            next if ferry_island == land_island
+
+            add_lille_transition(ferry_island, land_island)
+            add_lille_transition(land_island, ferry_island)
           end
+        end
+
+        def add_lille_transition(first, second)
+          targets = (@lille_transitions[first] ||= [])
+          targets << second unless targets.include?(second)
         end
 
         def link!(first, second, weight, ferry_sea = nil)
@@ -172,10 +183,18 @@ module Engine
           @reduced_seas ||= @game.port_authorities(@corporation)
         end
 
+        def reduced_cost_layers(starts)
+          initial_allowances = Array.new(reduced_seas.size, @game.port_authority_reduction)
+          best = reduced_costs_from({ initial_allowances => starts.to_h { |node| [node, 0] } })
+          base = combine_reduced_costs(best)
+          [base, after_lille_transitions(best, base)]
+        end
+
         def reduced_costs(starts)
-          reduction = @game.port_authority_reduction
-          initial_allowances = Array.new(reduced_seas.size, reduction)
-          best = { initial_allowances => starts.to_h { |node| [node, 0] } }
+          reduced_cost_layers(starts).last
+        end
+
+        def reduced_costs_from(best)
           settled = Hash.new { |hash, allowances| hash[allowances] = {} }
           loop do
             allowances = nil
@@ -216,8 +235,38 @@ module Engine
               end
             end
           end
-          best.values.each_with_object({}) do |costs, result|
-            costs.each { |key, cost| result[key] = cost if !result.key?(key) || cost < result[key] }
+          best
+        end
+
+        def after_lille_transitions(best, base)
+          seeds = reduced_lille_transition_seeds(best)
+          return base if seeds.empty?
+
+          combine_reduced_costs(best, reduced_costs_from(seeds))
+        end
+
+        def reduced_lille_transition_seeds(best)
+          seeds = {}
+          return seeds if !@lille_transitions || @lille_transitions.empty?
+
+          best.each do |allowances, costs|
+            costs.each do |node, cost|
+              @lille_transitions.fetch(node, []).each do |other|
+                target = (seeds[allowances] ||= {})
+                target[other] = cost if !target.key?(other) || cost < target[other]
+              end
+            end
+          end
+          seeds
+        end
+
+        def combine_reduced_costs(*maps)
+          maps.each_with_object({}) do |best, result|
+            best.each_value do |costs|
+              costs.each do |node, cost|
+                result[node] = cost if !result.key?(node) || cost < result[node]
+              end
+            end
           end
         end
 
@@ -231,8 +280,35 @@ module Engine
           starts.uniq
         end
 
-        def shortest_costs(starts)
-          costs = starts.to_h { |node| [node, 0] }
+        def shortest_cost_layers(starts)
+          base = shortest_costs_from(starts.to_h { |node| [node, 0] })
+          [base, after_shortest_lille_transitions(base)]
+        end
+
+        def after_shortest_lille_transitions(base)
+          seeds = shortest_lille_transition_seeds(base)
+          return base if seeds.empty?
+
+          combined = base.dup
+          shortest_costs_from(seeds).each do |node, cost|
+            combined[node] = cost if !combined.key?(node) || cost < combined[node]
+          end
+          combined
+        end
+
+        def shortest_lille_transition_seeds(base)
+          seeds = {}
+          return seeds if !@lille_transitions || @lille_transitions.empty?
+
+          base.each do |node, cost|
+            @lille_transitions.fetch(node, []).each do |other|
+              seeds[other] = cost if !seeds.key?(other) || cost < seeds[other]
+            end
+          end
+          seeds
+        end
+
+        def shortest_costs_from(costs)
           settled = {}
           while (node = costs.keys.reject { |key| settled[key] }.min_by { |key| costs[key] })
             settled[node] = true
