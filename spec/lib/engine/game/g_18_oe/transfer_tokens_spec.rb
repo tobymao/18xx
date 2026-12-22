@@ -127,10 +127,7 @@ describe 'G18OE transfer tokens (§11.5)' do
     lay_code!('J81', 'town=revenue:10;path=a:0,b:_0;path=a:1,b:_0;path=a:4,b:_0')
     lay_code!('J83', 'city=revenue:40;path=a:1,b:_0')
     shtc = give_company!(player, game.company_by_id('SHTC'))
-    pass_through_hex = game.hexes.find do |hex|
-      game.pass_through_hex?(shtc, hex) && !%w[J79 K80 J81 J83].include?(hex.id)
-    end
-    game.place_pass_through_token!(shtc, seller, pass_through_hex.tile.cities.first)
+    game.place_pass_through_token!(shtc, seller, game.hex_by_id('I52').tile.cities.first)
     old_token = place!(seller, game.hex_by_id('J79').tile.cities.first, price: 20)
     game.clear_graph
     fund!(game, buyer, 500)
