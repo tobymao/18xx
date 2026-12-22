@@ -88,7 +88,6 @@ module Engine
             trains = super.reject(&:rusted)
             trains = trains.reject { |t| @game.pullman?(t) && t.owned_by_corporation? } if cannot_afford_transfer?(entity)
             trains = trains.reject { |t| @game.pullman?(t) } if @game.pullman(entity)
-            trains = trains.reject { |t| abandoned_minor_train?(t) || insolvent_train?(t) }
             trains = trains.reject { |t| t.owned_by_corporation? && @game.national?(t.owner) }
             trains = trains.select { |t| @game.pullman?(t) } if at_train_limit?(entity)
 
@@ -119,17 +118,7 @@ module Engine
           end
 
           def pullman_buyable?(entity)
-            !@game.pullman(entity) && @depot.available(entity).any? do |t|
-              @game.pullman?(t) && !abandoned_minor_train?(t) && !insolvent_train?(t)
-            end
-          end
-
-          def abandoned_minor_train?(train)
-            train.owned_by_corporation? && @game.abandoned_minor?(train.owner)
-          end
-
-          def insolvent_train?(train)
-            train.owned_by_corporation? && @game.insolvent?(train.owner)
+            !@game.pullman(entity) && @depot.available(entity).any? { |t| @game.pullman?(t) }
           end
 
           def at_train_limit?(entity)
@@ -176,8 +165,6 @@ module Engine
             if @game.pullman?(train) && @game.pullman(action.entity)
               raise GameError, "#{action.entity.name} already owns a Pullman"
             end
-            raise GameError, "#{train.owner.name} is abandoned and its trains cannot be bought" if abandoned_minor_train?(train)
-            raise GameError, "#{train.owner.name} is insolvent and its trains cannot be bought" if insolvent_train?(train)
             if !@game.pullman?(train) && at_train_limit?(action.entity)
               raise GameError, "#{action.entity.name} has no room for another train"
             end

@@ -263,7 +263,7 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       train = game.pullman(minor)
       game.abandon_minor!(minor)
 
-      expect { buy!(major, train, 75) }.to raise_error(Engine::GameError, /abandoned/)
+      expect { buy!(major, train, 75) }.to raise_error(Engine::GameError, /Not a buyable train/)
     end
 
     it 'lets the first 4 buyer buy a Pullman in the same step' do
