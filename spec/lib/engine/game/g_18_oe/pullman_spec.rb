@@ -416,6 +416,19 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect(offered.map(&:name)).to include('P')
     end
 
+    it 'keeps a Pullman M bought after Phase 4 when M is abandoned' do
+      game.event_pullmans_available!
+      minor_m = start_minor!(game, 'M', player, 'RU')
+      held = pullman_card
+      fund!(game, minor_m, 500)
+      game.buy_train(minor_m, held, 150)
+
+      game.abandon_minor!(minor_m)
+
+      expect(game.pullman(minor_m)).to equal(held)
+      expect(game.depot.discarded).not_to include(held)
+    end
+
     it 'sends a non-M minor Pullman to the Open Market where another RR can buy it' do
       non_m = start_minor!(game, 'G', player, 'UK')
       held = give!(non_m, pullman_card)
