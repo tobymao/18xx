@@ -495,6 +495,18 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
 
         expect(@round.tile_points_used).to eq(3)
       end
+
+      it 'applies the track-rights zone discount to the removal price' do
+        minor = start_minor!(game, 'A', game.players.last, 'SP')
+
+        expect(game.brandt_removal_cost(minor, madrid)).to eq(36)
+      end
+
+      it "combines Minor F's discount with the zone discount to 50%" do
+        minor_f = start_minor!(game, 'F', game.players.last, 'SP')
+
+        expect(game.brandt_removal_cost(minor_f, madrid)).to eq(22)
+      end
     end
 
     context 'with a national' do
@@ -539,6 +551,16 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
         expect(removal_step.get_tile_lay(minor_f)).to eq(points)
         expect(minor_f.abilities.first.count_this_or).to eq(1)
         expect(token_hex.assigned?('BBE')).to be(false)
+      end
+
+      it "applies Minor F's terrain discount to the removal price and payment (errata)" do
+        expect(game.brandt_removal_cost(minor_f, token_hex)).to eq(30)
+        expect(removal_step.choices).to include('J23' => 'Remove B&B token on J23 (£30, 1 pt)')
+        cash = minor_f.cash
+        choose!(minor_f, 'J23')
+
+        expect(cash - minor_f.cash).to eq(30)
+        expect(game.log.map(&:message)).to include('F receives a 33% F discount of £15')
       end
     end
 
