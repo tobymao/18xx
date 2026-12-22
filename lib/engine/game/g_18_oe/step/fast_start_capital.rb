@@ -55,6 +55,7 @@ module Engine
 
             @game.add_fast_start_cash!(minor, amount)
             @round.fast_start_index += 1
+            @round.next_entity_index!
           end
 
           private

@@ -136,6 +136,30 @@ describe 'G18OE Fast Start' do
       expect(game.log.map(&:message)).to include('-- Stock Round 1 --')
     end
 
+    it 'restarts only the latest pick when Restart Turn is used' do
+      charters = game.round.entities.first(5)
+      amounts = [10, 20, 30, 40, 50]
+
+      amounts.each_with_index do |amount, index|
+        act!(game, Engine::Action::Choose.new(game.round.current_entity, choice: amount))
+        expect(game.turn_start_action_id).to eq(index + 1)
+        expect(game.last_turn_start_action_id).to eq(index)
+      end
+
+      undo_target = if game.turn_start_action_id != game.last_game_action_id
+                      game.turn_start_action_id
+                    else
+                      game.last_turn_start_action_id
+                    end
+      restarted = game.process_action(Engine::Action::Undo.new(game.current_entity, action_id: undo_target))
+
+      expect(restarted.exception).to be_nil
+      expect(restarted.round).to be_a(Engine::Round::G18OE::FastStart)
+      expect(restarted.round.current_entity.sym).to eq(charters[4].sym)
+      expect(charters.first(5).map { |charter| restarted.corporation_by_id(charter.sym).cash })
+        .to eq([130, 140, 150, 160, 120])
+    end
+
     it 'lets a packet minor float in the first stock round' do
       choose_all!
       player = game.round.current_entity
