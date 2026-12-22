@@ -2,16 +2,13 @@
 
 module Lib
   class HexChoiceSelector
-    attr_reader :hex, :x, :y, :choices
+    attr_reader :entity, :hex, :choices, :x, :y
 
-    def initialize(hex, coordinates, choices)
+    def initialize(hex, choices, coordinates, entity)
       @hex = hex
-      @x, @y = coordinates
       @choices = choices
-    end
-
-    def role
-      :hex_choice
+      @x, @y = coordinates
+      @entity = entity
     end
   end
 end

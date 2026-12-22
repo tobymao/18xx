@@ -97,7 +97,12 @@ module View
               # 1882
               h(TokenSelector, zoom: map_zoom)
             elsif @tile_selector.is_a?(Lib::HexChoiceSelector)
-              h(HexChoiceSelector, zoom: map_zoom)
+              width, height = map_size
+              h(HexChoiceSelector, zoom: map_zoom,
+                                   near_left_edge: left < HexChoiceSelector::EDGE_MARGIN,
+                                   near_right_edge: width - left < HexChoiceSelector::EDGE_MARGIN,
+                                   near_top_edge: top < HexChoiceSelector::EDGE_MARGIN,
+                                   near_bottom_edge: height - top < HexChoiceSelector::BOTTOM_EDGE_MARGIN)
             elsif @tile_selector.role != :map
               # Tile selector not for the map
             elsif @tile_selector.hex.tile != @tile_selector.tile

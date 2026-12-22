@@ -40,8 +40,8 @@ module Engine
             nil
           end
 
-          def available_hex(_entity, hex)
-            !hex_choices(hex).empty?
+          def available_hex(entity, hex)
+            !hex_choices(entity, hex).nil?
           end
 
           def choice_available?(entity)
@@ -54,8 +54,9 @@ module Engine
             {}
           end
 
-          def hex_choices(hex)
-            @game.intervention_choices.select { |_, (token, _)| token.city.hex == hex }.transform_values(&:last)
+          def hex_choices(_entity, hex)
+            choices = @game.intervention_choices.select { |_, (token, _)| token.city.hex == hex }.transform_values(&:last)
+            choices unless choices.empty?
           end
 
           def choice_view

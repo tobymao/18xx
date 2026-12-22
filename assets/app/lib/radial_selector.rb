@@ -3,6 +3,29 @@
 module Lib
   module RadialSelector
     DROP_SHADOW_SIZE = 5
+    FULL_CIRCLE = 360
+
+    def calc_angle_rotation(left, right, top, bottom)
+      angle = case [left, right, top, bottom].count(true)
+              when 0
+                rotation = 0
+                FULL_CIRCLE
+              when 1
+                180
+              else
+                90
+              end
+      rotation ||= if left && !bottom
+                     -90
+                   elsif !left && top
+                     -180
+                   elsif right && !top
+                     -270
+                   else
+                     0
+                   end
+      [angle, rotation]
+    end
 
     # item -> [item,x,y]
     # angle = opening angle for tile fan
