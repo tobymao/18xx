@@ -731,8 +731,7 @@ module Engine
 
           def converting_actions(entity)
             actions = []
-            ipo_bundle = @converting.ipo_shares.first&.to_bundle
-            actions << 'buy_shares' if ipo_bundle && can_buy?(entity, ipo_bundle)
+            actions << 'buy_shares' if can_buy_conversion_share?(entity, @converting)
             actions << 'pass'
             actions
           end
@@ -740,12 +739,13 @@ module Engine
           def converted_actions(entity)
             actions = []
             actions << 'sell_shares' if can_sell_any?(entity)
-            unless bought?
-              ipo_bundle = @converted.ipo_shares.first&.to_bundle
-              actions << 'buy_shares' if ipo_bundle && can_buy?(entity, ipo_bundle)
-            end
+            actions << 'buy_shares' if !bought? && can_buy_conversion_share?(entity, @converted)
             actions << 'pass' if !actions.empty? && @converted.president?(entity)
             actions
+          end
+
+          def can_buy_conversion_share?(entity, corporation)
+            corporation.ipo_shares.any? { |share| can_buy?(entity, share.to_bundle) }
           end
 
           def zones_display

@@ -421,6 +421,28 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(game.face_down_private?(bbbt)).to be(true)
     end
 
+    it 'offers the conversion step-5 purchase when the custodial share is first in the treasury (§9.3)' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      reserve!
+      take_treasury_shares!(game, player, regional, 1)
+      expect(regional.ipo_shares).to eq([reserved])
+
+      act!(round, Engine::Action::Convert.new(regional))
+      expect(step.actions(player)).to include('buy_shares', 'pass')
+      act!(round, Engine::Action::Pass.new(player))
+
+      expect(regional.type).to eq(:major)
+      expect(round.current_entity).to eq(player)
+      expect(step.actions(player)).to include('buy_shares', 'pass')
+
+      buyable = regional.ipo_shares.find(&:buyable)
+      expect(buyable).not_to be_nil
+      act!(round, Engine::Action::BuyShares.new(player, shares: [buyable], percent: buyable.percent))
+
+      expect(player.shares_of(regional)).to include(buyable)
+      expect(round.current_entity).not_to eq(player)
+    end
+
     it 'moves the custodial share to the Open Market and removes the marker when forming a national (§9.4)' do
       allow(game).to receive(:major_phase?).and_return(true)
       major = start_major!(game, 'PLM', player)
