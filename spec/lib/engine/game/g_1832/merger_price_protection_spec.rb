@@ -13,7 +13,7 @@ module Engine
     let(:gmo) { game.corporation_by_id('GMO') }
     let(:sou) { game.corporation_by_id('SOU') }
     let(:round) { game.send(:new_merger_round) }
-    let(:step_class) { Game::G1832::Step::MergerPriceProtection }
+    let(:step_class) { Game::G1832::Step::PriceProtection }
 
     def give(player, shares)
       game.share_pool.buy_shares(player, ShareBundle.new(shares), exchange: :free)
@@ -159,12 +159,12 @@ module Engine
         expect(round.current_entity).to eq(player_b)
       end
 
-      it 'holds the price drops until the takeover is funded' do
+      it 'moves the price when shares are sold, even while the takeover is still being funded' do
         par_sou(player_a)
         sell_percent(player_a, sou, 10)
 
         expect(round.active_step).to be_a(Game::G1832::Step::SellSharesForTakeover)
-        expect(sou.share_price.price).to eq(100)
+        expect(sou.share_price.price).to eq(90)
         expect(game.sell_queue.size).to eq(1)
       end
 

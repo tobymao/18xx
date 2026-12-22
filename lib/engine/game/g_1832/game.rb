@@ -117,7 +117,7 @@ module Engine
             Engine::Step::DiscardTrain,
             G1832::Step::Exchange,
             G1832::Step::BuySellParShares,
-            G1870::Step::PriceProtection,
+            G1832::Step::PriceProtection,
           ])
         end
 
@@ -135,7 +135,7 @@ module Engine
             Engine::Step::DiscardTrain,
             G1870::Step::BuyTrain,
             [G1832::Step::BuyCompany, { blocks: true }],
-            G1870::Step::PriceProtection,
+            G1832::Step::PriceProtection,
           ], round_num: round_num)
         end
 
@@ -428,9 +428,60 @@ module Engine
         end
 
         def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
-          @sell_queue << [bundle, bundle.corporation.owner, bundle.owner]
+          corporation = bundle.corporation
+          president = corporation.owner
+          seller = bundle.owner
+          original_price = corporation.share_price
+          original_place = original_price.corporations.index(corporation)
 
           @share_pool.sell_shares(bundle)
+          drop_share_price_for_sale(bundle)
+          @sell_queue << [bundle, president, seller, original_price, original_place]
+        end
+
+        def drop_share_price_for_sale(bundle)
+          corporation = bundle.corporation
+          old_price = corporation.share_price
+
+          hit_soft_ledge = false
+          bundle.num_shares.times do
+            if hit_soft_ledge
+              @stock_market.move_down(corporation)
+              hit_soft_ledge = false
+            end
+
+            r, c = corporation.share_price.coordinates
+            if corporation.share_price.type != :ignore_one_sale &&
+                @stock_market.market.dig(r + 1, c)&.type == :ignore_one_sale
+              hit_soft_ledge = true
+            else
+              @stock_market.move_down(corporation)
+            end
+          end
+
+          @log << "#{corporation.name} hits the ledge" if hit_soft_ledge
+          log_share_price(corporation, old_price)
+          share_price_changed(corporation, old_price)
+          recalculate_round_order
+        end
+
+        def close_corporation(corporation, quiet: false)
+          return if @sell_queue.any? { |bundle, _| bundle.corporation == corporation }
+
+          super
+        end
+
+        def restore_share_price(corporation, original_price, original_place)
+          old_price = corporation.share_price
+          @stock_market.move(corporation, original_price.coordinates, force: true)
+          original_price.corporations.insert(original_place, original_price.corporations.delete(corporation))
+          log_share_price(corporation, old_price)
+          share_price_changed(corporation, old_price)
+          recalculate_round_order
+        end
+
+        def recalculate_round_order
+          @round.recalculate_order if @round.respond_to?(:recalculate_order)
         end
 
         # A vice-president certificate is bought and sold as one certificate, not as two 5% shares. Offer it
@@ -453,15 +504,15 @@ module Engine
         end
 
         def num_certs(entity, price_protecting: false)
+          bundle, _, _, original_price = @sell_queue.first if price_protecting
+          protected_corporation = bundle&.corporation
+
           entity.shares.sum do |s|
-            next 0 unless s.corporation.counts_for_limit
             next 0 unless s.counts_for_limit
-            # Don't count shares that have been sold and will go to yellow unless protected.
-            # While price protecting, DO count them, since protecting keeps them white.
-            next 0 if !price_protecting && @sell_queue.any? do |bundle, _|
-              bundle.corporation == s.corporation &&
-                !stock_market.find_share_price(s.corporation, Array.new(bundle.num_shares, :down)).counts_for_limit
-            end
+
+            corporation = s.corporation
+            counts = corporation == protected_corporation ? original_price.counts_for_limit : corporation.counts_for_limit
+            next 0 unless counts
 
             s.cert_size
           end + entity.companies.size
@@ -567,9 +618,9 @@ module Engine
         def new_merger_round
           @log << "-- #{round_description('Merger and Takeover')} --"
           G1832::Round::Merger.new(self, [
-            G1832::Step::MergerPriceProtection,
             G1832::Step::Merge,
             G1832::Step::SellSharesForTakeover,
+            G1832::Step::PriceProtection,
             Engine::Step::DiscardTrain,
           ])
         end
