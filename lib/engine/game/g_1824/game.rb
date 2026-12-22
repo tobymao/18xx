@@ -627,7 +627,7 @@ module Engine
           num_shares = coal_minor?(minor) || minor.id.end_with?('1') ? 2 : 1
 
           share = corporation.reserved_shares.find { |s| s.percent == num_shares * 10 }
-          @log << "#{owner.name} receives #{num_shares} share#{num_shares > 1 ? 's' : ''} of #{corporation.name}"
+          @log << "#{owner.name} receives #{num_shares} share#{'s' if num_shares > 1} of #{corporation.name}"
           share.buyable = true
           @share_pool.transfer_shares(ShareBundle.new([share]), owner, allow_president_change: allow_president_change)
 
@@ -641,7 +641,7 @@ module Engine
           end
 
           unless minor.trains.empty?
-            trains_str = "#{minor.trains.map(&:name).join(', ')} train#{minor.trains.size > 1 ? 's' : ''}"
+            trains_str = "#{minor.trains.map(&:name).join(', ')} train#{'s' if minor.trains.size > 1}"
             if @round.merged_trains[corporation].empty? && corporation.trains.size >= train_limit(corporation)
               @log << "Discarding #{minor.name}'s #{trains_str} because #{corporation.name} has reached its train limit"
               minor.trains.each { |t| @depot.reclaim_train(t) }

@@ -45,10 +45,10 @@ module Engine
             'Sell then Buy Shares, or Convert Corporations'
           end
 
-          def abilities(entity, **kwargs, &block)
+          def abilities(entity, **, &block)
             return {} unless entity.company?
 
-            @game.abilities(entity, :choose_ability, **kwargs, &block)
+            @game.abilities(entity, :choose_ability, **, &block)
           end
 
           def choices_ability(company)

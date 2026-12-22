@@ -24,7 +24,7 @@ module Engine
           end
 
           def can_sell_order?
-            @game.limited_express? ? true : !bought?
+            @game.limited_express? || !bought?
           end
         end
       end

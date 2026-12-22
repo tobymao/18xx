@@ -177,6 +177,62 @@ describe 'G18OE buy trains (§11.6)' do
     end
   end
 
+  context 'when a 2+2 is owned by another railroad or in the Open Market' do
+    let(:major) { start_major!(game, 'LNWR', player) }
+    let(:regional) { start_regional!(game, 'GWR', player) }
+    let(:round) do
+      regional
+      operate_as!(enter_round!(game, game.operating_round(1)), major)
+    end
+
+    before do
+      allow(game).to receive(:major_phase?).and_return(true)
+      game.instance_variable_set(:@first_or_complete, true)
+      game.fulfill_train_obligation!(major)
+      game.fulfill_train_obligation!(regional)
+    end
+
+    def regional_2_2!
+      train = card('2+2')
+      game.buy_train(regional, train, :free)
+      train
+    end
+
+    def open_market_2_2!
+      train = regional_2_2!
+      game.depot.reclaim_train(train)
+      train
+    end
+
+    it 'lets a major buy a 2+2 from another railroad (§11.6)' do
+      train = regional_2_2!
+      fund!(game, major, 500)
+
+      expect(step.buyable_trains(major)).to include(train)
+    end
+
+    it 'offers an Open Market 2+2 (§11.6.3)' do
+      train = open_market_2_2!
+      fund!(game, major, 500)
+
+      expect(step.buyable_trains(major)).to include(train)
+    end
+
+    it 'force buys an Open Market 2+2 as the cheapest un-rusted train (§11.6.4)' do
+      train = open_market_2_2!
+
+      expect(game.depot.min_depot_train(major)).to eq(train)
+      expect(step.buyable_trains(major)).to include(train)
+    end
+
+    it 'still withholds the reserved 2+2 in the Locomotive Works (§11.6.1)' do
+      fund!(game, major, 500)
+
+      expect(step.buyable_trains(major).map(&:name)).not_to include('2+2')
+      expect(game.depot.min_depot_train(major).name).to eq('3')
+    end
+  end
+
   it 'offers the next level in the depot before it may be bought (§11.6)' do
     expect(game.depot.depot_trains.map(&:name)).to include('2+2', '3')
     expect(step.buyable_trains(minor).map(&:name).uniq).to eq(['2+2'])
@@ -197,6 +253,13 @@ describe 'G18OE buy trains (§11.6)' do
     ability = j.abilities.find { |a| a.type == :train_discount }
 
     expect(ability.discounted_price(card('3'), 225)).to eq(202)
+  end
+
+  it "prices Minor J's cheapest train with its discount applied once" do
+    j = start_minor!(game, 'J', player, 'IT')
+    operate_as!(round, j)
+
+    expect(step.cheapest_train_price(j)).to eq(90)
   end
 
   it 'allows buying from other railroads only in the Major RR Phase (§8.2, §8.3)' do
@@ -231,7 +294,7 @@ describe 'G18OE buy trains (§11.6)' do
     level_7s = game.depot.upcoming.select { |t| t.name == '7+7' }
     expected = Array.new(level_7s.size) { |i| i == 3 ? ['level_8_available'] : [] }
 
-    expect(level_7s.map { |t| t.events.map { |e| e['type'] } }).to eq(expected)
+    expect(level_7s.map { |t| t.events.map { |e| e['type'] } & ['level_8_available'] }).to eq(expected)
   end
 
   it 'makes level 8 trains buyable once the event fires' do

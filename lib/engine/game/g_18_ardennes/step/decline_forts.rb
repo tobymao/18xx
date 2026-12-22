@@ -41,7 +41,7 @@ module Engine
           end
 
           def choices
-            (0..forts.size).to_h { |i| [i, "#{i} fort#{i == 1 ? '' : 's'}"] }
+            (0..forts.size).to_h { |i| [i, "#{i} fort#{'s' unless i == 1}"] }
           end
 
           def visible_corporations

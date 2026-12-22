@@ -139,10 +139,32 @@ describe 'G18OE dividends (§11.4, §4.4)' do
       game.instance_variable_set(:@operating_rounds, 2)
       national_round.instance_variable_set(:@round_num, 2)
       action = Engine::Action::Dividend.new(national, kind: 'payout')
-      national.operating_history[[3, 1]] = Engine::OperatingInfo.new([], action, 55, {})
+      national.operating_history[[3, 1]] = Engine::OperatingInfo.new([], action, 55, {},
+                                                                     trains: game.national_revenue(national).trains)
 
       expect(game.repeat_last_revenue?(national)).to be(true)
       expect(national_step.total_revenue).to eq(55)
+    end
+
+    it 'recalculates in an abbreviated final OR after acquiring a train in the previous OR' do
+      give_two_plus_two!
+      game.instance_variable_set(:@turn, 3)
+      game.instance_variable_set(:@final_turn, 3)
+      game.instance_variable_set(:@operating_rounds, 2)
+      national_step.skip!
+      train = game.depot.upcoming.find { |t| t.name == '3' }
+      train.rusted = true
+      game.depot.reclaim_train(train)
+      game.national_claim_train!(national, train, train.name)
+      final_round = game.operating_round(2)
+      final_round.entities = [national]
+      final_round.instance_variable_set(:@current_operator, national)
+      enter_round!(game, final_round)
+      final_step = round_step(final_round, Engine::Game::G18OE::Step::Dividend)
+
+      expect(game.repeat_last_revenue?(national)).to be(false)
+      expect(final_step.total_revenue).to eq(game.national_revenue(national).total)
+      expect(final_step.total_revenue).to be > 80
     end
 
     it 'logs the revenue breakdown before paying out' do
@@ -192,6 +214,14 @@ describe 'G18OE dividends (§11.4, §4.4)' do
       national_step.skip!
 
       expect(national.share_price.price).to be < 75
+    end
+
+    it 'does not move a national LEFT from the £50 space (§4.4)' do
+      national_at(50)
+      national_step.skip!
+
+      expect(national.share_price.coordinates).to eq([6, 0])
+      expect(national.share_price.price).to eq(50)
     end
   end
 end

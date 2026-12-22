@@ -208,7 +208,7 @@ module Engine
             tokens = target.tokens.map { |t| t.city&.hex&.id }
             charter_tokens = tokens.size - tokens.compact.size
             @log << "#{target.name} has tokens (#{tokens.size}: #{tokens.compact.size} on hexes #{tokens.compact}"\
-                    "#{charter_tokens.positive? ? " & #{charter_tokens} on the charter" : ''})"
+                    "#{" & #{charter_tokens} on the charter" if charter_tokens.positive?})"
 
             @round.merging = nil
             @round.vote_outcome = nil

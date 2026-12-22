@@ -90,7 +90,7 @@ module Engine
             hex_neighbors(entity, hex)
           end
 
-          def abilities(entity, **kwargs, &block)
+          def abilities(entity, **, &block)
             return unless entity&.company?
 
             time = %w[special_track owning_corp_or_turn]
@@ -100,7 +100,7 @@ module Engine
               entity,
               :tile_lay,
               time: time,
-              **kwargs,
+              **,
               &block
             )
 

@@ -25,6 +25,7 @@ module Engine
         ORIENT_EXPRESS_DESTINATIONS = ['New York', 'North Africa & The Americas'].freeze
 
         TRACK_RIGHTS_ZONES = %w[FR PHS].freeze
+        MIN_REMAINING_REGIONALS = 7
         OPENING_PACKET = [%w[PeC], %w[WS], %w[BBBT], %w[CCTC WCF], %w[C F], %w[J M]].freeze
 
         PORT_AUTHORITIES = { north_sea: 4, mediterranean: 2 }.freeze

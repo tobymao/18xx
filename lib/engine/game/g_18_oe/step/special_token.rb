@@ -24,7 +24,7 @@ module Engine
           end
 
           def available_tokens(entity)
-            return [pass_through_token(entity)] if pass_through_ability?(entity)
+            return [pass_through_token(entity)].compact if pass_through_ability?(entity)
             return super unless connected_ability?(entity)
 
             [@game.token_owner(entity).tokens.reject(&:used).max_by(&:price)].compact
@@ -102,13 +102,18 @@ module Engine
 
           def pass_through_token(entity)
             operator = @game.token_owner(entity)
+            return unless @game.pass_through_token_placeable?(operator)
+
             Engine::Token.new(operator, price: 0, logo: @game.pass_through_token_logo(entity), type: :pass_through)
           end
 
           def pass_through_available_hex(entity, hex)
-            operator = @game.token_owner(entity)
             return false unless @game.pass_through_hex?(entity, hex)
 
+            token = pass_through_token(entity)
+            return false unless token
+
+            operator = token.corporation
             hex.tile.cities.none? { |city| city.tokened_by?(operator) || city.reserved_by?(operator) }
           end
 

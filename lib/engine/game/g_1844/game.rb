@@ -450,7 +450,7 @@ module Engine
 
             num_trains = corp.trains.size
             if num_trains.positive?
-              @log << "#{sbb.name} receives #{num_trains} train#{num_trains == 1 ? '' : 's'}:" \
+              @log << "#{sbb.name} receives #{num_trains} train#{'s' unless num_trains == 1}:" \
                       " #{corp.trains.map(&:name).join(', ')}"
               transfer(:trains, corp, sbb)
             end
@@ -678,7 +678,7 @@ module Engine
             else 0
             end
           corporation.tokens.slice!(num_tokens..-1)
-          @log << "#{corporation.name} receives #{num_tokens} token#{num_tokens > 1 ? 's' : ''}"
+          @log << "#{corporation.name} receives #{num_tokens} token#{'s' if num_tokens > 1}"
           return unless corporation == fnm
 
           @share_pool.transfer_shares(ShareBundle.new(corporation.shares_of(corporation).take(3)), @share_pool)

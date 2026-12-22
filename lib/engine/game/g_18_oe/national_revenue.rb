@@ -82,14 +82,14 @@ module Engine
           end
         end
 
+        def trains
+          @trains ||= @corporation.trains.reject { |train| @game.pullman?(train) }
+        end
+
         private
 
         def zone_hexes
           @zone_hexes ||= @game.national_zone_hexes(@corporation)
-        end
-
-        def trains
-          @trains ||= @corporation.trains.reject { |train| @game.pullman?(train) }
         end
 
         def capacities

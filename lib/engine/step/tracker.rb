@@ -248,11 +248,11 @@ module Engine
         spender.spend(cost, @game.bank) if cost.positive?
 
         @log << "#{spender.name}"\
-                "#{spender == entity || !entity.company? ? '' : " (#{entities.map(&:sym).join('+')})"}"\
-                "#{cost.zero? ? '' : " spends #{@game.format_currency(cost)} and"}"\
+                "#{" (#{entities.map(&:sym).join('+')})" if spender != entity && entity.company?}"\
+                "#{" spends #{@game.format_currency(cost)} and" unless cost.zero?}"\
                 " lays tile ##{tile.name}"\
                 " with rotation #{rotation} on #{hex.name}"\
-                "#{tile.location_name.to_s.empty? ? '' : " (#{tile.location_name})"}"
+                "#{" (#{tile.location_name})" unless tile.location_name.to_s.empty?}"
       end
 
       def update_token!(action, entity, tile, old_tile)

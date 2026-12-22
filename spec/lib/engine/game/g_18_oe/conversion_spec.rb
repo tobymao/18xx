@@ -97,6 +97,51 @@ describe 'G18OE floating a major (§9.3)' do
     expect(step.can_sell?(president, president.shares_of(regional).first.to_bundle)).to be(false)
   end
 
+  context 'with another major holding a sellable share' do
+    let(:other) { start_major!(game, 'GWR', president) }
+    let(:share) { president.shares_of(other).reject(&:president).first }
+
+    before do
+      take_treasury_shares!(game, president, other, 1)
+      share
+    end
+
+    it 'ends the stock action with the step 5 share purchase' do
+      act!(round, Engine::Action::Convert.new(regional))
+      act!(round, Engine::Action::Pass.new(president))
+      act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 10))
+
+      expect(round.current_entity).not_to eq(president)
+      expect { act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: share.percent)) }
+        .to raise_error(Engine::GameError)
+    end
+
+    it 'allows selling other shares before the conversion share purchase' do
+      act!(round, Engine::Action::Convert.new(regional))
+      act!(round, Engine::Action::Pass.new(president))
+
+      expect(step.actions(president)).to include('sell_shares', 'buy_shares')
+      act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: share.percent))
+
+      expect(president.shares_of(other)).not_to include(share)
+      expect(step.actions(president)).to include('buy_shares')
+      act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 10))
+
+      expect(president.percent_of(regional)).to eq(30)
+      expect(round.current_entity).not_to eq(president)
+    end
+
+    it 'ends the stock action after a step 1 purchase' do
+      act!(round, Engine::Action::Convert.new(regional))
+      act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 25))
+      act!(round, Engine::Action::Pass.new(president))
+
+      expect(round.current_entity).not_to eq(president)
+      expect { act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: share.percent)) }
+        .to raise_error(Engine::GameError)
+    end
+  end
+
   it "ends the player's turn after the conversion" do
     convert!(round, regional)
 
@@ -118,6 +163,43 @@ describe 'G18OE floating a major (§9.3)' do
 
     expect(step.actions(president)).not_to include('pass')
 
+    act!(round, Engine::Action::BuyShares.new(president, shares: target.ipo_shares.first, percent: 10))
+
+    expect(target.president?(president)).to be(true)
+  end
+
+  it 'does not offer conversion to a non-president who cannot pay for the major share' do
+    target = start_regional!(game, 'GWR', others.first)
+    take_treasury_shares!(game, president, target, 2)
+    president.spend(president.cash, game.bank)
+
+    expect(step.can_convert?(target, president)).to be(false)
+    expect(step.actions(target)).to eq([])
+  end
+
+  it 'does not offer conversion to a non-president at the certificate limit' do
+    target = start_regional!(game, 'GWR', others.first)
+    take_treasury_shares!(game, president, target, 2)
+    allow(game).to receive(:cert_limit).and_return(game.num_certs(president))
+
+    expect(step.can_convert?(target, president)).to be(false)
+    expect(step.actions(target)).to eq([])
+  end
+
+  it 'lets a non-president converter sell shares to pay for the major share' do
+    major = start_major!(game, 'PLM', president)
+    take_treasury_shares!(game, president, major, 1)
+    target = start_regional!(game, 'GWR', others.first)
+    take_treasury_shares!(game, president, target, 2)
+    president.spend(president.cash, game.bank)
+    allow(game).to receive(:cert_limit).and_return(game.num_certs(president))
+
+    expect(step.can_convert?(target, president)).to be(true)
+
+    act!(round, Engine::Action::Convert.new(target))
+    act!(round, Engine::Action::Pass.new(president))
+    share = president.shares_of(major).reject(&:president).first
+    act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: 10))
     act!(round, Engine::Action::BuyShares.new(president, shares: target.ipo_shares.first, percent: 10))
 
     expect(target.president?(president)).to be(true)

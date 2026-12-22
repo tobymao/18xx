@@ -35,12 +35,7 @@ module Engine
           corporations.select { |corporation| corporation.floated? && corporation.type == :major && corporation.owner == player }
         end
 
-        def national_formation_phase?(name)
-          self.class::NATIONAL_FORMATION_PHASES.include?(name)
-        end
-
         def start_national_formation!(buyer)
-          clear_rusted_at_phase_change!
           order = @players.include?(buyer) ? @players.rotate(@players.index(buyer)) : @players
           @national_formation_queue = order.reject { |player| national_candidates(player).empty? }
         end
@@ -51,7 +46,12 @@ module Engine
 
         def national_formation_done!(player)
           @national_formation_queue.delete(player)
-          clear_rusted_at_phase_change! if @national_formation_queue.empty?
+          finish_national_formation! if @national_formation_queue.empty?
+        end
+
+        def finish_national_formation!
+          clear_rusted_at_phase_change!
+          remove_2_plus_2s_replaced_by_pullmans!
         end
 
         def forced_national_choice
@@ -76,7 +76,7 @@ module Engine
           @log << "#{major.name} forms a national (#{entity_track_rights_zone(major)})"
           major.spend(major.cash, @bank) if major.cash.positive?
           move_corporation_treasury_shares_to_open_market!(major)
-          discard_pullman!(major) if pullman(major)
+          discard_pullman!(major)
           give_national_pullman!(major)
           remove_corporation_tokens!(major)
           remove_corporation_port_authorities!(major)

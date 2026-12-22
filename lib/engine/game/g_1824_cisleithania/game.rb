@@ -367,7 +367,7 @@ module Engine
           return super unless two_player?
           return super unless bond_railway?(corporation)
 
-          shares = shares || share_holder.shares_of(corporation)
+          shares ||= share_holder.shares_of(corporation)
 
           bundles = (1..shares.size).flat_map do |n|
             shares.combination(n).to_a.map { |ss| Engine::ShareBundle.new(ss) }
@@ -433,7 +433,7 @@ module Engine
           # Adjust descriptions so they match 2 player rules
           companies.select { |c| c.sym == 'KK1' }.each do |c|
             # Rule X.4, bullet 1: KK is formed when 1st 5 train is bought
-            c.desc = c.desc.gsub(/first 6 train/, 'first 5 train')
+            c.desc = c.desc.gsub('first 6 train', 'first 5 train')
           end
           pre_staatsbahns_secondary.select { |c| c.stack == 1 }.each do |c|
             # Rule X.3, penultimate paragraph: if KK1 is in stack 1, close construction corporations
@@ -447,7 +447,7 @@ module Engine
                    'which just builds track, for free - no treasury or trains. '\
                    "When first #{closed_construction} train is bought XXX closes, and #{format_currency(c.value)} "\
                    'is added to the treasury of YYY. XXX cannot be exchanged for any shares, and no shares are reserved.'
-            c.desc = desc.gsub(/XXX/, c.sym).gsub(/YYY/, c.sym[0..-1])
+            c.desc = desc.gsub('XXX', c.sym).gsub('YYY', c.sym[0..-1])
           end
           coal_companies.select { |c| c.stack == 1 }.each do |c|
             # According to rule clarification, see https://boardgamegeek.com/thread/2929817/questions-about-2-player-variant
@@ -457,7 +457,7 @@ module Engine
                    'which just builds track, for free - no treasury or trains. '\
                    "When first #{closed_construction} train is bought XXX closes, and nothing is added to YYY treasury. "\
                    'XXX cannot be exchanged for any shares, and no shares are reserved.'
-            c.desc = desc.gsub(/XXX/, c.sym).gsub(/YYY/, associated_regional_name(c))
+            c.desc = desc.gsub('XXX', c.sym).gsub('YYY', associated_regional_name(c))
           end
         end
 

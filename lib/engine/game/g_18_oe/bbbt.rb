@@ -65,7 +65,7 @@ module Engine
             par_values(corporation).include?(price)
 
           old_price = corporation.par_price.price
-          @stock_market.move(corporation, price.coordinates, force: true)
+          @stock_market.move(corporation, price.coordinates, force: true) unless corporation.type == :major
           corporation.par_price = price if corporation.type == :major
           @log << "#{player.name} re-sets #{corporation.name}'s par value from "\
                   "#{format_currency(old_price)} to #{format_currency(price.price)}"
@@ -98,6 +98,10 @@ module Engine
           return unless share.owner == corporation.ipo_owner
 
           share
+        end
+
+        def active_custodial_share
+          @custodial_share if custodial_share_active?
         end
 
         def custodial_share_active?

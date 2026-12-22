@@ -124,6 +124,16 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
     it 'does not use the token as a merge connectivity root' do
       expect(game.merge_graph.connected_nodes(other)).to be_empty
     end
+
+    it 'clears cached route availability when the token is removed and the graph is cleared' do
+      expect(game.graph.route_info(other)).to include(:route_train_purchase)
+
+      token = other.tokens.find { |t| t.type == :pass_through }
+      game.remove_token_from_play!(token)
+      game.clear_graph
+
+      expect(game.graph.route_info(other)).not_to have_key(:route_train_purchase)
+    end
   end
 
   describe 'sea crossings (§11.3.4)' do

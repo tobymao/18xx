@@ -61,7 +61,7 @@ module Engine
           end
 
           def minor_name(minor)
-            "#{minor.corporation? ? 'Minor ' : ''}#{minor.name}"
+            "#{'Minor ' if minor.corporation?}#{minor.name}"
           end
 
           def get_par_prices(_entity, _corporation)
@@ -95,7 +95,7 @@ module Engine
           end
 
           def add_bid(bid)
-            super(bid)
+            super
 
             @log << "#{bid.entity.name} bids " \
                     "#{@game.format_currency(bid.price)} " \

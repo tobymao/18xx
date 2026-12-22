@@ -742,7 +742,7 @@ module Engine
         end
 
         def remove_train(train, exported: false)
-          super(train, exported: exported)
+          super
 
           train.owner.remove_train(train) if train.owner&.system?
         end

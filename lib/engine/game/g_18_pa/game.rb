@@ -196,8 +196,8 @@ module Engine
           @companies.reject { |company| company.closed? || company.owner }
         end
 
-        def reorder_players(order = nil, **kwargs)
-          super(@round.auction? ? :most_cash : order, **kwargs)
+        def reorder_players(order = nil, **)
+          super(@round.auction? ? :most_cash : order, **)
         end
 
         def cert_limit(_player = nil)

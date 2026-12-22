@@ -65,7 +65,7 @@ describe 'G18OE ending the game (§13)' do
     2.times { game.event_remainder_cash_added! }
 
     expect(game.bank.cash - bank).to eq(100_000)
-    expect(game.depot.upcoming.find { |t| t.name == '8+8' }.events).to eq([{ 'type' => 'remainder_cash_added' }])
+    expect(game.depot.upcoming.find { |t| t.name == '8+8' }.events).to include({ 'type' => 'remainder_cash_added' })
   end
 
   it 'ends after the current OR on a bank break and after the next full OR set on level 8, never on bankruptcy' do
@@ -251,6 +251,8 @@ describe 'G18OE ending the game (§13)' do
 
     def set_up_special_actions!
       give_train!(game, major)
+      2.times { game.buy_train(major, game.depot.upcoming.find { |train| train.name == '2+2' }, :free) }
+      game.rust_trains!(game.depot.upcoming.find { |train| train.name == '4' }, major)
       fund!(game, major, 500)
       give_company!(president, game.company_by_id('SML'))
       give_company!(president, game.brandt_private)

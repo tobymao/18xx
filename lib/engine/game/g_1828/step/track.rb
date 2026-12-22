@@ -19,7 +19,7 @@ module Engine
               entity = token.corporation
             end
 
-            super(action, entity, tile, old_tile)
+            super
           end
         end
       end

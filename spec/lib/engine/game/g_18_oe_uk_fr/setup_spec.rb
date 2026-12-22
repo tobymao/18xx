@@ -160,7 +160,7 @@ describe 'G18OE UK-France scenario (PB 6.1, 6.1.5)' do
     level_7s = game.depot.upcoming.select { |t| t.name == '7+7' }
     expected = Array.new(level_7s.size) { |i| i.zero? ? ['level_8_available'] : [] }
 
-    expect(level_7s.map { |t| t.events.map { |e| e['type'] } }).to eq(expected)
+    expect(level_7s.map { |t| t.events.map { |e| e['type'] } & ['level_8_available'] }).to eq(expected)
   end
 
   it 'has no Minor D token event on the level 5 train' do

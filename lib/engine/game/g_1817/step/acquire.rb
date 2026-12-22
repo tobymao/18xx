@@ -248,7 +248,7 @@ module Engine
               charter_tokens = tokens.size - tokens.compact.size
               receiving << 'and ' unless receiving.empty?
               receiving << "tokens (#{tokens.size}: #{tokens.compact.size} on hexes #{tokens.compact}"\
-                           "#{charter_tokens.positive? ? " & #{charter_tokens} on the charter" : ''})"
+                           "#{" & #{charter_tokens} on the charter" if charter_tokens.positive?})"
             end
             @game.log << "#{buyer.name} acquires #{acquired_corp.name} "\
                          "receiving #{receiving.join(', ')}"
@@ -392,7 +392,7 @@ module Engine
           end
 
           def mergeable_type(corporation)
-            "#{@winner ? '' : 'Potential '}Corporations that can acquire #{corporation.name}"
+            "#{'Potential ' unless @winner}Corporations that can acquire #{corporation.name}"
           end
 
           def mergeable_by_entity(entity, corporation, bid)

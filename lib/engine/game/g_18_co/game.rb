@@ -1133,7 +1133,7 @@ module Engine
           total = count * mine_value(entity)
           entity.add_ability(Engine::Ability::Base.new(
                 type: :mine_income,
-                description: "#{count} mine#{count > 1 ? 's' : ''} x
+                description: "#{count} mine#{'s' if count > 1} x
                             #{format_currency(mine_value(entity))} =
                             #{format_currency(total)} to Treasury",
                 count_per_or: count,
@@ -1283,7 +1283,7 @@ module Engine
           slot = city.get_slot(corporation)
           tile.add_reservation!(corporation, slot ? corporation.city : nil, slot)
           log << "#{corporation.name} reserves station on #{tile.hex.name}"\
-                 "#{slot ? '' : " which must be upgraded to place the #{corporation.name} home station"}"
+                 "#{" which must be upgraded to place the #{corporation.name} home station" unless slot}"
         end
 
         def check_distance(route, visits)

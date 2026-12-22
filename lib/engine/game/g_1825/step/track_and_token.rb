@@ -117,11 +117,11 @@ module Engine
             end
 
             @log << "#{spender.name}"\
-                    "#{spender == entity || !entity.company? ? '' : " (#{entity.sym})"}"\
-                    "#{cost.zero? ? '' : " spends #{@game.format_currency(cost)} and"}"\
+                    "#{" (#{entity.sym})" if spender != entity && entity.company?}"\
+                    "#{" spends #{@game.format_currency(cost)} and" unless cost.zero?}"\
                     " lays tile ##{tile.name}"\
                     " with rotation #{rotation} on #{hex.name}"\
-                    "#{tile.location_name.to_s.empty? ? '' : " (#{tile.location_name})"}"
+                    "#{" (#{tile.location_name})" unless tile.location_name.to_s.empty?}"
           end
 
           def buying_power(entity, **)
