@@ -2319,12 +2319,9 @@ module Engine
         def redeemable_shares(entity)
           return [] if !entity.corporation? || entity.type != :major
 
-          max_percent = major_max_ownership_percent
+          headroom = major_max_ownership_percent - entity.common_percent_of(entity)
           bundles_for_corporation(@share_pool, entity)
-            .reject do |bundle|
-              entity.cash < bundle.price ||
-                entity.common_percent_of(entity) + bundle.common_percent > max_percent
-            end
+            .reject { |bundle| entity.cash < bundle.price || bundle.common_percent > headroom }
         end
 
         def value_for_dumpable(player, corporation)
