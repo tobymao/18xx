@@ -40,24 +40,23 @@ module Engine
             nil
           end
 
-          def available_hex(_entity, hex)
-            !hex_choices(hex).empty?
+          def available_hex(entity, hex)
+            !hex_choices(entity, hex).nil?
           end
 
           def choice_available?(entity)
             entity == corporation
           end
 
-          def choice_name
-            'Base'
-          end
+          def choice_name; end
 
           def choices
-            @game.intervention_choices.to_h { |choice, (token, faction)| [choice, "#{token.city.hex.id}: #{faction.full_name}"] }
+            {}
           end
 
-          def hex_choices(hex)
-            @game.intervention_choices.select { |_, (token, _)| token.city.hex == hex }.transform_values(&:last)
+          def hex_choices(_entity, hex)
+            choices = @game.intervention_choices.select { |_, (token, _)| token.city.hex == hex }.transform_values(&:last)
+            choices unless choices.empty?
           end
 
           def choice_view
