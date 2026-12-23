@@ -2276,6 +2276,7 @@ module Engine
           buyer.spend(fee, seller)
           return_token_to_charter!(seller, old_token)
           clear_graph_for_entity(buyer)
+          clear_graph_for_entity(seller)
           hex = city.hex
           @log << "#{buyer.name} buys #{seller.name}'s token in #{hex.location_name} (#{hex.name}) for "\
                   "#{format_currency(new_token.price)} (bank) + #{format_currency(fee)} (#{seller.name})"
@@ -2413,10 +2414,6 @@ module Engine
         def clear_graph
           super
           @token_graph&.clear
-        end
-
-        def clear_graph_for_entity(_entity)
-          clear_graph
         end
 
         def check_other(route)
