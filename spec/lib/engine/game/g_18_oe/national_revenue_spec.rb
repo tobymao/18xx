@@ -133,6 +133,14 @@ describe 'G18OE national revenue (§11.3.10)' do
       expect(revenue.pullman_revenue).to eq(20)
       expect(revenue.total).to eq(80)
     end
+
+    it 'finds port seas across several seas' do
+      expect(revenue.send(:port_seas)).to contain_exactly(
+        ['I20', 'Celtic Sea'],
+        ['J25', 'Celtic Sea'],
+        ['M28', 'English Channel'],
+      )
+    end
   end
 
   describe 'Brandt & Brandau token (§11.3.10)' do

@@ -4,6 +4,16 @@ module Engine
   module Game
     module G18OE
       class NationalRevenue
+        class VisitedPathPruner
+          def initialize(paths)
+            @paths = paths
+          end
+
+          def prune?(path)
+            @paths.key?(path)
+          end
+        end
+
         def initialize(game, corporation)
           @game = game
           @corporation = corporation
@@ -146,9 +156,13 @@ module Engine
             found = []
             visited = {}
             visited_paths = {}
+            paths = {}
+            pruner = VisitedPathPruner.new(paths)
             zone_hexes.flat_map { |hex| hex.tile.cities }.reject { |city| city.paths.empty? }.each do |city|
               found << offshore_sea(city.hex)
-              city.walk(visited: visited, visited_paths: visited_paths, converging_path: false) do |path, _, _|
+              city.walk(visited: visited, visited_paths: visited_paths, converging_path: false,
+                        pruner: pruner) do |path, _, _|
+                paths[path] = true
                 found.concat(arrow_seas(path))
                 found.concat(path.nodes.select(&:city?).map { |node| offshore_sea(node.hex) })
               end
