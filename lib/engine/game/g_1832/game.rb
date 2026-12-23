@@ -36,6 +36,7 @@ module Engine
         CAPITALIZATION = :full
         FLOAT_PERCENT = 60
         HISTORICAL_ORDER = %w[ACL SALR CG GRR SOU A&WP N&W L&N GMO FECR].freeze
+        HISTORICAL_ORDER_NAMES = %w[first second third fourth fifth sixth seventh eighth ninth tenth].freeze
 
         SOUTHERN_BANK_STARTING_CASH = {
           2 => 1200,
@@ -552,6 +553,30 @@ module Engine
           @optional_rules&.include?(:no_mergers)
         end
 
+        def sorted_corporations
+          return super unless option_historical_order?
+
+          floated, unfloated = corporations.partition(&:floated?)
+          in_order, others = unfloated.partition { |corporation| self.class::HISTORICAL_ORDER.include?(corporation.id) }
+
+          floated.sort + in_order.sort_by { |corporation| self.class::HISTORICAL_ORDER.index(corporation.id) } + others
+        end
+
+        def status_str(corporation)
+          return unless option_historical_order?
+          return if corporation.floated?
+
+          position = self.class::HISTORICAL_ORDER.index(corporation.id)
+          return unless position
+
+          "Floats #{self.class::HISTORICAL_ORDER_NAMES[position]}"
+        end
+
+        def unfloated_predecessors(corporation)
+          position = self.class::HISTORICAL_ORDER.index(corporation.id)
+          self.class::HISTORICAL_ORDER.first(position).map { |id| corporation_by_id(id) }.reject(&:floated?)
+        end
+
         def historical_order_blocks?(bundle)
           return false unless option_historical_order?
 
@@ -560,7 +585,7 @@ module Engine
           return false if !position || corporation.floated? || bundle.owner != corporation.ipo_owner
           return false if bundle.percent < corporation.percent_to_float
 
-          self.class::HISTORICAL_ORDER.first(position).any? { |id| !corporation_by_id(id).floated? }
+          !unfloated_predecessors(corporation).empty?
         end
 
         def next_round!

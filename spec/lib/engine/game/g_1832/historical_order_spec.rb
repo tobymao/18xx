@@ -221,8 +221,64 @@ module Engine
       end
     end
 
+    describe 'telling the players the order' do
+      def listed_ids
+        game.sorted_corporations.reject { |c| game.system?(c) }.map(&:id)
+      end
+
+      it 'lists the corporations in the historical order before any has floated' do
+        expect(listed_ids).to eq(game.class::HISTORICAL_ORDER)
+      end
+
+      it 'keeps a corporation that has started but not floated in its place' do
+        start(corporation('CG'), 1)
+
+        expect(listed_ids).to eq(game.class::HISTORICAL_ORDER)
+      end
+
+      it 'moves floated corporations to the front, ordered by share price' do
+        float('ACL', 'SALR')
+        game.stock_market.move_up(corporation('SALR'))
+
+        expect(listed_ids.first(2)).to eq(%w[SALR ACL])
+        expect(listed_ids.drop(2)).to eq(game.class::HISTORICAL_ORDER - %w[ACL SALR])
+      end
+
+      it 'lists the systems after the corporations in the order' do
+        systems = game.corporations.select { |c| game.system?(c) }
+
+        expect(game.sorted_corporations.last(systems.size)).to match_array(systems)
+      end
+
+      it 'says where each corporation comes in the order' do
+        names = %w[first second third fourth fifth sixth seventh eighth ninth tenth]
+
+        expect(game.class::HISTORICAL_ORDER.map { |id| game.status_str(corporation(id)) }).to eq(
+          names.map { |name| "Floats #{name}" }
+        )
+      end
+
+      it 'stops saying so once the corporation has floated' do
+        float('ACL')
+
+        expect(game.status_str(corporation('ACL'))).to be_nil
+        expect(game.status_str(corporation('SALR'))).to eq('Floats second')
+      end
+
+      it 'says nothing about a system' do
+        system = game.corporations.find { |c| game.system?(c) }
+
+        expect(game.status_str(system)).to be_nil
+      end
+    end
+
     describe 'without the option' do
       let(:optional_rules) { [] }
+
+      it 'leaves the corporations in the usual order, without a note on the cards' do
+        expect(game.sorted_corporations).to eq(game.corporations.partition(&:ipoed).then { |started, rest| started.sort + rest })
+        expect(game.status_str(corporation('ACL'))).to be_nil
+      end
 
       it 'lets any corporation float regardless of the others' do
         start(corporation('FECR'), 3)
