@@ -147,8 +147,8 @@ module Engine
               @round.merge_trains[:trains].select { |train| @game.pullman?(train) }.each do |train|
                 @game.discard_pullman!(major, train)
               end
-              if @round.merge_trains[:trains].any? { |train| @game.swift_metropolitan_train?(train) }
-                @game.return_swift_metropolitan_train!(major, minor)
+              if @round.merge_trains[:trains].include?(@game.swift_metropolitan_train)
+                @game.return_swift_metropolitan_train!(minor)
               end
               @game.abandon_minor!(minor)
             else

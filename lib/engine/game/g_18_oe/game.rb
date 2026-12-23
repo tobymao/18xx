@@ -1617,11 +1617,12 @@ module Engine
           train.equal?(@swift_metropolitan_train)
         end
 
-        def return_swift_metropolitan_train!(corporation, minor)
-          corporation.trains.delete(@swift_metropolitan_train)
-          @swift_metropolitan_train.owner = minor
-          minor.trains << @swift_metropolitan_train
-          @log << "#{minor.name}'s #{@swift_metropolitan_train.name} returns to #{minor.name}'s charter"
+        def return_swift_metropolitan_train!(minor)
+          train = @swift_metropolitan_train
+          train.owner.trains.delete(train)
+          train.owner = minor
+          minor.trains << train
+          @log << "#{minor.name}'s #{train.name} returns to #{minor.name}'s charter"
         end
 
         def rust?(train, purchased_train)
