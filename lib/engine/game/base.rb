@@ -261,6 +261,8 @@ module Engine
       CORPORATION_CLASS = Corporation
       CORPORATIONS = [].freeze
 
+      SHARE_CLASS = Share
+
       TRAIN_CLASS = Train
       DEPOT_CLASS = Depot
       PLAYER_CLASS = Player
@@ -3044,6 +3046,7 @@ module Engine
           self.class::CORPORATION_CLASS.new(
             min_price: stock_market.par_prices.map(&:price).min,
             capitalization: self.class::CAPITALIZATION,
+            share_class: self.class::SHARE_CLASS,
             **corporation.merge(corporation_opts),
           )
         end

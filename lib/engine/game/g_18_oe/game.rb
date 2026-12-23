@@ -1882,16 +1882,11 @@ module Engine
           return false unless abbreviated_operating_round?
           return false unless (info = last_revenue_info(entity))
 
-          ran = info.trains.flat_map { |train| component_trains(train) }
-          ran.map(&:id).sort == entity.trains.reject { |train| pullman?(train) }.map(&:id).sort
+          info.trains == entity.trains.reject { |train| pullman?(train) }
         end
 
         def last_revenue_info(entity)
           entity.operating_history[[@turn, @round.round_num - 1]]
-        end
-
-        def component_trains(train)
-          train.sym.include?('_') ? train.sym.split('_').map { |id| train_by_id(id) } : [train]
         end
 
         def major_max_ownership_percent
@@ -2479,8 +2474,10 @@ module Engine
         end
 
         def orient_express_reachable?(corporation)
-          connected = token_graph_for_entity(corporation).connected_nodes(corporation).keys.map(&:hex)
-          connected.intersect?(orient_express_origin_hexes) && connected.intersect?(orient_express_destination_hexes)
+          graph = token_graph_for_entity(corporation)
+          reachable = graph.reachable_hexes(corporation).keys
+          reachable |= graph.sea_connectivity(corporation).landings.keys
+          reachable.intersect?(orient_express_origin_hexes) && reachable.intersect?(orient_express_destination_hexes)
         end
 
         def orient_express_run?(route)
