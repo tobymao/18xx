@@ -16,16 +16,7 @@ Style/ComparableBetween:
 Style/ComparableClamp:
   Enabled: false
 
-Style/DigChain:
-  Enabled: false
-
 Style/DirectiveScope:
-  Enabled: false
-
-Style/HashExcept:
-  Enabled: false
-
-Style/HashSlice:
   Enabled: false
 
 Style/InverseMethods:
@@ -34,37 +25,13 @@ Style/InverseMethods:
 Style/MinMaxComparison:
   Enabled: false
 
-Style/PartitionInsteadOfDoubleSelect:
-  Enabled: false
-
-Style/PredicateWithKind:
-  Enabled: false
-
-Style/ReduceToHash:
-  Enabled: false
-
-Style/RedundantArgument:
-  Enabled: false
-
-Style/RedundantEach:
-  Enabled: false
-
-Style/RedundantFilterChain:
-  Enabled: false
-
 Style/SafeNavigation:
   Enabled: false
 
 Style/SafeNavigationChainLength:
   Enabled: false
 
-Style/SelectByKind:
-  Enabled: false
-
 Style/SymbolProc:
-  Enabled: false
-
-Style/TallyMethod:
   Enabled: false
 
 Style/YodaCondition:

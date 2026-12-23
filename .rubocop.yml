@@ -156,6 +156,10 @@ Style/CommandLiteral:
   Enabled: true
   EnforcedStyle: mixed
 
+# hash.dig(a, b)&.dig(c) is faster in Opal than hash.dig(a, b, c)
+Style/DigChain:
+  Enabled: false
+
 Style/Documentation:
   Enabled: false
 
@@ -174,6 +178,10 @@ Style/HashEachMethods:
 Style/HashLikeCase:
   Enabled: false
 
+# slice returns the keys in the order of its arguments, and splatting a hash into it passes pairs instead of keys
+Style/HashSlice:
+  Enabled: false
+
 Style/HashSyntax:
   Enabled: true
   EnforcedStyle: no_mixed_keys
@@ -190,8 +198,20 @@ Style/NegatedIfElseCondition:
 Style/OptionalBooleanParameter:
   Enabled: false
 
+# any?(Action::SellShares) also matches subclasses such as CorporateSellShares, which instance_of? doesn't
+Style/PredicateWithKind:
+  Enabled: false
+
+# to_h { |x| [key, value] } allocates an array for each item, and is slower in Opal than each_with_object
+Style/ReduceToHash:
+  Enabled: false
+
 # conflicts with Style/MutableConstant
 Style/RedundantFreeze:
+  Enabled: false
+
+# grep(Array) is almost 3 times slower in Opal than select { |x| x.is_a?(Array) }
+Style/SelectByKind:
   Enabled: false
 
 # enabling would break compiling deps!
@@ -199,6 +219,10 @@ Style/SlicingWithRange:
   Enabled: false
 
 Style/StringConcatenation:
+  Enabled: false
+
+# tally is about 5 times slower in Opal than counting with each_with_object
+Style/TallyMethod:
   Enabled: false
 
 Style/TrailingCommaInArguments:

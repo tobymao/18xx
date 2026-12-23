@@ -408,7 +408,7 @@ module View
 
       def grid_2d
         # Need to peek at row below to know if sitting on ledge.
-        @game.stock_market.market.push([]).each_cons(2).each_with_index.map do |rows, row_i|
+        @game.stock_market.market.push([]).each_cons(2).with_index.map do |rows, row_i|
           row_prices, next_row = rows
           first_price = true
 
