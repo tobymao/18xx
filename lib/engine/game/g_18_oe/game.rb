@@ -1723,7 +1723,7 @@ module Engine
         def event_pullmans_available!
           @replaced_2_plus_2s_pending_removal = true
 
-          holder = minor_m_holder
+          holder = minor_m_holder || minor_m
           return unless holder
 
           pullman_card = @depot.upcoming.find { |train| pullman?(train) }
