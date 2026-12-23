@@ -122,10 +122,6 @@ module Engine
           @brandt_paths ||= @game.brandt_paths
         end
 
-        def brandt_token?(hex)
-          hex.assigned?(@game.class::BRANDT_TOKEN)
-        end
-
         def linked?(node)
           node.walk(converging_path: false, skip_paths: brandt_paths) do |path, _, _|
             return true if path.nodes.any? { |other| other.hex != node.hex } || offshore_ferry?(path)
@@ -136,18 +132,15 @@ module Engine
         def offshore_ferry?(path)
           path.exits.any? do |exit|
             @game.ferry_links(path.hex.id, exit).any? do |(other_id, other_exit), _|
-              other_exit == :offshore && !brandt_token?(@game.hex_by_id(other_id))
+              other_exit == :offshore && !@game.hex_by_id(other_id).assigned?(@game.class::BRANDT_TOKEN)
             end
           end
         end
 
         def ferry_linked?(hex)
-          links = @game.ferry_links(hex.id, :offshore)
-          return false if links.empty? || brandt_token?(hex)
-
-          links.any? do |(other_id, exit), _|
-            other = @game.hex_by_id(other_id)
-            exit.is_a?(Integer) && !brandt_token?(other) && other.paths[exit].any? { |path| !path.nodes.empty? }
+          @game.ferry_links(hex.id, :offshore).any? do |(other_id, exit), _|
+            exit.is_a?(Integer) &&
+              @game.hex_by_id(other_id).paths[exit].any? { |path| !path.nodes.empty? && offshore_ferry?(path) }
           end
         end
 
@@ -168,9 +161,7 @@ module Engine
             visited_paths = {}
             paths = {}
             pruner = VisitedPathPruner.new(paths)
-            cities = zone_hexes.flat_map { |hex| hex.tile.cities }
-            cities.reject { |city| city.paths.empty? || brandt_token?(city.hex) }.each do |city|
-              found << offshore_sea(city.hex)
+            zone_hexes.flat_map { |hex| hex.tile.cities }.each do |city|
               city.walk(visited: visited, visited_paths: visited_paths, converging_path: false,
                         pruner: pruner, skip_paths: brandt_paths) do |path, _, _|
                 paths[path] = true

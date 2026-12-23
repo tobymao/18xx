@@ -33,14 +33,13 @@ describe 'G18OE national revenue (§11.3.10)' do
       .and_return(stops(town_values) + stops([0] * unlinked_towns, linked: false))
   end
 
-  def lay_code!(hex_id, code, color: :green)
-    game.hex_by_id(hex_id).lay(Engine::Tile.from_code("X#{hex_id}", color, code,
-                                                      revisitable_nodes: game.class::REVISITABLE_NODES))
-    game.clear_graph
+  def lay_tile!(hex_id, name, rotation)
+    tile = game.tiles.find { |t| t.name == name && !t.hex }
+    tile.rotate!(rotation)
+    game.hex_by_id(hex_id).lay(tile)
   end
 
   def stop_linked?(hex_id)
-    game.clear_graph
     game.national_revenue(national).city_stops.find { |stop| stop.first.id == hex_id }&.last
   end
 
@@ -199,7 +198,7 @@ describe 'G18OE national revenue (§11.3.10)' do
     end
 
     it 'unlinks Edinburgh across the offshore ferry while the token is on its hex' do
-      lay_code!('G26', 'city=revenue:30;path=a:0,b:_0;path=a:1,b:_0', color: :yellow)
+      lay_tile!('G26', '201', 0)
 
       expect(stop_linked?('G26')).to be(true)
 
@@ -210,7 +209,7 @@ describe 'G18OE national revenue (§11.3.10)' do
 
     it 'unlinks Bergen across the offshore ferry while the token is on Edinburgh' do
       allow(game).to receive(:entity_track_rights_zone).and_return('SC')
-      lay_code!('G26', 'city=revenue:30;path=a:0,b:_0;path=a:1,b:_0', color: :yellow)
+      lay_tile!('G26', '201', 0)
 
       expect(stop_linked?('B41')).to be(true)
 
@@ -229,13 +228,9 @@ describe 'G18OE national revenue (§11.3.10)' do
 
     before do
       give_company!(player, game.company_by_id('BBE'))
-      allow(game).to receive(:entity_track_rights_zone).and_return('SP')
-      lay_code!('AC8', 'city=revenue:20;path=a:2,b:_0')
-      tile7 = game.tiles.find { |tile| tile.name == '7' && tile.color == :yellow }.dup
-      tile7.rotate!(5)
-      game.hex_by_id('AB7').lay(tile7)
-      lay_code!('AC6', 'double_town=revenue:10,axis:0,revenue_loc:1.5|4.5;path=a:3,b:_0;path=a:1,b:_0')
-      game.clear_graph
+      lay_tile!('AC8', '57', 2)
+      lay_tile!('AB7', '7', 5)
+      lay_tile!('AC6', 'OE2', 3)
     end
 
     it 'links North Africa and The Americas through the port at Cadiz with no token' do
