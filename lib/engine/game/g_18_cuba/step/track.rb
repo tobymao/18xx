@@ -2,6 +2,7 @@
 
 require_relative '../../../step/tracker'
 require_relative '../../../step/track'
+require_relative 'rent_fc_station'
 require_relative 'skip_for_national'
 
 module Engine
@@ -9,10 +10,18 @@ module Engine
     module G18Cuba
       module Step
         class Track < Engine::Step::Track
+          include RentFcStation
           include SkipForNational
 
+          def can_rent_fc_station?(entity)
+            super && can_lay_tile?(entity)
+          end
+
+          def fc_rental_useful?(entity)
+            @game.fc_rental_opens_hex?(entity)
+          end
+
           def tracker_available_hex(entity, hex)
-            # TODO: FC logic with fee payments
             corp = entity.corporation? ? entity : @game.current_entity
 
             # 18Cuba: minors cannot build cities except on their home hex

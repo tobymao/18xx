@@ -23,7 +23,7 @@ module Engine
         end
 
         def other_trains(corporation)
-          super.reject { |train| !train.owner.owner || @game.swift_metropolitan_train?(train) }
+          super.reject { |train| !train.owner.owner }
         end
 
         def available_upcoming_trains

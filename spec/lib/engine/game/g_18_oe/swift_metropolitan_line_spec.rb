@@ -241,6 +241,25 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
     end
   end
 
+  describe 'when its minor is abandoned' do
+    before do
+      advance_to_phase_4!
+      rust_two_plus_twos!
+    end
+
+    it 'goes to the Locomotive Works as a rusted train (§9.5, §14.10)' do
+      train = use_sml!(minor)
+      game.abandon_minor!(minor)
+
+      expect(train.rusted).to be(true)
+      expect(train.extra).to be(false)
+      expect(train.buyable).to be(true)
+      expect(game.swift_metropolitan_train).to be_nil
+      expect(minor.trains).not_to include(train)
+      expect(game.depot.rusted_trains).to include(train)
+    end
+  end
+
   describe 'repeating revenue in the abbreviated final OR (§13)' do
     before do
       advance_to_phase_4!

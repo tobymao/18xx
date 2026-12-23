@@ -33,7 +33,7 @@ module Engine
             price: 450,
             rusts_on: '12',
             num: 3,
-            events: [{ 'type' => 'close_companies' }],
+            events: [{ 'type' => 'close_companies' }, { 'type' => 'miami_pays_printed_value' }],
           },
           {
             name: '6',

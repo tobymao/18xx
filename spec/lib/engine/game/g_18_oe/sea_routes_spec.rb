@@ -312,6 +312,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
     end
 
     it 'reaches New York from København with a 5 train (row 12b)' do
+      game.phase.next!
       token!('I50', corp)
       route = explicit_route(buy_train!('5'), city('I50'), offboard('N1'))
 
