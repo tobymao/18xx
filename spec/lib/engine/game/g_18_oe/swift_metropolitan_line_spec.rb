@@ -231,15 +231,13 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       expect(discard_step.active?).to be(false)
     end
 
-    it 'keeps it on the abandoned minor charter when merged into a national' do
+    it 'makes it an ordinary train of a national' do
       game.form_national!(major)
       train = use_sml!(minor)
       merge!(major)
 
-      expect(game.abandoned_minor?(minor)).to be(true)
-      expect(train.owner).to eq(minor)
-      expect(train.extra).to be(true)
-      expect(major.trains).not_to include(train)
+      expect(train.owner).to eq(major)
+      expect(train.extra).to be(false)
     end
   end
 
@@ -247,25 +245,17 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
     before do
       advance_to_phase_4!
       rust_two_plus_twos!
-      allow(game).to receive(:major_phase?).and_return(true)
     end
 
-    it 'keeps it on the minor charter for the major that buys the minor (§11.7)' do
+    it 'goes to the Locomotive Works as a rusted train (§9.5, §14.10)' do
       train = use_sml!(minor)
       game.abandon_minor!(minor)
 
-      expect(train.owner).to eq(minor)
-      expect(train.extra).to be(true)
-
-      buyer = start_major!(game, 'GWR', game.players[1])
-      fund!(game, buyer, 500)
-      step = round_step(operate_as!(enter_round!(game, game.operating_round(1)), buyer), Engine::Game::G18OE::Step::IssueShares)
-      step.setup
-      step.process_choose(Engine::Action::Choose.new(buyer, choice: minor.id))
-
-      expect(train.owner).to eq(buyer)
-      expect(train.extra).to be(true)
-      expect(buyer.trains).to include(train)
+      expect(train.rusted).to be(true)
+      expect(train.extra).to be(false)
+      expect(game.swift_metropolitan_train).to be_nil
+      expect(minor.trains).not_to include(train)
+      expect(game.depot.rusted_trains).to include(train)
     end
   end
 

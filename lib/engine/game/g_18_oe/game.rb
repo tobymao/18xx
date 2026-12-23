@@ -1494,8 +1494,8 @@ module Engine
 
         def abandon_minor!(minor)
           @log << "#{minor.name} is abandoned"
-          minor.trains.reject { |train| minor_m_pullman?(train) || swift_metropolitan_train?(train) }
-               .each { |train| @depot.reclaim_train(train) }
+          rust_swift_metropolitan_train!(minor) if minor.trains.include?(@swift_metropolitan_train)
+          minor.trains.reject { |train| minor_m_pullman?(train) }.each { |train| @depot.reclaim_train(train) }
           minor.placed_tokens.each { |token| remove_token_from_play!(token) }
           return_minor_d_token!(minor)
           minor.spend(minor.cash, @bank) if minor.cash.positive?
@@ -1617,12 +1617,10 @@ module Engine
           train.equal?(@swift_metropolitan_train)
         end
 
-        def return_swift_metropolitan_train!(minor)
-          train = @swift_metropolitan_train
-          train.owner.trains.delete(train)
-          train.owner = minor
-          minor.trains << train
-          @log << "#{minor.name}'s #{train.name} returns to #{minor.name}'s charter"
+        def rust_swift_metropolitan_train!(minor)
+          @swift_metropolitan_train.rusted = true
+          @log << "#{minor.name}'s #{@swift_metropolitan_train.name} goes to the Locomotive Works"
+          remove_swift_metropolitan_marker!
         end
 
         def rust?(train, purchased_train)
