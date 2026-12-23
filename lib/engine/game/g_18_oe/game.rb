@@ -1882,16 +1882,11 @@ module Engine
           return false unless abbreviated_operating_round?
           return false unless (info = last_revenue_info(entity))
 
-          ran = info.trains.flat_map { |train| component_trains(train) }
-          ran.map(&:id).sort == entity.trains.reject { |train| pullman?(train) }.map(&:id).sort
+          info.trains == entity.trains.reject { |train| pullman?(train) }
         end
 
         def last_revenue_info(entity)
           entity.operating_history[[@turn, @round.round_num - 1]]
-        end
-
-        def component_trains(train)
-          train.sym.include?('_') ? train.sym.split('_').map { |id| train_by_id(id) } : [train]
         end
 
         def major_max_ownership_percent

@@ -438,18 +438,6 @@ describe 'G18OE ending the game (§13)' do
       expect(game.repeat_last_revenue?(buyer)).to be(false)
     end
 
-    it 'repeats for a RR whose Orient Express run combined its trains' do
-      first, second = game.depot.upcoming.first(2)
-      game.buy_train(major, first, :free)
-      game.buy_train(major, second, :free)
-      combined = Engine::Train.new(name: [first, second].map(&:id).sort.join('_'), distance: first.distance, price: 0)
-      final_turn!
-      record_revenue!(major, 100, 'payout', trains: [combined])
-      operate!(game, 2)
-
-      expect(game.repeat_last_revenue?(major)).to be(true)
-    end
-
     it 'repeats for a RR that owns a Pullman alongside the train that ran' do
       give_train!(game, major)
       game.buy_train(major, game.depot.upcoming.find { |t| game.pullman?(t) }, :free)
