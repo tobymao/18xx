@@ -14,6 +14,7 @@ module Engine
                         swap: swap,
                         allow_president_change: allow_president_change)
 
+        president = shares.corporation.owner if @round.stock?
         @game.share_pool.buy_shares(entity,
                                     shares,
                                     exchange: exchange,
@@ -23,8 +24,30 @@ module Engine
                                     allow_president_change: allow_president_change,
                                     silent: silent,
                                     discounter: discounter)
+        disable_lost_presidency_programs(shares.corporation, president, entity) if president
 
         maybe_place_home_token(shares.corporation)
+      end
+
+      def disable_lost_presidency_programs(corporation, president, actor)
+        return unless president&.player?
+        return unless corporation.owner&.player?
+        return unless actor.player?
+        return if corporation.owner == president || actor == president
+
+        programs = @game.programmed_actions[president]
+        return if programs.empty?
+
+        program_step = @round.steps.find { |step| step.is_a?(Engine::Step::Program) }
+        reason = "#{actor.name} bought on corporation #{corporation.name} and is unsecure"
+        programs.dup.each do |program|
+          next if !program.is_a?(Action::ProgramBuyShares) && !program.is_a?(Action::ProgramSharePass)
+          next if program.is_a?(Action::ProgramSharePass) && program.unconditional
+
+          program_step.process_program_disable(
+            Action::ProgramDisable.new(president, reason: reason, original_type: program.type)
+          )
+        end
       end
 
       def check_legal_buy(entity, shares, exchange: nil, swap: nil, allow_president_change: true)
