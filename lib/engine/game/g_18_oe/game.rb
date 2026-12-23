@@ -2574,7 +2574,7 @@ module Engine
         end
 
         def brandt_hexes
-          hexes.select { |hex| hex.assigned?(self.class::BRANDT_TOKEN) }
+          @brandt_hexes ||= hexes.select { |hex| hex.assigned?(self.class::BRANDT_TOKEN) }
         end
 
         def brandt_blocked?(corporation, hex)
@@ -2609,6 +2609,7 @@ module Engine
         def place_brandt_token!(hex)
           company = brandt_private
           hex.assign!(self.class::BRANDT_TOKEN)
+          @brandt_hexes = nil
           copy_brandt_terrain!(hex.original_tile, hex.tile)
           flip_private!(company) if company.abilities.empty? && !face_down_private?(company)
           clear_graph
@@ -2617,6 +2618,7 @@ module Engine
 
         def clear_brandt_token!(hex)
           hex.remove_assignment!(self.class::BRANDT_TOKEN)
+          @brandt_hexes = nil
           hex.tile.upgrades = []
         end
 
