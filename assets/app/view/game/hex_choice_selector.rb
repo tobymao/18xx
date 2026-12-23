@@ -53,19 +53,23 @@ module View
         end
         distance = fan_distance * @zoom
 
-        choices = list_coordinates(@tile_selector.choices.to_a, distance, 0, angle, rotation).map do |pair, left, bottom|
-          choice, label = pair
-          render_choice(choice, label, left, bottom)
+        positioned = list_coordinates(@tile_selector.choices.to_a, distance, 0, angle, rotation)
+        choices = positioned.map do |(choice, option), left, bottom|
+          render_option(choice, option, left, bottom)
         end
 
         h(:div, { style: { position: 'absolute' } }, [*choices, render_cancel])
       end
 
-      def render_choice(choice, label, left, bottom)
-        return render_logo(choice, label, left, bottom) if label.respond_to?(:logo)
+      def render_option(choice, option, left, bottom)
+        return render_logo(choice, option, left, bottom) if option.respond_to?(:logo)
 
+        render_text(choice, option, left, bottom)
+      end
+
+      def render_text(choice, text, left, bottom)
         h('button.no_margin', {
-            props: { innerHTML: label },
+            props: { innerHTML: text },
             style: fanned_style(left, bottom).merge(
               backgroundColor: default_for(:green),
               color: '#FFFFFF',
@@ -77,10 +81,10 @@ module View
           })
       end
 
-      def render_logo(choice, entity, left, bottom)
+      def render_logo(choice, option, left, bottom)
         size = "#{LOGO_SIZE * @zoom}px"
         h(:img, {
-            attrs: { src: setting_for(:simple_logos, @game) ? entity.simple_logo : entity.logo, title: entity.full_name },
+            attrs: { src: setting_for(:simple_logos, @game) ? option.simple_logo : option.logo, title: option.full_name },
             style: fanned_style(left, bottom).merge(width: size, height: size),
             on: { click: -> { choose(choice) } },
           })
@@ -114,14 +118,14 @@ module View
 
       def choose(choice)
         entity = @tile_selector.entity
-        label = @tile_selector.choices[choice]
+        option = @tile_selector.choices[choice]
 
         dispatch = lambda do
           store(:tile_selector, nil, skip: true)
           process_action(Engine::Action::Choose.new(entity, choice: choice))
         end
 
-        if (consenter = @game.consenter_for_choice(entity, choice, label))
+        if (consenter = @game.consenter_for_choice(entity, choice, option))
           check_consent(entity, consenter, dispatch)
         else
           dispatch.call
