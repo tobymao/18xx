@@ -148,14 +148,15 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
       expect(crossing_cost(%i[north_sea mediterranean], mixed_crossing)).to eq(3)
     end
 
-    it 'uses a cheaper route found after an expensive direct route' do
-      graph = {
-        departure: [[:arrival, 10, nil], [:middle, 2, nil]],
-        middle: [[:arrival, 2, nil]],
+    it 'carries a cheaper route found late on to the hexes beyond it' do
+      late_shortcut = {
+        departure: [[:harbour, 10], [:first_zone, 2]],
+        first_zone: [[:harbour, 2]],
+        harbour: [[:arrival, 2]],
         arrival: [],
       }
 
-      expect(crossing_cost([:north_sea], graph)).to eq(4)
+      expect(crossing_cost([:north_sea], late_shortcut)).to eq(6)
     end
   end
 

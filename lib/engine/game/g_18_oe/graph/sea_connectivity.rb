@@ -181,10 +181,6 @@ module Engine
           [base, @lille_crossings.empty? ? base : lowest_costs([best, costs_from(lille_crossing_starts(best))])]
         end
 
-        def costs_from(best)
-          reduced_seas.empty? ? best.transform_values { |costs| shortest_costs(costs) } : reduced_costs(best)
-        end
-
         def lille_crossing_starts(best)
           best.transform_values do |costs|
             @lille_crossings.each_with_object({}) do |(from, to), seeds|
@@ -199,17 +195,11 @@ module Engine
           end
         end
 
-        def reduced_costs(best)
-          settled = Hash.new { |hash, allowances| hash[allowances] = {} }
-          heap = []
-          best.each do |allowances, costs|
-            costs.each { |node, cost| heap_push(heap, [cost, allowances, node]) }
-          end
-          until heap.empty?
-            lowest, allowances, node = heap_pop(heap)
-            next if settled[allowances][node]
-
-            settled[allowances][node] = true
+        def costs_from(best)
+          queue = best.flat_map { |allowances, costs| costs.keys.map { |node| [allowances, node] } }
+          until queue.empty?
+            allowances, node = queue.shift
+            cost = best[allowances][node]
             @edges[node].each do |other, weight, sea, ferry|
               sea_index = reduced_seas.index(sea)
               available = sea_index ? allowances[sea_index] : 0
@@ -226,51 +216,17 @@ module Engine
                   remaining = allowances.dup
                   remaining[sea_index] -= spent
                 end
-                candidate = lowest + step_weight
+                candidate = cost + step_weight
                 costs = (best[remaining] ||= {})
                 known = costs[other]
-                next if settled[remaining][other] || (!known.nil? && candidate >= known)
+                next if known && known <= candidate
 
                 costs[other] = candidate
-                heap_push(heap, [candidate, remaining, other])
+                queue << [remaining, other]
               end
             end
           end
           best
-        end
-
-        def heap_push(heap, entry)
-          index = heap.size
-          heap << entry
-          while index.positive?
-            parent = ((index - 1).to_f / 2).floor
-            break unless heap[parent][0] > entry[0]
-
-            heap[index] = heap[parent]
-            index = parent
-          end
-          heap[index] = entry
-        end
-
-        def heap_pop(heap)
-          top = heap[0]
-          last = heap.pop
-          return top if heap.empty?
-
-          heap[0] = last
-          index = 0
-          size = heap.size
-          left = (index * 2) + 1
-          while left < size
-            right = left + 1
-            child = right < size && heap[right][0] < heap[left][0] ? right : left
-            break unless heap[child][0] < heap[index][0]
-
-            heap[index], heap[child] = heap[child], heap[index]
-            index = child
-            left = (index * 2) + 1
-          end
-          top
         end
 
         def start_nodes
@@ -281,18 +237,6 @@ module Engine
             city.paths.flat_map(&:exits).uniq.each { |exit| starts << [hex_id, exit] if @anchors.key?([hex_id, exit]) }
           end
           starts.uniq
-        end
-
-        def shortest_costs(costs)
-          settled = {}
-          while (node = costs.keys.reject { |key| settled[key] }.min_by { |key| costs[key] })
-            settled[node] = true
-            @edges[node].each do |other, weight|
-              candidate = costs[node] + weight
-              costs[other] = candidate if !settled[other] && (!costs.key?(other) || candidate < costs[other])
-            end
-          end
-          costs
         end
 
         def build_islands!
