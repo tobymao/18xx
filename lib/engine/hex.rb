@@ -190,8 +190,6 @@ module Engine
       @tile.location_name = nil
 
       @tile = tile
-
-      @paths = nil
     end
 
     def lay_downgrade(tile)
@@ -201,16 +199,7 @@ module Engine
     end
 
     def paths
-      @paths =
-        begin
-          paths = Hash.new { |h, k| h[k] = [] }
-
-          @tile.paths.each do |path|
-            path.exits.each { |e| paths[e] << path }
-          end
-
-          paths
-        end
+      @tile.paths_by_exit
     end
 
     def neighbor_direction(other)
