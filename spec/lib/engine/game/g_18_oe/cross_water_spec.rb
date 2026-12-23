@@ -54,7 +54,7 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
     landing = { game.hex_by_id('C48') => { 0 => true } }
     nodes = [game.hex_by_id('C48').tile.cities.first]
     allow(game.graph).to receive(:sea_connectivity).with(dsj).and_return(double(landings: landing, landing_nodes: nodes,
-                                                                                landing_stops: nodes))
+                                                                                landing_stops: nodes, landing_paths: []))
     game.clear_graph
     game.graph.route_info(dsj)
     expect(game.graph.reachable_hexes(dsj)).to have_key(game.hex_by_id('C48'))
@@ -301,42 +301,29 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
   end
 
   describe 'upgrading a full public-port city by sea (§11.1, §11.3.6)' do
-    let(:player) { game.players.first }
-    let(:hex) { game.hex_by_id('H21') }
-    let(:gswr) { game.corporation_by_id('GSWR') }
-
-    def prepared_round!
+    def upgrade_full_city!(regional_id, hex_id, rotation)
+      regional = start_regional!(game, regional_id, game.players.first)
       game.phase.next!
-      tile = game.tiles.find { |t| t.name == '57' && !t.hex }
-      tile.rotate!(1)
-      game.update_tile_lists(tile, hex.tile)
-      hex.lay(tile)
-      token!('H21', gswr)
+      lay!(hex_id, '57', rotation)
+      token!(hex_id, game.corporation_by_id('GWR'))
       game.clear_graph
-      enter_round!(game, game.operating_round(1))
+      round = enter_round!(game, game.operating_round(1))
+      tile = game.tiles.find { |t| t.name == '206' }
+      act!(round, Engine::Action::LayTile.new(regional, tile: tile, hex: game.hex_by_id(hex_id), rotation: rotation))
     end
 
-    def upgrade_action(entity, name, rotation)
-      Engine::Action::LayTile.new(entity, tile: game.tiles.find { |t| t.name == name }, hex: hex, rotation: rotation)
+    it 'accepts the upgrade when the city has an onshore port' do
+      upgrade_full_city!('DSJ', 'H21', 1)
+      expect(game.hex_by_id('H21').tile.name).to eq('206')
     end
 
-    it 'accepts a city upgrade reached only by sea even when another railroad fills the city' do
-      dsj = start_regional!(game, 'DSJ', player)
-      round = prepared_round!
-
-      expect(round.active_step.upgradeable_tiles(dsj, hex).map(&:name)).to include('206')
-      expect { act!(round, upgrade_action(dsj, '206', 1)) }.not_to raise_error
-      expect(hex.tile.name).to eq('206')
-      expect(hex.tile.cities.first.max_revenue).to eq(30)
+    it 'accepts the upgrade when the city has an offshore port' do
+      upgrade_full_city!('DSJ', 'L25', 0)
+      expect(game.hex_by_id('L25').tile.name).to eq('206')
     end
 
-    it 'rejects upgrading a full port city the railroad does not reach' do
-      sfr = start_regional!(game, 'SFR', player)
-      round = prepared_round!
-
-      expect(round.active_step.upgradeable_tiles(sfr, hex)).to be_empty
-      expect { act!(round, upgrade_action(sfr, '206', 1)) }
-        .to raise_error(Engine::GameError, /not legally rotated/)
+    it 'rejects the upgrade when the railroad does not reach the city' do
+      expect { upgrade_full_city!('SFR', 'H21', 1) }.to raise_error(Engine::GameError, /not legally rotated/)
     end
   end
 

@@ -99,6 +99,15 @@ module Engine
           landing_anchors.flat_map { |hex_id, exit| anchor_nodes(hex_id, exit) }.uniq
         end
 
+        def landing_paths
+          landing_anchors.flat_map { |hex_id, exit| anchor_paths(hex_id, exit) }
+        end
+
+        def anchor_paths(hex_id, exit)
+          hex = @game.hex_by_id(hex_id)
+          exit == :offshore ? hex.tile.cities.flat_map(&:paths) : hex.paths[exit] || []
+        end
+
         def anchor_nodes(hex_id, exit)
           hex = @game.hex_by_id(hex_id)
           exit == :offshore ? hex.tile.cities : (hex.paths[exit] || []).flat_map(&:nodes)

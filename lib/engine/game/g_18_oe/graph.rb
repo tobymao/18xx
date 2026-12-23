@@ -40,24 +40,10 @@ module Engine
           reachable = @reachable_hexes[corporation]
           return result if opts[:one_token] || !reachable
 
-          sea_connectivity(corporation).landing_stops.each { |node| reachable[node.hex] = true }
-          result
-        end
-
-        def connected_paths(corporation)
-          paths = super
           network = sea_connectivity(corporation)
-          network.landings.each_key do |hex|
-            network.anchor_costs(hex).each_key do |exit|
-              network.anchor_nodes(hex.id, exit).each do |node|
-                next unless node.city?
-                next unless node.blocks?(corporation)
-
-                node.paths.each { |path| paths[path] = true }
-              end
-            end
-          end
-          paths
+          network.landing_stops.each { |node| reachable[node.hex] = true }
+          network.landing_paths.each { |path| @connected_paths[corporation][path] = true }
+          result
         end
 
         def walk_token(node, skip_paths:, corporation:, links: false, **, &block)
