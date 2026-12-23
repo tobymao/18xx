@@ -187,7 +187,7 @@ module Engine
                       }
                     end
 
-          trains.concat([
+          trains.push(
             {
               name: '5',
               distance: [{ 'nodes' => %w[city offboard pass], 'pay' => 5, 'visit' => 5 },
@@ -218,7 +218,7 @@ module Engine
               price: 1450,
               num: 7,
             },
-          ])
+          )
 
           trains
         end

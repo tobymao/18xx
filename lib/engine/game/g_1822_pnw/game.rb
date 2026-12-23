@@ -490,8 +490,6 @@ module Engine
           },
         ].freeze
 
-        UPGRADE_COST_L_TO_2_PHASE_2 = 80
-
         def operating_round(round_num)
           Engine::Game::G1822PNW::Round::Operating.new(self, [
             G1822::Step::DiscardTrain,
@@ -563,20 +561,6 @@ module Engine
         def total_rounds(name)
           # Return the total number of rounds for those with more than one.
           @operating_rounds if [self.class::OPERATING_ROUND_NAME, self.class::MERGER_ROUND_NAME].include?(name)
-        end
-
-        def discountable_trains_for(corporation)
-          discount_info = []
-
-          upgrade_cost = if @phase.name.to_i < 2
-                           self.class::UPGRADE_COST_L_TO_2
-                         else
-                           self.class::UPGRADE_COST_L_TO_2_PHASE_2
-                         end
-          corporation.trains.select { |t| t.name == 'L' }.each do |train|
-            discount_info << [train, train, '2', upgrade_cost]
-          end
-          discount_info
         end
 
         def starting_companies

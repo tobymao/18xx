@@ -231,17 +231,13 @@ module Engine
         end
 
         def timeline
-          super.concat(
-            [
-              "Mine tokens (cost #{format_currency(TOKEN_COST['mine'])}) " \
-              "available: #{hexes_with_tokens(mine_hexes)}.",
-
-              "Oil tokens (cost #{format_currency(TOKEN_COST['oil'])}) " \
-              "available: #{hexes_with_tokens(oil_hexes)}.",
-
-              "Port tokens (cost #{format_currency(TOKEN_COST['port'])}) " \
-              "available: #{hexes_with_tokens(port_hexes)}.",
-            ]
+          super.push(
+            "Mine tokens (cost #{format_currency(TOKEN_COST['mine'])}) " \
+            "available: #{hexes_with_tokens(mine_hexes)}.",
+            "Oil tokens (cost #{format_currency(TOKEN_COST['oil'])}) " \
+            "available: #{hexes_with_tokens(oil_hexes)}.",
+            "Port tokens (cost #{format_currency(TOKEN_COST['port'])}) " \
+            "available: #{hexes_with_tokens(port_hexes)}.",
           )
         end
 

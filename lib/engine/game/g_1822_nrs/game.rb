@@ -196,20 +196,6 @@ module Engine
 
         UPGRADE_COST_L_TO_2_PHASE_2 = 70
 
-        def discountable_trains_for(corporation)
-          discount_info = []
-
-          upgrade_cost = if @phase.name.to_i < 2
-                           self.class::UPGRADE_COST_L_TO_2
-                         else
-                           self.class::UPGRADE_COST_L_TO_2_PHASE_2
-                         end
-          corporation.trains.select { |t| t.name == 'L' }.each do |train|
-            discount_info << [train, train, '2', upgrade_cost]
-          end
-          discount_info
-        end
-
         def init_companies(players)
           game_companies.map do |company|
             next if players.size < (company[:min_players] || 0)

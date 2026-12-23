@@ -1064,10 +1064,10 @@ module Engine
           @log << "#{corporation.name} claims the #{commodity} concession"
           case commodity
           when 'ORE'
-            corporation.commodities.concat(%w[ORE1 ORE2])
+            corporation.commodities.push('ORE1', 'ORE2')
             %w[ORE1 ORE2].each { |c| @unclaimed_commodities.delete(c) }
           when 'TEA'
-            corporation.commodities.concat(%w[TEA1 TEA2])
+            corporation.commodities.push('TEA1', 'TEA2')
             %w[TEA1 TEA2].each { |c| @unclaimed_commodities.delete(c) }
           else
             corporation.commodities << commodity

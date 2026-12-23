@@ -405,6 +405,7 @@ module Engine
         ].freeze
 
         UPGRADE_COST_L_TO_2 = 70
+        UPGRADE_COST_L_TO_2_PHASE_2 = 70
 
         @bidbox_cache = []
         @bidbox_companies_size = false

@@ -545,6 +545,7 @@ module Engine
         UPGRADEABLE_S_HEX_NAME = 'D35'
 
         UPGRADE_COST_L_TO_2 = 80
+        UPGRADE_COST_L_TO_2_PHASE_2 = 80
 
         attr_reader :minor_14_city_exit, :tax_haven
         attr_accessor :bidding_token_per_player
@@ -814,8 +815,13 @@ module Engine
         def discountable_trains_for(corporation)
           discount_info = super
 
+          upgrade_cost = if @phase.name.to_i < 2
+                           self.class::UPGRADE_COST_L_TO_2
+                         else
+                           self.class::UPGRADE_COST_L_TO_2_PHASE_2
+                         end
           corporation.trains.select { |t| t.name == 'L' }.each do |train|
-            discount_info << [train, train, '2', self.class::UPGRADE_COST_L_TO_2]
+            discount_info << [train, train, '2', upgrade_cost]
           end
           discount_info
         end
@@ -2136,9 +2142,9 @@ module Engine
           # If have have activated 1822+, 3 companies will be removed from the game
           if optional_plus_expansion? && !optional_plus_expansion_no_removals?
             # Make sure we have correct order of the bidboxes
-            bid_box_1 = privates.map { |c| c if self.class::PLUS_EXPANSION_BIDBOX_1.include?(c.id) }.compact
-            bid_box_2 = privates.map { |c| c if self.class::PLUS_EXPANSION_BIDBOX_2.include?(c.id) }.compact
-            bid_box_3 = privates.map { |c| c if self.class::PLUS_EXPANSION_BIDBOX_3.include?(c.id) }.compact
+            bid_box_1 = privates.select { |c| self.class::PLUS_EXPANSION_BIDBOX_1.include?(c.id) }
+            bid_box_2 = privates.select { |c| self.class::PLUS_EXPANSION_BIDBOX_2.include?(c.id) }
+            bid_box_3 = privates.select { |c| self.class::PLUS_EXPANSION_BIDBOX_3.include?(c.id) }
             privates = bid_box_1 + bid_box_2 + bid_box_3
 
             # Remove one of the bidbox 2 privates, except London, Chatham and Dover Railway
