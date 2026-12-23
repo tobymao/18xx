@@ -329,6 +329,10 @@ module Engine
           @started_in_round[corporation] == @round_counter
         end
 
+        def london_can_invest_in?(corporation)
+          !@p4_invested_in && corporation.ipoed && !corporation.operated? && started_this_round?(corporation)
+        end
+
         def london_company
           @london_company ||= company_by_id('P4')
         end

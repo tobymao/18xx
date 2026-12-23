@@ -22,8 +22,10 @@ module Engine
           def can_gain?(entity, bundle, exchange: false)
             return super unless exchange
 
-            london = @game.london_company
-            london.owner == entity && exchange_step.can_exchange?(london, bundle)
+            @game.london_company.owner == entity &&
+              !bought? &&
+              @game.london_can_invest_in?(bundle.corporation) &&
+              super
           end
 
           def actions(entity)
@@ -80,10 +82,6 @@ module Engine
           end
 
           private
-
-          def exchange_step
-            @round.steps.find { |step| step.is_a?(G1832::Step::Exchange) }
-          end
 
           def redeemable_market_share(corporation, shares)
             certificates = shares.reject(&:president)

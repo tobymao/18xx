@@ -11,14 +11,9 @@ module Engine
       module Step
         class Exchange < Engine::Step::Exchange
           def can_gain?(entity, bundle, exchange: false)
-            if exchange && entity == @game.london_company.owner
-              return false if @game.p4_invested_in
-              return false if bought?
-              return false if bundle.corporation.operated?
-              return false unless bundle.corporation.ipoed
-              return false unless @game.started_this_round?(bundle.corporation)
-            end
-            super
+            return super if !exchange || entity != @game.london_company.owner
+
+            !bought? && @game.london_can_invest_in?(bundle.corporation) && super
           end
 
           def can_exchange?(entity, bundle = nil)
@@ -33,15 +28,9 @@ module Engine
             return false unless ability
 
             if bundle
-              return false unless bundle.corporation.ipoed
-              return false if bundle.corporation.operated?
-
               can_gain?(entity.owner, bundle, exchange: true)
             else
               @game.corporations.any? do |corp|
-                next false unless corp.ipoed
-                next false if corp.operated?
-
                 share = corp.available_share
                 share && can_gain?(entity.owner, share.to_bundle, exchange: true)
               end

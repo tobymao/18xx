@@ -97,6 +97,40 @@ module Engine
       end
     end
 
+    describe 'whether P4 can invest in a corporation' do
+      it 'is true for a corporation started in this stock round' do
+        start(corporation('CG'), 1)
+
+        expect(game.london_can_invest_in?(corporation('CG'))).to be(true)
+      end
+
+      it 'is false for a corporation that has not been started' do
+        expect(game.london_can_invest_in?(corporation('CG'))).to be(false)
+      end
+
+      it 'is false for a corporation started in an earlier stock round' do
+        start(corporation('CG'), 1)
+        next_stock_round
+
+        expect(game.london_can_invest_in?(corporation('CG'))).to be(false)
+      end
+
+      it 'is false for a corporation that has operated' do
+        start(corporation('CG'), 1)
+        allow(corporation('CG')).to receive(:operated?).and_return(true)
+
+        expect(game.london_can_invest_in?(corporation('CG'))).to be(false)
+      end
+
+      it 'is false once P4 has invested in a corporation' do
+        start(corporation('CG'), 1)
+        start(corporation('SALR'), 1)
+        game.p4_invested_in = corporation('CG')
+
+        expect(game.london_can_invest_in?(corporation('SALR'))).to be(false)
+      end
+    end
+
     describe 'the exchange offered on a corporation in the stock round' do
       before { own_london }
 
