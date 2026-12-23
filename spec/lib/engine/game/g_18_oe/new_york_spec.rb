@@ -22,7 +22,7 @@ describe 'G18OE New York before the first level 3 train (BGG 1170655, §11.3.1)'
   end
 
   it 'rejects a route to New York in Train Phase 2' do
-    expect { new_york_route.revenue }.to raise_error(Engine::GameError, /New York has no value/)
+    expect { new_york_route.revenue }.to raise_error(Engine::GameError, /New York is not a valid stop in this phase/)
   end
 
   it 'allows a route to New York in Train Phase 3' do
