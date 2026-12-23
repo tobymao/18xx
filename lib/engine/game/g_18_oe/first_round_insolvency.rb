@@ -21,13 +21,14 @@ module Engine
         end
 
         def reserved_train_due?(entity)
-          %i[minor regional].include?(entity.type) &&
+          %i[minor regional major].include?(entity.type) &&
             entity.floated? &&
             train_obligation_active? &&
             !fulfilled_train_obligation?(entity)
         end
 
         def first_round_insolvency?(entity)
+          return false unless %i[minor regional].include?(entity.type)
           return false unless reserved_train_due?(entity)
 
           price = reserved_train_price(entity)
