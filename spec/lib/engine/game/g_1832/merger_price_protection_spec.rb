@@ -13,7 +13,7 @@ module Engine
     let(:gmo) { game.corporation_by_id('GMO') }
     let(:sou) { game.corporation_by_id('SOU') }
     let(:round) { game.send(:new_merger_round) }
-    let(:step_class) { Game::G1832::Step::MergerPriceProtection }
+    let(:step_class) { Game::G1832::Step::PriceProtection }
 
     def give(player, shares)
       game.share_pool.buy_shares(player, ShareBundle.new(shares), exchange: :free)
@@ -73,7 +73,8 @@ module Engine
       end
 
       it 'waits until the takeover is funded before offering the sold shares for price protection' do
-        sell_gmo(10)
+        par_sou(player_c)
+        sell_percent(player_a, sou, 10)
 
         expect(salr).not_to be_closed
         expect(round.active_step).to be_a(Game::G1832::Step::SellSharesForTakeover)
@@ -108,6 +109,33 @@ module Engine
         expect(round.current_entity).not_to eq(acl)
       end
 
+      describe 'selling a corporation more than once' do
+        let(:sell_step) { round.steps.find { |s| s.is_a?(Game::G1832::Step::SellSharesForTakeover) } }
+
+        before { sell_gmo(10) }
+
+        it 'does not offer another sale of a corporation whose shares are already waiting for price protection' do
+          other_bundle = game.bundles_for_corporation(player_a, gmo).find { |b| b.percent == 10 }
+
+          expect(sell_step.can_sell?(player_a, other_bundle)).to be(false)
+          expect(sell_step.actions(player_a)).to eq(['sell_shares'])
+        end
+
+        it 'refuses a second sale of that corporation when it is submitted' do
+          other_bundle = game.bundles_for_corporation(player_a, gmo).find { |b| b.percent == 10 }
+
+          expect { sell_percent(player_a, gmo, other_bundle.percent) }.to raise_error(GameError)
+          expect(game.sell_queue.size).to eq(1)
+        end
+
+        it 'still offers the shares of other corporations' do
+          par_sou(player_c)
+          bundle = game.bundles_for_corporation(player_a, sou).find { |b| b.percent == 10 }
+
+          expect(sell_step.can_sell?(player_a, bundle)).to be(true)
+        end
+      end
+
       it 'offers the sold shares in the order they were sold' do
         par_sou(player_c)
         sell_percent(player_a, sou, 10)
@@ -131,12 +159,12 @@ module Engine
         expect(round.current_entity).to eq(player_b)
       end
 
-      it 'holds the price drops until the takeover is funded' do
+      it 'moves the price when shares are sold, even while the takeover is still being funded' do
         par_sou(player_a)
         sell_percent(player_a, sou, 10)
 
         expect(round.active_step).to be_a(Game::G1832::Step::SellSharesForTakeover)
-        expect(sou.share_price.price).to eq(100)
+        expect(sou.share_price.price).to eq(90)
         expect(game.sell_queue.size).to eq(1)
       end
 
