@@ -43,9 +43,7 @@ module Engine
           end
 
           def operated_trains(entity)
-            return @game.national_revenue(entity).trains if @game.national?(entity)
-
-            super
+            entity.trains.reject { |train| @game.pullman?(train) }
           end
 
           def half_pay_withhold_amount(_entity, revenue)

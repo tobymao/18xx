@@ -333,6 +333,25 @@ describe 'G18OE ending the game (§13)' do
       expect(major.operating_history[[3, 2]].dividend_kind).to eq('withhold')
     end
 
+    it 'repeats for a RR that owns a train it did not run' do
+      ran, spare = game.depot.upcoming.first(2)
+      game.buy_train(major, ran, :free)
+      game.buy_train(major, spare, :free)
+      final_turn!
+      round = operate!(game, 1)
+      run = Struct.new(:train, :connection_hexes, :halts, :node_signatures, :revenue).new(ran, [], 0, [], 100)
+      round.routes = [run]
+      round_step(round, step_classes::Dividend).process_dividend(Engine::Action::Dividend.new(major, kind: 'withhold'))
+
+      final_round = operate!(game, 2)
+
+      expect(game.repeat_last_revenue?(major)).to be(true)
+      expect(round_step(final_round, step_classes::Route).actions(major)).to eq([])
+      expect(round_step(final_round, step_classes::Dividend).actions(major)).to eq([])
+      expect(major.operating_history[[3, 2]].revenue).to eq(100)
+      expect(major.operating_history[[3, 2]].dividend_kind).to eq('withhold')
+    end
+
     it 'does not re-award the Orient Express bonus when repeating' do
       give_train!(game, major)
       final_turn!
