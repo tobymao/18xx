@@ -306,6 +306,7 @@ module Engine
       @nodes.each(&:clear!)
       @junction&.clear!
       @_paths = nil
+      @_paths_by_exit = nil
       @_exits = nil
       @_exit_count = nil
       @preferred_city_town_edges = nil
@@ -318,6 +319,12 @@ module Engine
 
     def paths
       @_paths ||= @paths.map { |path| path.rotate(@rotation) }
+    end
+
+    def paths_by_exit
+      @_paths_by_exit ||= paths.each_with_object(Hash.new { |h, k| h[k] = [] }) do |path, by_exit|
+        path.exits.each { |exit| by_exit[exit] << path }
+      end
     end
 
     def exits
@@ -341,6 +348,7 @@ module Engine
       @nodes.each(&:clear!)
       @junction&.clear!
       @_paths = nil
+      @_paths_by_exit = nil
     end
 
     def ignore_gauge_compare=(val)
@@ -348,6 +356,7 @@ module Engine
       @nodes.each(&:clear!)
       @junction&.clear!
       @_paths = nil
+      @_paths_by_exit = nil
     end
 
     def terrain

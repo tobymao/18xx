@@ -199,15 +199,7 @@ module Engine
     end
 
     def paths
-      tile_paths = @tile.paths
-      return @paths if @paths_tile_paths.equal?(tile_paths)
-
-      @paths_tile_paths = tile_paths
-      @paths = Hash.new { |h, k| h[k] = [] }
-      tile_paths.each do |path|
-        path.exits.each { |e| @paths[e] << path }
-      end
-      @paths
+      @tile.paths_by_exit
     end
 
     def neighbor_direction(other)

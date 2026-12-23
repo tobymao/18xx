@@ -20,17 +20,20 @@ module Engine
     describe '#paths' do
       let(:tile) { game.tile_by_id('15-0') }
 
-      it 'refreshes when the tile paths change' do
-        subject.lay(tile)
-        expect(subject.paths.keys.sort).to eq(tile.exits.sort)
-        expect(subject.paths).to equal(subject.paths)
+      it 'is kept until the tile or its paths change' do
+        changes = [
+          -> { subject.lay(tile) },
+          -> { tile.rotate!(1) },
+          -> { tile.ignore_gauge_walk = true },
+          -> { tile.ignore_gauge_compare = true },
+        ]
 
-        tile.rotate!(1)
-        expect(subject.paths.keys.sort).to eq(tile.exits.sort)
-
-        tile.ignore_gauge_compare = true
-        expect(subject.paths.values.flatten.uniq).to match_array(tile.paths)
-        expect(subject.paths.values.flatten.all?(&:ignore_gauge_compare)).to be true
+        changes.each do |change|
+          expect(subject.paths).to equal(subject.paths)
+          change.call
+          expected = tile.exits.to_h { |exit| [exit, tile.paths.select { |path| path.exits.include?(exit) }] }
+          expect(subject.paths).to eq(expected)
+        end
       end
     end
 
