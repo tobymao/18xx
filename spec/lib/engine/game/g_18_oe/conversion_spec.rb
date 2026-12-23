@@ -205,6 +205,32 @@ describe 'G18OE floating a major (§9.3)' do
     expect(target.president?(president)).to be(true)
   end
 
+  context 'with a non-president holding both 25% shares of an unaffordable regional' do
+    let(:game) { new_game(%w[a b]) }
+    let(:rival) { others.first }
+    let(:target) { start_regional!(game, 'LNWR', president) }
+    let(:own) { start_regional!(game, 'GWR', rival) }
+
+    before do
+      allow(game).to receive(:removable_regional?).and_return(false)
+      take_treasury_shares!(game, rival, target, 2)
+      own
+      rival.spend(rival.cash, game.bank)
+    end
+
+    it 'starts the turn without recursing and offers only eligible actions' do
+      expect(step.can_convert?(target, rival)).to be(false)
+      expect(step.can_convert?(own, rival)).to be(true)
+
+      act!(round, Engine::Action::Pass.new(president))
+
+      expect(round.current_entity).to eq(rival)
+      expect(step.actions(rival)).to eq(['pass'])
+      expect(step.actions(target)).to eq([])
+      expect(step.actions(own)).to eq(%w[convert pass])
+    end
+  end
+
   it 'sells treasury shares at par until the stock round ends (§10.2, §10.7)' do
     convert!(round, regional)
     pass_until!(round, president)
