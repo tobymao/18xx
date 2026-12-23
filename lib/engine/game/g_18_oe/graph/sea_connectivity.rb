@@ -181,10 +181,6 @@ module Engine
           [base, @lille_crossings.empty? ? base : lowest_costs([best, costs_from(lille_crossing_starts(best))])]
         end
 
-        def costs_from(best)
-          reduced_seas.empty? ? best.transform_values { |costs| shortest_costs(costs) } : reduced_costs(best)
-        end
-
         def lille_crossing_starts(best)
           best.transform_values do |costs|
             @lille_crossings.each_with_object({}) do |(from, to), seeds|
@@ -199,24 +195,11 @@ module Engine
           end
         end
 
-        def reduced_costs(best)
-          settled = Hash.new { |hash, allowances| hash[allowances] = {} }
-          loop do
-            allowances = nil
-            node = nil
-            lowest = nil
-            best.each do |available, costs|
-              costs.each do |key, cost|
-                next if settled[available][key] || (lowest && cost >= lowest)
-
-                allowances = available
-                node = key
-                lowest = cost
-              end
-            end
-            break unless node
-
-            settled[allowances][node] = true
+        def costs_from(best)
+          queue = best.flat_map { |allowances, costs| costs.keys.map { |node| [allowances, node] } }
+          until queue.empty?
+            allowances, node = queue.shift
+            cost = best[allowances][node]
             @edges[node].each do |other, weight, sea, ferry|
               sea_index = reduced_seas.index(sea)
               available = sea_index ? allowances[sea_index] : 0
@@ -233,10 +216,13 @@ module Engine
                   remaining = allowances.dup
                   remaining[sea_index] -= spent
                 end
-                candidate = lowest + step_weight
+                candidate = cost + step_weight
                 costs = (best[remaining] ||= {})
                 known = costs[other]
-                costs[other] = candidate if !settled[remaining][other] && (known.nil? || candidate < known)
+                next if known && known <= candidate
+
+                costs[other] = candidate
+                queue << [remaining, other]
               end
             end
           end
@@ -251,18 +237,6 @@ module Engine
             city.paths.flat_map(&:exits).uniq.each { |exit| starts << [hex_id, exit] if @anchors.key?([hex_id, exit]) }
           end
           starts.uniq
-        end
-
-        def shortest_costs(costs)
-          settled = {}
-          while (node = costs.keys.reject { |key| settled[key] }.min_by { |key| costs[key] })
-            settled[node] = true
-            @edges[node].each do |other, weight|
-              candidate = costs[node] + weight
-              costs[other] = candidate if !settled[other] && (!costs.key?(other) || candidate < costs[other])
-            end
-          end
-          costs
         end
 
         def build_islands!
