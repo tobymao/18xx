@@ -300,6 +300,46 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
     end
   end
 
+  describe 'upgrading a full public-port city by sea (§11.1, §11.3.6)' do
+    let(:player) { game.players.first }
+    let(:hex) { game.hex_by_id('H21') }
+    let(:gswr) { game.corporation_by_id('GSWR') }
+
+    def prepared_round!
+      game.phase.next!
+      tile = game.tiles.find { |t| t.name == '57' && !t.hex }
+      tile.rotate!(1)
+      game.update_tile_lists(tile, hex.tile)
+      hex.lay(tile)
+      token!('H21', gswr)
+      game.clear_graph
+      enter_round!(game, game.operating_round(1))
+    end
+
+    def upgrade_action(entity, name, rotation)
+      Engine::Action::LayTile.new(entity, tile: game.tiles.find { |t| t.name == name }, hex: hex, rotation: rotation)
+    end
+
+    it 'accepts a city upgrade reached only by sea even when another railroad fills the city' do
+      dsj = start_regional!(game, 'DSJ', player)
+      round = prepared_round!
+
+      expect(round.active_step.upgradeable_tiles(dsj, hex).map(&:name)).to include('206')
+      expect { act!(round, upgrade_action(dsj, '206', 1)) }.not_to raise_error
+      expect(hex.tile.name).to eq('206')
+      expect(hex.tile.cities.first.max_revenue).to eq(30)
+    end
+
+    it 'rejects upgrading a full port city the railroad does not reach' do
+      sfr = start_regional!(game, 'SFR', player)
+      round = prepared_round!
+
+      expect(round.active_step.upgradeable_tiles(sfr, hex)).to be_empty
+      expect { act!(round, upgrade_action(sfr, '206', 1)) }
+        .to raise_error(Engine::GameError, /not legally rotated/)
+    end
+  end
+
   describe 'tokens across water (§11.2.1)' do
     def or_at_token_step!
       start_regional!(game, 'DSJ', game.players.first)

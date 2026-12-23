@@ -44,6 +44,22 @@ module Engine
           result
         end
 
+        def connected_paths(corporation)
+          paths = super
+          network = sea_connectivity(corporation)
+          network.landings.each_key do |hex|
+            network.anchor_costs(hex).each_key do |exit|
+              network.anchor_nodes(hex.id, exit).each do |node|
+                next unless node.city?
+                next unless node.blocks?(corporation)
+
+                node.paths.each { |path| paths[path] = true }
+              end
+            end
+          end
+          paths
+        end
+
         def walk_token(node, skip_paths:, corporation:, links: false, **, &block)
           ports = links && corporation ? corporation_ports(corporation) : []
           return walk_track(node, skip_paths: skip_paths, corporation: corporation, **, &block) if ports.empty?
