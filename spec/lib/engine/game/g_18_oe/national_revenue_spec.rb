@@ -153,22 +153,22 @@ describe 'G18OE national revenue (§11.3.10)' do
     end
 
     it 'unlinks a stop that is linked only across a token hex' do
-      game.hex_by_id('J25').assign!('BBE')
+      game.place_brandt_token!(game.hex_by_id('J25'))
 
       expect(linked_stops).to eq([false, false])
     end
 
     it 'links the stop again once the token is removed' do
       hex = game.hex_by_id('J25')
-      hex.assign!('BBE')
-      hex.remove_assignment!('BBE')
+      game.place_brandt_token!(hex)
+      game.clear_brandt_token!(hex)
 
       expect(linked_stops).to eq([true, true])
     end
 
     it "unlinks even for a national presided by the private's owner" do
       national
-      game.hex_by_id('J25').assign!('BBE')
+      game.place_brandt_token!(game.hex_by_id('J25'))
 
       expect(national.owner).to eq(bbe.owner)
       expect(linked_stops).to eq([false, false])

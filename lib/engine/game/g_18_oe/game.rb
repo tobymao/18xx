@@ -51,7 +51,7 @@ module Engine
         attr_accessor :minor_regional_order, :minor_available_regions, :minor_floated_regions,
                       :consolidation_triggered, :consolidation_complete
         attr_reader :fast_start_minors, :concessions, :merged_minors, :wcf_placeholder, :minor_c_ability, :hochberg_token_hex,
-                    :swift_metropolitan_train, :removed_regionals, :bbbt_private
+                    :swift_metropolitan_train, :removed_regionals, :bbbt_private, :brandt_hexes
 
         PATRONAGE_DRAWS = [{ group: :pink, count: 3 }, { group: :yellow, count: 3 },
                            { group: :white, count: 3 }, { group: :green, count: 8 }].freeze
@@ -594,6 +594,7 @@ module Engine
           @face_down_privates = []
           @bbbt_private = company_by_id('BBBT')
           @custodial_share = nil
+          @brandt_hexes = []
           @hochberg_token_hex = nil
           @hochberg_printed_revenue = {}
           @hochberg_original_tile = nil
@@ -2573,10 +2574,6 @@ module Engine
             !hex.assigned?(self.class::BRANDT_TOKEN)
         end
 
-        def brandt_hexes
-          @brandt_hexes ||= hexes.select { |hex| hex.assigned?(self.class::BRANDT_TOKEN) }
-        end
-
         def brandt_blocked?(corporation, hex)
           hex.assigned?(self.class::BRANDT_TOKEN) && corporation.owner != brandt_private.owner
         end
@@ -2609,7 +2606,7 @@ module Engine
         def place_brandt_token!(hex)
           company = brandt_private
           hex.assign!(self.class::BRANDT_TOKEN)
-          @brandt_hexes = nil
+          @brandt_hexes << hex
           copy_brandt_terrain!(hex.original_tile, hex.tile)
           flip_private!(company) if company.abilities.empty? && !face_down_private?(company)
           clear_graph
@@ -2618,7 +2615,7 @@ module Engine
 
         def clear_brandt_token!(hex)
           hex.remove_assignment!(self.class::BRANDT_TOKEN)
-          @brandt_hexes = nil
+          @brandt_hexes.delete(hex)
           hex.tile.upgrades = []
         end
 
