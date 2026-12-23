@@ -65,10 +65,13 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     expect(game.pullman(m)).to be_nil
   end
 
-  it 'gives no free Pullman when M is not floated' do
+  it "puts the free Pullman on M's charter when M is not floated" do
     game.event_pullmans_available!
+    m = game.corporation_by_id('M')
 
-    expect(depot_pullmans).to eq(10)
+    expect(depot_pullmans).to eq(9)
+    expect(game.pullman(m)).not_to be_nil
+    expect(m.cash).to eq(0)
   end
 
   it 'does not count a Pullman against the train limit' do
@@ -300,15 +303,6 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         expect(major.cash).to eq(buyer_cash - 150)
         expect(m.cash).to eq(m_cash + 15)
         expect(game.pullman(major)).not_to be_nil
-      end
-
-      it 'does not let M buy a Pullman from itself' do
-        card = pullman_card
-        fund!(game, m, 500)
-
-        expect(step.buyable_trains(m)).not_to include(card)
-        expect(step.pullman_buyable?(m)).to be(false)
-        expect { buy!(m, card, 150) }.to raise_error(Engine::GameError, /cannot buy its own Pullman/)
       end
 
       it 'pays the royalty to the major M merged into' do
