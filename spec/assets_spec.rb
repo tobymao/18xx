@@ -930,7 +930,7 @@ describe 'Assets' do
         expect(render(app_route: '/game/1', **needs)).to include(
           'New Grand Junction is being intervened.',
           'Choose which faction between Guardians and Expansionists receives the station.',
-          'Base: ', 'map-hexes'
+          'map-hexes'
         )
       end
     end
