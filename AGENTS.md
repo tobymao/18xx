@@ -81,6 +81,14 @@ MRI specs pass even when the browser breaks, so follow these rules in `lib/engin
   integer result matters. Don't use `.round`.
 - **Emptiness checks.** Prefer `!array.empty?` over `array.any?`; `empty?` is much cheaper.
 - **Use the built-in method.** Prefer `start_with?` over manual prefix checks.
+- **Prefer operators to helper methods in hot code.** Opal runs basic operators much faster than method calls, and
+  doesn't optimize away small arrays. In code that runs often (routing, graph walks, revenue, rendering), write
+  `x >= a && x <= b` rather than `x.between?(a, b)`, and `x < low ? low : x` rather than `[x, low].max`. Elsewhere,
+  choose the clearer form. The exception is a value bounded on both sides: use `x.clamp(low, high)`, which RuboCop
+  enforces and which is much faster than nested `min`/`max`. It raises if `low > high`.
+- **Time a cop's rewrite in Opal before enforcing it.** MRI timings don't carry over. If the new form is slower or can
+  change results, turn the cop off in `.rubocop.yml` with a comment giving the reason, rather than disabling it line
+  by line.
 
 When a change affects what the UI renders, render the page headlessly (above) at a state that exercises it.
 
