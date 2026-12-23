@@ -92,7 +92,7 @@ module View
           # prevent overflow: distribute into 2 fans (inner fan max: 5 in corner / 7 on sides), revise for 13+ upgrades
           cutoff = [@angle / MIN_ANGLE, (n_hexes + 1) / 3].max
           hexes1 = hexes[0..cutoff]
-          hexes2 = hexes[cutoff + 1..-1]
+          hexes2 = hexes[(cutoff + 1)..-1]
           angle = [((hexes2.size * MIN_ANGLE) / 2) + (ADDITIONAL_ANGLE / DISTANCE_SCALE_OUTER_FAN), 105].min
           rotation = @rotation + ((@angle - angle) / 2)
 

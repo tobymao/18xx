@@ -181,7 +181,7 @@ module Engine
         end
 
         def map_scotland_post_game_phases(phases)
-          (1..phases.size - 1).each { |i| phases[i][:status] = %w[can_buy_companies] }
+          (1..(phases.size - 1)).each { |i| phases[i][:status] = %w[can_buy_companies] }
           phases
         end
 
