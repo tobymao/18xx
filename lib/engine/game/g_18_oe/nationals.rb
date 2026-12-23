@@ -154,7 +154,6 @@ module Engine
           share.owner.shares_by_corporation[minor] << share
           minor.ipoed = true
           minor.floated = true
-          return_swift_metropolitan_train!(corporation, minor) if assets[:swift_metropolitan_train]
           abandon_minor!(minor)
         end
 

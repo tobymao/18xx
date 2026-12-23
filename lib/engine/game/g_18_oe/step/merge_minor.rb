@@ -152,7 +152,7 @@ module Engine
               end
               @game.abandon_minor!(minor)
             else
-              @game.add_minor_charter!(minor, major, @round.merge_trains[:trains])
+              @game.add_minor_charter!(minor, major)
               @round.pending_acquisition = { minor: minor, corporation: major }
               @round.steps.find { |step| step.is_a?(MergeToken) }.resolve_forced!
             end

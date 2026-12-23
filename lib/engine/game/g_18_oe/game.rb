@@ -1523,7 +1523,7 @@ module Engine
           train.equal?(@minor_m_pullman)
         end
 
-        def add_minor_charter!(minor, major, trains = nil)
+        def add_minor_charter!(minor, major)
           @merged_minors[major] << minor
           @share_pool.transfer_shares(minor.presidents_share.to_bundle, major)
           unless minor.trains.empty?
@@ -1535,11 +1535,7 @@ module Engine
           return unless major.type == :major
 
           pay_minor_a_bonus!(minor, major) if minor.id == 'A'
-          @minor_charter_assets[minor] = {
-            abilities: minor.abilities.dup,
-            companies: minor.companies.dup,
-            swift_metropolitan_train: trains&.find { |train| swift_metropolitan_train?(train) },
-          }
+          @minor_charter_assets[minor] = { abilities: minor.abilities.dup, companies: minor.companies.dup }
           minor.abilities.dup.each do |ability|
             minor.remove_ability(ability)
             major.add_ability(ability)

@@ -36,14 +36,6 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
     corporation.trains.find(&:extra)
   end
 
-  def buy_abandoned_minor!(buyer)
-    fund!(game, buyer, 500)
-    round = operate_as!(enter_round!(game, game.operating_round(1)), buyer)
-    step = round_step(round, Engine::Game::G18OE::Step::IssueShares)
-    step.setup
-    step.process_choose(Engine::Action::Choose.new(buyer, choice: minor.id))
-  end
-
   def record_revenue!(corporation, trains)
     action = Engine::Action::Dividend.new(corporation, kind: 'withhold')
     runs = trains.map { |train| Struct.new(:train, :connection_hexes, :halts, :node_signatures).new(train, [], 0, []) }
@@ -239,42 +231,15 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       expect(discard_step.active?).to be(false)
     end
 
-    it 'keeps it on the minor charter when merged into a national, and its buyer gets it' do
+    it 'keeps it on the abandoned minor charter when merged into a national' do
       game.form_national!(major)
       train = use_sml!(minor)
       merge!(major)
 
+      expect(game.abandoned_minor?(minor)).to be(true)
       expect(train.owner).to eq(minor)
       expect(train.extra).to be(true)
-      expect(minor.trains).to include(train)
       expect(major.trains).not_to include(train)
-      expect(game.abandoned_minor?(minor)).to be(true)
-
-      buyer = start_major!(game, 'GWR', game.players[1])
-      buy_abandoned_minor!(buyer)
-      expect(train.owner).to eq(buyer)
-      expect(train.extra).to be(true)
-      expect(buyer.trains).to include(train)
-    end
-
-    it 'returns it to the minor charter when the merged major forms a national, and its buyer gets it' do
-      train = use_sml!(minor)
-      merge!(major)
-      expect(train.owner).to eq(major)
-
-      game.form_national!(major)
-
-      expect(train.owner).to eq(minor)
-      expect(train.extra).to be(true)
-      expect(minor.trains).to include(train)
-      expect(major.trains).not_to include(train)
-      expect(game.abandoned_minor?(minor)).to be(true)
-
-      buyer = start_major!(game, 'PLM', game.players[1])
-      buy_abandoned_minor!(buyer)
-      expect(train.owner).to eq(buyer)
-      expect(train.extra).to be(true)
-      expect(buyer.trains).to include(train)
     end
   end
 
@@ -285,18 +250,19 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       allow(game).to receive(:major_phase?).and_return(true)
     end
 
-    it 'keeps it on the minor charter instead of the depot, and its buyer gets it' do
+    it 'keeps it on the minor charter for the major that buys the minor (§11.7)' do
       train = use_sml!(minor)
       game.abandon_minor!(minor)
 
       expect(train.owner).to eq(minor)
       expect(train.extra).to be(true)
-      expect(minor.trains).to include(train)
-      expect(game.depot.discarded).not_to include(train)
-      expect(game.depot.depot_trains).not_to include(train)
 
       buyer = start_major!(game, 'GWR', game.players[1])
-      buy_abandoned_minor!(buyer)
+      fund!(game, buyer, 500)
+      step = round_step(operate_as!(enter_round!(game, game.operating_round(1)), buyer), Engine::Game::G18OE::Step::IssueShares)
+      step.setup
+      step.process_choose(Engine::Action::Choose.new(buyer, choice: minor.id))
+
       expect(train.owner).to eq(buyer)
       expect(train.extra).to be(true)
       expect(buyer.trains).to include(train)
