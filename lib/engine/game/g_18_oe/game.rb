@@ -2419,6 +2419,11 @@ module Engine
           super
           check_brandt_exclusive!(route)
 
+          unpriced_stop = counted_stops(route).find do |stop|
+            stop.tile.color == :red && stop.route_base_revenue(route.phase, route.train).zero?
+          end
+          raise GameError, "#{location_name(unpriced_stop.hex.id)} has no value in this phase" if unpriced_stop
+
           if counted_stops(route).size < 2 && !route.connection_data.empty? && !route.train.local?
             raise RouteTooShort, 'Route must have at least 2 stops'
           end
