@@ -1465,11 +1465,12 @@ module Engine
         end
 
         def merge_share(major, minor_owner = nil)
+          custodial = custodial_share(major)
           share = major.treasury_shares.find do |treasury_share|
-            !treasury_share.president && treasury_share != custodial_share(major)
+            !treasury_share.president && treasury_share != custodial
           end
           return share if share
-          return custodial_share(major) if minor_owner && minor_owner == bbbt_owner
+          return custodial if custodial && minor_owner && minor_owner == bbbt_owner
 
           @share_pool.shares_by_corporation[major].first
         end
