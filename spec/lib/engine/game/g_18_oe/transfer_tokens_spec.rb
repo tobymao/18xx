@@ -25,6 +25,11 @@ describe 'G18OE transfer tokens (§11.5)' do
     token
   end
 
+  def lay_code!(hex_id, code)
+    game.hex_by_id(hex_id).lay(Engine::Tile.from_code("X#{hex_id}", :green, code,
+                                                      revisitable_nodes: game.class::REVISITABLE_NODES))
+  end
+
   it 'charges 20, 40 or 60 by city class' do
     expect(game.token_transfer_fee(christiania)).to eq(20)
     expect(game.token_transfer_fee(liverpool)).to eq(40)
@@ -114,6 +119,25 @@ describe 'G18OE transfer tokens (§11.5)' do
       game.transfer_token!(buyer, new_token, old_token, 40)
       expect(game.log.last.message).to eq("LNWR buys GWR's token in Christiania (C48) for £60 (bank) + £40 (GWR)")
     end
+  end
+
+  it 'does not offer the seller an unreachable token placement after a transfer' do
+    lay_code!('J79', 'city=revenue:20;path=a:4,b:_0;path=a:5,b:_0')
+    lay_code!('K80', 'city=revenue:30;path=a:2,b:_0;path=a:3,b:_0')
+    lay_code!('J81', 'town=revenue:10;path=a:0,b:_0;path=a:1,b:_0;path=a:4,b:_0')
+    lay_code!('J83', 'city=revenue:40;path=a:1,b:_0')
+    shtc = give_company!(player, game.company_by_id('SHTC'))
+    game.place_pass_through_token!(shtc, seller, game.hex_by_id('I52').tile.cities.first)
+    old_token = place!(seller, game.hex_by_id('J79').tile.cities.first, price: 20)
+    game.clear_graph
+    fund!(game, buyer, 500)
+    target_hex = game.hex_by_id('J83')
+    step = Engine::Game::G18OE::Step::Token.new(game, [])
+    expect(step.available_hex(seller, target_hex)).to be_truthy
+
+    game.transfer_token!(buyer, buyer.tokens.find { |t| !t.used && t.price == 20 }, old_token, 20)
+
+    expect(step.available_hex(seller, target_hex)).to be_nil
   end
 
   it 'returns the token to the seller highest-cost open position' do
