@@ -160,6 +160,10 @@ Style/CommandLiteral:
   Enabled: true
   EnforcedStyle: mixed
 
+# between? is slower than two comparisons in Opal, and doesn't show that both ends are included
+Style/ComparableBetween:
+  Enabled: false
+
 # clamp raises when low > high, but -a would still rewrite an if/elsif/else that allows it
 Style/ComparableClamp:
   SafeAutoCorrect: false
@@ -186,6 +190,10 @@ Style/HashSyntax:
   Enabled: true
   EnforcedStyle: no_mixed_keys
   EnforcedShorthandSyntax: never
+
+# [x, low].max allocates an array on every call, and in Opal is over 100 times slower than x < low ? low : x
+Style/MinMaxComparison:
+  Enabled: false
 
 # [a, b].include?(x) allocates an array on every call, which Opal doesn't optimize away
 Style/MultipleComparison:

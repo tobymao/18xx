@@ -731,7 +731,7 @@ module Engine
 
         def par_prices(corp)
           par_prices = bankrupt?(corp) ? repar_prices : stock_market.par_prices
-          par_prices.select { |p| p.price.between?(corp_lo_par(corp), corp_hi_par(corp)) }
+          par_prices.select { |p| p.price <= corp_hi_par(corp) && p.price >= corp_lo_par(corp) }
         end
 
         def repar_prices

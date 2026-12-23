@@ -151,12 +151,12 @@ module Engine
             return { share_direction: :left, share_times: 1 } if revenue.zero?
 
             times = 0
-            times = 1 if revenue.between?(100, 190)
-            times = 2 if revenue.between?(200, 390)
-            times = 3 if revenue.between?(400, 590)
-            times = 4 if revenue.between?(600, 990)
-            times = 5 if revenue.between?(1000, 1490)
-            times = 6 if revenue.between?(1500, 2490)
+            times = 1 if revenue >= 100 && revenue <= 190
+            times = 2 if revenue >= 200 && revenue <= 390
+            times = 3 if revenue >= 400 && revenue <= 590
+            times = 4 if revenue >= 600 && revenue <= 990
+            times = 5 if revenue >= 1000 && revenue <= 1490
+            times = 6 if revenue >= 1500 && revenue <= 2490
             times = 7 if revenue >= 2500
             if times.positive?
               { share_direction: :right, share_times: times }

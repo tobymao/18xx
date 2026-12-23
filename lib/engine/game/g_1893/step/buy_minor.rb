@@ -9,7 +9,7 @@ module BuyMinor
     draft_company(company, player)
     return unless @game.minor_proxy?(company)
 
-    treasury = [price, 100].max
+    treasury = price < 100 ? 100 : price
     float_minor(company, player, treasury)
   end
 

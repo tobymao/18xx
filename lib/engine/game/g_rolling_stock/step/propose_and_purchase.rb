@@ -135,7 +135,7 @@ module Engine
 
           def legal_price?(price, buyer, company)
             min, max = price_minmax(buyer, company)
-            price.between?(min, max) && (buyer.cash - @round.transacted_cash[buyer]) >= price
+            price >= min && price <= max && (buyer.cash - @round.transacted_cash[buyer]) >= price
           end
 
           # assumption: buying from the Foreign Investor

@@ -234,7 +234,7 @@ module Engine
 
           def validate_bid(entity, corporation, bid)
             options = available_company_options(entity).map(&:sum)
-            return unless options.none? { |option| bid.between?(option, option + entity.cash) }
+            return unless options.none? { |option| bid >= option && bid <= option + entity.cash }
 
             valid_options = options.sort.uniq
               .select { |o| o + entity.cash >= min_bid(corporation) }
@@ -412,7 +412,7 @@ module Engine
             # Filter potential values to those that are valid options
             options = available_company_options(entity).select do |option|
               total = option.sum
-              total.between?(min_total, max_total)
+              total >= min_total && total <= max_total
             end.flatten
 
             entity.companies.select do |company|
