@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'engine/auto_router'
 
 describe Engine::Game::G18Mag::Game do
   let(:game) { described_class.new(%w[a b c], optional_rules: [:supporters]) }
@@ -54,6 +55,35 @@ describe Engine::Game::G18Mag::Game do
       within_distance_route = route_with(6, [city] * 6)
 
       expect(game.all_railcars_used?([plus_one_route, within_distance_route])).to be(false)
+    end
+  end
+
+  describe 'hs_puhjabag_1762198060' do
+    context 'when a minor with two 2-trains has bought G&C' do
+      let(:game) { fixture_at_action(441) }
+      let(:minor) { game.minor_by_id('2') }
+      let(:trains) { game.route_trains(minor) }
+      let(:router) { Engine::AutoRouter.new(game) }
+      let(:train_routes) { router.path(trains, minor).first }
+
+      def route_visiting(train, hex_ids)
+        train_routes[train].find { |route| route.visited_stops.map { |stop| stop.hex.id }.sort == hex_ids.sort }
+      end
+
+      it 'has the auto-router reject running both trains as plus trains' do
+        routes = [route_visiting(trains[0], %w[D19 C20 B23]), route_visiting(trains[1], %w[G14 G16 F17])]
+
+        expect(routes.map(&:revenue)).to eq([90, 80])
+        expect(router.real_revenue(routes)).to eq(-1)
+      end
+
+      it 'has the auto-router accept running either train as the plus train' do
+        plus_first = [route_visiting(trains[0], %w[D19 C20 B23]), route_visiting(trains[1], %w[G14 G16])]
+        plus_second = [route_visiting(trains[0], %w[G14 G16]), route_visiting(trains[1], %w[D19 C20 B23])]
+
+        expect(router.real_revenue(plus_first)).to eq(160)
+        expect(router.real_revenue(plus_second)).to eq(160)
+      end
     end
   end
 end
