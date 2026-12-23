@@ -253,6 +253,7 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
 
       expect(train.rusted).to be(true)
       expect(train.extra).to be(false)
+      expect(train.buyable).to be(true)
       expect(game.swift_metropolitan_train).to be_nil
       expect(minor.trains).not_to include(train)
       expect(game.depot.rusted_trains).to include(train)

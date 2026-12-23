@@ -1602,6 +1602,7 @@ module Engine
           train.rusted = false
           train.operated = false
           train.extra = true
+          train.buyable = false
           @swift_metropolitan_train = train
           @log << "#{corporation.name} acquires an extra #{train.name} from the Swift Metropolitan Line"
         end
@@ -1610,11 +1611,8 @@ module Engine
           return unless @swift_metropolitan_train
 
           @swift_metropolitan_train.extra = false
+          @swift_metropolitan_train.buyable = true
           @swift_metropolitan_train = nil
-        end
-
-        def swift_metropolitan_train?(train)
-          train.equal?(@swift_metropolitan_train)
         end
 
         def rust_swift_metropolitan_train!(minor)
