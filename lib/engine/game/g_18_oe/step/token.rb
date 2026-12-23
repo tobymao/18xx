@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require_relative '../../../action/skip'
 require_relative '../../../step/token'
+require_relative 'saved_skip'
 require_relative 'skip_abbreviated_round'
 require_relative 'station_token_selection'
 require_relative 'track_rights_tokener'
@@ -11,27 +11,19 @@ module Engine
     module G18OE
       module Step
         class Token < Engine::Step::Token
+          include SavedSkip
           include SkipAbbreviatedRound
           include StationTokenSelection
           include TrackRightsTokener
 
           def actions(entity)
-            return [] if skip?
-            return ACTIONS if entity == current_entity && !@round.tokened && token_ability?(entity)
-            return [] unless token_ready?(entity)
+            return [] if skip? || entity != current_entity || @round.tokened
+            return ACTIONS if token_ability?(entity)
+            return [] unless can_afford_token?(entity)
             return ACTIONS + %w[skip] if @game.loading
             return ACTIONS if @game.token_graph_for_entity(entity).can_token?(entity)
 
             %w[skip]
-          end
-
-          def auto_actions(entity)
-            [Engine::Action::Skip.new(entity)] if entity == current_entity && actions(entity) == %w[skip]
-          end
-
-          def process_skip(action)
-            log_skip(action.entity)
-            pass!
           end
 
           def available_hex(entity, hex)
@@ -59,11 +51,9 @@ module Engine
 
           private
 
-          def token_ready?(entity)
-            entity == current_entity &&
-              !@round.tokened &&
-              !(tokens = available_tokens(entity)).empty? &&
-              min_token_price(tokens) <= buying_power(entity)
+          def can_afford_token?(entity)
+            tokens = available_tokens(entity)
+            !tokens.empty? && min_token_price(tokens) <= buying_power(entity)
           end
 
           def station_token_fee(entity, city)

@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
-require_relative '../../../action/skip'
 require_relative '../../../step/route'
+require_relative 'saved_skip'
 
 module Engine
   module Game
     module G18OE
       module Step
         class Route < Engine::Step::Route
+          include SavedSkip
+
           ORIENT_EXPRESS_HELP = '2+2, 3 and 4 trains may be combined into one train to make an Orient Express run. '\
                                 'A combined train must run an Orient Express route; use Undo to cancel a combination.'
           SEA_HELP = 'Click a city or town across the sea to add a crossing; each sea zone and ferry distance counts '\
@@ -23,20 +25,11 @@ module Engine
             return [] if !entity.operator? || @game.route_trains(entity).empty?
             return %w[skip] if !@game.loading && !@game.can_run_route?(entity)
 
-            actions = ACTIONS.dup
+            actions = ACTIONS
             actions += %w[double_head_trains] if combining_offered?(entity)
             actions += %w[choose] if @game.train_add_ons(entity).any? { |type| !add_on_choices(entity, type).empty? }
             actions += %w[skip] if @game.loading
             actions
-          end
-
-          def auto_actions(entity)
-            [Engine::Action::Skip.new(entity)] if entity == current_entity && actions(entity) == %w[skip]
-          end
-
-          def process_skip(action)
-            log_skip(action.entity)
-            pass!
           end
 
           def combining_offered?(entity)
