@@ -712,8 +712,12 @@ module Engine
           end
 
           def check_legal_buy(entity, shares, exchange: nil, swap: nil, allow_president_change: true)
-            raise GameError, "Cannot buy a share of #{shares&.corporation&.name}" if
-              !can_buy?(entity, shares.to_bundle) && !swap && !exchange
+            return if swap || exchange
+
+            corporation = shares.corporation
+            return if (corporation.ipoed || corporation.par_price) && can_buy?(entity, shares.to_bundle)
+
+            raise GameError, "Cannot buy a share of #{corporation.name}"
           end
 
           def pass!
