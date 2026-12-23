@@ -70,6 +70,7 @@ describe 'G18OE Orient Express (§12)' do
     def reach(*hex_ids)
       hexes = hex_ids.to_h { |hex_id| [game.hex_by_id(hex_id), true] }
       allow(graph).to receive(:reachable_hexes).with(major).and_return(hexes)
+      allow(graph).to receive(:sea_connectivity).with(major).and_return(double(landings: {}))
     end
 
     it 'is reachable when the network connects a destination and an origin' do
@@ -88,6 +89,21 @@ describe 'G18OE Orient Express (§12)' do
       reach('M50')
 
       expect(game.orient_express_reachable?(major)).to be(false)
+    end
+
+    it 'is reachable when the only origins are full cities reached by sea' do
+      { 'M28' => %w[BEL], 'C74' => %w[MZA PLM] }.each do |hex_id, corporation_ids|
+        game.hex_by_id(hex_id).tile.cities.zip(corporation_ids).each do |city, corporation_id|
+          other = game.corporation_by_id(corporation_id)
+          city.place_token(other, other.next_token, free: true, check_tokenable: false)
+        end
+      end
+      game.clear_graph
+
+      expect(graph.reachable_hexes(major)).not_to have_key(game.hex_by_id('M28'))
+      expect(graph.reachable_hexes(major)).not_to have_key(game.hex_by_id('C74'))
+      expect(graph.sea_connectivity(major).landings).to have_key(game.hex_by_id('M28'))
+      expect(game.orient_express_reachable?(major)).to be(true)
     end
   end
 
@@ -262,6 +278,16 @@ describe 'G18OE Orient Express (§12)' do
       three
       second_two
 
+      expect(step.actions(major)).to eq(%w[run_routes])
+    end
+
+    it 'does not offer combining when no Orient Express city can be reached' do
+      major.tokens.each(&:remove!)
+      game.clear_graph
+      first_two
+      three
+
+      expect(game.orient_express_reachable?(major)).to be(false)
       expect(step.actions(major)).to eq(%w[run_routes])
     end
 
