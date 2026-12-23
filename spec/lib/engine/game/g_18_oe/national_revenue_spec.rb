@@ -134,12 +134,17 @@ describe 'G18OE national revenue (§11.3.10)' do
       expect(revenue.total).to eq(80)
     end
 
-    it 'finds port seas across several seas' do
-      expect(revenue.send(:port_seas)).to contain_exactly(
-        ['I20', 'Celtic Sea'],
-        ['J25', 'Celtic Sea'],
-        ['M28', 'English Channel'],
-      )
+    it 'finds a port beyond a ferry fork that was first crossed from the other side' do
+      {
+        'I26' => 'city=revenue:20;path=a:1,b:_0;path=a:2,b:_0',
+        'H25' => 'path=a:2,b:5',
+        'G24' => 'town=revenue:10;path=a:1,b:_0;path=a:5,b:_0',
+        'H21' => 'city=revenue:20;path=a:0,b:_0;path=a:3,b:_0',
+        'I20' => 'city=revenue:20;path=a:3,b:_0;path=a:4,b:_0',
+      }.each { |id, code| game.hex_by_id(id).lay(Engine::Tile.from_code(id, :green, code)) }
+      allow(game).to receive(:national_zone_hexes).and_return([game.hex_by_id('I26')])
+
+      expect(revenue.send(:port_seas)).to include(['J25', 'Celtic Sea'])
     end
   end
 
