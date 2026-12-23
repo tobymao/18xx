@@ -17,6 +17,23 @@ module Engine
       end
     end
 
+    describe '#paths' do
+      let(:tile) { game.tile_by_id('15-0') }
+
+      it 'refreshes when the tile paths change' do
+        subject.lay(tile)
+        expect(subject.paths.keys.sort).to eq(tile.exits.sort)
+        expect(subject.paths).to equal(subject.paths)
+
+        tile.rotate!(1)
+        expect(subject.paths.keys.sort).to eq(tile.exits.sort)
+
+        tile.ignore_gauge_compare = true
+        expect(subject.paths.values.flatten.uniq).to match_array(tile.paths)
+        expect(subject.paths.values.flatten.all?(&:ignore_gauge_compare)).to be true
+      end
+    end
+
     describe '#lay' do
       let(:green_tile) { game.tile_by_id('15-0') }
       let(:brown_tile) { game.tile_by_id('611-0') }
