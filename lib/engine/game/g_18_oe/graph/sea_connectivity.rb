@@ -201,20 +201,13 @@ module Engine
 
         def reduced_costs(best)
           settled = Hash.new { |hash, allowances| hash[allowances] = {} }
-          loop do
-            allowances = nil
-            node = nil
-            lowest = nil
-            best.each do |available, costs|
-              costs.each do |key, cost|
-                next if settled[available][key] || (lowest && cost >= lowest)
-
-                allowances = available
-                node = key
-                lowest = cost
-              end
-            end
-            break unless node
+          heap = []
+          best.each do |allowances, costs|
+            costs.each { |node, cost| heap_push(heap, [cost, allowances, node]) }
+          end
+          until heap.empty?
+            lowest, allowances, node = heap_pop(heap)
+            next if settled[allowances][node]
 
             settled[allowances][node] = true
             @edges[node].each do |other, weight, sea, ferry|
@@ -236,11 +229,48 @@ module Engine
                 candidate = lowest + step_weight
                 costs = (best[remaining] ||= {})
                 known = costs[other]
-                costs[other] = candidate if !settled[remaining][other] && (known.nil? || candidate < known)
+                next if settled[remaining][other] || (!known.nil? && candidate >= known)
+
+                costs[other] = candidate
+                heap_push(heap, [candidate, remaining, other])
               end
             end
           end
           best
+        end
+
+        def heap_push(heap, entry)
+          index = heap.size
+          heap << entry
+          while index.positive?
+            parent = ((index - 1).to_f / 2).floor
+            break unless heap[parent][0] > entry[0]
+
+            heap[index] = heap[parent]
+            index = parent
+          end
+          heap[index] = entry
+        end
+
+        def heap_pop(heap)
+          top = heap[0]
+          last = heap.pop
+          return top if heap.empty?
+
+          heap[0] = last
+          index = 0
+          size = heap.size
+          left = (index * 2) + 1
+          while left < size
+            right = left + 1
+            child = right < size && heap[right][0] < heap[left][0] ? right : left
+            break unless heap[child][0] < heap[index][0]
+
+            heap[index], heap[child] = heap[child], heap[index]
+            index = child
+            left = (index * 2) + 1
+          end
+          top
         end
 
         def start_nodes

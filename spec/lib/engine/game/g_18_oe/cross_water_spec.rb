@@ -147,6 +147,16 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
 
       expect(crossing_cost(%i[north_sea mediterranean], mixed_crossing)).to eq(3)
     end
+
+    it 'uses a cheaper route found after an expensive direct route' do
+      graph = {
+        departure: [[:arrival, 10, nil], [:middle, 2, nil]],
+        middle: [[:arrival, 2, nil]],
+        arrival: [],
+      }
+
+      expect(crossing_cost([:north_sea], graph)).to eq(4)
+    end
   end
 
   describe 'home token placement (§11.1.3, §11.1.6)' do
