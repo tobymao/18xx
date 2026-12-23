@@ -16,9 +16,6 @@ Style/ComparableBetween:
 Style/ComparableClamp:
   Enabled: false
 
-Style/ConcatArrayLiterals:
-  Enabled: false
-
 Style/DigChain:
   Enabled: false
 
@@ -32,15 +29,6 @@ Style/HashSlice:
   Enabled: false
 
 Style/InverseMethods:
-  Enabled: false
-
-Style/MapCompactWithConditionalBlock:
-  Enabled: false
-
-Style/MapIntoArray:
-  Enabled: false
-
-Style/MapJoin:
   Enabled: false
 
 Style/MinMaxComparison:

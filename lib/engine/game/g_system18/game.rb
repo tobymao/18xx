@@ -356,8 +356,7 @@ module Engine
         end
 
         def game_trains
-          trains = []
-          S18_TRAINS.each { |t| trains << t.dup }
+          trains = S18_TRAINS.map(&:dup)
           send("map_#{map_name}_game_trains", trains)
         end
 
@@ -375,9 +374,7 @@ module Engine
         end
 
         def game_phases
-          phases = []
-          proto = send("map_#{cmap_name}_game_phases")
-          proto.each { |pp| phases << pp.dup }
+          phases = send("map_#{cmap_name}_game_phases").map(&:dup)
 
           if respond_to?("map_#{cmap_name}_post_game_phases")
             phases = send("map_#{cmap_name}_post_game_phases", phases)

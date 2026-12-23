@@ -1686,10 +1686,7 @@ module Engine
           @log << "#{corporation.name} #{ipo_verb(corporation)} at #{format_currency(share_price.price)}"
 
           # Find the share holders to give a share, then close the minor
-          minor_corporations = []
-          minors.each do |m|
-            minor_corporations << corporation_by_id(m)
-          end
+          minor_corporations = minors.map { |m| corporation_by_id(m) }
 
           minor_corporations.group_by(&:owner).each do |player, player_minors|
             player_minors.each do |minor|
