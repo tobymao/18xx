@@ -66,6 +66,19 @@ describe 'G18OE regionals (§8.2, §9.2)' do
     expect(step.actions(buyer)).not_to include('buy_shares')
   end
 
+  it 'rejects buying a share of an unparred regional while a parred regional is on sale (§8.2)' do
+    lnwr = game.corporation_by_id('LNWR')
+    game.par_corporation(lnwr, cell(game, 60, :par))
+    lnwr.ipoed = true
+    buyer = fund!(game, round.current_entity)
+    gswr = game.corporation_by_id('GSWR')
+    action = Engine::Action::BuyShares.new(buyer, shares: gswr.shares.last, percent: 25)
+
+    expect(step.actions(buyer)).to include('buy_shares')
+    expect { act!(round, action) }.to raise_error(Engine::GameError, 'Cannot buy a share of GSWR')
+    expect(buyer.shares_of(gswr)).to be_empty
+  end
+
   it 'puts the 25% shares on sale once the Major RR Phase begins' do
     par!('LNWR')
     act!(round, Engine::Action::Pass.new(round.current_entity))

@@ -16,6 +16,33 @@ module Engine
     let(:share_price_100_r) { market.market[2][5] }
     let(:share_price_110) { market.market[0][4] }
 
+    describe 'share class' do
+      let(:custom_share_class) { Class.new(Engine::Share) }
+
+      it 'builds its shares from Engine::Share by default' do
+        expect(corporation_1.shares.map(&:class).uniq).to eq([Engine::Share])
+      end
+
+      it 'builds all of its shares from the share class it is given' do
+        corporation = Engine::Corporation.new(sym: 'e', name: 'e', tokens: [], share_class: custom_share_class)
+
+        expect(corporation.shares.size).to eq(Engine::Corporation::SHARES.size)
+        expect(corporation.shares.map(&:class).uniq).to eq([custom_share_class])
+        expect(corporation.presidents_share).to be_a(custom_share_class)
+      end
+
+      it 'is given the game\'s SHARE_CLASS' do
+        game_class = Class.new(Engine::Game::G1889::Game) { const_set(:SHARE_CLASS, Class.new(Engine::Share)) }
+        game = game_class.new(%w[a b c])
+
+        expect(game.corporations.flat_map(&:shares).map(&:class).uniq).to eq([game_class::SHARE_CLASS])
+      end
+
+      it 'defaults to Engine::Share for a game' do
+        expect(game.corporations.flat_map(&:shares).map(&:class).uniq).to eq([Engine::Share])
+      end
+    end
+
     describe '#<=>' do
       it 'should sort' do
         expect(share_price_100.price).to eq(100)

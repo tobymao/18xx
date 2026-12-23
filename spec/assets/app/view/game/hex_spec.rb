@@ -28,5 +28,50 @@ module View
         expect(route.last_node).to eq(christiania.tile.cities.first)
       end
     end
+
+    describe Hex do
+      let(:game) { Engine::Game::GFrost1831::Game.new(%w[a b c], id: 1) }
+      let(:hex) { game.hex_by_id('G14') }
+      let(:choices) { { 'G14:GUA' => game.corporation_by_id('GUA') } }
+      let(:cm) { game.corporation_by_id('CM') }
+      let(:step) { double('Step', choices: {}) }
+      let(:component) do
+        described_class.new(nil, hex: hex, actions: ['choose'], clickable: true, game: game, entity: cm)
+      end
+
+      before do
+        allow(step).to receive(:hex_choices).with(cm, hex).and_return(choices)
+        allow(game.round).to receive(:active_step).and_return(step)
+        allow(component).to receive(:store)
+        allow(component).to receive(:process_action)
+      end
+
+      it 'selects the hex without an action when the step offers choices for it' do
+        component.on_hex_click
+
+        expect(component).to have_received(:store) do |key, selector|
+          expect(key).to eq(:tile_selector)
+          expect(selector).to be_a(Lib::HexChoiceSelector)
+          expect([selector.hex, selector.choices, selector.entity]).to eq([hex, choices, cm])
+        end
+        expect(component).not_to have_received(:process_action)
+      end
+
+      it 'draws the hex tile when it is selected for a choice while lay_tile is also offered' do
+        selector = Lib::HexChoiceSelector.new(hex, choices, [0, 0], cm)
+        selected = described_class.new(nil, hex: hex, actions: %w[choose lay_tile], clickable: true, game: game,
+                                            entity: cm, tile_selector: selector)
+        tiles = []
+        allow(selected).to receive(:setting_for).and_return(false)
+        allow(selected).to receive(:h) do |tag, props = {}, children = nil|
+          tiles << props[:tile] if tag == Tile
+          [tag, props, children]
+        end
+
+        selected.render
+
+        expect(tiles).to eq([hex.tile])
+      end
+    end
   end
 end
