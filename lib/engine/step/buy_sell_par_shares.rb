@@ -169,6 +169,9 @@ module Engine
       end
 
       def process_buy_shares(action)
+        corporation = action.bundle.corporation
+        raise GameError, "Cannot buy a share of #{corporation.name}" unless corporation.ipoed
+
         @round.players_bought[action.entity][action.bundle.corporation] += action.bundle.percent
         @round.bought_from_ipo = true if action.bundle.owner.corporation?
         buy_shares(action.purchase_for || action.entity, action.bundle,
