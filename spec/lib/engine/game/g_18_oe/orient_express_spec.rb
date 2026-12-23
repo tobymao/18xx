@@ -68,8 +68,8 @@ describe 'G18OE Orient Express (§12)' do
     let(:graph) { game.graph_for_entity(major) }
 
     def reach(*hex_ids)
-      nodes = hex_ids.to_h { |hex_id| [city_at(hex_id), true] }
-      allow(graph).to receive(:connected_nodes).with(major).and_return(nodes)
+      hexes = hex_ids.to_h { |hex_id| [game.hex_by_id(hex_id), true] }
+      allow(graph).to receive(:reachable_hexes).with(major).and_return(hexes)
     end
 
     it 'is reachable when the network connects a destination and an origin' do
@@ -452,6 +452,50 @@ describe 'G18OE Orient Express (§12)' do
       game.depot.trains.each { |train| train.rusted = true if train.rusts_on }
 
       expect(step.help).to eq('')
+    end
+  end
+
+  describe 'combining with an offboard Orient Express destination (§12.1)' do
+    let(:uk_fr) { new_game(klass: Engine::Game::G18OEUKFR::Game) }
+    let(:uk_fr_major) { start_major!(uk_fr, 'LNWR', uk_fr.players[0]) }
+    let(:round) do
+      uk_fr_major
+      enter_round!(uk_fr, uk_fr.operating_round(1))
+    end
+    let(:step) { round_step(round, Engine::Game::G18OE::Step::Route) }
+
+    before do
+      allow(uk_fr).to receive(:can_run_route?).and_return(true)
+      allow(uk_fr).to receive(:sea_connectivityable?).and_return(false)
+      allow(step).to receive(:current_entity).and_return(uk_fr_major)
+      train_for(uk_fr_major, '2+2', game: uk_fr)
+      train_for(uk_fr_major, '2+2', game: uk_fr)
+    end
+
+    def reach(uk_fr, major, *hex_ids)
+      graph = uk_fr.token_graph_for_entity(major)
+      connected = { uk_fr.hex_by_id('Q30').tile.cities.first => true }
+      reachable = hex_ids.to_h { |hex_id| [uk_fr.hex_by_id(hex_id), true] }
+      allow(graph).to receive(:connected_nodes).with(major).and_return(connected)
+      allow(graph).to receive(:reachable_hexes).with(major).and_return(reachable)
+    end
+
+    it 'is reachable when the offboard destination is reachable but not a connected node' do
+      reach(uk_fr, uk_fr_major, 'Q30', 'AE46')
+
+      expect(uk_fr.orient_express_reachable?(uk_fr_major)).to be(true)
+    end
+
+    it 'offers combining when the offboard destination is reachable' do
+      reach(uk_fr, uk_fr_major, 'Q30', 'AE46')
+
+      expect(step.actions(uk_fr_major)).to include('run_routes', 'double_head_trains')
+    end
+
+    it 'does not offer combining when the offboard destination is not reachable' do
+      reach(uk_fr, uk_fr_major, 'Q30')
+
+      expect(step.actions(uk_fr_major)).to eq(%w[run_routes])
     end
   end
 

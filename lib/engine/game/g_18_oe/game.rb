@@ -2479,8 +2479,8 @@ module Engine
         end
 
         def orient_express_reachable?(corporation)
-          connected = token_graph_for_entity(corporation).connected_nodes(corporation).keys.map(&:hex)
-          connected.intersect?(orient_express_origin_hexes) && connected.intersect?(orient_express_destination_hexes)
+          reachable = token_graph_for_entity(corporation).reachable_hexes(corporation).keys
+          reachable.intersect?(orient_express_origin_hexes) && reachable.intersect?(orient_express_destination_hexes)
         end
 
         def orient_express_run?(route)
