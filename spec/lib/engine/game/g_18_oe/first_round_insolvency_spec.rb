@@ -43,9 +43,24 @@ describe 'G18OE first-round insolvency (§11.6.5)' do
       expect { game.check_reserved_train_funds!(lnwr, 1) }.not_to raise_error
     end
 
-    it 'skips the check for majors' do
+    it 'checks a regional that expanded to a major before its first operating round' do
       major = game.corporation_by_id('LNWR')
       Engine::Game::G18OE::Step::BuySellParShares.new(game, []).float_major(major)
+
+      expect(major.type).to eq(:major)
+      expect(game.reserved_train_due?(major)).to be(true)
+      expect(game.first_round_insolvency?(major)).to be(false)
+      expect { game.check_reserved_train_funds!(major, 1) }.to raise_error(
+        Engine::GameError,
+        "LNWR cannot spend £1: it would leave £79 plus its president's £10, below the £100 for its reserved 2+2 (§11.6.5)"
+      )
+    end
+
+    it 'skips the check for a national' do
+      major = game.corporation_by_id('LNWR')
+      Engine::Game::G18OE::Step::BuySellParShares.new(game, []).float_major(major)
+      game.form_national!(major)
+      game.bank.spend(20, major)
 
       expect(game.reserved_train_due?(major)).to be(false)
       expect { game.check_reserved_train_funds!(major, 1) }.not_to raise_error

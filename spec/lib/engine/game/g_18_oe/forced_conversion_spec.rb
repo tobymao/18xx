@@ -148,6 +148,13 @@ describe 'G18OE forced conversion (§11.6.4)' do
       expect(round.actions_for(lnwr)).to include('choose')
     end
 
+    it 'offers forced national conversion to an unfulfilled major instead of first-round insolvency' do
+      prepare!(treasury: 80, president: 10, fulfill: false, keep_reserved: true)
+
+      expect(round.actions_for(lnwr)).to include('choose')
+      expect(step.choices).to eq(game.forced_national_choice => "Convert #{lnwr.name} to a national")
+    end
+
     it 'does not offer it when treasury and president can pay' do
       prepare!(treasury: 100, president: 100)
 
