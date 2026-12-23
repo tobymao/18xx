@@ -386,7 +386,7 @@ module Engine
           # If the player can sell shares or they're passing
           # they may wish to manipulate share price
           "Corporation #{corporation.name} parred" if !corp_buying ||
-            @game.check_sale_timing?(entity, Share.new(corporation).to_bundle)
+            @game.check_sale_timing?(entity, @game.class::SHARE_CLASS.new(corporation).to_bundle)
         when Action::BuyShares
           # Redeeming a share from a player is definitely shenanigans (equivalent to the player selling).
           # The code doesn't have access to where the share came from, so it could potentially be market,
