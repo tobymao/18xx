@@ -563,7 +563,7 @@ module Engine
           entity ||= current_entity
           return super unless @phase.name == '2'
 
-          coal_company.owner.player? ? [coal_company] : []
+          coal_company.owner&.player? ? [coal_company] : []
         end
 
         def after_sell_company(buyer, company, _price, _seller)
