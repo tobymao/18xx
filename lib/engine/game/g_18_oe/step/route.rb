@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../../../action/skip'
 require_relative '../../../step/route'
 
 module Engine
@@ -18,13 +19,24 @@ module Engine
 
           def actions(entity)
             return [] if @game.repeat_last_revenue?(entity) || @game.national?(entity)
+            return [] unless entity == current_entity
+            return [] if !entity.operator? || @game.route_trains(entity).empty?
+            return %w[skip] if !@game.loading && !@game.can_run_route?(entity)
 
-            actions = super
-            return actions if actions.empty?
-
+            actions = ACTIONS.dup
             actions += %w[double_head_trains] if combining_offered?(entity)
             actions += %w[choose] if @game.train_add_ons(entity).any? { |type| !add_on_choices(entity, type).empty? }
+            actions += %w[skip] if @game.loading
             actions
+          end
+
+          def auto_actions(entity)
+            [Engine::Action::Skip.new(entity)] if entity == current_entity && actions(entity) == %w[skip]
+          end
+
+          def process_skip(action)
+            log_skip(action.entity)
+            pass!
           end
 
           def combining_offered?(entity)

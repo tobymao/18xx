@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../../../action/skip'
 require_relative '../../../step/token'
 require_relative 'skip_abbreviated_round'
 require_relative 'station_token_selection'
@@ -17,8 +18,20 @@ module Engine
           def actions(entity)
             return [] if skip?
             return ACTIONS if entity == current_entity && !@round.tokened && token_ability?(entity)
+            return [] unless token_ready?(entity)
+            return ACTIONS + %w[skip] if @game.loading
+            return ACTIONS if @game.token_graph_for_entity(entity).can_token?(entity)
 
-            super
+            %w[skip]
+          end
+
+          def auto_actions(entity)
+            [Engine::Action::Skip.new(entity)] if entity == current_entity && actions(entity) == %w[skip]
+          end
+
+          def process_skip(action)
+            log_skip(action.entity)
+            pass!
           end
 
           def available_hex(entity, hex)
@@ -45,6 +58,13 @@ module Engine
           end
 
           private
+
+          def token_ready?(entity)
+            entity == current_entity &&
+              !@round.tokened &&
+              !(tokens = available_tokens(entity)).empty? &&
+              min_token_price(tokens) <= buying_power(entity)
+          end
 
           def station_token_fee(entity, city)
             @game.cross_water_token_fee(entity, city)

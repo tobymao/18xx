@@ -192,7 +192,7 @@ describe 'G18OE Star Harbor and Central Circle pass-through tokens (§14.5, §14
         place!(round, shtc, operator, port_city)
         allow(game.token_graph_for_entity(operator)).to receive(:can_token?).and_return(false)
 
-        expect(token_step(round).actions(operator)).to eq([])
+        expect(token_step(round).actions(operator)).to eq(%w[skip])
       end
 
       it 'rejects a city where the RR already has a token' do
