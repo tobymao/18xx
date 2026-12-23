@@ -33,6 +33,17 @@ describe 'G18OE national revenue (§11.3.10)' do
       .and_return(stops(town_values) + stops([0] * unlinked_towns, linked: false))
   end
 
+  def lay_code!(hex_id, code, color: :green)
+    game.hex_by_id(hex_id).lay(Engine::Tile.from_code("X#{hex_id}", color, code,
+                                                      revisitable_nodes: game.class::REVISITABLE_NODES))
+    game.clear_graph
+  end
+
+  def stop_linked?(hex_id)
+    game.clear_graph
+    game.national_revenue(national).city_stops.find { |stop| stop.first.id == hex_id }&.last
+  end
+
   before { national }
 
   describe 'capacity (steps 1)' do
@@ -185,6 +196,64 @@ describe 'G18OE national revenue (§11.3.10)' do
 
       expect(national.owner).to eq(bbe.owner)
       expect(linked_stops).to eq([false, false])
+    end
+
+    it 'unlinks Edinburgh across the offshore ferry while the token is on its hex' do
+      lay_code!('G26', 'city=revenue:30;path=a:0,b:_0;path=a:1,b:_0', color: :yellow)
+
+      expect(stop_linked?('G26')).to be(true)
+
+      game.place_brandt_token!(game.hex_by_id('G26'))
+
+      expect(stop_linked?('G26')).to be(false)
+    end
+
+    it 'unlinks Bergen across the offshore ferry while the token is on Edinburgh' do
+      allow(game).to receive(:entity_track_rights_zone).and_return('SC')
+      lay_code!('G26', 'city=revenue:30;path=a:0,b:_0;path=a:1,b:_0', color: :yellow)
+
+      expect(stop_linked?('B41')).to be(true)
+
+      game.place_brandt_token!(game.hex_by_id('G26'))
+
+      expect(stop_linked?('B41')).to be(false)
+    end
+  end
+
+  describe 'Brandt & Brandau token on a sea-only red zone link (§11.3.10)' do
+    let(:national) do
+      major = start_major!(game, 'RCP', player)
+      game.form_national!(major)
+      major
+    end
+
+    before do
+      give_company!(player, game.company_by_id('BBE'))
+      allow(game).to receive(:entity_track_rights_zone).and_return('SP')
+      lay_code!('AC8', 'city=revenue:20;path=a:2,b:_0')
+      tile7 = game.tiles.find { |tile| tile.name == '7' && tile.color == :yellow }.dup
+      tile7.rotate!(5)
+      game.hex_by_id('AB7').lay(tile7)
+      lay_code!('AC6', 'double_town=revenue:10,axis:0,revenue_loc:1.5|4.5;path=a:3,b:_0;path=a:1,b:_0')
+      game.clear_graph
+    end
+
+    it 'links North Africa and The Americas through the port at Cadiz with no token' do
+      expect(stop_linked?('AD1')).to be(true)
+    end
+
+    it 'unlinks North Africa and The Americas while the token is on AB7' do
+      game.place_brandt_token!(game.hex_by_id('AB7'))
+
+      expect(stop_linked?('AD1')).to be(false)
+    end
+
+    it 'links North Africa and The Americas again once the token is removed' do
+      hex = game.hex_by_id('AB7')
+      game.place_brandt_token!(hex)
+      game.clear_brandt_token!(hex)
+
+      expect(stop_linked?('AD1')).to be(true)
     end
   end
 end
