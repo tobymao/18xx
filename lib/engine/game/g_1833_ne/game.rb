@@ -96,6 +96,8 @@ module Engine
           },
         ].map(&:freeze).freeze
 
+        PORT_CITIES = ['New Haven', 'Norwich'].freeze
+
         INTERCONNECTION_BONUSES = [
           {
             label: 'Albany/Troy to Boston interconnection bonus',
@@ -720,38 +722,31 @@ module Engine
 
         def check_other(route)
           super
+          check_extension(route)
           return if route.visited_stops.none? { |stop| stop.hex.id == DH_HEX }
           return if company_by_id(DH_COMPANY).owner == route.corporation
 
           raise GameError, "Only the owner of the D&H RR may run to #{DH_HEX}"
         end
 
-        alias check_train_distance check_distance
-
-        def check_distance(route, _visits, _train = nil)
-          raise RouteTooLong, 'Route is too long for its train' if main_run(route).empty?
+        def check_extension(route)
           return if extension(route).empty?
-          return unless interconnection_bonuses(route).empty?
+          return unless interconnection_bonuses(route, route.visited_stops, extension(route)).empty?
 
           raise RouteTooLong, 'An interconnection extension must end at a location that earns an interconnection bonus'
         end
 
         def check_connected(route, corporation)
-          return super if extension(route).empty?
-
-          extension_with_start = [main_run(route).last] + extension(route)
-          unconnected = route.ordered_paths.each_cons(2).reject { |a, b| a.connects_to?(b, corporation) }
-          return if unconnected.all? { |a, b| (a.nodes & b.nodes).intersect?(extension_with_start) }
-
-          raise GameError, 'Route is not connected'
+          ignore_blocked_cities = !extension(route).empty?
+          super(route, ignore_blocked_cities ? nil : corporation)
         end
 
-        def main_run(route)
-          route_split(route).first
+        def visited_stops(route)
+          route_split(route)[:main_run]
         end
 
         def extension(route)
-          route_split(route).last
+          route_split(route)[:extension]
         end
 
         def route_split(route)
@@ -759,97 +754,85 @@ module Engine
         end
 
         def find_route_split(route)
-          stops = running_stops(route)
-          forward = split_at_main_run(route, stops)
-          return forward if forward.last.empty?
+          stops = all_stops(route)
+          whole_route = { main_run: stops, extension: [] }
+          return whole_route if !includes_token?(route, stops) || train_can_run?(route, stops)
 
-          backward = split_at_main_run(route, stops.reverse)
-          return forward if backward.first.empty?
-          return backward if forward.first.empty?
-
-          interconnection_value(route, *backward) > interconnection_value(route, *forward) ? backward : forward
+          splits = [stops, stops.reverse].flat_map { |ordered_stops| possible_splits(route, ordered_stops) }
+          splits.max_by { |split| revenue_if_split(route, split) } || whole_route
         end
 
-        def split_at_main_run(route, ordered_stops)
-          main_run = longest_main_run(route, ordered_stops)
-          [main_run, ordered_stops.drop(main_run.size)]
+        def all_stops(route)
+          route.connection_data.flat_map { |connection| [connection[:left], connection[:right]] }.compact.uniq
         end
 
-        def running_stops(route)
-          connections = route.connection_data
-          return [] if connections.empty?
-
-          nodes = [start_node(connections)]
-          connections.each do |connection|
-            nodes << (connection[:left] == nodes.last ? connection[:right] : connection[:left])
+        def possible_splits(route, ordered_stops)
+          splits = (ordered_stops.size - 1).downto(2).map do |size|
+            { main_run: ordered_stops.first(size), extension: ordered_stops.drop(size) }
           end
-          nodes.flat_map(&:stops)
+          splits.select { |split| includes_token?(route, split[:main_run]) && train_can_run?(route, split[:main_run]) }
         end
 
-        def start_node(connections)
-          first, second = connections
-          return first[:left] unless second
-
-          [second[:left], second[:right]].include?(first[:left]) ? first[:right] : first[:left]
+        def includes_token?(route, stops)
+          stops.any? { |stop| city_tokened_by?(stop, route.corporation) }
         end
 
-        def longest_main_run(route, ordered_stops)
-          size = ordered_stops.size
-          size -= 1 while size >= 2 && !main_run?(route, ordered_stops.first(size))
-          size >= 2 ? ordered_stops.first(size) : []
-        end
-
-        def main_run?(route, stops)
-          corporation = route.corporation
-          stops.any? { |stop| city_tokened_by?(stop, corporation) } &&
-            stops[1..-2].none? { |stop| stop.blocks?(corporation) } &&
-            fits_train?(route, stops)
+        def train_can_run?(route, stops)
+          stops[1..-2].none? { |stop| stop.blocks?(route.corporation) } && fits_train?(route, stops)
         end
 
         def fits_train?(route, stops)
-          check_train_distance(route, stops)
+          check_distance(route, stops)
           true
         rescue RouteTooLong
           false
         end
 
-        def revenue_stops(route)
-          main_run(route)
-        end
+        def revenue_if_split(route, split)
+          return 0 if interconnection_bonuses(route, split[:main_run], split[:extension]).empty?
 
-        def route_distance(route)
-          main_run(route).sum(&:visit_cost)
+          trial = Engine::Route.new(self, route.phase, route.train, connection_data: route.connection_data)
+          trial.shared_cache[:route_split] = split
+          trial.revenue
+        rescue GameError
+          0
         end
 
         # A12 is worth $0 unless the route goes to or through Montreal
         def revenue_for(route, stops)
-          revenue = super + route_bonuses(route).sum(&:last)
-          return revenue if route.all_hexes.any? { |hex| hex.id == MONTREAL_HEX }
+          run = counted_run(route, stops)
+          revenue = super + route_bonuses(route, run).sum(&:last)
+          return revenue if run.any? { |stop| stop.hex.id == MONTREAL_HEX }
 
           revenue - stops.sum { |stop| stop.hex.id == DH_HEX ? stop.route_revenue(route.phase, route.train) : 0 }
         end
 
-        def revenue_str(route)
-          stop_names = extension(route).empty? ? super : stop_names_with_extension(route)
-          bonuses = route_bonuses(route).map { |label, value| "#{label} #{format_currency(value)}" }
-          bonuses.empty? ? stop_names : "#{stop_names} (#{bonuses.join(', ')})"
+        def counted_run(route, stops)
+          return [] if stops.empty?
+
+          visited = route.visited_stops
+          visited[visited.index(stops.first)..visited.index(stops.last)]
         end
 
-        def stop_names_with_extension(route)
-          names = main_run(route).map { |stop| stop.hex.name } + extension(route).map { |stop| "(#{stop.hex.name})" }
+        def revenue_str(route)
+          run = counted_run(route, route.stops)
+          bonuses = route_bonuses(route, run).map { |label, value| "#{label} #{format_currency(value)}" }
+          bonuses.empty? ? stop_names(route) : "#{stop_names(route)} (#{bonuses.join(', ')})"
+        end
+
+        def stop_names(route)
+          names = route.visited_stops.map { |stop| stop.hex.name } + extension(route).map { |stop| "(#{stop.hex.name})" }
           names.join('-')
         end
 
-        def route_bonuses(route)
-          direct_connection_bonuses(route) + interconnection_bonuses(route)
+        def route_bonuses(route, run)
+          direct_connection_bonuses(route, run) + interconnection_bonuses(route, run, extension(route))
         end
 
-        def direct_connection_bonuses(route)
-          route.shared_cache[:direct_connection_bonuses] ||= find_direct_connection_bonuses(route)
-        end
-
-        def find_direct_connection_bonuses(route)
-          locations = location_names(main_run(route))
+        def direct_connection_bonuses(route, run)
+          locations = location_names(run)
+          ports_passed_through = self.class::PORT_CITIES - [locations.first, locations.last]
+          locations -= ports_passed_through
 
           connections = self.class::DIRECT_CONNECTION_BONUSES.select do |connection|
             (connection[:pair] & locations) == connection[:pair]
@@ -857,19 +840,10 @@ module Engine
           earned_bonuses(connections, route)
         end
 
-        def interconnection_bonuses(route)
-          route.shared_cache[:interconnection_bonuses] ||=
-            find_interconnection_bonuses(route, main_run(route), extension(route))
-        end
+        def interconnection_bonuses(route, run, extension)
+          return [] if extension.empty?
 
-        def interconnection_value(route, main_run, extension)
-          find_interconnection_bonuses(route, main_run, extension).sum(&:last)
-        end
-
-        def find_interconnection_bonuses(route, main_run, extension)
-          return [] if main_run.empty? || extension.empty?
-
-          origins = interconnection_origins(main_run)
+          origins = location_names(run[0..-2])
           destination = extension.last.tile.location_name
           connections = self.class::INTERCONNECTION_BONUSES.select do |connection|
             from, to = connection[:pair]
@@ -883,10 +857,6 @@ module Engine
             value = bonus_value(connection, route)
             [connection[:label], value] if value.positive?
           end
-        end
-
-        def interconnection_origins(main_run)
-          location_names(main_run.first(main_run.size - 1))
         end
 
         def location_names(stops)

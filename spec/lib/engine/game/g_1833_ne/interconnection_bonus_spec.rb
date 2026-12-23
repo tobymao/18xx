@@ -29,7 +29,7 @@ describe 'G1833NE interconnection bonuses' do
   it 'pays no direct bonus for a location only the extension reaches' do
     route = route_through(buy_train!(corporation, '2'), 'B3', 'C12', 'E20', 'G22')
 
-    expect(game.direct_connection_bonuses(route)).to be_empty
+    expect(game.direct_connection_bonuses(route, route.visited_stops)).to be_empty
   end
 
   it 'rejects an extension that does not end at an interconnection destination' do
@@ -85,7 +85,7 @@ describe 'G1833NE interconnection bonuses' do
     token!('G22', corporation)
     route = route_through(buy_train!(corporation, '2'), 'G22', 'E20', 'C12', 'A6')
 
-    expect(game.interconnection_bonuses(route)).to eq([['Boston to Ogdensburg interconnection bonus', 30]])
+    expect(route.revenue_str).to eq('G22-E20-(C12)-(A6) (Boston to Ogdensburg interconnection bonus $30)')
   end
 
   it 'does not double the Boston to Ogdensburg bonus for the owner of the Ogdensburg RR' do
@@ -97,11 +97,44 @@ describe 'G1833NE interconnection bonuses' do
     expect(game.bonus_value(boston_to_ogdensburg, route)).to eq(30)
   end
 
-  it 'extends from whichever end of the route earns the larger bonus' do
+  it 'extends from the end that pays the most in total, whichever end is drawn first' do
+    token!('C12', corporation)
     token!('G22', corporation)
-    ogdensburg.owner = corporation
-    route = route_through(buy_train!(corporation, '2'), 'G22', 'E20', 'C12', 'A6')
+    train = buy_train!(corporation, '2')
 
-    expect(game.interconnection_bonuses(route)).to eq([['Ogdensburg to Boston interconnection bonus', 80]])
+    expect(route_through(train, 'A6', 'C12', 'E20', 'G22').revenue).to eq(30 + 20 + 30)
+    expect(route_through(train, 'G22', 'E20', 'C12', 'A6').revenue).to eq(30 + 20 + 30)
+  end
+
+  it 'pays only the best bonus when the train runs from two origins' do
+    route = route_through(buy_train!(corporation, '2'), 'B3', 'C12', 'E20', 'G22')
+    run = [stop('A6'), stop('B3'), stop('C12')]
+
+    expect(game.interconnection_bonuses(route, run, [stop('G22')])).to eq([['Montreal to Boston interconnection bonus', 70]])
+  end
+
+  it 'pays no bonus from an origin that the train skips off the end of its route' do
+    token!('E20', other_corporation)
+    route = route_through(buy_train!(corporation, '3/5'), 'B3', 'C12', 'E20', 'G22')
+
+    expect(game.revenue_for(route, [stop('B3'), stop('C12')])).to eq(30 + 20 + 70)
+    expect(game.revenue_for(route, [stop('C12'), stop('E20')])).to eq(20 + 20)
+  end
+
+  it 'shows no extension on a route without a token' do
+    route = route_through(buy_train!(corporation, '2'), 'G22', 'E20')
+
+    expect(route.revenue_str).to eq('E20-G22')
+  end
+
+  it 'pays the rulebook example of Troy to Fitchburg extended to Boston' do
+    lay_track!(
+      [%w[B17 E20], %w[E20 G22]],
+      'B17' => 'offboard=revenue:30', 'D19' => 'town=revenue:10', 'E20' => 'city=revenue:30', 'G22' => 'city=revenue:30'
+    )
+    token!('E20', corporation)
+    route = route_through(buy_train!(corporation, '2+1'), 'B17', 'D19', 'E20', 'G22')
+
+    expect(route.revenue).to eq(30 + 10 + 30 + 50)
   end
 end
