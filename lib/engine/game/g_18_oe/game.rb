@@ -904,6 +904,10 @@ module Engine
           extended_full_game? ? self.class::EXTENDED_BANK_CASH : super
         end
 
+        def external_cash_added
+          @remainder_cash_added ? self.class::REMAINDER_CASH : 0
+        end
+
         def game_cert_limit
           extended_full_game? ? self.class::EXTENDED_CERT_LIMIT : super
         end

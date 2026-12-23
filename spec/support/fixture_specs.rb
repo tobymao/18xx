@@ -153,6 +153,7 @@ module FixtureSpecs
 
               it 'all expected cash is accounted for' do
                 starting_cash = @game.bank_starting_cash
+                starting_cash += @game.external_cash_added if @game.respond_to?(:external_cash_added)
                 ending_cash = @game.spenders.sum(&:cash)
 
                 expect(ending_cash).to be_kind_of(Integer)

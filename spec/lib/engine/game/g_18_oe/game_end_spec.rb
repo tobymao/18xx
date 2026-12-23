@@ -57,6 +57,7 @@ describe 'G18OE ending the game (§13)' do
     expect(bank_starting_cash).to eq(54_000)
     expect { game.event_remainder_cash_added! }
       .to change { game.bank.cash }.by(game.class::REMAINDER_CASH)
+      .and change { game.external_cash_added }.by(game.class::REMAINDER_CASH)
     expect(game.bank_starting_cash).to eq(bank_starting_cash)
   end
 
