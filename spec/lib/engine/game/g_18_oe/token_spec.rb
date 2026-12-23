@@ -87,7 +87,7 @@ describe 'G18OE place token (§11.2)' do
       christiania.place_token(corp('GSWR'), corp('GSWR').next_token, free: true)
 
       expect { token_step.process_place_token(place_token(token_index: 3, cost: 100)) }
-        .to raise_error(Engine::GameError, /cannot place token/)
+        .to raise_error(Engine::GameError, /not connected/)
 
       expect(major.cash).to eq(110)
       expect(major.tokens[3]).to have_attributes(price: 60, used: false)
