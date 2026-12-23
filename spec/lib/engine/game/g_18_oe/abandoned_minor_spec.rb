@@ -415,7 +415,7 @@ describe 'G18OE abandoning a minor (§9.5)' do
     end
 
     it 'abandons at once when nobody can be asked' do
-      round.merged_majors.concat([rival_major, third_major])
+      round.merged_majors.push(rival_major, third_major)
       offer!
       expect(game.abandoned_minor?(minor)).to be(true)
       expect(round.merge_offer).to be_nil

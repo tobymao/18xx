@@ -313,9 +313,9 @@ module Engine
 
           draw_size = @players.size == 5 ? 6 : 4
           @companies_for_isr = @companies.first(draw_size)
-          @companies_for_monday = @companies[draw_size..draw_size + 3]
-          @companies_for_tuesday = @companies[draw_size + 4..draw_size + 7]
-          @companies_for_wednesday = @companies[draw_size + 8..draw_size + 11]
+          @companies_for_monday = @companies[draw_size..(draw_size + 3)]
+          @companies_for_tuesday = @companies[(draw_size + 4)..(draw_size + 7)]
+          @companies_for_wednesday = @companies[(draw_size + 8)..(draw_size + 11)]
 
           @available_companies.concat(@companies_for_isr)
           @available_companies.each { |c| c.owner = @bank unless c.owner }

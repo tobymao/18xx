@@ -1134,7 +1134,7 @@ module Engine
           status << ["Par: #{format_currency(corp.original_par_price.price)}"] if corp.ipoed
           status << ["Phase available: #{start_phase}"] if !@phase.available?(start_phase) && !corp.ipoed
           status << ['Cannot start'] if @phase.available?(start_phase) && !legal_to_start?(corp) && !corp.ipoed
-          status << ["Permits: #{@permits[corp].map(&:to_s).join(',')}"]
+          status << ["Permits: #{@permits[corp].join(',')}"]
           status
         end
 

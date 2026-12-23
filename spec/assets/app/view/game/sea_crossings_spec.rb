@@ -156,7 +156,7 @@ module View
           first, second = polylines
           first_hexes = hex_sequence(first)
           second_hexes = hex_sequence(second)
-          shared = (1..first_hexes.size - 3).select do |i|
+          shared = (1..(first_hexes.size - 3)).select do |i|
             second_hexes.each_cons(2).any? do |a, b|
               [a, b].sort_by(&:id) == [first_hexes[i], first_hexes[i + 1]].sort_by(&:id)
             end

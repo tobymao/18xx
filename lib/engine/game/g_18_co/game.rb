@@ -1511,7 +1511,7 @@ module Engine
         def reduced_bundle_price_for_market_drop(bundle)
           return bundle if bundle.num_shares == 1
 
-          new_price = (0..bundle.num_shares - 1).sum do |max_drops|
+          new_price = (0..(bundle.num_shares - 1)).sum do |max_drops|
             @stock_market.find_share_price(bundle.corporation, (1..max_drops).map { |_| :down }).price
           end
 

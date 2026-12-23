@@ -8,9 +8,7 @@ unless ENV['RACK_ENV'] == 'production'
 
   # Specs
   RSpec::Core::RakeTask.new(:spec)
-  RuboCop::RakeTask.new do |task|
-    task.plugins << 'rubocop-performance'
-  end
+  RuboCop::RakeTask.new
 
   desc 'Build the main JavaScript files'
   task :compile do

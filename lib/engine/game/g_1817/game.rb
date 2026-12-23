@@ -386,7 +386,7 @@ module Engine
             summary << ["Interest if #{loans + 1} more loan#{s} taken", rate + loan_interest_increments]
           end
 
-          (rate + loan_interest_increments..max_loan).step(loan_interest_increments) do |r|
+          ((rate + loan_interest_increments)..max_loan).step(loan_interest_increments) do |r|
             loan_table << [r, loans_per_increment(r)]
           end
           [summary, loan_table]

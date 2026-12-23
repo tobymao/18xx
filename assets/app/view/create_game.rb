@@ -238,29 +238,25 @@ module View
       children = []
 
       game_variants = render_game_variants
-      children.concat([h(:h4, 'Game Variants'), *game_variants]) unless game_variants.empty?
+      children.push(h(:h4, 'Game Variants'), *game_variants) unless game_variants.empty?
 
       optional_rules = render_optional_rules
-      children.concat([h(:h4, 'Optional Rules'), h(:ul, options_list_props, optional_rules)]) unless optional_rules.empty?
+      children.push(h(:h4, 'Optional Rules'), h(:ul, options_list_props, optional_rules)) unless optional_rules.empty?
 
       checked_options = selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)
       if checked_options
         if (info = checked_options[:info])
-          children.concat(
-            [
-              h(:h4, 'Option Info'),
-              h(:div, info),
-              h(:br),
-            ]
+          children.push(
+            h(:h4, 'Option Info'),
+            h(:div, info),
+            h(:br),
           )
         end
         if (error = checked_options[:error])
-          children.concat(
-            [
-              h(:h4, 'Option Errors'),
-              h(:div, error),
-              h(:br),
-            ]
+          children.push(
+            h(:h4, 'Option Errors'),
+            h(:div, error),
+            h(:br),
           )
         end
       end

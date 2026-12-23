@@ -824,7 +824,7 @@ module Engine
           it 'writes the setup draws as one block' do
             log = game.log.map(&:message)
             start = log.index { |m| m.include?(' SETUP ') }
-            expect(log[start + 1..start + 3].join).to include('Corporation removed in this game')
+            expect(log[(start + 1)..(start + 3)].join).to include('Corporation removed in this game')
             expect(log[start + 3]).to start_with('Private companies available in this game')
           end
         end
