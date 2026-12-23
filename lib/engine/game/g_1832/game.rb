@@ -488,6 +488,7 @@ module Engine
           return if @sell_queue.any? { |bundle, _| bundle.corporation == corporation }
 
           super
+          clear_graph
         end
 
         def restore_share_price(corporation, original_price, original_place)
