@@ -199,6 +199,16 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     expect(game.merge_share(major).owner).to eq(major)
   end
 
+  it 'gives a BBBT owner without a custodial share an Open Market share (§14.4, §10.5)' do
+    give_company!(player, game.company_by_id('BBBT'))
+    major
+    minor
+    empty_treasury_into_pool!
+
+    expect(game.merge_share(major, player).owner).to eq(game.share_pool)
+    expect { merge! }.to change { player.num_shares_of(major) }.by(1)
+  end
+
   it 'gives the share even above 60% (§10.2)' do
     major
     take_treasury_shares!(game, player, major, 4)

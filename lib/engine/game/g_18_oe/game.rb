@@ -1465,11 +1465,12 @@ module Engine
         end
 
         def merge_share(major, minor_owner = nil)
+          custodial = custodial_share(major)
           share = major.treasury_shares.find do |treasury_share|
-            !treasury_share.president && treasury_share != custodial_share(major)
+            !treasury_share.president && treasury_share != custodial
           end
           return share if share
-          return custodial_share(major) if minor_owner && minor_owner == bbbt_owner
+          return custodial if custodial && minor_owner && minor_owner == bbbt_owner
 
           @share_pool.shares_by_corporation[major].first
         end
@@ -1494,6 +1495,7 @@ module Engine
 
         def abandon_minor!(minor)
           @log << "#{minor.name} is abandoned"
+          rust_swift_metropolitan_train!(minor) if minor.trains.include?(@swift_metropolitan_train)
           minor.trains.reject { |train| minor_m_pullman?(train) }.each { |train| @depot.reclaim_train(train) }
           minor.placed_tokens.each { |token| remove_token_from_play!(token) }
           return_minor_d_token!(minor)
@@ -1601,6 +1603,7 @@ module Engine
           train.rusted = false
           train.operated = false
           train.extra = true
+          train.buyable = false
           @swift_metropolitan_train = train
           @log << "#{corporation.name} acquires an extra #{train.name} from the Swift Metropolitan Line"
         end
@@ -1609,11 +1612,14 @@ module Engine
           return unless @swift_metropolitan_train
 
           @swift_metropolitan_train.extra = false
+          @swift_metropolitan_train.buyable = true
           @swift_metropolitan_train = nil
         end
 
-        def swift_metropolitan_train?(train)
-          train.equal?(@swift_metropolitan_train)
+        def rust_swift_metropolitan_train!(minor)
+          @swift_metropolitan_train.rusted = true
+          @log << "#{minor.name}'s #{@swift_metropolitan_train.name} goes to the Locomotive Works"
+          remove_swift_metropolitan_marker!
         end
 
         def rust?(train, purchased_train)
@@ -1722,7 +1728,7 @@ module Engine
         def event_pullmans_available!
           @replaced_2_plus_2s_pending_removal = true
 
-          holder = minor_m_holder
+          holder = minor_m_holder || minor_m
           return unless holder
 
           pullman_card = @depot.upcoming.find { |train| pullman?(train) }
@@ -2276,6 +2282,7 @@ module Engine
           buyer.spend(fee, seller)
           return_token_to_charter!(seller, old_token)
           clear_graph_for_entity(buyer)
+          clear_graph_for_entity(seller)
           hex = city.hex
           @log << "#{buyer.name} buys #{seller.name}'s token in #{hex.location_name} (#{hex.name}) for "\
                   "#{format_currency(new_token.price)} (bank) + #{format_currency(fee)} (#{seller.name})"
@@ -2418,6 +2425,11 @@ module Engine
         def check_other(route)
           super
           check_brandt_exclusive!(route)
+
+          unpriced_stop = counted_stops(route).find do |stop|
+            stop.tile.color == :red && stop.route_base_revenue(route.phase, route.train).zero?
+          end
+          raise GameError, "#{location_name(unpriced_stop.hex.id)} is not a valid stop in this phase" if unpriced_stop
 
           if counted_stops(route).size < 2 && !route.connection_data.empty? && !route.train.local?
             raise RouteTooShort, 'Route must have at least 2 stops'

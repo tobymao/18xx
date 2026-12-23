@@ -65,10 +65,13 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     expect(game.pullman(m)).to be_nil
   end
 
-  it 'gives no free Pullman when M is not floated' do
+  it "puts the free Pullman on M's charter when M is not floated" do
     game.event_pullmans_available!
+    m = game.corporation_by_id('M')
 
-    expect(depot_pullmans).to eq(10)
+    expect(depot_pullmans).to eq(9)
+    expect(game.pullman(m)).not_to be_nil
+    expect(m.cash).to eq(0)
   end
 
   it 'does not count a Pullman against the train limit' do

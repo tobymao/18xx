@@ -18,7 +18,7 @@ module Engine
           private
 
           def record_miami_run!
-            return if @game.miami_has_been_run
+            return if @game.miami_has_been_run?
 
             ran_miami = @round.routes.any? do |route|
               route.stops.any? { |stop| stop.hex.id == @game.class::MIAMI_HEX_ID }
