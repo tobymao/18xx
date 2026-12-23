@@ -44,6 +44,7 @@ module Engine
       @node_signatures = nil if all
       @revenue = nil
       @revenue_str = nil
+      @check_distance = nil
 
       return if !all && only_routes
 
@@ -57,7 +58,6 @@ module Engine
       @subsidy = nil
       @visited_stops = nil
       @check_connected = nil
-      @check_distance = nil
     end
 
     def reset!
@@ -256,8 +256,7 @@ module Engine
         .flat_map { |c| [c[:left], c[:right]] }
         .chunk(&:itself)
         .to_a # opal has a bug that needs this conversion from enum
-        .map(&:first)
-        .map(&:hex)
+        .map { |node, _| node.hex }
         .compact
     end
 

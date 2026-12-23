@@ -31,10 +31,6 @@ module Engine
             end
           end
 
-          def pass!
-            super
-          end
-
           def dividend_types
             if @game.half_dividend_by_map?
               DIVIDEND_TYPES

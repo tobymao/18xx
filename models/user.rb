@@ -93,7 +93,7 @@ class User < Base
   def password=(new_password)
     raise 'Password cannot be empty' if new_password.empty?
 
-    super Argon2::Password.create(new_password)
+    super(Argon2::Password.create(new_password))
   end
 
   def can_reset?

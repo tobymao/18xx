@@ -313,7 +313,7 @@ module Engine
             sym: 'GW',
             name: 'Guaranty Warrant',
             value: 0,
-            desc: "Warrant pays 5\% of share value when company doesn't pay dividend. Closes at start of Phase IV",
+            desc: "Warrant pays 5% of share value when company doesn't pay dividend. Closes at start of Phase IV",
             type: :warrant
           )
           warrant.owner = corporation
@@ -365,7 +365,7 @@ module Engine
 
         # create a placeholder 'company' for shares in IPO or Player Hands
         def convert_share_to_company(share)
-          discription = "Certificate for #{share.percent}\% of #{share.corporation.full_name}."
+          discription = "Certificate for #{share.percent}% of #{share.corporation.full_name}."
           discription += "\nConverts to DIRECTED company and Floats." if share.percent == 20
           discription += "\nHas a Guaranty Warrant." if share.corporation.guaranty_warrant?
           Company.new(
@@ -621,7 +621,7 @@ module Engine
 
           timeline << 'Player Draft History'
           @players.each do |p|
-            hand_size = "#{p.hand.size} card#{p.hand.one? ? '' : 's'} in hand"
+            hand_size = "#{p.hand.size} card#{'s' unless p.hand.one?} in hand"
             timeline << "#{p.name} (#{hand_size}): #{p.draft_history.join(', ')}"
           end
 
@@ -1064,10 +1064,10 @@ module Engine
           @log << "#{corporation.name} claims the #{commodity} concession"
           case commodity
           when 'ORE'
-            corporation.commodities.concat(%w[ORE1 ORE2])
+            corporation.commodities.push('ORE1', 'ORE2')
             %w[ORE1 ORE2].each { |c| @unclaimed_commodities.delete(c) }
           when 'TEA'
-            corporation.commodities.concat(%w[TEA1 TEA2])
+            corporation.commodities.push('TEA1', 'TEA2')
             %w[TEA1 TEA2].each { |c| @unclaimed_commodities.delete(c) }
           else
             corporation.commodities << commodity

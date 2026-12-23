@@ -238,10 +238,10 @@ module Engine
           @tile_groups = init_tile_groups
           initialize_tile_opposites!
           @unused_tiles = []
-          sugar_setup
-          fc_setup
           @minor_graph = Graph.new(self, skip_track: :broad)
           @fc_bypass_graph = Graph.new(self, skip_track: :narrow, no_blocking: true)
+          sugar_setup
+          fc_setup
         end
 
         def after_lay_tile(hex, tile)

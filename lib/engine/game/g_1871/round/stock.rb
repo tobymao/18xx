@@ -83,10 +83,6 @@ module Engine
             end
           end
 
-          def show_map
-            @split == SPLIT_PICK_TOKENS
-          end
-
           def split_description
             case @split
             when SPLIT_PICK_BRANCH

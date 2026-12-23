@@ -10,7 +10,7 @@ module Engine
           def help
             return super unless current_entity.receivership?
 
-            "#{current_entity.type == :minor ? 'Minor ' : ''}" \
+            "#{'Minor ' if current_entity.type == :minor}" \
               "#{current_entity.name} is on autopilot as it does not have a " \
               'president. It may not place any track or tokens or buy a ' \
               'train. It will run its trains and pay out dividends. Please ' \

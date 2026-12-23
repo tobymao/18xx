@@ -152,7 +152,7 @@ module View
       end
 
       def operated?(corporation)
-        return unless @game.round.operating?
+        return false unless @game.round.operating?
 
         order = @game.round.entities.index(corporation)
         idx = @game.round.entities.index(@game.round.current_entity)

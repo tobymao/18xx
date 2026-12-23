@@ -170,7 +170,7 @@ module View
       end
 
       def sea_pieces(path, step_routes)
-        cuts = (1...path.size - 1).reject do |i|
+        cuts = (1...(path.size - 1)).reject do |i|
           step_routes[leg_key(path[i - 1], path[i])] == step_routes[leg_key(path[i], path[i + 1])]
         end
         bounds = [0, *cuts, path.size - 1]

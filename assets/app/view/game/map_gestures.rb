@@ -13,7 +13,6 @@ module View
       %x{
       Opal.global.mapGestures = (function() {
         var EPS = 1e-4;
-        function isMac() { return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent); }
         function clamp(z) { return Math.min(#{MAX_ZOOM}, Math.max(#{MIN_ZOOM}, z)); }
         function mid(e) {
           var a = e.touches[0], b = e.touches[1];
@@ -103,39 +102,8 @@ module View
             s.commit(s.live);
           };
 
-          s.showHint = function() {
-            var hint = s.hint;
-            if (!hint) {
-              hint = s.hint = document.createElement('div');
-              var st = hint.style;
-              st.position = 'fixed';
-              st.pointerEvents = 'none';
-              st.background = 'rgba(0, 0, 0, 0.7)';
-              st.color = '#fff';
-              st.padding = '0.6rem 1.2rem';
-              st.borderRadius = '6px';
-              st.fontSize = '18px';
-              st.zIndex = '1000';
-              st.transform = 'translate(-50%, -50%)';
-              st.transition = 'opacity 0.3s';
-              st.opacity = '0';
-              hint.textContent = isMac() ? 'Hold ⌘ and scroll to zoom the map' : 'Hold Ctrl and scroll to zoom the map';
-              document.body.appendChild(hint);
-            }
-            var r = el.getBoundingClientRect();
-            var top = Math.max(r.top, 0), bottom = Math.min(r.bottom, window.innerHeight);
-            hint.style.left = (r.left + r.width / 2) + 'px';
-            hint.style.top = ((top + bottom) / 2) + 'px';
-            hint.style.opacity = '1';
-            clearTimeout(s.hintTimer);
-            s.hintTimer = setTimeout(function() { hint.style.opacity = '0'; }, 1200);
-          };
-
           el.addEventListener('wheel', function(e) {
-            if (!(e.ctrlKey || e.metaKey)) {
-              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) s.showHint();
-              return;
-            }
+            if (!(e.ctrlKey || e.metaKey)) return;
             e.preventDefault();
             var unit = e.deltaMode === 1 ? 33 : (e.deltaMode === 2 ? window.innerHeight : 1);
             s.setAnchor(e.clientX, e.clientY);

@@ -249,7 +249,7 @@ module Engine
         def fix_train_availables(tlist)
           phase_list = %w[1 2 3]
           phase_list << '3a' if @units[2] && !@kits[3]
-          phase_list.concat(%w[4 4a]) if @kits[3]
+          phase_list.push('4', '4a') if @kits[3]
           tlist.each do |h|
             h.delete(:available_on) if h[:available_on] && !phase_list.include?(h[:available_on])
           end
@@ -271,7 +271,7 @@ module Engine
                                       '4+4E' => 0,
                                     })
 
-          case @units.keys.sort.map(&:to_s).join
+          case @units.keys.sort.join
           when '1'
             add_train_list(trains, { '2' => 6, '3' => 4, '4' => 3, '5' => 4 })
           when '2'
@@ -304,7 +304,7 @@ module Engine
 
           # handle K2
           if @kits[2]
-            case @units.keys.sort.map(&:to_s).join
+            case @units.keys.sort.join
             when '1', '2'
               add_train_list(trains, { '3T' => 3, 'U3' => 1, '2+2' => 3, '4T' => 2, '4+4E' => 2 })
               add_train_list(trains, { '3' => -1, '4' => -1 }) if @kits[3]
@@ -371,7 +371,7 @@ module Engine
               optional_rules << :unit_123
               @log << 'Using Units 1+2+3 based on player count'
             else
-              optional_rules.concat(%i[unit_123 r1 r2 r3])
+              optional_rules.push(:unit_123, :r1, :r2, :r3)
               @log << 'Using Units 1+2+3 and R1+R2+R3 based on player count'
             end
           end
@@ -437,7 +437,7 @@ module Engine
           raise OptionError, 'Variant DB3 is for Unit 3' if !units[3] && optional_rules.include?(:db3)
           raise OptionError, 'Unit 4 requires Unit 3' if optional_rules.include?(:unit_4) && !units[3]
 
-          p_range = case @units.keys.sort.map(&:to_s).join
+          p_range = case @units.keys.sort.join
                     when '1'
                       [2, 5]
                     when '2'
@@ -485,7 +485,7 @@ module Engine
         end
 
         def cash_by_options
-          case @units.keys.sort.map(&:to_s).join
+          case @units.keys.sort.join
           when '1'
             { 2 => 1200, 3 => 830, 4 => 630, 5 => 504 }
           when '2'
@@ -522,7 +522,7 @@ module Engine
         end
 
         def certs_by_options
-          certs = case @units.keys.sort.map(&:to_s).join
+          certs = case @units.keys.sort.join
                   when '1'
                     { 2 => 24, 3 => 16, 4 => 12, 5 => 10 }
                   when '2'

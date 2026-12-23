@@ -4,10 +4,10 @@ module Engine
   module Game
     module G1868WY
       class DevelopmentCompany < Engine::Minor
-        def initialize(player:, **opts)
+        def initialize(player:, **)
           @owner = player
 
-          super(tokens: [], color: :black, **opts)
+          super(tokens: [], color: :black, **)
         end
 
         def spender

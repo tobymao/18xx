@@ -73,6 +73,32 @@ module Engine
       end
     end
 
+    describe 'the target president\'s consent' do
+      before do
+        give(player_a, salr.ipo_shares.reject(&:president).first(2))
+        game.instance_variable_set(:@round, round)
+      end
+
+      it 'is needed for a takeover or a system once a merger is proposed' do
+        step.process_merge(Action::Merge.new(acl, corporation: salr))
+
+        expect(game.consenter_for_choice(acl, 'takeover', 'Takeover SALR')).to eq(player_b)
+        expect(game.consenter_for_choice(acl, 'system_AMTK', 'System Formation')).to eq(player_b)
+      end
+
+      it 'is not needed when one player is president of both corporations' do
+        give(player_a, salr.ipo_shares.reject(&:president).first(2))
+        step.process_merge(Action::Merge.new(acl, corporation: salr))
+
+        expect(acl.owner).to eq(salr.owner)
+        expect(game.consenter_for_choice(acl, 'takeover', 'Takeover SALR')).to be_nil
+      end
+
+      it 'is not asked for outside a merger' do
+        expect(game.consenter_for_choice(acl, 'Buy Coal Token', 'Buy Coal Token')).to be_nil
+      end
+    end
+
     context 'when no player holds 40% of the two corporations combined' do
       it 'offers a takeover but no system formation' do
         step.process_merge(Action::Merge.new(acl, corporation: salr))

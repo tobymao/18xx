@@ -322,7 +322,7 @@ module Engine
           raise GameError, "#{entity.name} can only place tokens in #{region} until phase 5"
         end
 
-        def map_poland_tokener_available_hex(entity, hex)
+        def map_poland_tokener_available_hex?(entity, hex)
           map_poland_legal_token_hex?(entity, hex)
         end
 

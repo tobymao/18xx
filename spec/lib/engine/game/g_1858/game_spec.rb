@@ -19,5 +19,17 @@ describe Engine::Game::G1858::Game do
                        H13 H15 H17 I2 I4 J1 J3 K2]
       expect(game.graph_metre.reachable_hexes(corp).keys.map(&:coordinates)).to match_array(hexes_metre)
     end
+
+    it 'restarts a closed corporation as a ten-share company in the brown phase' do
+      game = fixture_at_action(942, clear_cache: true)
+      corp = game.corporation_by_id('A')
+      restarted = game.reset_corporation(corp)
+
+      expect(restarted).not_to equal(corp)
+      expect(game.corporation_by_id('A')).to equal(restarted)
+      expect(restarted.type).to eq(:'10-share')
+      expect(restarted.float_percent).to eq(20)
+      expect(restarted.shares.map(&:percent)).to eq([20] + ([10] * 8))
+    end
   end
 end

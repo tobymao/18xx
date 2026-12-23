@@ -17,7 +17,7 @@ module Engine
           # broad gauge and one metre (narrow) gauge. FOB is only allowed to
           # trace routes from this hex using the metre gauge path, and GB can
           # only use the broad gauge path.
-          return node if (path.track == :broad && entity == @game.gb_minor) ||
+          node if (path.track == :broad && entity == @game.gb_minor) ||
                          (path.track == :narrow && entity == @game.fob_minor)
         end
       end

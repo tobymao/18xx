@@ -512,8 +512,8 @@ module Engine
           return unless per_player.positive?
 
           @players.each { |player| @credit_mobilier.spend(per_player, player) }
-          @log << "Crédit Mobilier pays #{format_currency(per_player)} to each player"\
-                  " (#{format_currency(@credit_mobilier.cash)} remains)"
+          @log << "Crédit Mobilier pays #{format_currency(per_player)} to each player "\
+                  "(#{format_currency(@credit_mobilier.cash)} remains)"
         end
 
         def new_merger_round

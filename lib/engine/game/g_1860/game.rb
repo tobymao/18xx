@@ -828,8 +828,8 @@ module Engine
                          when :full_or
                            " : Game Ends at conclusion of #{round_end.short_name} #{turn}.#{operating_rounds}"
                          when :one_more_full_or_set
-                           " : Game Ends at conclusion of #{round_end.short_name}"\
-                           " #{@final_turn}.#{final_operating_rounds}"
+                           " : Game Ends at conclusion of #{round_end.short_name} "\
+                           "#{@final_turn}.#{final_operating_rounds}"
                          end
           end
 
@@ -1091,7 +1091,7 @@ module Engine
           route.halts = nil if halts.empty? || ignore_halts? || ignore_halt_subsidies?(route) || halt_max.zero?
           route.halts = nil if route.halts && route.halts > halt_max
 
-          num_halts = [halts.size, (route.halts || 0)].min
+          num_halts = [halts.size, route.halts || 0].min
           if num_halts.positive?
             stops.concat(halts.take(num_halts))
             th_allowance -= num_halts

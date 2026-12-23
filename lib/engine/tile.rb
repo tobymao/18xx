@@ -23,7 +23,7 @@ module Engine
 
     ALL_EDGES = [0, 1, 2, 3, 4, 5].freeze
 
-    def self.for(name, **opts)
+    def self.for(name, **)
       if (code = WHITE[name])
         color = :white
       elsif (code = YELLOW[name])
@@ -63,7 +63,7 @@ module Engine
         raise Engine::GameError, "Tile '#{name}' not found"
       end
 
-      from_code(name, color, code, **opts)
+      from_code(name, color, code, **)
     end
 
     def self.decode(code, **opts)
@@ -79,8 +79,8 @@ module Engine
       end
     end
 
-    def self.from_code(name, color, code, **opts)
-      Tile.new(name, code: code, color: color, parts: decode(code, **opts), **opts)
+    def self.from_code(name, color, code, **)
+      Tile.new(name, code: code, color: color, parts: decode(code, **), **)
     end
 
     def self.part(type, params, cache, **opts)
@@ -552,10 +552,10 @@ module Engine
     def crossover?
       return @_crossover if defined?(@_crossover)
 
-      @_crossover = compute_crossover
+      @_crossover = compute_crossover?
     end
 
-    def compute_crossover
+    def compute_crossover?
       return false unless @paths.size > 1
 
       edge_paths = Hash.new { |h, k| h[k] = [] }

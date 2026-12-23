@@ -42,7 +42,7 @@ module Engine
             end
           end
 
-          def par_price_only(corporation, _share_price)
+          def par_price_only?(corporation, _share_price)
             minor = @game.associated_minor(corporation)
             minor&.floated
           end

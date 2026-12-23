@@ -157,7 +157,7 @@ module Engine
                   "( #{owners.map { |c, t| "#{c} x#{t}" }.join(', ')}) --"
         end
 
-        def map_uk_limited_upgrade_ignore_num_cities(from)
+        def map_uk_limited_upgrade_ignore_num_cities?(from)
           return false if from.cities.none?
           return false unless from.color == :white
 

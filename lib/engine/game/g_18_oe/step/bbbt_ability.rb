@@ -99,6 +99,17 @@ module Engine
             'Cancel'
           end
 
+          def choice_name
+            case @mode
+            when :repar
+              'Re-set a par value'
+            when :custody
+              'Reserve a share'
+            when :protect
+              'Protect share value'
+            end
+          end
+
           def description
             'Barclay, Bevan, Barclay and Tritton'
           end

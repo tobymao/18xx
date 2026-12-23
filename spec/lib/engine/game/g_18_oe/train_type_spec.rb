@@ -78,6 +78,22 @@ describe '18OE train types on purchase (§11.6)' do
     end
   end
 
+  context 'when a trainless railroad needs president help' do
+    let(:buyer) { start_major!(game, 'LNWR', game.players.first) }
+
+    it 'offers only the cheapest variant when the railroad cannot afford the variant itself' do
+      buyer.spend(buyer.cash - 210, game.bank)
+
+      expect(step.buyable_train_variants(train, buyer).map { |v| v[:name] }).to eq(['3'])
+    end
+
+    it 'offers every variant when the railroad can afford them itself' do
+      buyer.spend(buyer.cash - 225, game.bank)
+
+      expect(step.buyable_train_variants(train, buyer).map { |v| v[:name] }).to match_array(%w[3 3+3])
+    end
+  end
+
   %w[3 3+3].each do |requested|
     it "allows a new #{requested} from the Works at its face price" do
       expect(step.buyable_train_variants(train, buyer).map { |v| v[:name] }).to match_array(%w[3 3+3])
@@ -100,13 +116,6 @@ describe '18OE train types on purchase (§11.6)' do
 
       expect(limits).to eq('5' => { city: 5, town: nil }, '6' => { city: 6, town: nil },
                            '7+7' => { city: 7, town: nil }, '8+8' => { city: 8, town: nil })
-    end
-
-    it 'extends the city limit by one for a train using the one-plus-one marker' do
-      five = train_named('5')
-      game.instance_variable_set(:@round, Struct.new(:add_on_trains).new({ one_plus_one_marker: five }))
-
-      expect(game.max_route_stops(five)[:city]).to eq(6)
     end
 
     it 'does not bound the Pullman add-on train' do

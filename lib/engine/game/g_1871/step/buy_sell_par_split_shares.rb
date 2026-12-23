@@ -76,7 +76,7 @@ module Engine
             end
 
             bundle = min_share&.to_bundle
-            return unless bundle
+            return false unless bundle
 
             cash = entity.cash
 
@@ -101,7 +101,7 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle&.buyable
+            return false unless bundle&.buyable
 
             corporation = bundle.corporation
             cash = entity.cash
@@ -118,7 +118,7 @@ module Engine
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
+            return false if !bundle || !entity
             return true if exchange
 
             super

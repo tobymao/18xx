@@ -158,9 +158,9 @@ module Engine
         end
 
         def dividend_help_str(entity, max)
-          "Dividend per share. Range: From #{format_currency(0)}"\
-            " to #{format_currency(max)}. Issued shares: #{num_issued(entity)}."\
-            " Stars on share price: #{target_stars(entity)}★"
+          "Dividend per share. Range: From #{format_currency(0)} "\
+            "to #{format_currency(max)}. Issued shares: #{num_issued(entity)}. "\
+            "Stars on share price: #{target_stars(entity)}★"
         end
 
         def dividend_chart(corporation)

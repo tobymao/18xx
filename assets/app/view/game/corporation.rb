@@ -425,8 +425,8 @@ module View
           percent_shares_str = percent_shares.positive? && show_percent ? " (#{percent_shares}%)" : ''
 
           h(type, [
-            h("td.left.name.nowrap.#{president ? 'president' : ''}", name),
-            h('td.right', shares_props, "#{flags.empty? ? '' : flags + ' '}#{share_number_str(num_shares)}#{percent_shares_str}"),
+            h("td.left.name.nowrap.#{'president' if president}", name),
+            h('td.right', shares_props, "#{flags + ' ' unless flags.empty?}#{share_number_str(num_shares)}#{percent_shares_str}"),
             did_sell ? h('td.italic', 'Sold') : '',
           ])
         end

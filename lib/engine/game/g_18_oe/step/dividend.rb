@@ -42,6 +42,12 @@ module Engine
             process_dividend(Action::Dividend.new(current_entity, kind: kind))
           end
 
+          def operated_trains(entity)
+            return @game.national_revenue(entity).trains if @game.national?(entity)
+
+            super
+          end
+
           def half_pay_withhold_amount(_entity, revenue)
             (revenue / 2).floor
           end

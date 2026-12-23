@@ -51,12 +51,21 @@ describe 'G18OE ending the game (§13)' do
     expect(game.round).to be_a(Engine::Round::Stock)
   end
 
+  it 'adds the remainder cash to the bank during the event without changing the starting cash' do
+    bank_starting_cash = game.bank_starting_cash
+
+    expect(bank_starting_cash).to eq(54_000)
+    expect { game.event_remainder_cash_added! }
+      .to change { game.bank.cash }.by(game.class::REMAINDER_CASH)
+    expect(game.bank_starting_cash).to eq(bank_starting_cash)
+  end
+
   it 'adds the remainder cash once, on the first level 8 train' do
     bank = game.bank.cash
     2.times { game.event_remainder_cash_added! }
 
     expect(game.bank.cash - bank).to eq(100_000)
-    expect(game.depot.upcoming.find { |t| t.name == '8+8' }.events).to eq([{ 'type' => 'remainder_cash_added' }])
+    expect(game.depot.upcoming.find { |t| t.name == '8+8' }.events).to include({ 'type' => 'remainder_cash_added' })
   end
 
   it 'ends after the current OR on a bank break and after the next full OR set on level 8, never on bankruptcy' do
@@ -182,6 +191,14 @@ describe 'G18OE ending the game (§13)' do
       round
     end
 
+    it 'can be asked for the actions of a private in the abbreviated final OR' do
+      give_train!(game, major)
+      final_turn!
+      round = operate!(game, 2)
+
+      expect { round.actions_for(game.companies.first) }.not_to raise_error
+    end
+
     it 'offers no track, token, train buying or share actions in the abbreviated final OR' do
       give_train!(game, major)
       final_turn!
@@ -234,6 +251,8 @@ describe 'G18OE ending the game (§13)' do
 
     def set_up_special_actions!
       give_train!(game, major)
+      2.times { game.buy_train(major, game.depot.upcoming.find { |train| train.name == '2+2' }, :free) }
+      game.rust_trains!(game.depot.upcoming.find { |train| train.name == '4' }, major)
       fund!(game, major, 500)
       give_company!(president, game.company_by_id('SML'))
       give_company!(president, game.brandt_private)

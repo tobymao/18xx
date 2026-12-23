@@ -1,13 +1,9 @@
 # frozen_string_literal: true
 
-require_relative '../../../step/tracker'
-
 module Engine
   module Game
     module G18OE
-      module Tracker
-        include Engine::Step::Tracker
-
+      module TilePoints
         def round_state
           super.merge(tile_points_used: 0, home_connectable_at_start: false)
         end
@@ -53,17 +49,21 @@ module Engine
 
         def potential_tile_colors(entity, hex)
           entity = tile_lay_operator(entity)
-          colors = super(entity, hex)
+          colors = super
           colors << :green if right_of_way?(entity, hex)
           colors
         end
 
         def legal_tile_rotation?(entity_or_entities, hex, tile)
           entity_or_entities = tile_lay_operator(entity_or_entities)
-          return false unless super(entity_or_entities, hex, tile)
+          return false unless super
           return true if @game.phase.tiles.include?(tile.color)
 
           @game.home_connectable?(Array(entity_or_entities).first, 0, laid: { hex => tile })
+        end
+
+        def hex_neighbor_exists?(entity, hex, edge)
+          super || @game.out_of_play_edge?(hex, edge)
         end
 
         def get_tile_lay(entity)

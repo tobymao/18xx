@@ -112,10 +112,13 @@ describe 'G18OE floating minors (§9.1)' do
   it 'shows the track rights zone table during the Regional/Minor RR Phase (§5.1.3)' do
     expect(game.major_phase?).to be(false)
     expect(game.show_map_legend?).to be(true)
+    expect(game.map_legend('#000000')[1].map { |cell| cell[:text] })
+      .to eq(['Track Rights Zone', 'Home Token', 'Available'])
 
     allow(game).to receive(:major_phase?).and_return(true)
 
-    expect(game.show_map_legend?).to be(false)
+    expect(game.show_map_legend?).to be(true)
+    expect(game.map_legend('#000000')[1].map { |cell| cell[:text] }).to eq(['Limited Asset', 'Remaining'])
   end
 
   it 'charges the home token at the track rights chit cost (Table 1)' do
@@ -288,6 +291,57 @@ describe 'G18OE floating minors (§9.1)' do
       expect(minor.cash).to eq(0)
       expect(game.minor_floated_regions[minor.id]).to eq('FR')
       expect(player.cash).to eq(player_cash)
+    end
+
+    it 'offers only the cheapest open zones when it can afford none' do
+      minor = float_poor!(5)
+      locations = game.home_token_locations(minor)
+
+      expect(locations).not_to be_empty
+      expect(locations.map { |hex| game.region_for_hex(hex) }.uniq).to match_array(%w[IT SP SC RU])
+      expect(locations.map { |hex| game.track_rights_cost(game.region_for_hex(hex)) }.uniq).to eq([10])
+      expect(round.pending_tokens.first[:hexes]).to match_array(locations)
+    end
+
+    it 'pays the shortfall from the president when it cannot afford the cheapest zone' do
+      minor = float_poor!(5)
+      player = minor.owner
+      player_cash = player.cash
+
+      home!(minor, city_in('IT', minor))
+
+      expect(minor.cash).to eq(0)
+      expect(player.cash).to eq(player_cash - 5)
+      expect(game.minor_floated_regions[minor.id]).to eq('IT')
+      expect(game.log.map(&:message)).to include("#{player.name} pays £5 of #{minor.name}'s £10 IT track rights")
+    end
+
+    it 'rejects a dearer zone when it can afford none' do
+      minor = float_poor!(5)
+      player = minor.owner
+      player_cash = player.cash
+
+      expect { home!(minor, city_in('UK', minor)) }
+        .to raise_error(Engine::GameError, /cannot afford the £40 UK track rights/)
+      expect(game.minor_floated_regions[minor.id]).to be_nil
+      expect(minor.cash).to eq(5)
+      expect(player.cash).to eq(player_cash)
+    end
+
+    it 'offers only affordable zones and charges the president nothing when it can afford one' do
+      minor = float_poor!(10)
+      player = minor.owner
+      player_cash = player.cash
+      zones = round.pending_tokens.first[:hexes].map { |hex| game.region_for_hex(hex) }.uniq
+
+      expect(zones).not_to be_empty
+      expect(zones - %w[IT SP SC RU]).to eq([])
+
+      home!(minor, city_in('IT', minor))
+
+      expect(minor.cash).to eq(0)
+      expect(player.cash).to eq(player_cash)
+      expect(game.minor_floated_regions[minor.id]).to eq('IT')
     end
   end
 end

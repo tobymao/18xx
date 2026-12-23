@@ -27,11 +27,32 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(step.entity_choices(bbbt)).to include('bbbt_repar' => 'Re-set a par value')
     end
 
+    it 'can still be used from the private card after it is turned face down (§6.1)' do
+      game.flip_private!(bbbt)
+
+      expect(step.actions(player)).to include('choose')
+      expect(step.entity_choices(bbbt).keys).to match_array(%w[bbbt_repar bbbt_custody])
+
+      choose!(player, 'bbbt_repar', bbbt)
+      choose!(player, 'repar_75', regional)
+
+      expect(regional.par_price.price).to eq(75)
+      expect(bbbt.closed?).to be(true)
+    end
+
+    it 'does not count a face-down BBBT as a way to get under the certificate limit' do
+      game.flip_private!(bbbt)
+      allow(game).to receive(:cert_limit).and_return(0)
+
+      expect(step.must_reduce_privates?(player)).to be(false)
+    end
+
     it 'asks for a corporation and then a valid par value' do
       choose!(player, 'bbbt_repar', bbbt)
 
       expect(round.active_step).to be(ability_step)
       expect(ability_step.actions(player)).to eq(%w[choose pass])
+      expect(ability_step.choice_name).to eq('Re-set a par value')
       expect(ability_step.choice_available?(regional)).to be(true)
       expect(ability_step.entity_choices(regional)).to include('repar_75' => 'Re-par to £75')
       expect(ability_step.entity_choices(regional)).not_to include('repar_60')
@@ -81,14 +102,14 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
     context 'with a major' do
       let!(:major) { start_major!(game, 'LNWR', player) }
 
-      it 'moves the par marker and the market value together' do
+      it 'moves the par marker but keeps the market value' do
         choose!(player, 'bbbt_repar', bbbt)
         choose!(player, 'repar_120', major)
 
         expect(major.par_price.price).to eq(120)
-        expect(major.share_price.price).to eq(120)
-        expect(cell(game, 120, :convert_range).corporations).to include(major)
-        expect(cell(game, 75, :convert_range).corporations).not_to include(major)
+        expect(major.share_price.price).to eq(75)
+        expect(cell(game, 75, :convert_range).corporations).to include(major)
+        expect(cell(game, 120, :convert_range).corporations).not_to include(major)
         expect(major.treasury_shares.first.price).to eq(120)
       end
 
@@ -180,9 +201,78 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       fund!(game, rival)
       fund!(game, player)
 
-      expect(step.can_buy?(rival, Engine::ShareBundle.new([reserved]))).to be(false)
+      expect(step.can_buy?(rival, Engine::ShareBundle.new([reserved]))).to be_falsey
       expect(step.can_buy?(rival, Engine::ShareBundle.new([free]))).to be(true)
-      expect(step.can_buy?(player, Engine::ShareBundle.new([reserved]))).to be(true)
+      expect(step.can_buy?(player, Engine::ShareBundle.new([reserved]))).to be_falsey
+    end
+
+    it 'moves the share to the reserved shares and replaces the ability with a description' do
+      reserve!
+
+      expect(regional.reserved_shares).to eq([reserved])
+      expect(bbbt.all_abilities).to eq([])
+      expect(bbbt.desc).to include("one of LNWR's treasury shares")
+      expect(game.company_status_str(bbbt)).to eq('Face down')
+    end
+
+    it 'lets the owner buy the reserved share once it is the last non-president treasury share' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      reserve!
+      share = reserved
+      free = regional.treasury_shares.find { |s| s != share }
+      fund!(game, player)
+
+      expect(step.can_buy?(player, share.to_bundle)).to be(false)
+
+      game.share_pool.transfer_shares(Engine::ShareBundle.new(free), game.share_pool)
+      price = share.to_bundle.price
+      cash = player.cash
+
+      expect(step.can_buy?(player, share.to_bundle)).to be(true)
+
+      act!(round, Engine::Action::BuyShares.new(player, shares: [share]))
+
+      expect(share.owner).to eq(player)
+      expect(player.cash).to eq(cash - price)
+      expect(game.custodial_share(regional)).to be_nil
+      expect(share.buyable).to be(true)
+      expect(bbbt).to be_closed
+    end
+
+    it 'offers the owner buy_shares when only the custodial share remains in a stock round' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      major = start_major!(game, 'PLM', player)
+      choose!(player, 'bbbt_custody', bbbt)
+      choose!(player, 'custody', major)
+      reservation = game.custodial_share(major)
+      [regional, major].each do |corporation|
+        (corporation.treasury_shares - [reservation]).each do |share|
+          game.share_pool.transfer_shares(Engine::ShareBundle.new(share), rival)
+        end
+      end
+      fund!(game, player)
+
+      expect(step.can_buy?(player, reservation.to_bundle)).to be(true)
+      expect(step.actions(player)).to include('buy_shares')
+    end
+
+    it 'never lets a rival buy the reserved share' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      reserve!
+      game.share_pool.transfer_shares(Engine::ShareBundle.new(regional.treasury_shares.find { |s| s != reserved }),
+                                      game.share_pool)
+      fund!(game, rival)
+
+      expect(step.can_buy?(rival, reserved.to_bundle)).to be_falsey
+    end
+
+    it 'makes the share buyable again when the reservation ends without a purchase' do
+      reserve!
+      share = reserved
+      game.share_pool.transfer_shares(share.to_bundle, game.share_pool)
+
+      expect(game.custodial_share(regional)).to be_nil
+      expect(share.buyable).to be(true)
     end
 
     it 'only lets the owner buy the reserved share, and ends the reservation when bought' do
@@ -196,6 +286,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
 
       game.share_pool.buy_shares(player, reserved)
       expect(game.custodial_share(regional)).to be_nil
+      expect(bbbt).to be_closed
     end
 
     it 'keeps the reservation at the ownership cap' do
@@ -207,7 +298,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       take_treasury_shares!(game, player, major, 4)
 
       expect(player.percent_of(major)).to eq(60)
-      expect(step.can_buy?(player, Engine::ShareBundle.new([reservation]))).to be(false)
+      expect(step.can_buy?(player, reservation.to_bundle)).to be(false)
       expect(game.custodial_share(major)).to eq(reservation)
     end
 
@@ -308,6 +399,83 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(game.merge_share(major, rival)).to be_nil
       expect(game.merge_share(major, player)).to eq(reservation)
     end
+
+    it 'does not let the corporation issue the custodial share (§11.7, §14.4)' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      major = start_major!(game, 'PLM', player)
+      choose!(player, 'bbbt_custody', bbbt)
+      choose!(player, 'custody', major)
+      reservation = game.custodial_share(major)
+      others = major.treasury_shares.reject { |share| share == reservation || share.president }
+      game.share_pool.transfer_shares(Engine::ShareBundle.new(others), major.owner)
+      game.share_pool.transfer_shares(Engine::ShareBundle.new(others.first(2)), game.share_pool)
+      fund!(game, major)
+      game.share_pool.buy_shares(major, Engine::ShareBundle.new(others.first(2)))
+
+      oround = enter_round!(game, game.operating_round(1))
+      oround.instance_variable_set(:@current_operator, major)
+      game.remove_major_par_markers!
+      issue_step = round_step(oround, Engine::Game::G18OE::Step::IssueShares)
+      issue_step.setup
+
+      bundles = issue_step.issuable_shares(major)
+      expect(bundles.map { |bundle| bundle.shares.map(&:id) }).to eq([['PLM_1'], %w[PLM_1 PLM_2]])
+      expect(bundles.flat_map(&:shares)).not_to include(reservation)
+
+      state = [major.cash, reservation.owner, reservation.buyable, game.custodial_share(major)]
+      expect { issue_step.process_sell_shares(Engine::Action::SellShares.new(major, shares: [reservation])) }
+        .to raise_error(Engine::GameError)
+      expect([major.cash, reservation.owner, reservation.buyable, game.custodial_share(major)]).to eq(state)
+
+      cash = major.cash
+      price = bundles.first.price
+      issue_step.process_sell_shares(Engine::Action::SellShares.new(major, shares: bundles.first.shares))
+      expect(major.cash).to eq(cash + price)
+      expect(reservation.owner).to eq(major)
+      expect(reservation.buyable).to be(false)
+      expect(game.custodial_share(major)).to eq(reservation)
+      expect(bbbt).not_to be_closed
+      expect(game.face_down_private?(bbbt)).to be(true)
+    end
+
+    it 'offers the conversion step-5 purchase when the custodial share is first in the treasury (§9.3)' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      reserve!
+      take_treasury_shares!(game, player, regional, 1)
+      expect(regional.ipo_shares).to eq([reserved])
+
+      act!(round, Engine::Action::Convert.new(regional))
+      expect(step.actions(player)).to include('buy_shares', 'pass')
+      act!(round, Engine::Action::Pass.new(player))
+
+      expect(regional.type).to eq(:major)
+      expect(round.current_entity).to eq(player)
+      expect(step.actions(player)).to include('buy_shares', 'pass')
+
+      buyable = regional.ipo_shares.find(&:buyable)
+      expect(buyable).not_to be_nil
+      act!(round, Engine::Action::BuyShares.new(player, shares: [buyable], percent: buyable.percent))
+
+      expect(player.shares_of(regional)).to include(buyable)
+      expect(round.current_entity).not_to eq(player)
+    end
+
+    it 'moves the custodial share to the Open Market and removes the marker when forming a national (§9.4)' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      major = start_major!(game, 'PLM', player)
+      choose!(player, 'bbbt_custody', bbbt)
+      choose!(player, 'custody', major)
+      reservation = game.custodial_share(major)
+
+      game.form_national!(major)
+      game.action_processed(nil)
+
+      expect(major.treasury_shares).to be_empty
+      expect(reservation.owner).to eq(game.share_pool)
+      expect(reservation.buyable).to be(true)
+      expect(game.custodial_share(major)).to be_nil
+      expect(bbbt).to be_closed
+    end
   end
 
   describe 'share value protection' do
@@ -318,7 +486,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       choose!(player, 'protect', major)
     end
 
-    it 'protects the share value and closes the private immediately' do
+    it 'protects the share value, turns the private face down, and removes it when the SR ends' do
       protect!
 
       expect(game.protected_share_value?(major)).to be(true)
@@ -329,6 +497,8 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       game.next_round!
 
       expect(game.protected_share_value?(major)).to be(false)
+      expect(bbbt).to be_closed
+      expect(player.companies).not_to include(bbbt)
     end
 
     it 'stops every DOWN move for the rest of the SR' do
@@ -367,7 +537,7 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(game.protected_share_value?(president_major)).to be(true)
     end
 
-    it 'does not prompt when a non-president sells' do
+    it 'prompts the owner before a non-president sells and prevents the drop' do
       allow(game).to receive(:major_phase?).and_return(true)
       take_treasury_shares!(game, rival, major, 2)
       pass_until!(round, rival)
@@ -376,8 +546,29 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
 
       act!(round, Engine::Action::SellShares.new(rival, shares: [share], percent: share.percent))
 
-      expect(round.active_step).to be_a(Engine::Game::G18OE::Step::BuySellParShares)
+      expect(round.active_step).to be_a(Engine::Game::G18OE::Step::BBBTResponse)
+      expect(round.active_step.choice_name).to eq(
+        "Protect #{major.name}'s share value? #{rival.name} is selling a share"
+      )
+
+      act!(round, Engine::Action::Choose.new(player, choice: 'protect'))
+
+      expect(major.share_price.price).to eq(price)
+      expect(game.protected_share_value?(major)).to be(true)
+    end
+
+    it 'lets the declined non-president sale move the price' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      take_treasury_shares!(game, rival, major, 2)
+      pass_until!(round, rival)
+      share = rival.shares_of(major).reject(&:president).first
+      price = major.share_price.price
+      act!(round, Engine::Action::SellShares.new(rival, shares: [share], percent: share.percent))
+
+      act!(round, Engine::Action::Pass.new(player))
+
       expect(major.share_price.price).to be < price
+      expect(game.protected_share_value?(major)).to be(false)
     end
 
     it 'lets the declined presidential sale move the price' do

@@ -11,6 +11,7 @@ module Engine
       PHASES = %i[yellow green brown gray diesel].freeze
 
       def initialize(revenue, **opts)
+        super()
         @revenue = parse_revenue(revenue, opts[:format])
         @groups = (opts[:groups] || '').split('|')
         @hide = opts[:hide]
@@ -34,12 +35,10 @@ module Engine
       def parse_revenue(revenue, format = nil)
         @revenue =
           if revenue.include?('|')
-            # rubocop:disable Style/MapToHash
             rev = revenue
               .split('|')
               .map { |s| s.split('_') }
               .to_h { |c, r| [c.to_sym, r.to_i] }
-            # rubocop:enable Style/MapToHash
             @revenue_to_render = rev
             @revenue_to_render =
               if format
@@ -70,7 +69,7 @@ module Engine
       end
 
       def route_base_revenue(phase, train)
-        return (@revenue[:diesel]) if train.name.upcase == 'D' && @revenue[:diesel]
+        return @revenue[:diesel] if train.name.upcase == 'D' && @revenue[:diesel]
 
         # use the latest phase with revenue
         tiles = phase.tiles

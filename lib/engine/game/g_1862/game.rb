@@ -744,8 +744,8 @@ module Engine
             end
 
             if remaining_fine.positive? && can_sell_any_shares?(player)
-              @log << "-- #{player.name} owes #{format_currency(remaining_fine)} on all obligations and is required"\
-                      ' to sell some or all assets --'
+              @log << "-- #{player.name} owes #{format_currency(remaining_fine)} on all obligations and is required "\
+                      'to sell some or all assets --'
               @round.pending_forced_sales << {
                 entity: player,
                 amount: remaining_fine,
@@ -845,7 +845,7 @@ module Engine
 
         def purchase_tokens!(corporation, count)
           (count - 2).times { corporation.tokens << Token.new(corporation, price: 0) }
-          corporation.spend((cost = UNCHARTERED_TOKEN_COST * count), @bank)
+          corporation.spend(cost = UNCHARTERED_TOKEN_COST * count, @bank)
           @log << "#{corporation.name} buys #{count} tokens for #{format_currency(cost)}"
         end
 
@@ -1134,7 +1134,7 @@ module Engine
           status << ["Par: #{format_currency(corp.original_par_price.price)}"] if corp.ipoed
           status << ["Phase available: #{start_phase}"] if !@phase.available?(start_phase) && !corp.ipoed
           status << ['Cannot start'] if @phase.available?(start_phase) && !legal_to_start?(corp) && !corp.ipoed
-          status << ["Permits: #{@permits[corp].map(&:to_s).join(',')}"]
+          status << ["Permits: #{@permits[corp].join(',')}"]
           status
         end
 
@@ -1882,7 +1882,7 @@ module Engine
           end
 
           # 4. return half of shares, possibly offer to redeem or sell options (half-shares)
-          return if @merge_data[:holders].any? { |holder| return_half_and_swap(holder) }
+          return if @merge_data[:holders].any? { |holder| return_half_and_swap!(holder) }
 
           merge_post_shares # no need to ask player
         end
@@ -1890,7 +1890,7 @@ module Engine
         # called by step after player makes choice about option
         def continue_merge_option(entity)
           remaining_holders = @merge_data[:holders][(@merge_data[:holders].index(entity) + 1)..-1]
-          return if remaining_holders.any? { |holder| return_half_and_swap(holder) }
+          return if remaining_holders.any? { |holder| return_half_and_swap!(holder) }
 
           merge_post_shares # no need to ask player
         end
@@ -1930,7 +1930,7 @@ module Engine
         end
 
         # called only once per entity
-        def return_half_and_swap(entity)
+        def return_half_and_swap!(entity)
           #
           # Deal with directors with less than 60% across affected corps
           #
@@ -2191,7 +2191,7 @@ module Engine
           adjust_president(@merge_data[:corps].first, @merge_data[:holders])
 
           if @merge_data[:type] == :refinance
-            @bank.spend((payment = @merge_data[:corps].first.original_par_price.price * 10), @merge_data[:corps].first)
+            @bank.spend(payment = @merge_data[:corps].first.original_par_price.price * 10, @merge_data[:corps].first)
             @log << "#{@merge_data[:corps].first.name} is reorganized and receives #{format_currency(payment)}"
             return
           end

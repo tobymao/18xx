@@ -321,8 +321,8 @@ module Engine
               ability_right_time?(ability,
                                   time,
                                   on_phase,
-                                  passive_ok.nil? ? true : passive_ok,
-                                  strict_time.nil? ? true : strict_time) &&
+                                  passive_ok.nil? || passive_ok,
+                                  strict_time.nil? || strict_time) &&
               ability_usable?(ability)
           end
 
@@ -365,10 +365,10 @@ module Engine
         def check_distance(route, visits, train = nil)
           @round.current_routes[route.train] = route
           if route.corporation != @rptla && !nationalized?
-            raise RouteTooLong, 'Need to have goods to run to port' unless check_for_port_if_goods_attached(route,
-                                                                                                            visits)
-            raise RouteTooLong, 'Goods needs to be shipped to port' unless check_for_goods_if_run_to_port(route,
-                                                                                                          visits)
+            raise RouteTooLong, 'Need to have goods to run to port' unless check_for_port_if_goods_attached?(route,
+                                                                                                             visits)
+            raise RouteTooLong, 'Goods needs to be shipped to port' unless check_for_goods_if_run_to_port?(route,
+                                                                                                           visits)
           end
           raise RouteTooLong, '4D trains cannot deliver goods' if route.train.name == '4D' && visits_include_port?(visits)
 
@@ -507,10 +507,10 @@ module Engine
           self.class::SELL_MOVEMENT
         end
 
-        def check_sale_timing(entity, bundle)
+        def check_sale_timing?(entity, bundle)
           return false if @turn <= 1 && !@round.operating?
 
-          super(entity, bundle)
+          super
         end
 
         def can_rptla_go_bankrupt?(player, corporation, train)

@@ -89,6 +89,22 @@ describe 'G18OE White Cliffs Ferry (§11.2.2, §14.7)' do
         expect { place_in_lille!(round, operator) }.to change { operator.cash }.by(-price)
       end
 
+      it 'can still be used after being turned face down (§6.1)' do
+        operator = start_major!(game, 'LNWR', owner)
+        fund!(game, operator, 200)
+        wcf
+        game.flip_private!(wcf)
+        expect(game.face_down_private?(wcf)).to be(true)
+        round = token_step_round!(game, operator)
+
+        place_in_lille!(round, operator)
+
+        expect(wcf).to be_closed
+        expect(owner.companies).not_to include(wcf)
+        expect(game.wcf_placeholder).to be_nil
+        expect(lille.extra_tokens.map(&:corporation)).to eq([operator])
+      end
+
       it 'closes the private once used (§14.7)' do
         operator = start_major!(game, 'LNWR', owner)
         fund!(game, operator, 200)

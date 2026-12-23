@@ -47,7 +47,7 @@ module Engine
         (must_buy_train?(entity) && ebuy_president_can_contribute?(entity)) || president_may_contribute?(entity, shell)
       end
 
-      def should_buy_train?(entity); end
+      def train_buy_obligation(entity); end
 
       def discountable_trains_allowed?(_entity)
         true
@@ -245,7 +245,7 @@ module Engine
       end
 
       def must_pay_face_value?(train, entity, price)
-        return if train.from_depot? || !must_buy_at_face_value?(train, entity)
+        return false if train.from_depot? || !must_buy_at_face_value?(train, entity)
 
         train.price != price
       end

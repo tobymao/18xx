@@ -405,6 +405,7 @@ module Engine
         ].freeze
 
         UPGRADE_COST_L_TO_2 = 70
+        UPGRADE_COST_L_TO_2_PHASE_2 = 70
 
         @bidbox_cache = []
         @bidbox_companies_size = false
@@ -467,7 +468,7 @@ module Engine
           # Only reorder if next concession is not the first company
           return companies if index.zero?
 
-          head = companies[0..index - 1]
+          head = companies[0..(index - 1)]
           tail = companies[index..-1]
 
           tail + head

@@ -9,7 +9,7 @@ module Engine
         class Token < Engine::Step::Token
           def place_token(entity, city, token)
             token.price = 0 if @game.bot_corporation?(entity)
-            super(entity, city, token)
+            super
           end
 
           def pass!

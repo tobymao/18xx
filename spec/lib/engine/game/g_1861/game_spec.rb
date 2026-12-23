@@ -17,7 +17,7 @@ describe Engine::Game::G1861::Game do
 
       # Checking RSR token locations and order tells us if the minors
       # have been nationalised in the correct order.
-      hexes = game.corporation_by_id('RSR').placed_tokens.map(&:hex).map(&:coordinates)
+      hexes = game.corporation_by_id('RSR').placed_tokens.map { |token| token.hex.coordinates }
       expect(hexes).to eq(%w[E1 D14 D20 K17 I19 H8 B4 E9])
     end
   end

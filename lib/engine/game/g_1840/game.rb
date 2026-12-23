@@ -612,7 +612,7 @@ module Engine
           "#{active_variant}, (#{names.join(', ')})"
         end
 
-        def info_available_train(_first_train, train)
+        def info_available_train?(_first_train, train)
           !active_variant(train).nil?
         end
 
@@ -656,7 +656,7 @@ module Engine
         def status_str(corporation)
           return "Maintenance: #{format_currency(maintenance_costs(corporation))}" if corporation.type == :minor
 
-          return 'Revenue' if corporation.type == :major
+          'Revenue' if corporation.type == :major
         end
 
         def status_array(corporation)

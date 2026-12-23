@@ -80,8 +80,8 @@ module Engine
         when Company
           unless silent
             @log << if exchange_price
-                      "#{name} exchanges #{exchange.name} and #{@game.format_currency(price)}"\
-                        " for #{share_str} from #{from}"
+                      "#{name} exchanges #{exchange.name} and #{@game.format_currency(price)} "\
+                        "for #{share_str} from #{from}"
                     else
                       "#{name} exchanges #{exchange.name} for #{share_str} from #{from}"
                     end

@@ -18,10 +18,13 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       ['18OE', Engine::Game::G18OE::Game],
       ['18OE UK-FR', Engine::Game::G18OEUKFR::Game],
     ].each do |title, klass|
-      it "are routable on every pre-printed tile without track in #{title}" do
+      it "are routable on every pre-printed offshore-port tile with a pathless city in #{title}" do
         fresh = new_game(klass: klass)
         pathless_ports = klass::PORTS.select do |hex_id, exits|
-          exits.key?(:offshore) && fresh.hex_by_id(hex_id)&.tile&.paths&.empty?
+          next false unless exits.key?(:offshore)
+
+          tile = fresh.hex_by_id(hex_id)&.tile
+          tile && tile.city_towns.any? { |ct| ct.paths.empty? }
         end
         routable = fresh.hexes.select { |hex| hex.tile.city_towns.any?(&:routable?) }.map(&:id)
         expect(pathless_ports).not_to be_empty
@@ -131,11 +134,11 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       southampton = uk_fr.hex_by_id('O28').tile.cities.first
       expect { uk_fr.sea_links(london, lille, lnwr) }.not_to raise_error
       expect(uk_fr.port_marker_hex('I50', :offshore)).to be_nil
-      expect(uk_fr.port_marker_hex('M28', :offshore)).to be_nil
+      expect(uk_fr.port_marker_hex('M28', :offshore).id).to eq('M32')
 
       chains = uk_fr.sea_links(london, southampton, lnwr)
       expect(chains.map { |c| c[:crossing].units }).to eq([1])
-      expect(chains.first[:crossing].hexes.map(&:id)).to eq(%w[M28 O26])
+      expect(chains.first[:crossing].hexes.map(&:id)).to eq(%w[M32 O26])
     end
 
     it 'reads private port usability from tokens without building a sea network' do
@@ -309,6 +312,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
     end
 
     it 'reaches New York from København with a 5 train (row 12b)' do
+      game.phase.next!
       token!('I50', corp)
       route = explicit_route(buy_train!('5'), city('I50'), offboard('N1'))
 
@@ -600,8 +604,23 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
 
     it 'rejects a run whose trains need more than the railroad’s pool' do
       routes = share(long_crossing(first_train), land_then_crossing(second_train))
+      step = round_step(enter_round!(game, game.operating_round(1)), Engine::Game::G18OE::Step::Route)
+      allow(step).to receive(:current_entity).and_return(corp)
 
-      expect { game.routes_revenue(routes) }.to raise_error(Engine::GameError, /do not cover every train/)
+      expect { step.process_run_routes(Engine::Action::RunRoutes.new(corp, routes: routes)) }
+        .to raise_error(Engine::GameError, /do not cover every train/)
+    end
+
+    it 'keeps a combo invalid after its routes were validated separately' do
+      long = long_crossing(first_train)
+      land = land_then_crossing(second_train)
+      long.routes = [long]
+      land.routes = [land]
+      expect(long.revenue).to eq(70)
+      expect(land.revenue).to eq(50)
+      routes = share(long, land)
+
+      expect(Engine::AutoRouter.new(game).real_revenue(routes)).to eq(-1)
     end
 
     def need!(route, zones)
@@ -741,6 +760,24 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       route.connection_data << route.segment(route.select(city('G26'), city('C48')).first, left: city('G26'))
 
       expect(route.chains.map { |c| c[:crossing].kind }).to eq(%i[crossing ferry crossing])
+      expect { game.check_other(route) }.to raise_error(Engine::GameError, /land hex side/)
+    end
+
+    it 'does not let ferry track separate two sea crossings (§11.3.4)' do
+      lay_code!('D57', 'city=revenue:20;path=a:4,b:_0;path=a:0,b:_0')
+      lay_code!('C64', 'city=revenue:20;path=a:1,b:_0')
+      token!('D57', corp)
+      stockholm = city('D57')
+      turku = city('C64')
+      route = Engine::Route.new(game, game.phase, buy_train!('7+7'), routes: [])
+      route.routes = [route]
+      outbound = route.select(town('K60'), stockholm).find { |c| c[:crossing]&.kind == :crossing }
+      route.connection_data << route.segment(outbound, left: town('K60'))
+      ferry = route.select(stockholm, turku).find { |c| !c[:crossing] }
+      route.connection_data << route.segment(ferry, left: stockholm)
+      inbound = route.select(turku, town('H55')).find { |c| c[:crossing]&.kind == :crossing }
+      route.connection_data << route.segment(inbound, left: turku)
+
       expect { game.check_other(route) }.to raise_error(Engine::GameError, /land hex side/)
     end
 

@@ -14,8 +14,8 @@ module Engine
           '5' => 15,
           '6' => 25,
           '7' => 14,
-          '8' => 88,
-          '9' => 90,
+          '8' => 'unlimited',
+          '9' => 'unlimited',
           '12' => 10,
           '13' => 8,
           '57' => 19,
@@ -203,7 +203,7 @@ module Engine
             {
               'count' => 1,
               'color' => 'brown',
-              'code' => 'city=revenue:80,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
+              'code' => 'city=revenue:90,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
                         'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=B',
             },
           'OE28' =>
@@ -281,7 +281,7 @@ module Engine
               'count' => 1,
               'color' => 'gray',
               'code' => 'city=revenue:100,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
-                        'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=B',
+                        'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=C',
             },
           'OE40' =>
             {
@@ -598,6 +598,35 @@ module Engine
           'AF25' => 'Alger',
           'AG40' => 'Tunis',
           'AH87' => 'Alexandria & Suez',
+        }.freeze
+
+        BALKAN_REGION_HEXES = {
+          'BRS' => %w[S76 T75 T77 U74 U76 U78 U80 V69 V71 V73 V75 V77 V79 W62 W64 W66 W68 W70 W72 W74 W76 W78
+                      X63 X65 X67 X69 X71 X73 X75 X77 Y64 Y66 Y68 Y70 Y72 Y74 Y76 Y78 Z65 Z67 Z69 Z71 Z73 Z75],
+          'OTT' => %w[Z63 Z65 Z67 Z73 Z75 Z77 Z79 AA62 AA64 AA66 AA68 AA70 AA72 AA74 AA76 AA78 AA80 AA82 AA84 AA86
+                      AB63 AB65 AB67 AB69 AB71 AB77 AB83 AB85 AC64 AC66 AC68 AC76 AC78 AC80 AC82 AC84 AC86
+                      AD65 AD79 AD81 AD83 AD85 AD87 AE80 AE82 AE84 AE86 AF81 AF83 AF85 AF87],
+          'GR' => %w[AC68 AD65 AD67 AD69 AD71 AE68 AE70 AE72 AF67 AF69 AG68 AG70],
+        }.freeze
+
+        MAP_BOARD_COLUMNS = { west: 0..46, east: 46..88 }.freeze
+
+        SCENARIO_RED_ZONE_TILES = {
+          'Paris' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'P' },
+          'London' => { revenue: 'yellow_30|green_60|brown_90|gray_120', label: 'L' },
+          'Wien' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'A' },
+          'Madrid' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'A' },
+          'Berlin' => { revenue: 'yellow_30|green_60|brown_90|gray_120', label: 'B' },
+          'Sankt-Peterburg' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'S' },
+          'Napoli' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'N' },
+          'München' => {
+            color: :yellow,
+            code: 'city=revenue:30;path=a:0,b:_0;path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y;' \
+                  'border=edge:1,type:impassable,color:red;border=edge:2,type:impassable,color:red',
+          },
+          'Constantinople' => {
+            revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'C', port: :public, sea_zones: 2
+          },
         }.freeze
 
         PATRONAGE_TILES = {
@@ -926,7 +955,7 @@ module Engine
             ['U32'] => 'city=revenue:0;upgrade=cost:30,terrain:hill',
             ['AD9'] => 'city=revenue:0;upgrade=cost:30,terrain:hill',
             ['D57'] => 'city=revenue:0;upgrade=cost:30,terrain:water',
-            ['AA82'] => 'city=revenue:20;city=revenue:20;upgrade=cost:45,terrain:river;' \
+            ['AA82'] => 'city=revenue:20,routable:1;city=revenue:20,routable:1;upgrade=cost:45,terrain:river;' \
                         'label=C;path=a:2,b:_0;icon=image:18_oe/offshore_docks,sticky:1',
             ['U24'] => 'city=revenue:10,routable:1;icon=image:18_oe/offshore_docks,sticky:1',
             ['I20'] => 'city=revenue:10;path=a:4,b:_0',
@@ -1208,29 +1237,38 @@ module Engine
             ['H23'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/public_port,sticky:1,loc:1.5',
             ['T85'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:3.5',
             ['AH85'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/public_port,sticky:1,loc:3.5',
-            ['AB73'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['AB73'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                        'icon=image:18_oe/offshore_arrow_0,sticky:1,loc:e4;' \
                         'icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['W4'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:3.5',
             ['O2'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/public_port,sticky:1,loc:2.5',
-            ['T21'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['T21'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:0.5',
-            ['X1'] => 'junction;path=a:3,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['X1'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                      'icon=image:18_oe/offshore_arrow_60,sticky:1,loc:e3;' \
                       'icon=image:18_oe/private_port,sticky:1,loc:1.5',
             ['I62'] => 'junction;path=a:3,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:2.5',
-            ['E46'] => 'junction;path=a:0,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['E46'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_240,sticky:1,loc:5.5;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:4.5',
-            ['H49'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['H49'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_120,sticky:1,loc:e2;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:1.5;' \
                        'icon=image:18_oe/channel_passage_120,sticky:1,loc:4.5',
-            ['J43'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['J43'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_120,sticky:1,loc:e2;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:3.5',
-            ['C70'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['C70'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['E30'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/dead_end,sticky:1,loc:1.5',
             ['Z39'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/dead_end,sticky:1,loc:4.5',
-            ['L21'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['L21'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:1.5',
-            ['M32'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['M32'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_60,sticky:1,loc:e3;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:3.5;' \
                        'icon=image:18_oe/channel_passage_30,sticky:1,loc:0.5',
             ['AD41'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:2.5',
@@ -1254,6 +1292,7 @@ module Engine
                        'icon=image:18_oe/public_port,sticky:1,loc:3.5',
             ['G30'] => 'junction;path=a:4,b:_0,terminal:1,color:#0047AB;' \
                        'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_60,sticky:1,loc:e3;' \
                        'icon=image:18_oe/private_port,sticky:1,loc:4.5',
             ['G32'] => 'path=a:1,b:4,color:#0047AB',
             ['G34'] => 'path=a:1,b:3,color:#0047AB',
@@ -1350,8 +1389,9 @@ module Engine
             ['D59'] => 'path=a:1,b:4,color:#0047AB;border=edge:5,type:province;icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['D61'] => 'path=a:1,b:3,color:#0047AB;border=edge:0,type:province;icon=image:18_oe/ferry_1,sticky:1,loc:e2',
             ['E18'] => 'border=edge:4,type:province',
-            ['E20'] => 'junction;path=a:1,b:_0,terminal:1;border=edge:0,type:province;border=edge:1,type:province;' \
+            ['E20'] => 'border=edge:0,type:province;border=edge:1,type:province;' \
                        'border=edge:2,type:province;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['E36'] => 'path=a:0,b:3,color:#0047AB;' \
                        'border=edge:3,type:province;border=edge:4,type:province;border=edge:5,type:province',
@@ -1386,8 +1426,9 @@ module Engine
             ['K32'] => 'border=edge:4,type:province;border=edge:5,type:province',
             ['K34'] => 'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province;' \
                        'border=edge:5,type:province',
-            ['K36'] => 'junction;path=a:2,b:_0,terminal:1;border=edge:0,type:province;' \
+            ['K36'] => 'border=edge:0,type:province;' \
                        'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_120,sticky:1,loc:e2;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:1.5',
             ['K4'] => 'border=edge:0,type:province;border=edge:1,type:province',
             ['L3'] => 'border=edge:3,type:province;border=edge:4,type:province',

@@ -20,7 +20,7 @@ module Engine
               action = Engine::Action::LayTile.new(action.entity, tile: tile, hex: action.hex, rotation: 0)
             end
 
-            super(action)
+            super
             return unless @game.tunnel_companies.include?(action.entity)
 
             action.tile.hex.assign!(action.entity.id)

@@ -451,6 +451,55 @@ module Engine
               end
             end
 
+            context 'with the FC station B11 full in the track step' do
+              let(:step) { game.round.active_step }
+              let(:fc_token) { city('B11').tokens.find { |t| t&.corporation == game.fc } }
+
+              before do
+                lay('C12', :green, 5)
+                place_cvc('B11')
+                lay('B11', :green)
+                advance until game.round.is_a?(Engine::Round::Stock)
+                advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)
+              end
+
+              it 'rents B11 for 20 and lays track behind it' do
+                behind = game.hex_by_id('D13')
+                expect(step.available_hex(ms, behind)).to be_falsey
+
+                cash = ms.cash
+                act(Action::Choose, choice: city('B11').id)
+                expect(ms.cash).to eq(cash - 20)
+                expect(step.actions(ms)).not_to include('choose')
+                lay('D13', :yellow, 2)
+
+                expect(behind.tile.color).to eq(:yellow)
+                expect(game.fc_rent_revenue).to eq(10)
+                expect(fc_token.type).to eq(:normal)
+              end
+
+              it 'rents B11 while loading without consulting the rental graph' do
+                advance until game.round.is_a?(Engine::Round::Stock)
+                game.instance_variable_set(:@loading, true)
+                expect(game).not_to receive(:fc_rental_opens_hex?)
+                expect(game).not_to receive(:fc_blocking_cities)
+                advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)
+
+                act(Action::Choose, choice: city('B11').id)
+
+                expect(fc_token.type).to eq(:neutral)
+              end
+
+              it 'keeps the FC marker when the rented B11 itself is upgraded' do
+                game.export_train_to_fc! until game.phase.tiles.include?(:brown)
+                act(Action::Choose, choice: city('B11').id)
+                lay('B11', :brown)
+
+                expect(game.hex_by_id('B11').tile.color).to eq(:brown)
+                expect(fc_token.type).to eq(:normal)
+              end
+            end
+
             it 'charges two trains through the same FC station twice' do
               place_cvc('B11')
               lay('B11', :green, 0)
@@ -499,7 +548,7 @@ module Engine
               float_major!(ms)
               advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)
               game.instance_variable_set(:@loading, true)
-              expect(game).not_to receive(:fc_rentable_cities)
+              expect(game).not_to receive(:fc_rental_opens_city?)
 
               act(Action::LayTile, tile: game.tiles.find { |t| t.name == '57' }, hex: game.hex_by_id('B9'), rotation: 1)
 
@@ -515,6 +564,11 @@ module Engine
               expect(game.round.active_step).not_to be_a(G18Cuba::Step::Token)
               expect(game.round.active_step.actions(ms)).not_to include('choose')
               expect(ms.cash).to eq(cash)
+
+              advance until game.round.is_a?(Engine::Round::Stock)
+              advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)
+              expect(game.fc_station_blocks?(ms)).to be(true)
+              expect(game.round.active_step.actions(ms)).not_to include('choose')
             end
           end
         end

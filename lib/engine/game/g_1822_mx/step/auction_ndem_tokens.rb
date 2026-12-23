@@ -242,7 +242,7 @@ module Engine
             @auction_winner.presidencies.select { |c| !@game.exchange_tokens(c).zero? && c.cash >= @current_high_bid }
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
 

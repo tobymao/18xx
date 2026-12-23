@@ -8,8 +8,23 @@ on:
 
 env:
     OPAL_PREFORK_DISABLE: "true"
+    # keep in sync with the Dockerfile's ruby image
+    CI_RUBY_VERSION: '3.4.13'
 
 jobs:
+  rubocop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: ${{ env.CI_RUBY_VERSION }}
+        bundler-cache: true
+    - name: RuboCop
+      run: |
+        bundle exec rake rubocop
   build_and_test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -18,12 +33,8 @@ jobs:
     - name: Set up Ruby
       uses: ruby/setup-ruby@v1
       with:
-        # keep in sync with the Dockerfile's ruby image
-        ruby-version: '3.4.13'
+        ruby-version: ${{ env.CI_RUBY_VERSION }}
         bundler-cache: true
-    - name: RuboCop
-      run: |
-        bundle exec rake rubocop
     - name: Opal
       run: |
         bundle exec rake compile_all

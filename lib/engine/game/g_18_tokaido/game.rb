@@ -131,11 +131,11 @@ module Engine
         }.freeze
 
         def corporation_opts
-          limited_express ? { float_percent: 50 } : {}
+          limited_express? ? { float_percent: 50 } : {}
         end
 
         def game_tiles
-          if newbie_rules
+          if newbie_rules?
             tiles = G18Tokaido::Tiles::TILES.dup
             %w[204 207 208 619 622].each { |t| tiles[t] += 1 }
             tiles
@@ -145,12 +145,12 @@ module Engine
         end
 
         def game_market
-          if newbie_rules
+          if newbie_rules?
             market = G18Tokaido::StockMarket::MARKET.dup
             market.map do |row|
               row.map { |p| p.include?('y') ? p.chop : p }
             end
-          elsif limited_express
+          elsif limited_express?
             [
               %w[76 82 90 100p 112 126 142 160 180 200 225 250 275 300e],
               %w[70 76 82 90p 100 112 126 142 160 180 200 220 240 260],
@@ -170,7 +170,7 @@ module Engine
         end
 
         def game_end_check_values
-          if limited_express
+          if limited_express?
             { bankrupt: :immediate, stock_market: :current_round, final_phase: :full_or }
           else
             { bankrupt: :immediate, final_phase: :full_or }
@@ -178,14 +178,14 @@ module Engine
         end
 
         def setup
-          if waterfall_auction
+          if waterfall_auction?
             @companies.each do |c|
               new_value = c.value - ((c.value - 20) / 4)
               c.value = new_value
               c.min_price = (new_value / 2).to_i
               c.max_price = new_value * 2
             end
-          elsif snake_draft
+          elsif snake_draft?
             setup_company_price_up_to_face
             @reverse = true
           else
@@ -202,7 +202,7 @@ module Engine
         end
 
         def game_trains
-          if limited_express
+          if limited_express?
             trains = G18Tokaido::Game::TRAINS.dup
             trains.map do |train|
               if train[:name] == 'D'
@@ -229,14 +229,14 @@ module Engine
           when '5'
             3
           when '6'
-            limited_express ? 2 : 3
+            limited_express? ? 2 : 3
           when 'D'
             'unlimited'
           end
         end
 
         def init_corporations(stock_market)
-          corporations = super(stock_market)
+          corporations = super
 
           if !@optional_rules&.include?(:no_corporation_discard) && players.size <= 3
             removed = corporations.delete_at((rand % 6) + 1)
@@ -247,12 +247,12 @@ module Engine
         end
 
         def init_round
-          if waterfall_auction
+          if waterfall_auction?
             Engine::Round::Auction.new(self, [
               Engine::Step::CompanyPendingPar,
               Engine::Step::WaterfallAuction,
             ])
-          elsif snake_draft
+          elsif snake_draft?
             Engine::Round::Draft.new(
               self,
               [G18Tokaido::Step::DraftDistribution],
@@ -410,7 +410,7 @@ module Engine
             'At the end of each set of ORs the next available train will be exported (removed, triggering ' \
             'phase change as if purchased)',
           ]
-          timeline.unshift('First stock round is in reverse order of draft order') if snake_draft
+          timeline.unshift('First stock round is in reverse order of draft order') if snake_draft?
           @timeline = timeline
         end
 
@@ -424,19 +424,19 @@ module Engine
 
         def draft_finished?; end
 
-        def waterfall_auction
+        def waterfall_auction?
           @optional_rules&.include?(:waterfall_auction)
         end
 
-        def snake_draft
+        def snake_draft?
           @optional_rules&.include?(:snake_draft)
         end
 
-        def limited_express
+        def limited_express?
           @optional_rules&.include?(:limited_express)
         end
 
-        def newbie_rules
+        def newbie_rules?
           @optional_rules&.include?(:newbie_rules)
         end
 

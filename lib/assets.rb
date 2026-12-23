@@ -41,8 +41,8 @@ class Assets
       @current_line += file_contents.lines.count + 1
     end
 
-    def to_json(*args)
-      @source_map.to_json(*args)
+    def to_json(*)
+      @source_map.to_json(*)
     end
   end
 
@@ -354,14 +354,14 @@ class Assets
         file = build['path']
         next if file == @server_path
 
-        File.delete(file) if File.exist?(file)
+        FileUtils.rm_f(file)
       end
     end
 
     builds
       .flat_map { |_, build| build['files'] }
       .uniq
-      .each { |file| File.delete(file) if File.exist?(file) }
+      .each { |file| FileUtils.rm_f(file) }
   end
 
   def to_fs_name(title)

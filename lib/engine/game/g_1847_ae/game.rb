@@ -202,11 +202,11 @@ module Engine
           'only_one_yellow' => ['Only one yellow track',
                                 'From now on, corporations may only lay one yellow track except for their very first operation'],
           'yellow_tracks_not_restricted' => ['Yellow tracks not restricted',
-                                             'From now on, corporations may lay yellow tracks in any hexes they can reach,'\
-                                             ' not only in hexes of a given color'],
+                                             'From now on, corporations may lay yellow tracks in any hexes they can reach, '\
+                                             'not only in hexes of a given color'],
           'must_exchange_investor_companies' => ['Must exchange Investor companies',
-                                                 'Must exchange Investor companies for the associated Investor shares'\
-                                                 ' in the next Stock Round'],
+                                                 'Must exchange Investor companies for the associated Investor shares '\
+                                                 'in the next Stock Round'],
         ).freeze
 
         YELLOW_OR_UPGRADE = [{ lay: true, upgrade: true }].freeze
@@ -433,8 +433,8 @@ module Engine
         end
 
         def event_must_exchange_investor_companies!
-          @log << '-- At the beginning of the next Stock Round players must exchange their remaining'\
-                  ' Investor companies for the associated Investor shares --'
+          @log << '-- At the beginning of the next Stock Round players must exchange their remaining '\
+                  'Investor companies for the associated Investor shares --'
 
           @must_exchange_investor_companies = true
         end
@@ -450,8 +450,8 @@ module Engine
             hex.tile.icons.reject! { |i| colors.include?(i.name) }
           end
 
-          @log << '-- From now on, corporations may lay yellow tracks in any hexes they can reach, not'\
-                  ' only in hexes of a given color --'
+          @log << '-- From now on, corporations may lay yellow tracks in any hexes they can reach, not '\
+                  'only in hexes of a given color --'
           @yellow_tracks_restricted = false
         end
 
