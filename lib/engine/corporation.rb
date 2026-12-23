@@ -37,8 +37,9 @@ module Engine
       @full_name = name
 
       @ipo_owner = opts[:ipo_owner] || self
+      share_class = opts[:share_class] || Share
       corp_shares = (opts[:shares] || SHARES).map.with_index do |percent, index|
-        Share.new(self, owner: @ipo_owner, president: index.zero?, percent: percent, index: index)
+        share_class.new(self, owner: @ipo_owner, president: index.zero?, percent: percent, index: index)
       end
       corp_shares.each { |share| @ipo_owner.shares_by_corporation[self] << share }
       share_holders[@ipo_owner] = corp_shares.sum(&:percent)
