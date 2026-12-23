@@ -1,25 +1,8 @@
-# Cops that flag existing code since the update from rubocop 1.27. Lint and Performance cops skip only the
-# files that fail them, so they still check new code; the rest are off. Remove a file or an entry in the PR
-# that fixes its offenses.
+# Cops that flag existing code since the update from rubocop 1.27. All are off, so new code isn't checked
+# either. Remove an entry in the PR that fixes its offenses.
 
 Layout/LineContinuationSpacing:
   Enabled: false
-
-Lint/AmbiguousRange:
-  Exclude:
-    - 'assets/app/view/game/sea_crossings.rb'
-    - 'assets/app/view/game/tile_selector.rb'
-    - 'lib/engine/game/g_1817/game.rb'
-    - 'lib/engine/game/g_1822_africa/game.rb'
-    - 'lib/engine/game/g_1856/game.rb'
-    - 'lib/engine/game/g_18_co/game.rb'
-    - 'lib/engine/game/g_18_mt/game.rb'
-    - 'lib/engine/game/g_18_zoo/game.rb'
-    - 'lib/engine/game/g_system18/map_scotland_customization.rb'
-    - 'lib/engine/game/g_system18/step/buy_sell_par_bid_merge.rb'
-    - 'lib/engine/phase.rb'
-    - 'spec/assets/app/view/game/sea_crossings_spec.rb'
-    - 'spec/lib/engine/game/g_18_junta/game_spec.rb'
 
 Naming/MethodName:
   Enabled: false

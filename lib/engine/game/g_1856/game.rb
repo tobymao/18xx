@@ -1115,7 +1115,7 @@ module Engine
           index_for_trigger = @players.index(@nationalization_trigger)
           # This is based off the code in 18MEX; 10 appears to be an arbitrarily large integer
           #  where the exact value doesn't really matter
-          players_in_order = (0..@players.count - 1).to_a.sort_by { |i| i < index_for_trigger ? i + 10 : i }
+          players_in_order = (0..(@players.count - 1)).to_a.sort_by { |i| i < index_for_trigger ? i + 10 : i }
           # Determine the president before exchanging shares for ease of distribution
           shares_left_to_distribute = max_national_shares
           president_shares = 0

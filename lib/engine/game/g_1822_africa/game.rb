@@ -467,7 +467,7 @@ module Engine
           # Only reorder if next concession is not the first company
           return companies if index.zero?
 
-          head = companies[0..index - 1]
+          head = companies[0..(index - 1)]
           tail = companies[index..-1]
 
           tail + head

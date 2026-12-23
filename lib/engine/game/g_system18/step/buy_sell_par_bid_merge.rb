@@ -163,14 +163,14 @@ module Engine
             choice = action.choice
             colon_index = choice.index(':')
             plus_index = choice.index('+')
-            corp = @game.corporation_by_id(choice[0..colon_index - 1])
+            corp = @game.corporation_by_id(choice[0..(colon_index - 1)])
 
             if plus_index
-              minor_a = @game.corporation_by_id(choice[colon_index + 1..plus_index - 1])
-              minor_b = @game.corporation_by_id(choice[plus_index + 1..-1])
+              minor_a = @game.corporation_by_id(choice[(colon_index + 1)..(plus_index - 1)])
+              minor_b = @game.corporation_by_id(choice[(plus_index + 1)..-1])
               @game.merge(current_entity, corp, minor_a, minor_b)
             else
-              minor = @game.corporation_by_id(choice[colon_index + 1..-1])
+              minor = @game.corporation_by_id(choice[(colon_index + 1)..-1])
               @game.convert(current_entity, corp, minor)
             end
 
