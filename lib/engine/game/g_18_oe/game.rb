@@ -1248,6 +1248,8 @@ module Engine
           return unless shortfall.positive?
 
           president = corporation.owner
+          return declare_home_token_insolvency!(corporation, region) if president.cash < shortfall
+
           president.spend(shortfall, corporation)
           @log << "#{president.name} pays #{format_currency(shortfall)} of #{corporation.name}'s "\
                   "#{format_currency(cost)} #{region} track rights"

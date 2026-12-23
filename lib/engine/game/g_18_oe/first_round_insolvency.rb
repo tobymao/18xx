@@ -102,16 +102,11 @@ module Engine
                                               "with #{format_currency(unpaid)} unpaid")
         end
 
-        def home_token_insolvent?(corporation, region)
-          corporation.cash + corporation.owner.cash < track_rights_cost(region)
-        end
-
         def declare_home_token_insolvency!(entity, region)
           cost = track_rights_cost(region)
-          raise GameError, "#{entity.name} cannot declare home-token insolvency" unless home_token_insolvent?(entity, region)
-
           insolvency_move_president_cash!(entity)
           unpaid = cost - entity.cash
+          @bank.spend(unpaid, entity)
           declare_insolvency!(entity, unpaid, "#{entity.name} receives #{region} track rights for " \
                                               "#{format_currency(cost)} with #{format_currency(unpaid)} unpaid")
         end

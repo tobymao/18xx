@@ -23,17 +23,10 @@ module Engine
                 raise GameError, "#{action.entity.name} cannot afford the #{@game.format_currency(cost)} #{region} track rights"
               end
 
-              insolvent = @game.home_token_insolvent?(action.entity, region)
-              if insolvent
-                @game.declare_home_token_insolvency!(action.entity, region)
-                pending.price = action.entity.cash
-              else
-                @game.pay_home_token_shortfall!(action.entity, region) if cost > action.entity.cash
-                pending.price = cost
-              end
+              @game.pay_home_token_shortfall!(action.entity, region) if cost > action.entity.cash
+              pending.price = cost
               @game.claim_region!(action.entity, region)
               super
-              pending.price = cost if insolvent
               @game.fulfill_patronage!(action.entity, hex, lowest: true)
             else
               charter_price = pending.price
