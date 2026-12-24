@@ -37,11 +37,10 @@ module Engine
 
             [
               'First, nationals may claim rusted trains from the Locomotive Works, exchange a rusted train for ' \
-              'a higher-level one, or turn over a rusted train they own to its other side (express or local), ' \
-              'all for free.',
+              'a higher-level one, or flip a rusted train to its other side (express or local), all for free.',
               'Then a national may upgrade a rusted train with a non-rusted train from a floated major run by its president; ' \
               "the bank pays that major half the train's price.",
-              'Claims and exchanges close once a national upgrades a train; upgrades remain available.',
+              'Claims, exchanges and flips close once a national upgrades a train; upgrades remain available.',
             ]
           end
 

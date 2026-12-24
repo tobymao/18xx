@@ -31,12 +31,6 @@ describe 'G18OE Extended Full Game trains (Playbook §5.6)' do
     expect(starters.map { |train| train.variants.keys }.uniq).to eq([['2+2']])
   end
 
-  it 'says 14 Pullman cars on Minor M' do
-    ability = game.corporation_by_id('M').abilities.first
-
-    expect(ability.description).to include('14 Pullman cars')
-  end
-
   it 'opens 14 Pullmans at Phase 4, including the one free car for Minor M' do
     minor = start_minor!(game, 'M', player, 'RU')
     buyer = start_major!(game, 'LNWR', player)

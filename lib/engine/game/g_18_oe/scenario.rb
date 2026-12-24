@@ -230,13 +230,8 @@ module Engine
         end
 
         def scenario_corporation(corporation)
-          corporation = with_scenario_pullman_count(corporation) if corporation[:sym] == 'M'
           home = self.class::RELOCATED_REGIONALS[corporation[:sym]]
           home ? corporation.merge(coordinates: home) : corporation
-        end
-
-        def with_scenario_pullman_count(corporation)
-          with_pullman_count(corporation, self.class::TRAIN_COUNTS.fetch(self.class::PULLMAN))
         end
       end
     end

@@ -56,16 +56,17 @@ module Engine
             sym: 'BBBT',
             value: 40,
             revenue: 10,
-            desc: 'Exercise one of three abilities, then remove this private from the game. '\
+            desc: 'Exercise one of three abilities, once. '\
                   '(1) On your own stock action in any SR, or during a controlled RR\'s OR, re-set the par value of '\
-                  'one regional or major you own that has a par marker, to another valid par value for its type; '\
-                  'the new par value is permanent (a major\'s share value moves with it). '\
-                  '(2) At any time during a SR, if you are the president of a RR, reserve one of its '\
-                  'non-president treasury shares for yourself: no one else may buy it, and you may buy it once '\
-                  'it is the RR\'s last treasury share apart from the president\'s certificate. '\
+                  'one regional or major you own that has a par marker, to another valid par value for its type '\
+                  '(a major\'s share value does not move). '\
+                  '(2) At any time during a SR, reserve one treasury share of a RR you are president of: '\
+                  'no one else may buy it. Once it is the last share in that treasury, you may buy it or '\
+                  'receive it for merging in a minor you own. '\
                   'For a regional both secondary shares must still be in its treasury. '\
                   '(3) At any time during a SR, choose one RR: its share value cannot move DOWN for the rest of '\
-                  'that SR. The certificate is removed when the SR ends.',
+                  'that SR. The private is removed from the game after (1), when the share reserved with (2) '\
+                  'leaves the treasury, or when the SR of (3) ends.',
             abilities: [
               {
                 type: 'choose_ability',
@@ -805,7 +806,7 @@ module Engine
             abilities: [
               {
                 type: 'description',
-                description: 'Owns 10 Pullman cars. Receives one free Pullman at the start of Train Phase 4. '\
+                description: 'Receives one free Pullman at the start of Train Phase 4. '\
                              'Other RRs may purchase a Pullman for £150; bank pays £15 royalty to Minor M '\
                              'or its owning major (no royalty if purchased from the Open Market). '\
                              'Minor J\'s 10% discount applies to the price but not to the royalty.',
