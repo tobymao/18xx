@@ -75,17 +75,13 @@ module Engine
 
         def parts
           {
-            'cities' => {
-              'linked' => linked_city_values.size,
-              'unlinked' => unlinked_city_count,
-              'revenue' => city_revenue,
-            },
-            'towns' => {
-              'linked' => linked_town_values.size,
-              'unlinked' => unlinked_town_count,
-              'revenue' => town_revenue,
-            },
-            'pullman' => pullman_revenue,
+            'linked_cities' => linked_city_values.size,
+            'unlinked_cities' => unlinked_city_count,
+            'city_revenue' => city_revenue,
+            'linked_towns' => linked_town_values.size,
+            'unlinked_towns' => unlinked_town_count,
+            'town_revenue' => town_revenue,
+            'pullman_revenue' => pullman_revenue,
           }
         end
 

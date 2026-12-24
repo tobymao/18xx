@@ -505,9 +505,13 @@ describe 'G18OE Nationals' do
         'routes' => [],
         'extra_revenue' => 0,
         'extra_revenue_parts' => {
-          'cities' => { 'linked' => 0, 'unlinked' => 0, 'revenue' => 0 },
-          'towns' => { 'linked' => 0, 'unlinked' => 0, 'revenue' => 0 },
-          'pullman' => 0,
+          'linked_cities' => 0,
+          'unlinked_cities' => 0,
+          'city_revenue' => 0,
+          'linked_towns' => 0,
+          'unlinked_towns' => 0,
+          'town_revenue' => 0,
+          'pullman_revenue' => 0,
         }
       )])
       expect(game.log.map(&:message)).to include(
@@ -525,7 +529,6 @@ describe 'G18OE Nationals' do
       game.national_formation_done!(game.national_formation_player) while game.national_formation_player
       game.stock_market.move(national, cell(game, 100).coordinates)
       cash = national.owner.cash
-      revenue = game.national_revenue(national).total
 
       round = operate!(national)
       action = Engine::Action::Pass.new(national)
@@ -535,16 +538,24 @@ describe 'G18OE Nationals' do
       expect(action.auto_actions.map(&:to_h)).to match([include(
         'type' => 'run_routes',
         'routes' => [],
-        'extra_revenue' => revenue,
-        'extra_revenue_parts' => include('pullman' => kind_of(Integer))
+        'extra_revenue' => 110,
+        'extra_revenue_parts' => {
+          'linked_cities' => 3,
+          'unlinked_cities' => 0,
+          'city_revenue' => 80,
+          'linked_towns' => 0,
+          'unlinked_towns' => 0,
+          'town_revenue' => 0,
+          'pullman_revenue' => 30,
+        }
       )])
-      expect(revenue).to be >= 100
       expect(game.log.map(&:message)).to include(
         'LNWR runs as a national (capacity 3 cities, 0 doubled, 0 towns): '\
         'cities £80 (3 linked, 0 unlinked, 0 at £60), towns £0 (0 linked, 0 unlinked, 0 at £10), Pullman £30'
       )
+      expect(game.log.map(&:message).grep(/additional revenue/)).to be_empty
       expect(national.operating_history[[game.turn, 1]].dividend.kind).to eq('payout')
-      expect(national.operating_history[[game.turn, 1]].revenue).to eq(revenue)
+      expect(national.operating_history[[game.turn, 1]].revenue).to eq(110)
       expect(national.owner.cash).to be > cash
       expect(national.share_price.price).to be > 100
     end
@@ -559,9 +570,13 @@ describe 'G18OE Nationals' do
         routes: [],
         extra_revenue: 1230,
         extra_revenue_parts: {
-          'cities' => { 'linked' => 3, 'unlinked' => 0, 'revenue' => 80 },
-          'towns' => { 'linked' => 0, 'unlinked' => 0, 'revenue' => 0 },
-          'pullman' => 30,
+          'linked_cities' => 1,
+          'unlinked_cities' => 1,
+          'city_revenue' => 1200,
+          'linked_towns' => 0,
+          'unlinked_towns' => 0,
+          'town_revenue' => 0,
+          'pullman_revenue' => 30,
         }
       )]
 
@@ -571,7 +586,7 @@ describe 'G18OE Nationals' do
       expect(national.operating_history[[game.turn, 1]].revenue).to eq(1230)
       expect(game.log.map(&:message)).to include(
         'LNWR runs as a national (capacity 3 cities, 0 doubled, 0 towns): '\
-        'cities £80 (3 linked, 0 unlinked, 0 at £60), towns £0 (0 linked, 0 unlinked, 0 at £10), Pullman £30'
+        'cities £1200 (1 linked, 1 unlinked, 1 at £60), towns £0 (0 linked, 0 unlinked, 0 at £10), Pullman £30'
       )
     end
 

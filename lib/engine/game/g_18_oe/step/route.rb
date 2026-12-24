@@ -129,7 +129,7 @@ module Engine
           end
 
           def process_run_routes(action)
-            log_national_revenue(action) if @game.national?(action.entity)
+            log_national_revenue(action.entity, action.extra_revenue_parts) if @game.national?(action.entity)
             @game.check_sea_pool_coverage!(action.routes)
             super
             @round.orient_express_revenue = @game.orient_express_train_revenue(@round.routes)
@@ -179,25 +179,19 @@ module Engine
 
           private
 
-          def log_national_revenue(action)
-            entity = action.entity
-            parts = action.extra_revenue_parts
-            cities = parts['cities']
-            towns = parts['towns']
+          def log_national_revenue(entity, parts)
             revenue = @game.national_revenue(entity)
-            city_capacity = revenue.city_capacity
-            town_capacity = revenue.town_capacity
-            filler_cities = city_capacity - cities['linked'] - cities['unlinked']
-            filler_towns = town_capacity - towns['linked'] - towns['unlinked']
-            @log << "#{entity.name} runs as a national (capacity #{city_capacity} cities, "\
-                    "#{revenue.doubled_capacity} doubled, #{town_capacity} towns): "\
-                    "cities #{@game.format_currency(cities['revenue'])} (#{cities['linked']} linked, "\
-                    "#{cities['unlinked']} unlinked, #{filler_cities} at "\
+            filler_cities = revenue.city_capacity - parts['linked_cities'] - parts['unlinked_cities']
+            filler_towns = revenue.town_capacity - parts['linked_towns'] - parts['unlinked_towns']
+            @log << "#{entity.name} runs as a national (capacity #{revenue.city_capacity} cities, "\
+                    "#{revenue.doubled_capacity} doubled, #{revenue.town_capacity} towns): "\
+                    "cities #{@game.format_currency(parts['city_revenue'])} (#{parts['linked_cities']} linked, "\
+                    "#{parts['unlinked_cities']} unlinked, #{filler_cities} at "\
                     "#{@game.format_currency(@game.national_filler_city_revenue)}), "\
-                    "towns #{@game.format_currency(towns['revenue'])} (#{towns['linked']} linked, "\
-                    "#{towns['unlinked']} unlinked, #{filler_towns} at "\
+                    "towns #{@game.format_currency(parts['town_revenue'])} (#{parts['linked_towns']} linked, "\
+                    "#{parts['unlinked_towns']} unlinked, #{filler_towns} at "\
                     "#{@game.format_currency(@game.national_filler_town_revenue)}), "\
-                    "Pullman #{@game.format_currency(parts['pullman'])}"
+                    "Pullman #{@game.format_currency(parts['pullman_revenue'])}"
           end
 
           def attach_add_on!(train, type)
