@@ -44,7 +44,7 @@ module Engine
           end
 
           def exchange_at_privates_closed?
-            @game.privates_closed && stagecoach_token && stagecoach_token&.corporation&.next_token
+            @game.privates_closed && stagecoach_token&.corporation&.next_token
           end
 
           def stagecoach_token

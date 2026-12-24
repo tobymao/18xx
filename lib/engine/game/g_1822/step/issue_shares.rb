@@ -40,7 +40,7 @@ module Engine
           end
 
           def skip!
-            log_skip(current_entity) if !@acted && current_entity && current_entity.corporation? && current_entity.type == :major
+            log_skip(current_entity) if !@acted && current_entity&.corporation? && current_entity.type == :major
             pass!
           end
         end
