@@ -18,6 +18,13 @@ describe 'POST /api/game/<game_id>/action', :api do
     expect(status).to eq(200)
   end
 
+  def broadcasts(action, user:)
+    sent = {}
+    allow(MessageBus).to receive(:publish) { |channel, data| sent[channel] = data }
+    expect_success(action, user: user)
+    sent
+  end
+
   def expect_finished(result:, manually_ended:)
     game.reload
     expect(game.status).to eq('finished')
@@ -131,25 +138,50 @@ describe 'POST /api/game/<game_id>/action', :api do
         let(:fixture) { fixture }
         let(:action_id) { action_id }
 
-        it 'saves the result' do
-          expect_success(action, user: player(submitter))
+        it 'saves the result and tells every player' do
+          sent = broadcasts(action, user: player(submitter))
+
+          expect(sent['/turn']).to include(user_ids: users.values.map(&:id), type: 'Game Finished', force: true)
           expect_finished(
             result: data['result'].transform_keys { |id| users[id.to_i].id.to_s },
             manually_ended: manually_ended,
           )
+        end
+
+        it 'reopens the game when that is undone' do
+          expect_success(action, user: player(submitter))
+          expect_success({ 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player' }, user: owner)
+
+          expect(game.reload.values).to include(status: 'active', finished_at: nil, manually_ended: nil)
+          expect(game.result.to_h).to eq({})
         end
       end
     end
 
     context 'when the next action needs another player' do
       it 'broadcasts the action and notifies that player' do
-        allow(MessageBus).to receive(:publish)
-        expect_success(action, user: player(1))
+        sent = broadcasts(action, user: player(1))
 
-        expect(MessageBus).to have_received(:publish)
-          .with("/game/#{game.id}", hash_including('id' => 1, 'type' => 'bid'), any_args)
-        expect(MessageBus).to have_received(:publish)
-          .with('/turn', hash_including(user_ids: [player(2).id], type: 'Your Turn'))
+        expect(sent["/game/#{game.id}"]).to include('id' => 1, 'type' => 'bid')
+        expect(sent['/turn'])
+          .to include(user_ids: [player(2).id], type: 'Your Turn', force: false, game_url: end_with("/game/#{game.id}"))
+      end
+    end
+
+    context 'when the action names another user as its submitter' do
+      let(:fixture) { '1889/hs_lhglbbiz_17502' }
+      let(:action_id) { 42 }
+
+      it 'broadcasts it as sent by the real one' do
+        sent = broadcasts(action.merge('user' => player(1).id), user: player(3))
+
+        expect(sent["/game/#{game.id}"]).to include('user' => player(3).id)
+      end
+    end
+
+    context 'when the user is not in the game' do
+      it 'refuses the action' do
+        expect_refusal(action, user: create_user('action_spec_stranger'), status: 401, error: /not authorized/)
       end
     end
 
@@ -193,6 +225,18 @@ describe 'POST /api/game/<game_id>/action', :api do
 
         expect(game.actions_dataset.last.action.to_h).to eq(message(player(2)))
         expect(game.reload.values).to include(state)
+      end
+
+      {
+        'hello' => [],
+        'hello @all' => [1, 3],
+        'hello @action_spec_344' => [3],
+      }.each do |text, pinged|
+        it "notifies #{pinged.empty? ? 'nobody' : "player #{pinged.join(' and ')}"} about '#{text}'" do
+          turn = broadcasts(message(player(2)).merge('message' => text), user: player(2))['/turn']
+
+          expect(turn&.dig(:user_ids).to_a).to match_array(pinged.map { |number| player(number).id })
+        end
       end
 
       it 'refuses one sent as another player' do
@@ -246,24 +290,23 @@ describe 'POST /api/game/<game_id>/action', :api do
       expect(game.reload.values).to include(status: 'active', round: 'Stock Round', turn: 2, acting: [player.id])
     end
 
-    it 'broadcasts the action with its id and without the metadata' do
-      broadcasts = []
-      allow(MessageBus).to receive(:publish) { |channel, data| broadcasts << [channel, data] }
-      expect_success(action.merge('_client_id' => 'client', 'created_at' => 5), user: owner)
+    it 'broadcasts the action with its id and real submitter, and without the metadata' do
+      others_turn = meta.merge('active_players' => [owner.id])
+      forged = { '_client_id' => 'client', 'user' => owner.id, 'created_at' => 5, 'meta' => others_turn }
+      sent = broadcasts(action.merge(forged), user: player)
 
-      saved_at = game.actions_dataset.first.created_at_ts
-      expected = action.except('meta').merge('user' => owner.id, 'created_at' => saved_at, :_client_id => 'client')
-      expect(broadcasts).to eq([["/game/#{game.id}", expected]])
+      saved = game.actions_dataset.first
+      expected = action.except('meta').merge('user' => player.id, 'created_at' => saved.created_at_ts, :_client_id => 'client')
+      expect(sent).to eq("/game/#{game.id}" => expected)
+      expect(saved.user_id).to eq(player.id)
     end
 
     it 'broadcasts a message without an id, so that browsers load the game again' do
-      broadcasts = []
-      allow(MessageBus).to receive(:publish) { |channel, data| broadcasts << [channel, data] }
-      expect_success(message(owner).merge('id' => 1, 'meta' => meta), user: owner)
+      sent = broadcasts(message(owner).merge('id' => 1, 'meta' => meta), user: owner)
 
       saved = game.actions_dataset.first
       expected = message(owner).merge('user' => owner.id, 'created_at' => saved.created_at_ts, :_client_id => nil)
-      expect(broadcasts).to eq([["/game/#{game.id}", expected]])
+      expect(sent).to eq("/game/#{game.id}" => expected)
       expect(saved.action_id).to eq(1)
     end
 
@@ -273,6 +316,20 @@ describe 'POST /api/game/<game_id>/action', :api do
 
     it 'refuses an action that skips an id' do
       expect_refusal(action.merge('id' => 2), user: owner, status: 400, error: 'Game out of sync')
+    end
+
+    it 'refuses an action whose id is taken' do
+      expect_success(action, user: owner)
+      expect_refusal(action, user: player, status: 400, error: 'Game out of sync')
+    end
+
+    it 'accepts metadata from old versions, with player names and no manually_ended' do
+      old = meta.merge('game_status' => 'finished', 'game_result' => { owner.name => 5, player.name => 4 },
+                       'active_players' => [player.name])
+      expect_success(action.merge('meta' => old), user: owner)
+
+      expect(game.reload.acting.to_a).to eq([player.id])
+      expect_finished(result: { owner.id.to_s => 5, player.id.to_s => 4 }, manually_ended: true)
     end
 
     {
