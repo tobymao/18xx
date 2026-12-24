@@ -61,6 +61,23 @@ describe 'G18OE Auto Buy share price (§10.2)' do
     expect(president.percent_of(major)).to eq(40)
   end
 
+  it 'records the exact price per share when an insolvent railroad costs an odd total' do
+    former = game.players.last
+    insolvent = start_regional!(game, 'PLM', former)
+    insolvent.spend(insolvent.cash - 85, game.bank)
+    former.spend(former.cash, game.bank)
+    game.declare_first_round_insolvency!(insolvent)
+    stock_round!(game)
+    cash = president.cash
+
+    program = enable_auto_buy!(insolvent, 2)
+    auto = program.auto_actions.find { |action| action.is_a?(Engine::Action::BuyShares) }
+
+    expect(auto.bundle.share_price).to eq(67.5)
+    expect(president.cash).to eq(cash - 135)
+    expect(insolvent.owner).to eq(president)
+  end
+
   it 'disables the program when the modified price is unaffordable' do
     take_treasury_shares!(game, president, major, 4)
     to_pool!(major, 2)
