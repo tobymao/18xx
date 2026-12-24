@@ -86,7 +86,7 @@ module Engine
             apply!(corporation, action.choice)
             if @round.stock?
               buy_step.use_private_action!
-              @game.disable_other_programs!(action.entity, corporation)
+              @round.players_history[action.entity.player][corporation] << action if @mode == :repar
             end
             reset
           end

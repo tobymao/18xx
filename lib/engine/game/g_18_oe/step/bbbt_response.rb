@@ -58,9 +58,7 @@ module Engine
           def process_choose(action)
             raise GameError, 'Only the private owner may act' unless action.entity == @game.bbbt_owner
 
-            target = corporation
             buying? ? reserve!(action) : protect!(action)
-            @game.disable_other_programs!(action.entity, target)
           end
 
           def process_pass(action)

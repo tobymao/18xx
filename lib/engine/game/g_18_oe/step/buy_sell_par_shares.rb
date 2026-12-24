@@ -348,7 +348,6 @@ module Engine
 
             @log << "#{player.name} reserves a share of #{regional.name}"
             @game.reserve_share!(regional)
-            @game.disable_other_programs!(player, regional)
           end
 
           def reservation_prompt?(action)
