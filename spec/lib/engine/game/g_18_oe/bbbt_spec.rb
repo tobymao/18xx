@@ -71,6 +71,19 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(player.companies).not_to include(bbbt)
     end
 
+    it 'stops the other players\' programs on their next turn' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      act!(game, Engine::Action::ProgramBuyShares.new(fund!(game, rival), corporation: regional, until_condition: 2))
+      act!(game, Engine::Action::ProgramSharePass.new(game.players[2]))
+      choose!(player, 'bbbt_repar', bbbt)
+      choose!(player, 'repar_75', regional)
+
+      2.times do
+        act!(round, Engine::Action::Pass.new(round.current_entity))
+        expect(round.auto_actions.map(&:reason)).to eq(['Unknown action choose disabling for safety'])
+      end
+    end
+
     it 'can be cancelled without using the private or the stock action' do
       choose!(player, 'bbbt_repar', bbbt)
       act!(round, Engine::Action::Pass.new(player))
@@ -192,6 +205,14 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(game.face_down_private?(bbbt)).to be(true)
       expect(player.companies).to include(bbbt)
       expect(game.status_array(regional)).to include(['Custodianship: a'])
+    end
+
+    it 'leaves the other players\' programs on' do
+      act!(game, Engine::Action::ProgramSharePass.new(rival))
+      reserve!
+      act!(round, Engine::Action::Pass.new(player))
+
+      expect(round.auto_actions.map(&:class)).to eq([Engine::Action::Pass])
     end
 
     it 'blocks other players from buying the reserved share but not the other one' do
