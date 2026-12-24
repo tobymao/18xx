@@ -281,7 +281,7 @@ module Engine
           boundary = sea_boundary_zones(from_sea, to_sea).min_by do |zone|
             sea_zone_distance(from_zone, zone) + sea_zone_distance(zone, to_zone)
           end
-          from_count = [[boundary ? sea_zone_distance(from_zone, boundary) : units, units].min, 0].max
+          from_count = (boundary ? sea_zone_distance(from_zone, boundary) : units).clamp(0, units)
           ([from_sea] * from_count) + ([to_sea] * (units - from_count))
         end
 

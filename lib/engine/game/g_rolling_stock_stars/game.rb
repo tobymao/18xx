@@ -135,8 +135,7 @@ module Engine
           right = @stock_market.share_price([r, c + 1])
           left = @stock_market.share_price([r, c - 1])
 
-          diff = corporation_stars(corporation, cash) - target_stars(corporation)
-          diff = [[diff, 2].min, -2].max
+          diff = (corporation_stars(corporation, cash) - target_stars(corporation)).clamp(-2, 2)
 
           target = if diff > -2 && diff < 2
                      @stock_market.share_price([r, c + diff])

@@ -161,7 +161,7 @@ module Engine
             # PAR price is average of lowest and highest priced
             # rounded down between 100-200 in either convert or par_3 areas
             min, max = @merging.map { |c| c.share_price.price }.minmax
-            new_price = [200, [100, (max + min)].max].min
+            new_price = (max + min).clamp(100, 200)
             @game.stock_market.share_prices_with_types(%i[par par_2]).find do |sp|
               sp.price <= new_price
             end

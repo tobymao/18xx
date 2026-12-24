@@ -120,7 +120,7 @@ module View
       return h(:div, [title, h(:p, 'No active bans.')]) if @admin_bans.empty?
 
       last_page = ((@admin_bans.size - 1) / BANS_PER_PAGE).floor
-      page = [[@admin_bans_page, 0].max, last_page].min
+      page = @admin_bans_page.clamp(0, last_page)
       offset = page * BANS_PER_PAGE
 
       rows = @admin_bans.slice(offset, BANS_PER_PAGE).map do |ban|

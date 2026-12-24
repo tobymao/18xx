@@ -760,3 +760,128 @@ describe 'G18OE saved route into a pathless city of a multi-city tile' do
     expect(rebuilt.chains.first[:crossing].units).to eq(route.chains.first[:crossing].units)
   end
 end
+
+describe 'G18OE saved route skips' do
+  include G18OESpecHelpers
+
+  let(:game) { new_game }
+  let(:player) { game.players.first }
+  let(:minor) { start_minor!(game, 'K', player, 'RU') }
+  let(:steps) do
+    [Engine::Game::G18OE::Step::Track, Engine::Game::G18OE::Step::Route, Engine::Game::G18OE::Step::BuyTrain]
+  end
+
+  def prepare_round!(target_game, entity, step_classes)
+    round = Engine::Round::Operating.new(target_game, step_classes, round_num: 1)
+    round.entities = [entity]
+    round.instance_variable_set(:@current_operator, entity)
+    enter_round!(target_game, round)
+    round
+  end
+
+  def give_train!(target_game, corporation)
+    train = target_game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
+    target_game.buy_train(corporation, train, :free)
+    train
+  end
+
+  it 'records and replays a route skip without asking the graph' do
+    give_train!(game, minor)
+    round = prepare_round!(game, minor, steps)
+    action = Engine::Action::Pass.new(minor)
+    game.process_action(action, add_auto_actions: true).maybe_raise!
+    recorded = JSON.parse(JSON.generate(action.to_h))
+
+    autos = recorded.fetch('auto_actions')
+    expect(autos.map { |auto| auto['type'] }).to eq(%w[skip])
+    expect(autos.map { |auto| auto['entity'] }).to eq(%w[K])
+    expect(round_step(round, Engine::Game::G18OE::Step::Route)).to be_passed
+    expect(game.log.map(&:message)).to include('K skips run routes')
+
+    replay = new_game
+    replay_minor = start_minor!(replay, 'K', replay.players.first, 'RU')
+    give_train!(replay, replay_minor)
+    replay_round = prepare_round!(replay, replay_minor, steps)
+    replay.instance_variable_set(:@loading, true)
+    expect(replay).not_to receive(:can_run_route?)
+    expect(replay.graph).not_to receive(:compute)
+    replay.process_action(recorded).maybe_raise!
+
+    expect(round_step(replay_round, Engine::Game::G18OE::Step::Route)).to be_passed
+    expect(replay.log.map(&:message)).to include('K skips run routes')
+  end
+
+  it 'refuses a skip when the railroad can run a route' do
+    major = start_major!(game, 'DSJ', player)
+    give_train!(game, major)
+    round = prepare_round!(game, major, [Engine::Game::G18OE::Step::Route])
+    step = round_step(round, Engine::Game::G18OE::Step::Route)
+
+    expect(game.can_run_route?(major)).to be(true)
+    expect(step.actions(major)).to eq(%w[run_routes])
+    expect { act!(round, Engine::Action::Skip.new(major)) }
+      .to raise_error(Engine::GameError, /Blocking step Run Routes cannot process action skip/)
+  end
+
+  it 'trusts a saved route skip while loading even when the railroad can run a route' do
+    major = start_major!(game, 'DSJ', player)
+    give_train!(game, major)
+    round = prepare_round!(game, major, [Engine::Game::G18OE::Step::Route])
+    step = round_step(round, Engine::Game::G18OE::Step::Route)
+    game.instance_variable_set(:@loading, true)
+    expect(game).not_to receive(:can_run_route?)
+
+    expect(step.actions(major)).to eq(%w[run_routes skip])
+    act!(round, Engine::Action::Skip.new(major))
+
+    expect(step).to be_passed
+    expect(game.log.map(&:message)).to include("#{major.name} skips run routes")
+  end
+
+  it 'does not save a skip when the railroad has no train' do
+    round = prepare_round!(game, minor, [Engine::Game::G18OE::Step::Route])
+    step = round_step(round, Engine::Game::G18OE::Step::Route)
+    expect(game).not_to receive(:can_run_route?)
+
+    expect(step.actions(minor)).to eq([])
+    expect(step.auto_actions(minor)).to be_nil
+  end
+end
+
+describe 'G18OE consecutive saved skips' do
+  include G18OESpecHelpers
+
+  it 'saves token and route skips in order across a minor and a national' do
+    game = new_game
+    player = game.players.first
+    minor = start_minor!(game, 'K', player, 'RU')
+    train = game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
+    game.buy_train(minor, train, :free)
+    national = start_major!(game, 'DSJ', player)
+    game.form_national!(national)
+    national.tokens << Engine::Token.new(national, price: 0)
+    allow(game).to receive(:tile_point_budget).and_call_original
+    allow(game).to receive(:tile_point_budget).with(national).and_return(0)
+    allow(game).to receive(:token_graph_for_entity).and_call_original
+    allow(game).to receive(:token_graph_for_entity).with(national).and_return(double(can_token?: false))
+    round = Engine::Round::Operating.new(
+      game,
+      [Engine::Game::G18OE::Step::Track, Engine::Game::G18OE::Step::Token, Engine::Game::G18OE::Step::Route],
+      round_num: 1
+    )
+    round.entities = [minor, national]
+    round.instance_variable_set(:@current_operator, minor)
+    enter_round!(game, round)
+    action = Engine::Action::Pass.new(minor)
+    game.process_action(action, add_auto_actions: true).maybe_raise!
+
+    expect(action.auto_actions.map { |auto| [auto.type, auto.entity] })
+      .to eq([['skip', minor], ['skip', minor], ['skip', national]])
+    messages = game.log.map(&:message)
+    token_skip = messages.index("#{minor.name} skips place a token")
+    route_skip = messages.index("#{minor.name} skips run routes")
+    national_skip = messages.index("#{national.name} skips place a token")
+    expect(token_skip).to be < route_skip
+    expect(route_skip).to be < national_skip
+  end
+end
