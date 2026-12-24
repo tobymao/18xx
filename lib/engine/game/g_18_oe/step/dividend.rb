@@ -33,7 +33,6 @@ module Engine
             when :minor
               kind = total_revenue.zero? ? 'withhold' : 'half'
             when :national
-              log_national_revenue
               kind = total_revenue.zero? ? 'withhold' : 'payout'
             else
               return super
@@ -66,15 +65,6 @@ module Engine
             else
               %i[withhold half payout]
             end
-          end
-
-          private
-
-          def log_national_revenue
-            capacity = @game.national_revenue(current_entity)
-            @log << "#{current_entity.name} runs as a national (capacity #{capacity.city_capacity} cities, "\
-                    "#{capacity.doubled_capacity} doubled, #{capacity.town_capacity} towns): "\
-                    "#{@game.format_currency(total_revenue)}"
           end
         end
       end

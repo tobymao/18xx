@@ -35,12 +35,9 @@ module Engine
           end
 
           def auto_actions(entity)
-            if entity == current_entity && @game.national?(entity) && !@game.repeat_last_revenue?(entity)
-              revenue = @game.national_revenue(entity).total
-              return [Engine::Action::RunRoutes.new(entity, routes: [], extra_revenue: revenue)]
-            end
+            return super unless @game.national?(entity)
 
-            super
+            [Engine::Action::RunRoutes.new(entity, routes: [], extra_revenue: @game.national_revenue(entity).total)]
           end
 
           def combining_offered?(entity)
@@ -82,15 +79,18 @@ module Engine
           end
 
           def log_skip(entity)
-            return if @game.repeat_last_revenue?(entity) || @game.national?(entity)
+            return if @game.repeat_last_revenue?(entity)
 
             super
           end
 
           def log_extra_revenue(entity, extra_revenue)
-            return if @game.national?(entity)
+            return super unless @game.national?(entity)
 
-            super
+            capacity = @game.national_revenue(entity)
+            @log << "#{entity.name} runs as a national (capacity #{capacity.city_capacity} cities, "\
+                    "#{capacity.doubled_capacity} doubled, #{capacity.town_capacity} towns): "\
+                    "#{@game.format_currency(extra_revenue)}"
           end
 
           def help

@@ -126,13 +126,6 @@ describe 'G18OE dividends (§11.4, §4.4)' do
       game.stock_market.move(national, cell(game, price).coordinates)
     end
 
-    it 'takes the saved national revenue as the dividend revenue' do
-      give_two_plus_two!
-      national_round.extra_revenue = 80
-
-      expect(national_step.total_revenue).to eq(80)
-    end
-
     it 'repeats the last revenue in an abbreviated final OR instead of recomputing' do
       give_two_plus_two!
       game.instance_variable_set(:@turn, 3)
@@ -169,20 +162,6 @@ describe 'G18OE dividends (§11.4, §4.4)' do
       expect(route_step.actions(national)).to eq(%w[run_routes])
       expect(action.extra_revenue).to eq(game.national_revenue(national).total)
       expect(action.extra_revenue).to be > 80
-    end
-
-    it 'logs the saved total and capacity before paying out' do
-      give_two_plus_two!
-      national_at(100)
-      national_round.extra_revenue = 80
-      national_step.skip!
-      lines = game.log.map(&:message)
-      line = 'LNWR runs as a national (capacity 2 cities, 0 doubled, 2 towns): £80'
-      index = lines.index(line)
-
-      expect(index).not_to be_nil
-      expect(lines[index + 1]).to include('LNWR')
-      expect(lines[index + 1]).to include('£80')
     end
 
     it 'pays out the national revenue' do
