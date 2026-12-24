@@ -6,7 +6,7 @@ module Engine
   module Game
     module G18OE
       module Step
-        module SavedSkip
+        module SkipAutoAction
           def auto_actions(entity)
             return [Engine::Action::Skip.new(entity)] if entity == current_entity && actions(entity) == %w[skip]
 

@@ -5,14 +5,14 @@ require_relative '../../../action/buy_corporation'
 require_relative '../../../action/convert'
 require_relative '../../../action/choose'
 require_relative '../../../action/merge'
-require_relative 'saved_skip'
+require_relative 'skip_auto_action'
 
 module Engine
   module Game
     module G18OE
       module Step
         class BuySellParShares < Engine::Step::BuySellParShares
-          include SavedSkip
+          include SkipAutoAction
 
           PURCHASE_ACTIONS = Engine::Step::BuySellParShares::PURCHASE_ACTIONS +
                              [Action::Choose, Action::BuyCorporation, Action::Merge]

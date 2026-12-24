@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
 require_relative '../../../step/route'
-require_relative 'saved_skip'
+require_relative 'skip_auto_action'
 
 module Engine
   module Game
     module G18OE
       module Step
         class Route < Engine::Step::Route
-          include SavedSkip
+          include SkipAutoAction
 
           ORIENT_EXPRESS_HELP = '2+2, 3 and 4 trains may be combined into one train to make an Orient Express run. '\
                                 'A combined train must run an Orient Express route; use Undo to cancel a combination.'

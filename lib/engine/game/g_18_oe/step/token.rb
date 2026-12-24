@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require_relative '../../../step/token'
-require_relative 'saved_skip'
 require_relative 'skip_abbreviated_round'
+require_relative 'skip_auto_action'
 require_relative 'station_token_selection'
 require_relative 'track_rights_tokener'
 
@@ -11,7 +11,7 @@ module Engine
     module G18OE
       module Step
         class Token < Engine::Step::Token
-          include SavedSkip
+          include SkipAutoAction
           include SkipAbbreviatedRound
           include StationTokenSelection
           include TrackRightsTokener
