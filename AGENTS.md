@@ -167,6 +167,8 @@ for StackProf diagnosis only. Compare the same phase and warm/cold regime, and c
   discretion.
 - Title specs live in `spec/lib/engine/game/g_<title>/`. View specs live in `spec/assets/app/view/`, and rendered-page
   assertions against fixtures go in `spec/assets_spec.rb`.
+- Request specs for `api.rb` and `routes/` live in `spec/api/` and use `spec/api_helper.rb`. They need `DATABASE_URL` set
+  to a migrated database, roll back everything they write, and are skipped without it.
 - Fixtures live in `public/fixtures/<fixture dir>/` (`spec/fixtures` is a symlink) and run automatically in
   the shards under `spec/lib/engine/game/fixtures/`. See `public/fixtures/README.md` for the required fields and formatting
   (`make fixture_format`).

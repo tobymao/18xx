@@ -171,6 +171,8 @@ class Api
 
           not_authorized! unless game.user_id == user.id
 
+          halt(400, 'Game has already started') unless game.status == 'new'
+
           # POST '/api/game/<game_id>/delete
           r.is 'delete' do
             game_h = game.to_h.merge(deleted: true)
