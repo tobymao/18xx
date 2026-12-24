@@ -100,7 +100,7 @@ module Engine
         MARKET_TEXT = Base::MARKET_TEXT.merge(par: 'Railroad Company par values',
                                               par_1: 'additional par values in Phase 3+',
                                               par_2: 'additional par values in Phase 5+').freeze
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
           green_par: ['Green Par Available', 'Phase 3: Railroad Companies may now additionally start at $90 or $100'],
           brown_par: ['Brown Par Available', 'Phase 5: Railroad Companies may now additionally start at $110 or $120'],
@@ -121,7 +121,6 @@ module Engine
           remove_unplaced_coal_dt: ['Remove Unplaced Coal DTs', 'Phase 3-7: Coal DTs still on a Coal Company\'s charter from the previous phase are discarded'],
           remove_forts: ['Remove Forts', 'Remove forts whose color matches the previous phase'],
         ).freeze
-        # rubocop:enable Layout/LineLength
         STATUS_TEXT = {
           'can_buy_companies' => ['Can Buy Privates',
                                   'All Railroad Companies can buy private companies from players'],

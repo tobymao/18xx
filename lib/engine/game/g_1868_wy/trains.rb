@@ -47,7 +47,7 @@ module Engine
           }.merge(kwargs).freeze
         end
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         PHASES = [
           def_phase('2', 4, [:yellow]),
           def_phase('3', 4, %i[yellow green]),
@@ -57,7 +57,6 @@ module Engine
           def_phase('7', 2, %i[yellow green brown gray], operating_rounds: 3, status: %w[all_corps_available full_capitalization]),
           def_phase('8', 2, %i[yellow green brown gray], operating_rounds: 3, status: %w[all_corps_available full_capitalization]),
         ].freeze
-        # rubocop:enable Layout/LineLength
 
         TRAINS = [
           def_train('2',  80, '2+2',  120, 7, rusts_on: '4', on: nil),

@@ -35,7 +35,7 @@ module Engine
           }
         end
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_uk_limited_game_hexes
           {
             gray: {
@@ -70,7 +70,6 @@ module Engine
             },
           }
         end
-        # rubocop:enable Layout/LineLength
 
         # DGN GFN PHX KKN SPX
         def map_uk_limited_game_corporations(corps)

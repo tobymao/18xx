@@ -812,7 +812,7 @@ module Engine
         #  12. Madras (Madras, Trichinopoly).
         #  13. Mysore (Mysore, Bangalore).
         # Kashmir, Baluchistan, Central India and Nepal do not have any large cities.
-        # rubocop: disable Layout/HashAlignment, Layout/MultilineHashKeyLineBreaks
+        # rubocop: disable-next Layout/HashAlignment, Layout/MultilineHashKeyLineBreaks
         TOKEN_DISTANCES = {
           'A6' => {
             'A6'  => 0, 'B7'  => 1, 'C8'  => 1, 'D5'  => 1, 'E12' => 1, 'G2'  => 2, 'F9'  => 2,
@@ -920,7 +920,6 @@ module Engine
             'H7'  => 2, 'K6'  => 1, 'L13' => 2, 'O14' => 1, 'P13' => 1, 'O10' => 0, 'O12' => 0
           },
         }.freeze
-        # rubocop: enable Layout/HashAlignment, Layout/MultilineHashKeyLineBreaks
       end
     end
   end
