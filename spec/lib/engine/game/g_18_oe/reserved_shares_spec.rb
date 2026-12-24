@@ -120,6 +120,18 @@ describe 'G18OE reserved shares (§8.4)' do
     expect(step.pass_description).to eq('Pass (Reserve Share)')
   end
 
+  it 'uses the ordinary pass label when a later-round conversion has no share to buy' do
+    lnwr
+    round = stock_round!(game)
+    pass_until!(round, president)
+    allow(game).to receive(:major_phase?).and_return(true)
+    president.spend(president.cash, game.bank)
+    act!(round, Engine::Action::Convert.new(lnwr))
+
+    expect(round.active_step.actions(president)).to eq(['pass'])
+    expect(round.active_step.pass_description).to eq('Done (Share)')
+  end
+
   it 'cannot be made once the president holds one of the secondary shares' do
     lnwr
     stub_major_phase!
