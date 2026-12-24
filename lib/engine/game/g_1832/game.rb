@@ -157,6 +157,7 @@ module Engine
           @coal_token_counter = 5
           @miami_first_run_round = nil
           @p4_invested_in = nil
+          @started_in_round = {}
           @final_merger_triggered = false
           @saved_or_round = nil
 
@@ -322,6 +323,20 @@ module Engine
           return false if corporation.type == :system
 
           super
+        end
+
+        def par_corporation(corporation, share_price)
+          super
+
+          @started_in_round[corporation] = @round_counter
+        end
+
+        def started_this_round?(corporation)
+          @started_in_round[corporation] == @round_counter
+        end
+
+        def london_can_invest_in?(corporation)
+          !@p4_invested_in && corporation.ipoed && !corporation.operated? && started_this_round?(corporation)
         end
 
         def london_company
