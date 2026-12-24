@@ -1005,20 +1005,20 @@ describe 'Assets' do
                                               'Lay yellow tile (plain): 1 Influence', 'Place a base: 5 Influence')
       end
 
-      it 'renders the Proposal of a Voting Round with the Market Regulation' do
+      it 'renders the Proposal of a Voting Round with the regulations in the help' do
         game = frost_game_until_float
         frost_play_until(game, Engine::Game::GFrost1831::Step::Proposal)
 
-        expect(render_frost(game)).to include('Criterion', 'R1. Track Laying', 'R4. Favor', 'Market Regulation',
-                                              'R1. Track Laying', '£0 + £20', 'hammer.svg')
+        expect(render_frost(game)).to include('Criterion', 'R1. Track Laying: Normal (£0 + £20)',
+                                              'R4. Favor: Normal (-2 / -4)', 'Voting order: ')
       end
 
       it 'renders the vote on the proposed criterion' do
         game = frost_game_until_float
         frost_play_until(game, Engine::Game::GFrost1831::Step::Vote)
 
-        expect(render_frost(game)).to include('R1. Track Laying Vote', 'Loosen (0◆)', 'Tighten (0◆)', 'Market Regulation',
-                                              'Shareholder')
+        expect(render_frost(game)).to include('R1. Track Laying Vote', 'Loosen (0◆)', 'Tighten (0◆)',
+                                              'R1. Track Laying: Normal (£0 + £20)', 'Voting order: ')
       end
     end
 

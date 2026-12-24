@@ -47,8 +47,8 @@ module Engine
             choices.merge(PASS => 'Pass')
           end
 
-          def choice_view
-            'GFrost1831::Voting'
+          def help
+            @game.voting_help
           end
 
           def process_choose(action)

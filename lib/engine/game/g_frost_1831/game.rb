@@ -296,6 +296,13 @@ module Engine
 
         REGULATION_SETTINGS = %w[Loose Normal Tight].freeze
 
+        REGULATION_EFFECTS = {
+          'R1' => ['£0 + £0', '£0 + £20', '£20 + £20'],
+          'R2' => ['£0 any', '£20 plain / £0 city', '£20 any'],
+          'R3' => ['70%', '60%', '50%'],
+          'R4' => ['-2 / -3', '-2 / -4', '-3 / -4'],
+        }.freeze
+
         REGULATION_COST = 20
 
         R3_OWNERSHIP_LIMITS = [70, 60, 50].freeze
@@ -1308,6 +1315,19 @@ module Engine
 
         def regulation_setting(regulation_id)
           self.class::REGULATION_SETTINGS[regulation_value(regulation_id)]
+        end
+
+        def regulation_effect(regulation_id, value = regulation_value(regulation_id))
+          self.class::REGULATION_EFFECTS[regulation_id][value]
+        end
+
+        def voting_help
+          regulations = @regulations.keys.map do |regulation|
+            lock = locked_regulation?(regulation) ? ' 🔒' : ''
+            "#{regulation_title(regulation)}: #{regulation_setting(regulation)} (#{regulation_effect(regulation)})#{lock}"
+          end
+          order = faction_voting_order.map { |faction| "#{faction.name} (#{faction_influence(faction.id)}◆)" }
+          [*regulations, "Voting order: #{order.join(', ')}"]
         end
 
         def regulation_label(regulation_id)

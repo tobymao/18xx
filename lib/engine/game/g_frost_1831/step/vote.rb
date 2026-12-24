@@ -48,8 +48,8 @@ module Engine
             choices.merge(PASS => 'Maintain (0◆)')
           end
 
-          def choice_view
-            'GFrost1831::Voting'
+          def help
+            @game.voting_help
           end
 
           def auto_actions(entity)
