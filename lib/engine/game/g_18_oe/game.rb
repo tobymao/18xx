@@ -2474,9 +2474,7 @@ module Engine
         end
 
         def orient_express_reachable?(corporation)
-          graph = token_graph_for_entity(corporation)
-          reachable = graph.reachable_hexes(corporation).keys
-          reachable |= graph.sea_connectivity(corporation).landings.keys
+          reachable = token_graph_for_entity(corporation).reachable_hexes(corporation).keys
           reachable.intersect?(orient_express_origin_hexes) && reachable.intersect?(orient_express_destination_hexes)
         end
 

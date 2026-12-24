@@ -26,13 +26,7 @@ module View
           show_percentage = @percentages_available > 1 ||
                             (bundle.percent != bundle.corporation.share_percent && !bundle.presidents_share)
           reduced_price = @game.format_currency(bundle.price - @swap_share.price) if @swap_share
-          if step.respond_to?(:modify_purchase_price)
-            if (modified_bundle_price = step.modify_purchase_price(bundle)) == bundle.price
-              modified_bundle_price = nil
-            else
-              modified_share_price = modified_bundle_price / bundle.num_shares
-            end
-          end
+          modified_share_price = step.modified_share_price(bundle) if step.respond_to?(:modified_share_price)
 
           text = @prefix.to_s
           text += " #{@partial_percent}% of" if @partial_percent
@@ -41,7 +35,7 @@ module View
           text += ' Preferred' if @share.preferred
           text += ' Share'
           text += " (#{reduced_price} + #{@swap_share.percent}% Share)" if @swap_share
-          text += " (#{@game.format_currency(modified_bundle_price)})" if modified_bundle_price
+          text += " (#{@game.format_currency(step.modify_purchase_price(bundle))})" if modified_share_price
           text += " for #{@purchase_for.name}" if @purchase_for
 
           process_buy = lambda do

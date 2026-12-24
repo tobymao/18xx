@@ -43,6 +43,39 @@ module Engine
         expect(corporation.president?(player_1)).to be_truthy
       end
 
+      describe 'auto actions when another player buys the presidency' do
+        let(:game) { Game::G1889::Game.new(%w[a b c], user: 'a') }
+        let(:auto_buy) { Action::ProgramBuyShares.new(player_1, corporation: corporation, until_condition: 5) }
+        let(:auto_pass) { Action::ProgramSharePass.new(player_1) }
+        let(:unconditional_pass) { Action::ProgramSharePass.new(player_1, unconditional: true) }
+        let(:merger_pass) { Action::ProgramMergerPass.new(player_1) }
+
+        before do
+          subject.buy_shares(player_1, corporation.shares[0])
+          2.times { subject.buy_shares(player_2, corporation.shares.first) }
+          game.programmed_actions[player_1].push(auto_buy, auto_pass, unconditional_pass, merger_pass)
+          game.programmed_actions[player_3] << Action::ProgramSharePass.new(player_3)
+        end
+
+        it 'turns off Auto Buy and conditional Auto Pass for the outgoing president only' do
+          subject.buy_shares(player_2, corporation.shares.first)
+
+          expect(corporation.owner).to eq(player_2)
+          expect(game.programmed_actions[player_1]).to eq([unconditional_pass, merger_pass])
+          expect(game.programmed_actions[player_3].size).to eq(1)
+          expect(game.log.map(&:message)).to include(
+            "-- Disabled programmed action 'Pass in Stock Round' due to 'b became president of #{corporation.name}'"
+          )
+        end
+
+        it 'keeps them on while the president stays the same' do
+          subject.buy_shares(player_3, corporation.shares.first)
+
+          expect(corporation.owner).to eq(player_1)
+          expect(game.programmed_actions[player_1].size).to eq(4)
+        end
+      end
+
       it 'can swap presidency' do
         subject.buy_shares(player_1, corporation.shares[0])
         subject.buy_shares(player_2, corporation.shares[1])
