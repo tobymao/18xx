@@ -35,6 +35,15 @@ module Engine
         expect([vp_cert.corporation, vp_cert.president, vp_cert.percent]).to eq([system, false, 10])
       end
 
+      it 'moves the holder\'s share holdings from the component to the system' do
+        component = game.corporation_by_id('SALR')
+
+        expect(system.share_holders[player_b]).to eq(10)
+        expect(player_b.shares_by_corporation[system]).to eq(system.vice_president_certs)
+        expect(component.share_holders[player_b]).to eq(0)
+        expect(player_b.shares_by_corporation[component]).not_to include(system.vice_president_certs.first)
+      end
+
       it 'is offered for sale as one 10% certificate, not in halves' do
         act_as(player_b)
 
