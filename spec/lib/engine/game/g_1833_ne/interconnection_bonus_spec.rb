@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'helpers'
+require 'engine/auto_router'
 
 describe 'G1833NE interconnection bonuses' do
   include G1833NESpecHelpers
@@ -35,14 +36,31 @@ describe 'G1833NE interconnection bonuses' do
   it 'rejects an extension that does not end at an interconnection destination' do
     route = route_through(buy_train!(corporation, '2'), 'B3', 'C12', 'E20')
 
-    expect { route.revenue }.to raise_error(Engine::RouteTooLong, /interconnection extension/)
+    expect { route.revenue }.to raise_error(Engine::GameError, /interconnection extension/)
   end
 
   it 'requires the train to run from the origin before the extension starts' do
     token!('H17', corporation)
     route = route_through(buy_train!(corporation, '2'), 'H17', 'G22', 'E20', 'C12', 'B3')
 
-    expect { route.revenue }.to raise_error(Engine::RouteTooLong, /interconnection extension/)
+    expect { route.revenue }.to raise_error(Engine::RouteTooLong, /too many stops/)
+  end
+
+  it 'auto-routes a longer extension when the corporation has a token at both ends' do
+    token!('G22', corporation)
+    train = buy_train!(corporation, '2')
+    routes, = Engine::AutoRouter.new(game).path([train], corporation)
+
+    expect(routes[train].map(&:revenue).max).to eq(30 + 20 + 70)
+  end
+
+  it 'finds the main run once while the auto-router compares route combinations' do
+    route = route_through(buy_train!(corporation, '2'), 'B3', 'C12', 'E20', 'G22')
+    route.revenue
+
+    expect(game).not_to receive(:find_main_run)
+    route.clear_cache!(only_routes: true)
+    expect(route.revenue).to eq(30 + 20 + 70)
   end
 
   it 'pays the Phase III value of the Montreal to Boston bonus' do

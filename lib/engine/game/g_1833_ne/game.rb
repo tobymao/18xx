@@ -748,55 +748,60 @@ module Engine
 
         def check_other(route)
           super
-          check_extension(route)
           return if route.visited_stops.none? { |stop| stop.hex.id == DH_HEX }
           return if company_by_id(DH_COMPANY).owner == route.corporation
 
           raise GameError, "Only the owner of the D&H RR may run to #{DH_HEX}"
         end
 
-        def check_extension(route)
-          return if extension(route).empty?
+        def check_connected(route, corporation)
+          return super if extension(route).empty?
+
+          super(route, nil)
           return unless interconnection_bonuses(route, route.visited_stops, extension(route)).empty?
 
-          raise RouteTooLong, 'An interconnection extension must end at a location that earns an interconnection bonus'
-        end
-
-        def check_connected(route, corporation)
-          ignore_blocked_cities = !extension(route).empty?
-          super(route, ignore_blocked_cities ? nil : corporation)
+          raise GameError, 'An interconnection extension must end at a location that earns an interconnection bonus'
         end
 
         def visited_stops(route)
-          route_split(route)[:main_run]
+          route.shared_cache[:trial_main_run] || find_main_run(route)
         end
 
         def extension(route)
-          route_split(route)[:extension]
-        end
-
-        def route_split(route)
-          route.shared_cache[:route_split] ||= find_route_split(route)
-        end
-
-        def find_route_split(route)
+          main_run = route.visited_stops
           stops = all_stops(route)
-          whole_route = { main_run: stops, extension: [] }
-          return whole_route if !includes_token?(route, stops) || train_can_run?(route, stops)
+          stops = stops.reverse unless stops.first == main_run.first
+          stops.drop(main_run.size)
+        end
 
-          splits = [stops, stops.reverse].flat_map { |ordered_stops| possible_splits(route, ordered_stops) }
-          splits.max_by { |split| revenue_if_split(route, split) } || whole_route
+        def find_main_run(route)
+          stops = all_stops(route)
+          return stops if !includes_token?(route, stops) || train_can_run?(route, stops)
+
+          main_runs = [stops, stops.reverse].flat_map { |ordered_stops| possible_main_runs(route, ordered_stops) }
+          main_runs.max_by { |main_run| revenue_with_main_run(route, main_run) } || stops
         end
 
         def all_stops(route)
           route.connection_data.flat_map { |connection| [connection[:left], connection[:right]] }.compact.uniq
         end
 
-        def possible_splits(route, ordered_stops)
-          splits = (ordered_stops.size - 1).downto(2).map do |size|
-            { main_run: ordered_stops.first(size), extension: ordered_stops.drop(size) }
+        def possible_main_runs(route, ordered_stops)
+          main_runs = (2...ordered_stops.size).map { |size| ordered_stops.first(size) }
+          runnable = main_runs.take_while { |main_run| train_can_run?(route, main_run) }
+          runnable.reverse.select do |main_run|
+            includes_token?(route, main_run) && can_earn_interconnection?(route, main_run, ordered_stops)
           end
-          splits.select { |split| includes_token?(route, split[:main_run]) && train_can_run?(route, split[:main_run]) }
+        end
+
+        def can_earn_interconnection?(route, main_run, ordered_stops)
+          passed_locations = location_names(ordered_stops[0..-2])
+          destinations = interconnections_from(route, main_run).map { |connection| connection[:pair].last }
+          (destinations - passed_locations).intersect?(reachable_locations(route.corporation))
+        end
+
+        def reachable_locations(corporation)
+          location_names(extension_graph.connected_nodes(corporation).keys)
         end
 
         def includes_token?(route, stops)
@@ -814,11 +819,11 @@ module Engine
           false
         end
 
-        def revenue_if_split(route, split)
-          return 0 if interconnection_bonuses(route, split[:main_run], split[:extension]).empty?
-
+        def revenue_with_main_run(route, main_run)
           trial = Engine::Route.new(self, route.phase, route.train, connection_data: route.connection_data)
-          trial.shared_cache[:route_split] = split
+          trial.shared_cache[:trial_main_run] = main_run
+          return 0 if interconnection_bonuses(trial, main_run, extension(trial)).empty?
+
           trial.revenue
         rescue GameError
           0
@@ -869,13 +874,16 @@ module Engine
         def interconnection_bonuses(route, run, extension)
           return [] if extension.empty?
 
-          origins = location_names(run[0..-2])
           destination = extension.last.tile.location_name
-          connections = self.class::INTERCONNECTION_BONUSES.select do |connection|
-            from, to = connection[:pair]
-            to == destination && origins.include?(from)
-          end
+          connections = interconnections_from(route, run).select { |connection| connection[:pair].last == destination }
           [earned_bonuses(connections, route).max_by(&:last)].compact
+        end
+
+        def interconnections_from(route, run)
+          origins = location_names(run[0..-2])
+          self.class::INTERCONNECTION_BONUSES.select do |connection|
+            origins.include?(connection[:pair].first) && bonus_value(connection, route).positive?
+          end
         end
 
         def earned_bonuses(connections, route)
