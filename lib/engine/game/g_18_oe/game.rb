@@ -1178,7 +1178,8 @@ module Engine
 
         def minor_track_rights_zones
           self.class::TRACK_RIGHTS_ZONE_NAMES.keys.select do |zone|
-            @minor_available_regions.key?(zone) || @minor_floated_regions.value?(zone)
+            @minor_available_regions.key?(zone) || @minor_floated_regions.value?(zone) ||
+              !self.class::MINOR_TRACK_RIGHTS_CHITS.key?(zone)
           end
         end
 
