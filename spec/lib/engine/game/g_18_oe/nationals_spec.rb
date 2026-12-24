@@ -503,8 +503,7 @@ describe 'G18OE Nationals' do
       expect(action.auto_actions.map(&:to_h)).to match([include(
         'type' => 'run_routes',
         'routes' => [],
-        'extra_revenue' => 0,
-        'extra_revenue_parts' => {
+        'extra_revenue' => {
           'linked_cities' => 0,
           'unlinked_cities' => 0,
           'city_revenue' => 0,
@@ -538,8 +537,7 @@ describe 'G18OE Nationals' do
       expect(action.auto_actions.map(&:to_h)).to match([include(
         'type' => 'run_routes',
         'routes' => [],
-        'extra_revenue' => 110,
-        'extra_revenue_parts' => {
+        'extra_revenue' => {
           'linked_cities' => 3,
           'unlinked_cities' => 0,
           'city_revenue' => 80,
@@ -568,8 +566,7 @@ describe 'G18OE Nationals' do
       action.auto_actions = [Engine::Action::RunRoutes.new(
         national,
         routes: [],
-        extra_revenue: 1230,
-        extra_revenue_parts: {
+        extra_revenue: {
           'linked_cities' => 1,
           'unlinked_cities' => 1,
           'city_revenue' => 1200,
@@ -581,6 +578,8 @@ describe 'G18OE Nationals' do
       )]
 
       expect(game).not_to receive(:national_zone_hexes)
+      expect_any_instance_of(Engine::Game::G18OE::NationalRevenue).not_to receive(:city_stops)
+      expect_any_instance_of(Engine::Game::G18OE::NationalRevenue).not_to receive(:town_stops)
       game.process_action(action.to_h).maybe_raise!
 
       expect(national.operating_history[[game.turn, 1]].revenue).to eq(1230)

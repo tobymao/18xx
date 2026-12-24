@@ -160,8 +160,9 @@ describe 'G18OE dividends (§11.4, §4.4)' do
 
       expect(game.repeat_last_revenue?(national)).to be(false)
       expect(route_step.actions(national)).to eq(%w[run_routes])
-      expect(action.extra_revenue).to eq(game.national_revenue(national).total)
-      expect(action.extra_revenue).to be > 80
+      expect(action.extra_revenue).to eq(game.national_revenue(national).parts)
+      expect(action.extra_revenue['city_revenue'] + action.extra_revenue['town_revenue'] +
+             action.extra_revenue['pullman_revenue']).to be > 80
     end
 
     it 'pays out the national revenue' do

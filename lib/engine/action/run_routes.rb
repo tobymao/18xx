@@ -6,16 +6,15 @@ require_relative '../route'
 module Engine
   module Action
     class RunRoutes < Base
-      attr_reader :routes, :extra_revenue, :subsidy, :extra_revenue_parts
+      attr_reader :routes, :extra_revenue, :subsidy
 
       REQUIRED_ARGS = %i[routes].freeze
 
-      def initialize(entity, routes:, extra_revenue: 0, subsidy: 0, extra_revenue_parts: nil)
+      def initialize(entity, routes:, extra_revenue: 0, subsidy: 0)
         super(entity)
         @routes = routes
         @extra_revenue = extra_revenue
         @subsidy = subsidy
-        @extra_revenue_parts = extra_revenue_parts
       end
 
       def self.h_to_args(h, game)
@@ -46,7 +45,6 @@ module Engine
           routes: routes,
           extra_revenue: h['extra_revenue'],
           subsidy: h['subsidy'],
-          extra_revenue_parts: h['extra_revenue_parts'],
         }
       end
 
@@ -69,7 +67,6 @@ module Engine
           'routes' => routes,
           'extra_revenue' => extra_revenue,
           'subsidy' => subsidy,
-          'extra_revenue_parts' => extra_revenue_parts,
         }
       end
     end

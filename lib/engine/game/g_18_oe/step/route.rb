@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require_relative '../../../action/run_routes'
 require_relative '../../../step/route'
 require_relative 'skip_auto_action'
 
@@ -37,9 +36,7 @@ module Engine
           def auto_actions(entity)
             return super unless @game.national?(entity)
 
-            revenue = @game.national_revenue(entity)
-            [Engine::Action::RunRoutes.new(entity, routes: [], extra_revenue: revenue.total,
-                                                   extra_revenue_parts: revenue.parts)]
+            [Engine::Action::RunRoutes.new(entity, routes: [], extra_revenue: @game.national_revenue(entity).parts)]
           end
 
           def combining_offered?(entity)
@@ -81,15 +78,17 @@ module Engine
           end
 
           def log_skip(entity)
-            return if @game.repeat_last_revenue?(entity)
+            return if @game.repeat_last_revenue?(entity) || @game.national?(entity)
 
             super
           end
 
           def log_extra_revenue(entity, extra_revenue)
-            return if @game.national?(entity)
+            return super unless @game.national?(entity)
 
-            super
+            @round.extra_revenue = extra_revenue['city_revenue'] + extra_revenue['town_revenue'] +
+                                   extra_revenue['pullman_revenue']
+            log_national_revenue(entity, extra_revenue)
           end
 
           def help
@@ -129,7 +128,6 @@ module Engine
           end
 
           def process_run_routes(action)
-            log_national_revenue(action.entity, action.extra_revenue_parts) if @game.national?(action.entity)
             @game.check_sea_pool_coverage!(action.routes)
             super
             @round.orient_express_revenue = @game.orient_express_train_revenue(@round.routes)
