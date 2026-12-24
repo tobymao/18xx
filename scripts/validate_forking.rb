@@ -105,7 +105,7 @@ def validate(**kwargs)
     when :max
       [Etc.nprocessors - 1, game_count].min
     else
-      [[[Etc.nprocessors - 1, process_count.to_i].min, 1].max, game_count].min
+      [process_count.to_i.clamp(1, [Etc.nprocessors - 1, 1].max), game_count].min
     end
   puts "#{desc}: Will fork into #{process_count} processes" if process_count > 1
 
