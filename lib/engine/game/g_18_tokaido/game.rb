@@ -31,6 +31,7 @@ module Engine
         STARTING_CASH = { 2 => 820, 3 => 550, 4 => 480 }.freeze
         CAPITALIZATION = :full
         MUST_SELL_IN_BLOCKS = false
+        DIVIDEND_PRICE_MOVEMENTS = STANDARD_DIVIDEND_PRICE_MOVEMENTS
 
         PHASES = [
           {

@@ -37,6 +37,7 @@ module Engine
         CAPITALIZATION = :full
 
         MUST_SELL_IN_BLOCKS = false
+        DIVIDEND_PRICE_MOVEMENTS = STANDARD_DIVIDEND_PRICE_MOVEMENTS
 
         GAME_END_CHECK = { bankrupt: :immediate, stock_market: :current_or, bank: :current_or }.freeze
 

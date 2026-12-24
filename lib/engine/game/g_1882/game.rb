@@ -153,6 +153,7 @@ module Engine
 
         MUST_BID_INCREMENT_MULTIPLE = true
         SELL_BUY_ORDER = :sell_buy_sell
+        DIVIDEND_PRICE_MOVEMENTS = STANDARD_DIVIDEND_PRICE_MOVEMENTS
         TRACK_RESTRICTION = :permissive
         DISCARDED_TRAINS = :remove
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(

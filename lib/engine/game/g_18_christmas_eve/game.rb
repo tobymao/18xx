@@ -17,6 +17,7 @@ module Engine
         BANK_CASH = 12_000
 
         SELL_BUY_ORDER = :sell_buy_sell
+        DIVIDEND_PRICE_MOVEMENTS = STANDARD_DIVIDEND_PRICE_MOVEMENTS
 
         GAME_END_CHECK = {
           bankrupt: :immediate,

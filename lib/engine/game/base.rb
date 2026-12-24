@@ -34,6 +34,7 @@ require_relative '../train'
 require_relative '../player_info'
 require_relative '../game_log'
 require_relative 'meta'
+require_relative 'price_movement_chart'
 
 module Engine
   module Game
@@ -91,6 +92,7 @@ module Engine
 
     class Base
       include Game::Meta
+      include PriceMovementChart
 
       attr_reader :raw_actions, :actions, :bank, :cities, :companies, :corporations,
                   :depot, :finished, :graph, :hexes, :id, :loading, :loans, :log, :minors,

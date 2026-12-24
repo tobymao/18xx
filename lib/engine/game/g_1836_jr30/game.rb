@@ -158,6 +158,7 @@ module Engine
                   }].freeze
 
         SELL_BUY_ORDER = :sell_buy_sell
+        DIVIDEND_PRICE_MOVEMENTS = STANDARD_DIVIDEND_PRICE_MOVEMENTS
         TRACK_RESTRICTION = :permissive
         TILE_RESERVATION_BLOCKS_OTHERS = :always
 

@@ -540,8 +540,8 @@ module View
           children << h('div#legend', legend_items)
         end
 
-        if @game.respond_to?(:price_movement_chart)
-          header, *chart = @game.price_movement_chart
+        if (price_movement_chart = @game.price_movement_chart)
+          header, *chart = price_movement_chart
 
           rows = chart.map do |r|
             h(:tr, [

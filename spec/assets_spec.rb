@@ -333,6 +333,16 @@ describe 'Assets' do
       expect(render(titles: ['18OE'], app_route: '/tiles/18OE/all')).to include('18OE Tile Manifest')
     end
 
+    {
+      '1889' => 'Each share sold',
+      '18FL' => 'Dividend ≥ 2x share price',
+      '1822' => 'Minor company dividend',
+    }.each do |title, row|
+      it "renders the #{title} price movement chart" do
+        expect(render(titles: [title], app_route: "/market/#{title}")).to include('Share Price Change', row)
+      end
+    end
+
     it 'renders the 18OE map and market with a supported player count' do
       expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
