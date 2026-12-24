@@ -55,10 +55,7 @@ module View
           if @confirm_endgame
             confirm = lambda do
               store(:confirm_endgame, false)
-              player = @game.players.find { |p| p.name == @user&.dig('name') } ||
-                       @game.current_entity&.player ||
-                       @game.active_players.first ||
-                       @game.players.first
+              player = @game.players.find { |p| p.name == @user&.dig('name') } || @game.active_players.first
               process_action(Engine::Action::EndGame.new(player))
               # Go to main page
               store(:app_route, @app_route.split('#').first)
