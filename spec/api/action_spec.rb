@@ -249,9 +249,10 @@ describe 'POST /api/game/<game_id>/action', :api do
     it 'broadcasts the action with its id and without the metadata' do
       broadcasts = []
       allow(MessageBus).to receive(:publish) { |channel, data| broadcasts << [channel, data] }
-      expect_success(action.merge('_client_id' => 'client'), user: owner)
+      expect_success(action.merge('_client_id' => 'client', 'created_at' => 5), user: owner)
 
-      expected = action.except('meta').merge('user' => owner.id, :_client_id => 'client')
+      saved_at = game.actions_dataset.first.created_at_ts
+      expected = action.except('meta').merge('user' => owner.id, 'created_at' => saved_at, :_client_id => 'client')
       expect(broadcasts).to eq([["/game/#{game.id}", expected]])
     end
 
@@ -260,8 +261,10 @@ describe 'POST /api/game/<game_id>/action', :api do
       allow(MessageBus).to receive(:publish) { |channel, data| broadcasts << [channel, data] }
       expect_success(message(owner).merge('id' => 1, 'meta' => meta), user: owner)
 
-      expect(broadcasts).to eq([["/game/#{game.id}", message(owner).merge('user' => owner.id, :_client_id => nil)]])
-      expect(game.actions_dataset.last.action_id).to eq(1)
+      saved = game.actions_dataset.first
+      expected = message(owner).merge('user' => owner.id, 'created_at' => saved.created_at_ts, :_client_id => nil)
+      expect(broadcasts).to eq([["/game/#{game.id}", expected]])
+      expect(saved.action_id).to eq(1)
     end
 
     it 'refuses an action without metadata' do
