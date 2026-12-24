@@ -150,6 +150,7 @@ module Engine
             Engine::Step::Bankrupt,
             Engine::Step::SpecialToken,
             G18PA::Step::Track,
+            G18PA::Step::BuyMiningToken,
             Engine::Step::Token,
             Engine::Step::Route,
             G18PA::Step::Dividend,
@@ -159,7 +160,9 @@ module Engine
         end
 
         def setup
-          @scranton_marker_ability = Engine::Ability::Description.new(type: 'description', description: 'Scranton Token')
+          @scranton_marker_ability = Engine::Ability::Description.new(
+            type: 'description', description: 'Scranton +$40 (once per OR; no 3D)'
+          )
 
           @minors.each do |minor|
             train = @depot.upcoming.first
@@ -227,12 +230,12 @@ module Engine
 
           scranton_marker_available? &&
             !scranton_marker?(entity) &&
-            buying_power(entity) >= SCRANTON_MARKER_COST &&
+            entity.cash >= SCRANTON_MARKER_COST &&
             connected_to_scranton?(entity)
         end
 
         def buy_scranton_marker(entity)
-          return unless can_buy_scranton_marker?(entity)
+          raise GameError, 'Cannot buy a Scranton mining rights token' unless can_buy_scranton_marker?(entity)
 
           entity.spend(SCRANTON_MARKER_COST, @bank)
           entity.add_ability(@scranton_marker_ability.dup)
@@ -240,6 +243,31 @@ module Engine
 
           tile_icons = hex_by_id(SCRANTON_HEX).tile.icons
           tile_icons.delete_at(tile_icons.index { |icon| icon.name == SCRANTON_MARKER_ICON })
+        end
+
+        def extra_revenue(entity, routes)
+          return 0 unless scranton_marker?(entity)
+
+          qualifies = routes.any? do |route|
+            route.train.name != '3D' && route.visited_stops.any? { |stop| stop.hex.id == SCRANTON_HEX }
+          end
+          qualifies ? SCRANTON_MARKER_COST : 0
+        end
+
+        def preprocess_action(action)
+          super
+          return unless action.is_a?(Action::RunRoutes)
+          return if (action.extra_revenue || 0) == extra_revenue(action.entity, action.routes)
+
+          raise GameError, 'Incorrect Scranton mining rights bonus'
+        end
+
+        def submit_revenue_str(routes, show_subsidy)
+          bonus = routes.empty? ? 0 : extra_revenue(routes.first.corporation, routes)
+          return super if bonus.zero?
+
+          revenue = routes_revenue(routes)
+          "#{format_currency(revenue + bonus)} (#{format_currency(revenue)} routes + #{format_currency(bonus)} Scranton)"
         end
       end
     end
