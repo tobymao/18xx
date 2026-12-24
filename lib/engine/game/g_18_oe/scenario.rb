@@ -230,24 +230,8 @@ module Engine
         end
 
         def scenario_corporation(corporation)
-          corporation = with_scenario_zone_discounts(corporation) if %w[E F].include?(corporation[:sym])
           home = self.class::RELOCATED_REGIONALS[corporation[:sym]]
           home ? corporation.merge(coordinates: home) : corporation
-        end
-
-        def with_scenario_zone_discounts(corporation)
-          zones = zone_discount_text(self.class::ZONE_DISCOUNT_ZONES)
-          base_zones = zone_discount_text(G18OE::Game::ZONE_DISCOUNT_ZONES)
-          return corporation if zones == base_zones
-
-          corporation.merge(abilities: corporation[:abilities].map do |ability|
-            ability.merge(description: ability[:description].sub(base_zones, zones))
-          end)
-        end
-
-        def zone_discount_text(zones)
-          labels = zones.map { |zone| track_rights_zone_name(zone).split(', ').join('/') }
-          "#{labels[0...-1].join(', ')} or #{labels.last}"
         end
       end
     end
