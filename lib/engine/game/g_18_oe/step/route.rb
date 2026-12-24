@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../../../action/run_routes'
 require_relative '../../../step/route'
 require_relative 'skip_auto_action'
 
@@ -20,8 +21,9 @@ module Engine
           ADD_ON_CHOICE_SEPARATOR = ':'
 
           def actions(entity)
-            return [] if @game.repeat_last_revenue?(entity) || @game.national?(entity)
+            return [] if @game.repeat_last_revenue?(entity)
             return [] unless entity == current_entity
+            return %w[run_routes] if @game.national?(entity)
             return [] if !entity.operator? || @game.route_trains(entity).empty?
             return %w[skip] if !@game.loading && !@game.can_run_route?(entity)
 
@@ -30,6 +32,15 @@ module Engine
             actions += %w[choose] if @game.train_add_ons(entity).any? { |type| !add_on_choices(entity, type).empty? }
             actions += %w[skip] if @game.loading
             actions
+          end
+
+          def auto_actions(entity)
+            if entity == current_entity && @game.national?(entity) && !@game.repeat_last_revenue?(entity)
+              revenue = @game.national_revenue(entity).total
+              return [Engine::Action::RunRoutes.new(entity, routes: [], extra_revenue: revenue)]
+            end
+
+            super
           end
 
           def combining_offered?(entity)
@@ -72,6 +83,12 @@ module Engine
 
           def log_skip(entity)
             return if @game.repeat_last_revenue?(entity) || @game.national?(entity)
+
+            super
+          end
+
+          def log_extra_revenue(entity, extra_revenue)
+            return if @game.national?(entity)
 
             super
           end

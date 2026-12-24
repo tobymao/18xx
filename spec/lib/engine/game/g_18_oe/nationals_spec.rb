@@ -496,33 +496,41 @@ describe 'G18OE Nationals' do
 
       round = nil
       expect { round = operate!(national) }.not_to raise_error
-      act!(round, Engine::Action::Pass.new(national))
+      action = Engine::Action::Pass.new(national)
+      game.process_action(action, add_auto_actions: true).maybe_raise!
 
       expect(round).to be_finished
+      expect(action.auto_actions.map(&:type)).to eq(['run_routes'])
+      expect(action.auto_actions.first.extra_revenue).to eq(0)
       expect(national.cash).to eq(cash)
       expect(national.placed_tokens).to be_empty
       expect(national.share_price.price).to be < price.price
       expect(national.share_price.coordinates.last).to be < price.coordinates.last
     end
 
-    it 'takes a whole operating turn with trains, paying out its national revenue without a route step' do
+    it 'takes a whole operating turn with trains, paying out its national revenue from a saved route action' do
       national
       game.national_formation_done!(game.national_formation_player) while game.national_formation_player
       game.stock_market.move(national, cell(game, 100).coordinates)
       cash = national.owner.cash
-
+      expected = game.national_revenue(national).total
       round = nil
       expect { round = operate!(national) }.not_to raise_error
-      act!(round, Engine::Action::Pass.new(national))
+      action = Engine::Action::Pass.new(national)
+      game.process_action(action, add_auto_actions: true).maybe_raise!
 
       messages = game.log.map(&:message)
+      run = action.auto_actions.find { |auto| auto.type == 'run_routes' }
       expect(round).to be_finished
+      expect(run).not_to be_nil
+      expect(run.routes).to be_empty
+      expect(run.extra_revenue).to eq(expected)
       expect(messages.grep(/LNWR runs as a national/).size).to eq(1)
       expect(messages.grep(/skips run routes/i)).to be_empty
       expect(national.operating_history[[game.turn, 1]].dividend.kind).to eq('payout')
-      expect(national.operating_history[[game.turn, 1]].revenue).to eq(game.national_revenue(national).total)
+      expect(national.operating_history[[game.turn, 1]].revenue).to eq(expected)
       expect(national.owner.cash).to be > cash
-      expect(game.national_revenue(national).total).to be >= 100
+      expect(expected).to be >= 100
       expect(national.share_price.price).to be > 100
     end
 
@@ -551,11 +559,17 @@ describe 'G18OE Nationals' do
       game.buy_train(national, train, :free)
     end
 
-    it 'offers a national that owns trains no route actions' do
-      expect(round_step(round, Engine::Game::G18OE::Step::Route).actions(national)).to eq([])
+    it 'offers a national that owns trains an automatic Run Routes action' do
+      step = round_step(round, Engine::Game::G18OE::Step::Route)
+      action = step.auto_actions(national).first
+
+      expect(step.actions(national)).to eq(%w[run_routes])
+      expect(action).to be_instance_of(Engine::Action::RunRoutes)
+      expect(action.routes).to be_empty
+      expect(action.extra_revenue).to eq(game.national_revenue(national).total)
     end
 
-    it 'skips the Route step without logging a skip' do
+    it 'does not log a Route skip for a national' do
       round_step(round, Engine::Game::G18OE::Step::Route).skip!
 
       expect(game.log.map(&:message).grep(/skips run routes/i)).to be_empty
