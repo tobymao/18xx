@@ -17,6 +17,33 @@ module Engine
         expect(game.num_certs(player_b)).to eq(1)
       end
 
+      it 'keeps the id it had as the component\'s president\'s certificate, so an action naming it finds it' do
+        vp_cert = system.vice_president_certs.first
+        ids = game.shares_for_corporation(system).map(&:id)
+
+        expect(vp_cert.id).to eq('SALR_0')
+        expect(ids).to eq(ids.uniq)
+        expect(vp_cert.id).not_to eq(system.presidents_share.id)
+        expect(game.share_by_id(vp_cert.id)).to equal(vp_cert)
+      end
+
+      it 'is a share of the 1832 share class, converted in place from the component\'s president\'s certificate' do
+        vp_cert = system.vice_president_certs.first
+
+        expect(game.corporations.flat_map(&:shares)).to all(be_a(Game::G1832::Share))
+        expect(vp_cert).to be_a(Game::G1832::Share)
+        expect([vp_cert.corporation, vp_cert.president, vp_cert.percent]).to eq([system, false, 10])
+      end
+
+      it 'moves the holder\'s share holdings from the component to the system' do
+        component = game.corporation_by_id('SALR')
+
+        expect(system.share_holders[player_b]).to eq(10)
+        expect(player_b.shares_by_corporation[system]).to eq(system.vice_president_certs)
+        expect(component.share_holders[player_b]).to eq(0)
+        expect(player_b.shares_by_corporation[component]).not_to include(system.vice_president_certs.first)
+      end
+
       it 'is offered for sale as one 10% certificate, not in halves' do
         act_as(player_b)
 

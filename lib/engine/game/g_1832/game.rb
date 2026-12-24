@@ -6,6 +6,7 @@ require_relative 'map'
 require_relative 'market'
 require_relative 'meta'
 require_relative 'phases'
+require_relative 'share'
 require_relative 'trains'
 require_relative '../base'
 
@@ -24,6 +25,7 @@ module Engine
                       :saved_or_round
 
         CORPORATION_CLASS = G1832::Corporation
+        SHARE_CLASS = G1832::Share
         MULTIPLE_BUY_ONLY_FROM_MARKET = true
         MUST_SELL_IN_BLOCKS = true
         EBUY_FROM_OTHERS = :never
@@ -922,20 +924,7 @@ module Engine
             holder = corp.share_holders.keys.find { |h| h.player? && h.shares_of(corp).any?(&:president) }
             next unless holder
 
-            share = holder.shares_of(corp).find(&:president)
-            holder.shares_by_corporation[corp].delete(share)
-            corp.share_holders[holder] -= share.percent
-
-            share.percent /= 2 # 20% → 10%
-            share.instance_variable_set(:@corporation, system)
-            share.instance_variable_set(:@president, false)
-
-            system.share_holders[holder] += share.percent
-            holder.shares_by_corporation[system] << share
-
-            # the sell buttons mark a double certificate, which tells it apart from two 5% shares
-            share.double_cert = true
-            system.vice_president_certs << share
+            holder.shares_of(corp).find(&:president).convert_to_vice_president_cert!(system)
             @log << "#{holder.name} receives VP certificate (10%) in #{system.name}"
           end
         end
