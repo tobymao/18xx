@@ -648,7 +648,16 @@ module Engine
 
         def revenue_for(route, stops)
           revenue = super
-          route.train.name.start_with?('3/2P') ? (revenue / 2).round(-1) : revenue
+          half_pay_train?(route.train) ? (revenue / 2).round(-1) : revenue
+        end
+
+        def destination_bonus(routes)
+          half_pay_routes, full_pay_routes = routes.partition { |route| half_pay_train?(route.train) }
+          super(full_pay_routes) || super(half_pay_routes)
+        end
+
+        def half_pay_train?(train)
+          train.name.start_with?('3/2P')
         end
 
         def upgrades_to?(from, to, special = false, selected_company: nil)
