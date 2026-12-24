@@ -75,7 +75,6 @@ describe 'G18OE UK-France-Spain scenario (PB 6.2, 6.2.1)' do
 
   it 'gives Minor M five Pullman cars (PB 6.2.1)' do
     expect(game.depot.upcoming.count { |train| game.pullman?(train) }).to eq(5)
-    expect(game.corporation_by_id('M').abilities.map(&:description).join).to include('5 Pullman cars')
   end
 
   it 'hands out two track rights chits each for the UK, France and Spain (PB 6.2)' do

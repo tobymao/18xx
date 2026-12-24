@@ -56,15 +56,17 @@ module Engine
             sym: 'BBBT',
             value: 40,
             revenue: 10,
-            desc: 'Exercise one of three abilities, then remove this private from the game. '\
+            desc: 'Exercise one of three abilities, once. '\
                   '(1) On your own stock action in any SR, or during a controlled RR\'s OR, re-set the par value of '\
-                  'one regional or major you own that has a par marker, to another valid par value for its type; '\
-                  'the new par value is permanent (a major\'s share value moves with it). '\
-                  '(2) At any time during a SR, reserve one share of a RR you own from its treasury for yourself: '\
-                  'no one else may buy it until you buy it or it is exchanged in a merger. '\
+                  'one regional or major you own that has a par marker, to another valid par value for its type '\
+                  '(a major\'s share value does not move). '\
+                  '(2) At any time during a SR, reserve one treasury share of a RR you are president of: '\
+                  'no one else may buy it. Once it is the last share in that treasury, you may buy it or '\
+                  'receive it for merging in a minor you own. '\
                   'For a regional both secondary shares must still be in its treasury. '\
                   '(3) At any time during a SR, choose one RR: its share value cannot move DOWN for the rest of '\
-                  'that SR. The certificate is removed when the SR ends.',
+                  'that SR. The private is removed from the game after (1), when the share reserved with (2) '\
+                  'leaves the treasury, or when the SR of (3) ends.',
             abilities: [
               {
                 type: 'choose_ability',
@@ -198,7 +200,8 @@ module Engine
                   'Only the owner\'s RRs may use track on hexes bearing these tokens. '\
                   'Turn the private face-down when the last token is placed; it is removed from the game '\
                   'when no tokens remain on the map. To remove a token, another RR must pay the printed terrain '\
-                  'cost (shown on the tile) and expend one tile point (two for a metropolis), without placing track. '\
+                  'cost (shown on the tile), less any construction discounts, and expend one tile point '\
+                  '(two for a metropolis), without placing track. '\
                   'Nationals skip the terrain cost but still expend tile points.',
             abilities: [
               {
@@ -464,7 +467,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the first stock action in the first stock round.',
+            desc: 'Right to take the first action in the Concession RR Phase.',
             auction_row: 8,
           },
           {
@@ -474,7 +477,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the second stock action in the first stock round.',
+            desc: 'Right to take the second action in the Concession RR Phase.',
             auction_row: 9,
           },
           {
@@ -484,7 +487,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the third stock action in the first stock round.',
+            desc: 'Right to take the third action in the Concession RR Phase.',
             auction_row: 9,
           },
           {
@@ -494,7 +497,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the fourth stock action in the first stock round.',
+            desc: 'Right to take the fourth action in the Concession RR Phase.',
             auction_row: 10,
           },
           {
@@ -504,7 +507,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the fifth stock action in the first stock round.',
+            desc: 'Right to take the fifth action in the Concession RR Phase.',
             auction_row: 10,
           },
           {
@@ -514,7 +517,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the sixth stock action in the first stock round.',
+            desc: 'Right to take the sixth action in the Concession RR Phase.',
             auction_row: 10,
           },
           {
@@ -524,7 +527,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the seventh stock action in the first stock round.',
+            desc: 'Right to take the seventh action in the Concession RR Phase.',
             auction_row: 11,
           },
           {
@@ -534,7 +537,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the eighth stock action in the first stock round.',
+            desc: 'Right to take the eighth action in the Concession RR Phase.',
             auction_row: 11,
           },
           {
@@ -544,7 +547,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the ninth stock action in the first stock round.',
+            desc: 'Right to take the ninth action in the Concession RR Phase.',
             auction_row: 11,
           },
           {
@@ -554,7 +557,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the tenth stock action in the first stock round.',
+            desc: 'Right to take the tenth action in the Concession RR Phase.',
             auction_row: 11,
           },
           {
@@ -803,7 +806,7 @@ module Engine
             abilities: [
               {
                 type: 'description',
-                description: 'Owns 10 Pullman cars. Receives one free Pullman at the start of Train Phase 4. '\
+                description: 'Receives one free Pullman at the start of Train Phase 4. '\
                              'Other RRs may purchase a Pullman for £150; bank pays £15 royalty to Minor M '\
                              'or its owning major (no royalty if purchased from the Open Market). '\
                              'Minor J\'s 10% discount applies to the price but not to the royalty.',
