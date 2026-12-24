@@ -942,7 +942,7 @@ module Engine
           return if @finished
 
           @corporations.each do |corporation|
-            next if !corporation?(corporation) || corporation.loans.size.zero?
+            next if !corporation?(corporation) || corporation.loans.empty?
 
             game_end_loan = corporation.loans.size * loan_value * 2
             corporation_cash = corporation.cash - game_end_loan
@@ -1859,7 +1859,7 @@ module Engine
         end
 
         def local_train?(train)
-          self.class::LOCAL_TRAIN == train.name
+          train.name == self.class::LOCAL_TRAIN
         end
 
         def loans_due_interest(entity)

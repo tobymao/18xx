@@ -40,9 +40,6 @@ Lint/Debugger:
   DebuggerMethods:
     Engine: debug!
 
-Lint/UnexpectedBlockArity:
-  Enabled: false
-
 Lint/UnusedMethodArgument:
   Enabled: true
   AllowUnusedKeywordArguments: true
@@ -203,6 +200,13 @@ Style/HashSyntax:
   EnforcedStyle: no_mixed_keys
   EnforcedShorthandSyntax: never
 
+# Array#reject in Opal doesn't unpack an item into several block arguments, so select { |a, b| !b } works in the
+# browser but reject { |a, b| b } doesn't
+Style/InverseMethods:
+  InverseBlocks:
+    :select: ~
+    :select!: ~
+
 # [x, low].max allocates an array on every call, and in Opal is over 100 times slower than x < low ? low : x
 Style/MinMaxComparison:
   Enabled: false
@@ -239,6 +243,10 @@ Style/SlicingWithRange:
   Enabled: false
 
 Style/StringConcatenation:
+  Enabled: false
+
+# map(&:to_i) is up to 4 times slower in Opal than map { |x| x.to_i }
+Style/SymbolProc:
   Enabled: false
 
 # tally is about 5 times slower in Opal than counting with each_with_object
