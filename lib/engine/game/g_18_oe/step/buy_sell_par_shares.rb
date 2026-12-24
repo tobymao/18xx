@@ -348,6 +348,7 @@ module Engine
 
             @log << "#{player.name} reserves a share of #{regional.name}"
             @game.reserve_share!(regional)
+            @round.players_history[player][regional] << action
           end
 
           def reservation_prompt?(action)

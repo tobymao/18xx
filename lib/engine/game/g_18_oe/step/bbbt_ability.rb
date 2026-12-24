@@ -84,7 +84,10 @@ module Engine
             raise GameError, 'Choose a corporation' unless corporation&.corporation?
 
             apply!(corporation, action.choice)
-            buy_step.use_private_action! if @round.stock?
+            if @round.stock?
+              buy_step.use_private_action!
+              @round.players_history[action.entity.player][corporation] << action
+            end
             reset
           end
 
