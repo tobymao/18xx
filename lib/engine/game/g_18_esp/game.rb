@@ -658,9 +658,9 @@ module Engine
 
             "Combined train #{train.name}: #{combined_trains[train]}"
           end
-          train_status = [] if train_status.length.zero?
+          train_status = [] if train_status.empty?
           status = goal_status + train_status
-          status = nil if status.length.zero?
+          status = nil if status.empty?
           status
         end
 

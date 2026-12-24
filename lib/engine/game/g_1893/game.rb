@@ -1036,7 +1036,7 @@ module Engine
         include StubsAreRestricted
 
         def leverkusen_upgrade_to_green?(hex, tile)
-          hex.name == LEVERKUSEN_HEX_NAME && LEVERKUSEN_GREEN_TILE == tile.name
+          hex.name == LEVERKUSEN_HEX_NAME && tile.name == LEVERKUSEN_GREEN_TILE
         end
 
         def legal_tile_rotation?(_entity, hex, tile)

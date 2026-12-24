@@ -34,7 +34,7 @@ module Engine
             current_entity == entity &&
               !@round.bought_token &&
               !available_tokens(entity).empty? &&
-              MIN_PRICE <= buying_power(entity)
+              buying_power(entity) >= MIN_PRICE
           end
 
           def available_tokens(entity)

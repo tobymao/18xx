@@ -10,20 +10,5 @@ Naming/MethodName:
 Style/DirectiveScope:
   Enabled: false
 
-Style/InverseMethods:
-  Enabled: false
-
-Style/SafeNavigation:
-  Enabled: false
-
 Style/SafeNavigationChainLength:
-  Enabled: false
-
-Style/SymbolProc:
-  Enabled: false
-
-Style/YodaCondition:
-  Enabled: false
-
-Style/ZeroLengthPredicate:
   Enabled: false
