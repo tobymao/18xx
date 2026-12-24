@@ -1084,7 +1084,7 @@ module Engine
         def move_regulation(regulation_id, direction)
           regulation = @regulations[regulation_id]
           position = regulation[:position] + (direction == :up ? 1 : -1)
-          regulation[:position] = [[position, self.class::LOOSE].max, self.class::TIGHT].min
+          regulation[:position] = position.clamp(self.class::LOOSE, self.class::TIGHT)
           apply_r3_limits if regulation_id == 'R3'
         end
 

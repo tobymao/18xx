@@ -753,6 +753,19 @@ describe 'Assets' do
       expect(late_html).not_to include('href="/icons/18_oe/plus_twenty.svg"')
     end
 
+    it 'renders the action log after a saved skip from a converted 18OE fixture' do
+      fixture = JSON.parse(File.read('public/fixtures/18OEUKSpainScenario/uk_spain_3p.json'))
+      action = fixture['actions'].find { |a| (a['auto_actions'] || []).any? { |auto| auto['type'] == 'skip' } }
+      data = fixture.merge('actions' => fixture['actions'].take_while { |a| a['id'] <= action['id'] })
+      html = render(titles: [fixture['title']], app_route: '/game/1',
+                    game_data: data, user: { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } })
+
+      expect(action['auto_actions'].map { |auto| auto['type'] }).to include('skip')
+      expect(html).to include('History', 'D lays tile #8 with rotation 3 on W12', 'D skips place a token',
+                              'D skips run routes', 'D does not run')
+      expect(html).not_to include('cannot be continued')
+    end
+
     describe 'Frost 1831' do
       def frost_game_until_float
         game = Engine::Game::GFrost1831::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1)

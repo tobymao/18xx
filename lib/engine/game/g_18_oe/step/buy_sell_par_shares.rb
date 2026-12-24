@@ -5,13 +5,15 @@ require_relative '../../../action/buy_corporation'
 require_relative '../../../action/convert'
 require_relative '../../../action/choose'
 require_relative '../../../action/merge'
-require_relative '../../../action/skip'
+require_relative 'skip_auto_action'
 
 module Engine
   module Game
     module G18OE
       module Step
         class BuySellParShares < Engine::Step::BuySellParShares
+          include SkipAutoAction
+
           PURCHASE_ACTIONS = Engine::Step::BuySellParShares::PURCHASE_ACTIONS +
                              [Action::Choose, Action::BuyCorporation, Action::Merge]
 
@@ -173,21 +175,6 @@ module Engine
 
             @game.private_company?(company) && company.owner == player && player == current_entity &&
               (!@private_action_used || over_certificate_limit?(player)) && @round.current_actions.empty?
-          end
-
-          def auto_actions(entity)
-            return [Engine::Action::Skip.new(entity)] if skip_only_action?(entity)
-
-            super
-          end
-
-          def skip_only_action?(entity)
-            entity == current_entity && actions(entity) == ['skip']
-          end
-
-          def process_skip(action)
-            log_skip(action.entity)
-            pass!
           end
 
           def needs_skip_action?(player)
