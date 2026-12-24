@@ -223,8 +223,7 @@ module Engine
 
           def pass_description
             return super if @round.current_actions.empty?
-            return super unless can_reserve_any?(current_entity)
-            return super unless (actions(current_entity) - %w[choose pass]).empty?
+            return super unless actions(current_entity) == %w[choose pass]
 
             'Pass (Reserve Share)'
           end
