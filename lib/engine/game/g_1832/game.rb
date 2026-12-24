@@ -6,6 +6,7 @@ require_relative 'map'
 require_relative 'market'
 require_relative 'meta'
 require_relative 'phases'
+require_relative 'share'
 require_relative 'trains'
 require_relative '../base'
 
@@ -24,6 +25,7 @@ module Engine
                       :saved_or_round
 
         CORPORATION_CLASS = G1832::Corporation
+        SHARE_CLASS = G1832::Share
         MULTIPLE_BUY_ONLY_FROM_MARKET = true
         MUST_SELL_IN_BLOCKS = true
         EBUY_FROM_OTHERS = :never
@@ -870,12 +872,7 @@ module Engine
             holder.shares_by_corporation[corp].delete(share)
             corp.share_holders[holder] -= share.percent
 
-            original_id = share.id
-
-            share.percent /= 2 # 20% → 10%
-            share.instance_variable_set(:@corporation, system)
-            share.instance_variable_set(:@president, false)
-            share.define_singleton_method(:id) { original_id }
+            share.convert_to_vice_president_cert!(system)
 
             system.share_holders[holder] += share.percent
             holder.shares_by_corporation[system] << share
