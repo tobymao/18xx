@@ -14,8 +14,14 @@ if API_SPECS
 end
 
 module ApiHelper
+  def self.password_hash
+    @password_hash ||= Argon2::Password.create('password')
+  end
+
   def create_user(name)
-    User.create(name: name, email: "#{name}@example.com", password: 'password', settings: {})
+    user = User.new(name: name, email: "#{name}@example.com", settings: {})
+    user[:password] = ApiHelper.password_hash
+    user.save
   end
 
   def create_game(owner, players: [owner], **params)
