@@ -47,6 +47,7 @@ module Engine
       corporation = bundle.corporation
       ipoed = corporation.ipoed
       floated = corporation.floated?
+      president = corporation.owner
       name = entity.name
       name += " (#{entity.owner.name})" if @game.round.is_a?(Engine::Round::Stock) && entity != entity.owner
 
@@ -125,6 +126,7 @@ module Engine
         )
       end
 
+      @game.disable_takeover_programs!(president, corporation) if president != corporation.owner
       @game.float_corporation(corporation) if corporation.floatable && floated != corporation.floated?
     end
 

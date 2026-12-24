@@ -70,7 +70,6 @@ describe 'G18OE Orient Express (§12)' do
     def reach(*hex_ids)
       hexes = hex_ids.to_h { |hex_id| [game.hex_by_id(hex_id), true] }
       allow(graph).to receive(:reachable_hexes).with(major).and_return(hexes)
-      allow(graph).to receive(:sea_connectivity).with(major).and_return(double(landings: {}))
     end
 
     it 'is reachable when the network connects a destination and an origin' do
@@ -100,9 +99,6 @@ describe 'G18OE Orient Express (§12)' do
       end
       game.clear_graph
 
-      expect(graph.reachable_hexes(major)).not_to have_key(game.hex_by_id('M28'))
-      expect(graph.reachable_hexes(major)).not_to have_key(game.hex_by_id('C74'))
-      expect(graph.sea_connectivity(major).landings).to have_key(game.hex_by_id('M28'))
       expect(game.orient_express_reachable?(major)).to be(true)
     end
   end

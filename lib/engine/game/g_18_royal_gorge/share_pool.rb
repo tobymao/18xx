@@ -22,6 +22,7 @@ module Engine
           corporation = bundle.corporation
           ipoed = corporation.ipoed
           floated = corporation.floated?
+          president = corporation.owner
 
           corporation.ipoed = true if bundle.presidents_share
           price = bundle.price
@@ -98,6 +99,7 @@ module Engine
             )
           end
 
+          @game.disable_takeover_programs!(president, corporation) if president != corporation.owner && corporation.type == :rail
           @game.float_corporation(corporation) if corporation.floatable && floated != corporation.floated?
         end
 
