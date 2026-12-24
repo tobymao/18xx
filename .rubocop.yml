@@ -40,9 +40,6 @@ Lint/Debugger:
   DebuggerMethods:
     Engine: debug!
 
-Lint/UnexpectedBlockArity:
-  Enabled: false
-
 Lint/UnusedMethodArgument:
   Enabled: true
   AllowUnusedKeywordArguments: true
