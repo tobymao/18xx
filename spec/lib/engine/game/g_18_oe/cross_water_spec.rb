@@ -54,17 +54,18 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
     landing = { game.hex_by_id('C48') => { 0 => true } }
     nodes = [game.hex_by_id('C48').tile.cities.first]
     allow(game.graph).to receive(:sea_connectivity).with(dsj).and_return(double(landings: landing, landing_nodes: nodes,
-                                                                                landing_offboards: []))
+                                                                                landing_stops: nodes))
     game.clear_graph
     game.graph.route_info(dsj)
     expect(game.graph.reachable_hexes(dsj)).to have_key(game.hex_by_id('C48'))
   end
 
-  it 'does not connect a full city reached only by sea (§11.3.6)' do
+  it 'runs to but not through a full city reached only by sea (§11.3.1, §11.3.6)' do
     token!('I50', dsj)
     lay!('H21', '57', 1)
     token!('H21', game.corporation_by_id('GSWR'))
     game.clear_graph
+    expect(game.graph.reachable_hexes(dsj)).to have_key(game.hex_by_id('H21'))
     expect(game.graph.connected_nodes(dsj)).not_to have_key(game.hex_by_id('H21').tile.cities.first)
   end
 

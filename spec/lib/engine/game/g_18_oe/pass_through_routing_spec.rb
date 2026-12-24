@@ -153,8 +153,7 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
     it 'does not use a pass-through token city as a sea connectivity root' do
       pass_through!(shtc, dsj, city('I50'))
 
-      expect(game.graph.sea_connectivity(dsj).landing_nodes).to be_empty
-      expect(game.graph.sea_connectivity(dsj).landing_offboards).to be_empty
+      expect(game.graph.sea_connectivity(dsj).landing_stops).to be_empty
     end
 
     it 'gives a ferry end no reduction for the Central Circle token but does for the Star Harbor token' do
