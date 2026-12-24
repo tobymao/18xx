@@ -69,10 +69,6 @@ module Engine
           level ? level * @game.pullman_bonus_per_level : 0
         end
 
-        def total
-          city_revenue + town_revenue + pullman_revenue
-        end
-
         def parts
           {
             'linked_cities' => linked_city_values.size,

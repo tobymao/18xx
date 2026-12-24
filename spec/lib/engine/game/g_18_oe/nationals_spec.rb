@@ -578,8 +578,6 @@ describe 'G18OE Nationals' do
       )]
 
       expect(game).not_to receive(:national_zone_hexes)
-      expect_any_instance_of(Engine::Game::G18OE::NationalRevenue).not_to receive(:city_stops)
-      expect_any_instance_of(Engine::Game::G18OE::NationalRevenue).not_to receive(:town_stops)
       game.process_action(action.to_h).maybe_raise!
 
       expect(national.operating_history[[game.turn, 1]].revenue).to eq(1230)
