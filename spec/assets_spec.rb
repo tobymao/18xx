@@ -443,6 +443,15 @@ describe 'Assets' do
       expect(scenario).not_to include('Extended Full Game')
     end
 
+    it 'enables 18OE hotseat options allowed for the default eight players' do
+      html = subject.context([]).eval(Opal.compile("View::CreateGame.html(title: '18OE', mode: :hotseat)"))
+
+      expect(html).to match(/<input[^>]*id="fast_start"[^>]*disabled="true"/)
+      expect(html).to match(/<input[^>]*id="medium_start"[^>]*disabled="false"/)
+      expect(html).to match(/<input[^>]*id="aggressive_game"[^>]*disabled="false"/)
+      expect(html).to match(/<input[^>]*id="extended_full_game"[^>]*disabled="false"/)
+    end
+
     it 'shows game variants as cards with the standard game first' do
       script = <<~RUBY
         [

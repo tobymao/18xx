@@ -562,9 +562,12 @@ module View
     end
 
     def filtered_rule?(rule)
+      title = selected_game_or_variant.title
+      min_players = @min_players || @min_p[title]
+      max_players = @max_players || @max_p[title]
       rule[:hidden] ||
         (rule[:players] &&
-        !((@mode == :hotseat || rule[:players].include?(@min_players)) && rule[:players].include?(@max_players)))
+        !((@mode == :hotseat || rule[:players].include?(min_players)) && rule[:players].include?(max_players)))
     end
 
     def update_inputs(title_change: false)
