@@ -630,7 +630,7 @@ module Engine
         #  11. Valenciana (Valencia)
         #  12. Murcia (Murcia)
         #  13. Cataluña (Barcelona)
-        # rubocop: disable Layout/HashAlignment, Layout/MultilineHashKeyLineBreaks
+        # rubocop: disable-next Layout/HashAlignment, Layout/MultilineHashKeyLineBreaks
         TOKEN_DISTANCES = {
           'B5' =>
           {
@@ -741,7 +741,6 @@ module Engine
             'H11' => 2, 'I2'  => 2, 'L7'  => 1, 'L13' => 1, 'K18' => 2, 'O8'  => 0
           },
         }.freeze
-        # rubocop: enable Layout/HashAlignment, Layout/MultilineHashKeyLineBreaks
       end
     end
   end

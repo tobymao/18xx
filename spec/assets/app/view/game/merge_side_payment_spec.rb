@@ -28,7 +28,7 @@ describe View::Game::MergeSidePayment do
     minor_b
     minor_d
     act!(round, Engine::Action::Choose.new(player_a, choice: lnwr.id))
-    component.define_singleton_method(:Native) { |event| event }
+    allow(component).to receive(:Native) { |event| event }
     allow(component).to receive(:h) do |tag, props = {}, children = nil|
       node = [tag, props, children]
       nodes << node

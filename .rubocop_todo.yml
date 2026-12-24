@@ -4,12 +4,6 @@
 Layout/LineContinuationSpacing:
   Enabled: false
 
-Naming/MethodName:
-  Enabled: false
-
-Style/DirectiveScope:
-  Enabled: false
-
 Style/InverseMethods:
   Enabled: false
 

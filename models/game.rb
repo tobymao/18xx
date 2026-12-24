@@ -223,13 +223,12 @@ class Game < Base
     actions.filter_map do |db_action|
       action = db_action.to_h
       if remove_messages && action['type'] == 'message'
-        # rubocop:disable Style/GuardClause
+        # rubocop:disable-next Style/GuardClause
         if undo_targets.include?(action['id']) || (action['auto_actions'] && !action['auto_actions'].empty?)
           action['message'] = ''
         else
           next
         end
-        # rubocop:enable Style/GuardClause
       end
       action
     end

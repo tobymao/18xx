@@ -4,7 +4,7 @@ module Engine
   module Game
     module GFrost1831
       module Tiles
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         TILES = {
           '7' => 5,
           '8' => 10,
@@ -142,7 +142,6 @@ module Engine
             'code' => 'city=revenue:70,slots:2;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=GJ',
           },
         }.freeze
-        # rubocop:enable Layout/LineLength
       end
     end
   end
