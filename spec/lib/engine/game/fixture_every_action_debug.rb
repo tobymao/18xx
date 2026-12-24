@@ -34,7 +34,7 @@ describe 'validated at every action' do
 
       # total cash is consistent
       cash = game.spenders.sum(&:cash)
-      expect(cash).to eq(starting_cash)
+      expect(cash).to eq(starting_cash + game.bank.added_cash)
 
       # total debt is consistent
       total_debt = [game.bank, *game.players].sum(&:debt)

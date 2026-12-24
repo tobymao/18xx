@@ -18,7 +18,7 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle&.buyable
+            return false unless bundle&.buyable
 
             corporation = bundle.corporation
             entity.cash >= bundle.price && can_gain?(entity, bundle) &&
@@ -33,9 +33,9 @@ module Engine
           end
 
           def can_buy_any?(entity)
-            (can_buy_any_from_market?(entity) ||
+            can_buy_any_from_market?(entity) ||
              can_buy_any_from_ipo?(entity) ||
-             can_buy_any_from_treasury?(entity))
+             can_buy_any_from_treasury?(entity)
           end
 
           def can_buy_any_from_treasury?(entity)

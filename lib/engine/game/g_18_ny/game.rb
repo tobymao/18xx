@@ -160,9 +160,11 @@ module Engine
             distance: 99,
             price: 1000,
             variants: [
-              name: '5DE',
-              distance: [{ 'nodes' => %w[city offboard town], 'pay' => 5, 'visit' => 99, 'multiplier' => 2 }],
-              price: 1000,
+              {
+                name: '5DE',
+                distance: [{ 'nodes' => %w[city offboard town], 'pay' => 5, 'visit' => 99, 'multiplier' => 2 }],
+                price: 1000,
+              },
             ],
           },
         ].freeze
@@ -476,7 +478,7 @@ module Engine
           [@share_pool.shares_of(entity).find { |s| s.price <= entity.cash }&.to_bundle].compact
         end
 
-        def check_sale_timing(_entity, bundle)
+        def check_sale_timing?(_entity, bundle)
           return true if bundle.corporation == nyc_corporation && @nyc_formed
 
           super
@@ -578,8 +580,8 @@ module Engine
         def tile_lay(_hex, old_tile, _new_tile)
           return unless old_tile.icons.any? { |icon| icon.name == ERIE_CANAL_ICON }
 
-          @log << "#{erie_canal_private.name}'s revenue reduced from #{format_currency(erie_canal_private.revenue)}" \
-                  " to #{format_currency(erie_canal_private.revenue - 10)}"
+          @log << "#{erie_canal_private.name}'s revenue reduced from #{format_currency(erie_canal_private.revenue)} " \
+                  "to #{format_currency(erie_canal_private.revenue - 10)}"
           erie_canal_private.revenue -= 10
           return if erie_canal_private.revenue.positive?
 
@@ -692,7 +694,7 @@ module Engine
           end
 
           num_bonuses = route_connection_bonus_hexes(route).size
-          str += " + #{num_bonuses} Connection Bonus#{num_bonuses == 1 ? '' : 'es'}" if num_bonuses.positive?
+          str += " + #{num_bonuses} Connection Bonus#{'es' unless num_bonuses == 1}" if num_bonuses.positive?
 
           str
         end
@@ -844,7 +846,7 @@ module Engine
 
         def remove_train(train, exported: false)
           owner = train.owner
-          super(train, exported: exported)
+          super
           return unless owner&.corporation?
 
           remove_connection_bonus_ability(owner) if owner.trains.size.zero? && current_entity != owner
@@ -917,8 +919,8 @@ module Engine
 
           initial_sp = entity.share_price.price
           @stock_market.move_left(entity)
-          @log << "#{entity.name}'s share price changes from" \
-                  " #{format_currency(initial_sp)} to #{format_currency(entity.share_price.price)}"
+          @log << "#{entity.name}'s share price changes from " \
+                  "#{format_currency(initial_sp)} to #{format_currency(entity.share_price.price)}"
         end
 
         def repay_loan(entity, loan)
@@ -929,8 +931,8 @@ module Engine
 
           initial_sp = entity.share_price.price
           @stock_market.move_right(entity)
-          @log << "#{entity.name}'s share price changes from" \
-                  " #{format_currency(initial_sp)} to #{format_currency(entity.share_price.price)}"
+          @log << "#{entity.name}'s share price changes from " \
+                  "#{format_currency(initial_sp)} to #{format_currency(entity.share_price.price)}"
         end
 
         def num_emergency_loans(entity, debt)
@@ -1018,8 +1020,8 @@ module Engine
             end
 
             if (remaining_loans = corporation.loans.size - num_to_payoff).positive?
-              @log << "#{entity.name} takes on #{remaining_loans} loan#{remaining_loans == 1 ? '' : 's'}" \
-                      " from #{corporation.name}"
+              @log << "#{entity.name} takes on #{remaining_loans} loan#{'s' unless remaining_loans == 1} " \
+                      "from #{corporation.name}"
               @loans.concat(corporation.loans)
               corporation.loans.clear
 
@@ -1029,8 +1031,8 @@ module Engine
                 entity.loans << loan
                 @stock_market.move_left(entity)
               end
-              @log << "#{entity.name}'s share price changes corporation" \
-                      " #{format_currency(initial_sp)} to #{format_currency(entity.share_price.price)}"
+              @log << "#{entity.name}'s share price changes corporation " \
+                      "#{format_currency(initial_sp)} to #{format_currency(entity.share_price.price)}"
             end
           end
 
@@ -1215,8 +1217,8 @@ module Engine
 
           home_hex = hex_by_id(entity.coordinates)
           if nyc_corporation.tokens.map(&:hex).include?(home_hex)
-            @log << "#{nyc_corporation.name} already has token at #{home_hex.name} (#{home_hex.location_name}) and " \
-                    ' instead gains an extra token on its charter'
+            @log << "#{nyc_corporation.name} already has token at #{home_hex.name} (#{home_hex.location_name}) and  " \
+                    'instead gains an extra token on its charter'
           else
             home_token = entity.tokens.find { |t| t.hex == home_hex }
             home_token.swap!(token)

@@ -8,7 +8,7 @@ module Engine
       module Step
         class Token < Engine::Step::Token
           def available_hex(entity, hex)
-            super(entity, hex) || harbor_available?(entity, hex)
+            super || harbor_available?(entity, hex)
           end
 
           def harbor_available?(entity, hex)

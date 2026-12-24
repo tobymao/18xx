@@ -85,6 +85,34 @@ module Engine
           6 => 'Wocheinerbahn',
         }.freeze
 
+        MOUNTAIN_RAILWAY_DEFINITION = {
+          sym: 'B%1$d',
+          name: 'B%1$d %2$s',
+          value: 120,
+          revenue: 25,
+          desc: 'When the first 3 train has been bought, during an SR, this Mountain Railway can be exchanged '\
+                'for a regular share in any Regional Railway. As soon as the first 4 train is bought all remaining '\
+                'Mountain Railways will directly do a mandatory exchange, in numerical ascending order. '\
+                'If no Regional Railway shares are available from IPO, this private is lost without compensation. '\
+                'A Mountain Railway cannot otherwise be sold. %1$s has order number: %2$d',
+          color: :gray,
+          meta: { type: :mountain_railway },
+          abilities: [
+            {
+              type: 'no_buy',
+              owner_type: 'player',
+            },
+            {
+              type: 'exchange',
+              description: 'Exchange for share in available Regional Railway',
+              corporations: %w[CL BH BK MS SB],
+              owner_type: 'player',
+              when: 'any', # Need to be able to use in SR and during forced exchange in OR
+              from: %w[ipo market],
+            },
+          ],
+        }.freeze
+
         # Modified from 1837 as 1824 does not have single shares in Pre-staatsbahn
         def company_header(company)
           return 'COAL COMPANY' if company.color == :black
@@ -149,7 +177,7 @@ module Engine
         def init_tiles
           tiles = TILES.dup
 
-          if option_goods_time
+          if option_goods_time?
             # Goods Time increase count for some town related tiles
             tiles['3'] += 3
             tiles['4'] += 3
@@ -168,7 +196,7 @@ module Engine
           end
         end
 
-        def option_goods_time
+        def option_goods_time?
           @optional_rules&.include?(:goods_time)
         end
 
@@ -378,10 +406,10 @@ module Engine
         end
 
         def can_dump?(_entity, bundle)
-          super && within_bank_limit(bundle)
+          super && within_bank_limit?(bundle)
         end
 
-        def within_bank_limit(bundle)
+        def within_bank_limit?(bundle)
           # 3+ player 1824 has a bank limit of 50% when selling, and no bank pool.
           (bundle.corporation.num_ipo_shares * 10) + bundle.percent <= 50
         end
@@ -627,7 +655,7 @@ module Engine
           num_shares = coal_minor?(minor) || minor.id.end_with?('1') ? 2 : 1
 
           share = corporation.reserved_shares.find { |s| s.percent == num_shares * 10 }
-          @log << "#{owner.name} receives #{num_shares} share#{num_shares > 1 ? 's' : ''} of #{corporation.name}"
+          @log << "#{owner.name} receives #{num_shares} share#{'s' if num_shares > 1} of #{corporation.name}"
           share.buyable = true
           @share_pool.transfer_shares(ShareBundle.new([share]), owner, allow_president_change: allow_president_change)
 
@@ -641,7 +669,7 @@ module Engine
           end
 
           unless minor.trains.empty?
-            trains_str = "#{minor.trains.map(&:name).join(', ')} train#{minor.trains.size > 1 ? 's' : ''}"
+            trains_str = "#{minor.trains.map(&:name).join(', ')} train#{'s' if minor.trains.size > 1}"
             if @round.merged_trains[corporation].empty? && corporation.trains.size >= train_limit(corporation)
               @log << "Discarding #{minor.name}'s #{trains_str} because #{corporation.name} has reached its train limit"
               minor.trains.each { |t| @depot.reclaim_train(t) }
@@ -811,34 +839,6 @@ module Engine
           possibly_return_kk_token
           @kk_to_form = false
         end
-
-        MOUNTAIN_RAILWAY_DEFINITION = {
-          sym: 'B%1$d',
-          name: 'B%1$d %2$s',
-          value: 120,
-          revenue: 25,
-          desc: 'When the first 3 train has been bought, during an SR, this Mountain Railway can be exchanged '\
-                'for a regular share in any Regional Railway. As soon as the first 4 train is bought all remaining '\
-                'Mountain Railways will directly do a mandatory exchange, in numerical ascending order. '\
-                'If no Regional Railway shares are available from IPO, this private is lost without compensation. '\
-                'A Mountain Railway cannot otherwise be sold. %1$s has order number: %2$d',
-          color: :gray,
-          meta: { type: :mountain_railway },
-          abilities: [
-            {
-              type: 'no_buy',
-              owner_type: 'player',
-            },
-            {
-              type: 'exchange',
-              description: 'Exchange for share in available Regional Railway',
-              corporations: %w[CL BH BK MS SB],
-              owner_type: 'player',
-              when: 'any', # Need to be able to use in SR and during forced exchange in OR
-              from: %w[ipo market],
-            },
-          ],
-        }.freeze
 
         def mountain_railway_definition(index)
           real_index = index + 1

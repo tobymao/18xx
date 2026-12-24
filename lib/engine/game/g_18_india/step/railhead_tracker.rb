@@ -26,7 +26,7 @@ module Engine
 
             corp = @round.current_operator
             railheads = corp.placed_tokens.map(&:city)
-            placed_paths = @round.laid_yellow_hexes.map(&:tile).map(&:paths) # paths on all previously laid yellow hexes
+            placed_paths = @round.laid_yellow_hexes.map { |hex| hex.tile.paths } # paths on all previously laid yellow hexes
 
             next_hexes = []
             railheads.each do |railhead|
@@ -55,7 +55,7 @@ module Engine
           def connected_to_track_laying_path?(hex)
             return true if @game.loading
             return true if @round.laid_yellow_hexes.empty?
-            return unless hex.tile.color == :white
+            return false unless hex.tile.color == :white
 
             @round.next_empty_hexes = calculate_railhead_hexes if @round.next_empty_hexes.nil?
             @round.next_empty_hexes.include?(hex)

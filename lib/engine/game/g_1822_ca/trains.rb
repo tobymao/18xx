@@ -39,7 +39,7 @@ module Engine
             price: 200,
             rusts_on: '6',
             events: [
-              'type' => 'open_detroit_duluth',
+              { 'type' => 'open_detroit_duluth' },
             ],
           },
           {

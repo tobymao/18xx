@@ -77,7 +77,7 @@ module View
           @cities = @tile.cities.size
           stops = @tile.stops
           @hide = stops.any?(&:hide)
-          @rows = (@tile.offboards&.first&.rows || 1)
+          @rows = @tile.offboards&.first&.rows || 1
           @revenue = @tile.revenue_to_render.first
         end
 

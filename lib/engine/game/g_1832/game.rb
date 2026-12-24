@@ -21,7 +21,7 @@ module Engine
         include G1832::Trains
 
         attr_accessor :sell_queue, :reissued, :coal_token_counter, :coal_company_sold_or_closed, :p4_invested_in,
-                      :miami_has_been_run, :saved_or_round
+                      :saved_or_round
 
         CORPORATION_CLASS = G1832::Corporation
         MULTIPLE_BUY_ONLY_FROM_MARKET = true
@@ -90,7 +90,8 @@ module Engine
           'companies_buyable' => ['Companies become buyable', 'All companies may now be bought in by corporation'],
           'final_merger_chance' => ['Final Merger Chance', 'Last opportunity for mergers and takeovers'],
           'remove_tokens' => ['Remove Tokens', 'Remove private company tokens'],
-          'remove_key_west_token' => ['Remove Key West Token', 'FECR loses the Key West']
+          'remove_key_west_token' => ['Remove Key West Token', 'FECR loses the Key West'],
+          'miami_pays_printed_value' => ['Miami Pays Printed Value', 'Miami no longer scores $0 on its first run']
         ).freeze
 
         MARKET_TEXT = Base::MARKET_TEXT.merge(
@@ -117,13 +118,13 @@ module Engine
             Engine::Step::DiscardTrain,
             G1832::Step::Exchange,
             G1832::Step::BuySellParShares,
-            G1870::Step::PriceProtection,
+            G1832::Step::PriceProtection,
           ])
         end
 
         def operating_round(round_num)
           G1832::Round::Operating.new(self, [
-            Engine::Step::Bankrupt,
+            G1832::Step::Bankrupt,
             G1832::Step::Exchange,
             G1832::Step::BuyCompany,
             G1832::Step::Assign,
@@ -135,7 +136,7 @@ module Engine
             Engine::Step::DiscardTrain,
             G1870::Step::BuyTrain,
             [G1832::Step::BuyCompany, { blocks: true }],
-            G1870::Step::PriceProtection,
+            G1832::Step::PriceProtection,
           ], round_num: round_num)
         end
 
@@ -152,7 +153,6 @@ module Engine
           @sell_queue = []
           @reissued = {}
           @coal_token_counter = 5
-          @miami_has_been_run = false
           @miami_first_run_round = nil
           @p4_invested_in = nil
           @final_merger_triggered = false
@@ -250,6 +250,8 @@ module Engine
         end
 
         def event_final_merger_chance!
+          return if option_no_mergers?
+
           @log << '-- Event: Final merger and takeover opportunity --'
           @final_merger_triggered = true
         end
@@ -363,17 +365,30 @@ module Engine
           found ? revenue : 0
         end
 
-        # Miami first-run rule: before phase 5, Miami is worth $0 to every corporation for the whole
-        # operating round in which it is first reached.
+        # Miami first-run rule: before phase 5, Miami is worth $0 to every corporation until the end of the
+        # operating round in which it is first reached, even if phase 5 starts during that round.
         def miami_scores_zero?
-          return false unless phase.status.include?('first_miami_run_is_zero')
+          return @miami_first_run_round == @round_counter if @miami_first_run_round
 
-          @miami_first_run_round.nil? || @miami_first_run_round == @round_counter
+          phase.status.include?('first_miami_run_is_zero')
+        end
+
+        def miami_has_been_run?
+          !@miami_first_run_round.nil?
         end
 
         def record_miami_run!
-          @miami_has_been_run = true
-          @miami_first_run_round ||= @round_counter
+          return if miami_has_been_run? || !phase.status.include?('first_miami_run_is_zero')
+
+          @miami_first_run_round = @round_counter
+          @log << '-- Miami is included in a route for the first time and scores $0 for the rest of this operating round; ' \
+                  'from the next operating round it pays its printed value --'
+        end
+
+        def event_miami_pays_printed_value!
+          return if miami_has_been_run?
+
+          @log << '-- Event: Miami is no longer worth $0 on its first run and pays its printed value --'
         end
 
         def miami_revenue(route, stops)
@@ -426,9 +441,66 @@ module Engine
         end
 
         def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
-          @sell_queue << [bundle, bundle.corporation.owner, bundle.owner]
+          corporation = bundle.corporation
+          president = corporation.owner
+          seller = bundle.owner
+          original_price = corporation.share_price
+          original_place = original_price.corporations.index(corporation)
 
-          @share_pool.sell_shares(bundle)
+          super(bundle, allow_president_change: allow_president_change, swap: swap, movement: :none)
+          drop_share_price_for_sale(bundle)
+          @sell_queue << [bundle, president, seller, original_price, original_place]
+        end
+
+        def drop_share_price_for_sale(bundle)
+          corporation = bundle.corporation
+          old_price = corporation.share_price
+
+          hit_soft_ledge = false
+          bundle.num_shares.times do
+            if hit_soft_ledge
+              @stock_market.move_down(corporation)
+              hit_soft_ledge = false
+            end
+
+            r, c = corporation.share_price.coordinates
+            if corporation.share_price.type != :ignore_one_sale &&
+                @stock_market.market.dig(r + 1, c)&.type == :ignore_one_sale
+              hit_soft_ledge = true
+            else
+              @stock_market.move_down(corporation)
+            end
+          end
+
+          @log << "#{corporation.name} hits the ledge" if hit_soft_ledge
+          log_share_price(corporation, old_price)
+          share_price_changed(corporation, old_price)
+          recalculate_round_order
+        end
+
+        def end_game!(game_end_reason)
+          return unless @sell_queue.empty?
+
+          super
+        end
+
+        def close_corporation(corporation, quiet: false)
+          return if @sell_queue.any? { |bundle, _| bundle.corporation == corporation }
+
+          super
+        end
+
+        def restore_share_price(corporation, original_price, original_place)
+          old_price = corporation.share_price
+          @stock_market.move(corporation, original_price.coordinates, force: true)
+          original_price.corporations.insert(original_place, original_price.corporations.delete(corporation))
+          log_share_price(corporation, old_price)
+          share_price_changed(corporation, old_price)
+          recalculate_round_order
+        end
+
+        def recalculate_round_order
+          @round.recalculate_order if @round.respond_to?(:recalculate_order)
         end
 
         # A vice-president certificate is bought and sold as one certificate, not as two 5% shares. Offer it
@@ -451,15 +523,15 @@ module Engine
         end
 
         def num_certs(entity, price_protecting: false)
+          bundle, _, _, original_price = @sell_queue.first if price_protecting
+          protected_corporation = bundle&.corporation
+
           entity.shares.sum do |s|
-            next 0 unless s.corporation.counts_for_limit
             next 0 unless s.counts_for_limit
-            # Don't count shares that have been sold and will go to yellow unless protected.
-            # While price protecting, DO count them, since protecting keeps them white.
-            next 0 if !price_protecting && @sell_queue.any? do |bundle, _|
-              bundle.corporation == s.corporation &&
-                !stock_market.find_share_price(s.corporation, Array.new(bundle.num_shares, :down)).counts_for_limit
-            end
+
+            corporation = s.corporation
+            counts = corporation == protected_corporation ? original_price.counts_for_limit : corporation.counts_for_limit
+            next 0 unless counts
 
             s.cert_size
           end + entity.companies.size
@@ -467,6 +539,20 @@ module Engine
 
         def can_protect_if_sold?
           true
+        end
+
+        def consenter_for_choice(entity, choice, label)
+          merging = round.merging if round.respond_to?(:merging)
+          return super unless merging
+
+          president = merging[:target].owner
+          president if president != entity.owner
+        end
+
+        def log_cost_discount(spender, _abilities, discount)
+          return unless discount.positive?
+
+          @log << "#{spender.name} lays track on its home hex, so the #{format_currency(discount)} terrain cost is waived"
         end
 
         def legal_tile_rotation?(_entity, _hex, _tile)
@@ -557,9 +643,9 @@ module Engine
         def new_merger_round
           @log << "-- #{round_description('Merger and Takeover')} --"
           G1832::Round::Merger.new(self, [
-            G1832::Step::MergerPriceProtection,
             G1832::Step::Merge,
             G1832::Step::SellSharesForTakeover,
+            G1832::Step::PriceProtection,
             Engine::Step::DiscardTrain,
           ])
         end

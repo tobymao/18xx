@@ -53,7 +53,7 @@ module Engine
             entity.trains.empty? && buying_power(entity) + buying_power(entity.owner) >= @depot.min_depot_price
           end
 
-          def should_buy_train?(entity)
+          def train_buy_obligation(entity)
             :contribute_all if entity.trains.empty? && buying_power(entity) + buying_power(entity.owner) < @depot.min_depot_price
           end
 

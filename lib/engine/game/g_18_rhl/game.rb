@@ -214,7 +214,7 @@ module Engine
 
         def game_trains
           trains = self.class::TRAINS
-          return trains unless optional_ratingen_variant
+          return trains unless optional_ratingen_variant?
 
           # Inject remove_tile_block event
           trains.each do |t|
@@ -228,27 +228,27 @@ module Engine
         def num_trains(train)
           return train[:num] unless train[:name] == '2'
 
-          optional_2_train ? 7 : 6
+          optional_2_train? ? 7 : 6
         end
 
-        def optional_2_train
+        def optional_2_train?
           @optional_rules&.include?(:optional_2_train)
         end
 
-        def optional_lower_starting_capital
+        def optional_lower_starting_capital?
           @optional_rules&.include?(:lower_starting_capital)
         end
 
-        def optional_promotion_tiles
+        def optional_promotion_tiles?
           @optional_rules&.include?(:promotion_tiles)
         end
 
-        def optional_ratingen_variant
+        def optional_ratingen_variant?
           @optional_rules&.include?(:ratingen_variant)
         end
 
         def init_starting_cash(players, bank)
-          cash = optional_lower_starting_capital ? self.class::LOWER_STARTING_CASH : self.class::STARTING_CASH
+          cash = optional_lower_starting_capital? ? self.class::LOWER_STARTING_CASH : self.class::STARTING_CASH
           cash = cash[players.size]
 
           players.each do |player|
@@ -350,13 +350,13 @@ module Engine
         end
 
         def prinz_wilhelm_bahn
-          return if optional_ratingen_variant
+          return if optional_ratingen_variant?
 
           @prinz_wilhelm_bahn ||= company_by_id('PWB')
         end
 
         def angertalbahn
-          return unless optional_ratingen_variant
+          return unless optional_ratingen_variant?
 
           @angertalbahn ||= company_by_id('ATB')
         end
@@ -386,15 +386,15 @@ module Engine
           @newly_floated = []
           @rhe_market_rise_applied = false
 
-          @essen_tile ||= @tiles.find { |t| t.name == 'Essen' } if optional_promotion_tiles
+          @essen_tile ||= @tiles.find { |t| t.name == 'Essen' } if optional_promotion_tiles?
           @moers_tile_brown ||= @tiles.find { |t| t.name == '947' }
-          @moers_tile_gray ||= @tiles.find { |t| t.name == '950' } if optional_promotion_tiles
-          @d_k_tile ||= @tiles.find { |t| t.name == '932V' } if optional_promotion_tiles
-          @d_du_k_tile ||= @tiles.find { |t| t.name == '932' } unless optional_promotion_tiles
+          @moers_tile_gray ||= @tiles.find { |t| t.name == '950' } if optional_promotion_tiles?
+          @d_k_tile ||= @tiles.find { |t| t.name == '932V' } if optional_promotion_tiles?
+          @d_du_k_tile ||= @tiles.find { |t| t.name == '932' } unless optional_promotion_tiles?
           @d_tile_brown ||= @tiles.find { |t| t.name == '927' }
           @k_tile_brown ||= @tiles.find { |t| t.name == '928' }
           @du_tile_brown ||= @tiles.find { |t| t.name == '929' }
-          @du_tile_gray ||= @tiles.find { |t| t.name == '949' } if optional_promotion_tiles
+          @du_tile_gray ||= @tiles.find { |t| t.name == '949' } if optional_promotion_tiles?
           @osterath_tile ||= @tiles.find { |t| t.name == '935' }
 
           @variable_placement = (rand % 9) + 1
@@ -605,7 +605,7 @@ module Engine
           return to.name == '88' if UPGRADES_TO_88.include?(from.name)
           return to.name == '204' if from.name == UPGRADE_TO_204
 
-          if optional_promotion_tiles
+          if optional_promotion_tiles?
             # Essen can be upgraded to gray
             return to.name == 'Essen' if from.color == :brown && from.name == '216' && from.hex.name == 'D13'
 
@@ -622,7 +622,7 @@ module Engine
           end
           # Duisburg, Dusseldorf and Cologne can be upgraded to gray 932
 
-          return super unless optional_ratingen_variant
+          return super unless optional_ratingen_variant?
 
           # Hex E10 have special tile for upgrade to yellow, and green, and no brown
           if from.hex.name == 'E10'
@@ -861,15 +861,15 @@ module Engine
         end
 
         def aachen_duren_cologne_link_established?
-          return unless aachen_duren_cologne_link_checkable?
-          return if loading
+          return false unless aachen_duren_cologne_link_checkable?
+          return false if loading
 
           duren_aachen = false
           duren_cologne = false
 
           @corporations.select(&:operated?).each do |corp|
-            duren_aachen ||= check_connections(corp, aachen_hex)
-            duren_cologne ||= check_connections(corp, cologne_hex)
+            duren_aachen ||= check_connections?(corp, aachen_hex)
+            duren_cologne ||= check_connections?(corp, cologne_hex)
           end
           duren_aachen && duren_cologne
         end
@@ -1048,7 +1048,7 @@ module Engine
 
           links = @eastern_ruhr_connections.size
           bonus[:revenue] = 10 * links
-          bonus[:description] = "#{links} link#{links > 1 ? 's' : ''} (=+#{bonus[:revenue]}M)"
+          bonus[:description] = "#{links} link#{'s' if links > 1} (=+#{bonus[:revenue]}M)"
           bonus
         end
 
@@ -1076,7 +1076,7 @@ module Engine
 
         def ratingen_bonus(route, stops)
           bonus = { revenue: 0 }
-          return bonus if !optional_ratingen_variant ||
+          return bonus if !optional_ratingen_variant? ||
                           stops.none? { |s| s.hex.id == RATINGEN_HEX } ||
                           count_steel(route, stops).zero?
 
@@ -1085,7 +1085,7 @@ module Engine
           bonus
         end
 
-        def check_connections(corp, destination)
+        def check_connections?(corp, destination)
           duren_node = duren_hex.tile.cities.first # Each tile with a city has exactly one node
 
           destination.tile.nodes.first&.walk(corporation: corp) do |path, _, _|

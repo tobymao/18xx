@@ -29,6 +29,10 @@ describe 'G18OE lay track (§11.1)' do
     act!(round, Engine::Action::PlaceToken.new(game.corporation_by_id('SB'), city: game.hex_by_id('R55').tile.cities[1], slot: 0))
   end
 
+  it 'makes only plain curve and straight tiles 8 and 9 unlimited (BGG 1139759)' do
+    expect(game.tiles.select(&:unlimited).map(&:name).uniq).to match_array(%w[8 9])
+  end
+
   it 'budgets tile points by railroad type (§11.1)' do
     entity = Struct.new(:type, :abilities) { def corporation? = true }
     budgets = %i[minor regional major national].to_h { |type| [type, game.tile_point_budget(entity.new(type, []))] }

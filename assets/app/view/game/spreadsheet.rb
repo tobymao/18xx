@@ -547,7 +547,7 @@ module View
             },
             n_ipo_shares),
           h('td.padded_number', bank_market_props,
-            "#{corporation.receivership? ? '*' : ''}#{n_market_shares}"),
+            "#{'*' if corporation.receivership?}#{n_market_shares}"),
         ]
 
         prices_row_content = [

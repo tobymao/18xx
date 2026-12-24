@@ -45,7 +45,7 @@ module Engine
             false
           end
 
-          def should_buy_train?(entity); end
+          def train_buy_obligation(entity); end
 
           def issuable_shares(_entity)
             []

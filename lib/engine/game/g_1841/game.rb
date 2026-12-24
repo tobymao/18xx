@@ -187,7 +187,7 @@ module Engine
                       }
                     end
 
-          trains.concat([
+          trains.push(
             {
               name: '5',
               distance: [{ 'nodes' => %w[city offboard pass], 'pay' => 5, 'visit' => 5 },
@@ -218,7 +218,7 @@ module Engine
               price: 1450,
               num: 7,
             },
-          ])
+          )
 
           trains
         end
@@ -994,12 +994,12 @@ module Engine
         end
 
         def operated?(entity)
-          return nil unless entity&.corporation?
+          return false unless entity&.corporation?
 
           @corporation_info[entity][:operated]
         end
 
-        def check_sale_timing(_entity, bundle)
+        def check_sale_timing?(_entity, bundle)
           operated?(bundle.corporation)
         end
 
@@ -1684,16 +1684,16 @@ module Engine
             min_to_remove = map_token_cnt - max_placed
             max_to_remove = map_token_cnt - min_placed
 
-            @log << "#{@merger_target.name} will have #{total_token_cnt} tokens."\
-                    " Up to #{max_unplaced} tokens can be on the charter."
-            @log << "Any token of #{@merger_corpa.name} or #{@merger_corpb.name} left on the map will be"\
-                    " automatically replaced by a token of #{@merger_target.name}"
+            @log << "#{@merger_target.name} will have #{total_token_cnt} tokens. "\
+                    "Up to #{max_unplaced} tokens can be on the charter."
+            @log << "Any token of #{@merger_corpa.name} or #{@merger_corpb.name} left on the map will be "\
+                    "automatically replaced by a token of #{@merger_target.name}"
           end
 
           if max_to_remove.positive?
             @log << if min_to_remove == max_to_remove
-                      "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name}"\
-                        " and/or #{@merger_corpb.name} from map"
+                      "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name} "\
+                        "and/or #{@merger_corpb.name} from map"
                     else
                       "Must remove #{min_to_remove} to #{max_to_remove} tokens of "\
                         "#{@merger_corpa.name} and/or #{@merger_corpb.name} from map"
@@ -1741,7 +1741,7 @@ module Engine
           @round.clear_cache!
           @merger_state = nil
 
-          return tuscan_merge_post_merge if @merger_tuscan
+          tuscan_merge_post_merge if @merger_tuscan
         end
 
         def restart_corporation!(corporation)
@@ -1890,7 +1890,7 @@ module Engine
           title = if @secession_state
                     'Ferdinandea Secession: '
                   else
-                    "#{@transform_tuscan ? 'Tuscan Merge - ' : ''}Transforming #{@transform_corp.name}: "
+                    "#{'Tuscan Merge - ' if @transform_tuscan}Transforming #{@transform_corp.name}: "
                   end
 
           @round.pending_options << {
@@ -1972,7 +1972,7 @@ module Engine
           @round.clear_cache!
           @transform_state = nil
 
-          return tuscan_merge_post_transform if @transform_tuscan
+          tuscan_merge_post_transform if @transform_tuscan
         end
 
         def secession_replace_price_tokens(old, newa, newb)
@@ -2498,7 +2498,7 @@ module Engine
 
         def tuscan_merge_finish
           @done_this_round[@tuscan_merge_sfli] = !@tuscan_merge_run
-          @log << "#{@tuscan_merge_sfli.name} will #{@tuscan_merge_run ? '' : 'not '} run this OR"
+          @log << "#{@tuscan_merge_sfli.name} will #{'not ' unless @tuscan_merge_run} run this OR"
           if @tuscan_merge_run
             @round.entities << @tuscan_merge_sfli
             @round.recalculate_order
@@ -2697,7 +2697,7 @@ module Engine
         end
 
         # Firenze is off limits for tokens until either SFMA starts or phase 4
-        def check_token_hex(entity, hex)
+        def check_token_hex?(entity, hex)
           return true if lite? || version == 1 || @phase.name.to_i >= 4 || sfma.floated? || entity == sfma
 
           hex.id != FIRENZE
@@ -2772,8 +2772,8 @@ module Engine
                              " : Game Ends at conclusion of #{round_end.short_name} #{turn}.#{@phase.operating_rounds}"
                            end
                          when :one_more_full_or_set
-                           " : Game Ends at conclusion of #{round_end.short_name}"\
-                           " #{@final_turn}.#{final_operating_rounds}"
+                           " : Game Ends at conclusion of #{round_end.short_name} "\
+                           "#{@final_turn}.#{final_operating_rounds}"
                          when :current_turn
                            if @round.is_a?(Round::Operating)
                              ' : Game Ends at conclusion of this turn'

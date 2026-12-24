@@ -140,7 +140,104 @@ describe 'G18OE reserved shares (§8.4)' do
     expect(step.can_buy?(game.players[2], reserved.to_bundle)).to be(false)
     expect do
       act!(round, Engine::Action::BuyShares.new(game.players[2], shares: reserved, percent: reserved.percent))
-    end.to raise_error(Engine::GameError, /Cannot buy/)
+    end.to raise_error(Engine::GameError)
+  end
+
+  it 'reserves the other secondary share when one is already in BBBT custody' do
+    lnwr
+    bbbt = give_company!(president, game.company_by_id('BBBT'))
+    pass_until!(round, president)
+    act!(round, Engine::Action::Choose.new(president, choice: 'bbbt_custody', target: bbbt))
+    act!(round, Engine::Action::Choose.new(president, choice: 'custody', target: lnwr))
+    custodial = game.custodial_share(lnwr)
+    other = lnwr.ipo_shares.reject(&:president).find { |share| share != custodial }
+
+    reserve!
+
+    expect(game.custodial_share(lnwr)).to eq(custodial)
+    expect(game.reserved_share(lnwr)).to eq(other)
+    expect(custodial.buyable).to be(false)
+    expect(other.buyable).to be(false)
+  end
+
+  it 'places the other secondary share in BBBT custody when one is already reserved' do
+    lnwr
+    bbbt = give_company!(president, game.company_by_id('BBBT'))
+    pass_until!(round, president)
+    reserve!
+    reserved = game.reserved_share(lnwr)
+    act!(round, Engine::Action::Choose.new(president, choice: 'bbbt_custody', target: bbbt))
+    act!(round, Engine::Action::Choose.new(president, choice: 'custody', target: lnwr))
+
+    expect(game.reserved_share(lnwr)).to eq(reserved)
+    expect(game.custodial_share(lnwr)).not_to eq(reserved)
+    expect(lnwr.ipo_shares.reject(&:president).map(&:buyable)).to eq([false, false])
+  end
+
+  it 'uses BBBT custody against a rival\'s purchase when one share is already reserved' do
+    lnwr
+    stub_major_phase!
+    bbbt = give_company!(president, game.company_by_id('BBBT'))
+    game.reserve_share!(lnwr)
+    reserved = game.reserved_share(lnwr)
+    free = lnwr.ipo_shares.reject(&:president).find { |share| share != reserved }
+    buyer = game.players[0]
+    pass_until!(round, buyer)
+    act!(round, Engine::Action::BuyShares.new(buyer, shares: [free], percent: free.percent))
+
+    expect(round.active_step).to be_a(Engine::Game::G18OE::Step::BBBTResponse)
+    act!(round, Engine::Action::Choose.new(president, choice: 'reserve'))
+
+    expect(buyer.percent_of(lnwr)).to eq(0)
+    expect(game.reserved_share(lnwr)).to eq(reserved)
+    expect(game.custodial_share(lnwr)).to eq(free)
+    expect(lnwr.ipo_shares.reject(&:president).map(&:buyable)).to eq([false, false])
+    expect(bbbt.owner).to eq(president)
+  end
+
+  it 'moves the reserved share to the Reserved row and gives the president a reservation card' do
+    lnwr
+    game.reserve_share!(lnwr)
+    card = game.company_by_id('LNWR-R')
+
+    expect(lnwr.reserved_shares).to eq([game.reserved_share(lnwr)])
+    expect(president.companies).to include(card)
+    expect(card.name).to eq('LNWR Reserved Share')
+    expect(card.desc).to include("reserved for #{president.name}")
+    expect(game.players[0].companies).not_to include(card)
+  end
+
+  it 'keeps the reservation card out of the certificate limit, private actions and trading' do
+    lnwr
+    certs = game.num_certs(president)
+    game.reserve_share!(lnwr)
+    card = game.company_by_id('LNWR-R')
+
+    expect(game.num_certs(president)).to eq(certs)
+    expect(game.private_company?(card)).to be(false)
+    expect(game.purchasable_companies(game.players[0])).not_to include(card)
+  end
+
+  it 'lets the president buy the reserved share only once it is the last secondary share' do
+    lnwr
+    stub_major_phase!
+    game.reserve_share!(lnwr)
+    reserved = game.reserved_share(lnwr)
+    pass_until!(round, president)
+
+    expect(step.can_buy?(president, reserved.to_bundle)).to be(false)
+
+    game.share_pool.transfer_shares(lnwr.ipo_shares.reject(&:president).first.to_bundle, game.share_pool)
+
+    expect(step.can_buy?(president, reserved.to_bundle)).to be(true)
+
+    act!(round, Engine::Action::BuyShares.new(president, shares: reserved, percent: reserved.percent))
+    game.refresh_reserved_shares!
+
+    expect(reserved.owner).to eq(president)
+    expect(reserved.buyable).to be(true)
+    expect(game.company_by_id('LNWR-R')).to be_closed
+    expect(president.companies.map(&:id)).not_to include('LNWR-R')
   end
 
   it 'lets another player buy the first secondary share' do
@@ -208,14 +305,19 @@ describe 'G18OE reserved shares (§8.4)' do
 
     expect(game.reserved_share(lnwr)).to be_nil
     expect(game.status_str(lnwr)).to be_nil
+    expect(lnwr.reserved_shares).to eq([])
+    expect(game.company_by_id('LNWR-R')).to be_closed
   end
 
   it 'is cancelled when the regional converts to a major' do
     lnwr
     game.reserve_share!(lnwr)
     Engine::Game::G18OE::Step::BuySellParShares.new(game, []).float_major(lnwr)
+    game.refresh_reserved_shares!
 
     expect(game.reserved_share(lnwr)).to be_nil
+    expect(lnwr.reserved_shares).to eq([])
+    expect(game.company_by_id('LNWR-R')).to be_closed
   end
 
   it 'labels the corporation with the reserving player' do

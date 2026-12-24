@@ -190,15 +190,15 @@ module Engine
         LIMIT_TOKENS_AFTER_MERGER = 8
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge('signal_end_game' => ['Signal End Game',
-                                                                    'Game Ends 3 ORs after purchase/export'\
-                                                                    ' of first 8 train']).freeze
+                                                                    'Game Ends 3 ORs after purchase/export '\
+                                                                    'of first 8 train']).freeze
         STATUS_TEXT = Base::STATUS_TEXT.merge(
           'no_new_shorts' => ['Cannot gain new shorts', 'Short selling is not permitted, existing shorts remain'],
         ).freeze
-        MARKET_TEXT = Base::MARKET_TEXT.merge(safe_par: 'Minimum Price for a 2($55), 5($70) and 10($120) share'\
-                                                        ' corporation taking maximum loans to ensure it avoids acquisition',
-                                              acquisition: 'Acquisition (Pay $40 dividend to move right, $80'\
-                                                           ' to double jump)').freeze
+        MARKET_TEXT = Base::MARKET_TEXT.merge(safe_par: 'Minimum Price for a 2($55), 5($70) and 10($120) share '\
+                                                        'corporation taking maximum loans to ensure it avoids acquisition',
+                                              acquisition: 'Acquisition (Pay $40 dividend to move right, $80 '\
+                                                           'to double jump)').freeze
         STOCKMARKET_COLORS = Base::STOCKMARKET_COLORS.merge(par: :gray).freeze
         MARKET_SHARE_LIMIT = 1000 # notionally unlimited shares in market
         CORPORATION_SIZES = { 2 => :small, 5 => :medium, 10 => :large }.freeze
@@ -360,7 +360,7 @@ module Engine
           amount_fmt = format_currency(amount)
           interest_sources = []
           if (loans_due = loans_due_interest(entity)).positive?
-            interest_sources << "#{loans_due} loan#{loans_due > 1 ? 's' : ''}"
+            interest_sources << "#{loans_due} loan#{'s' if loans_due > 1}"
           end
           interest_sources << 'Loan Shark' if entity.companies.include?(loan_shark_private)
           @log << "#{entity.name} pays #{amount_fmt} interest for #{interest_sources.join(' and ')}"
@@ -386,7 +386,7 @@ module Engine
             summary << ["Interest if #{loans + 1} more loan#{s} taken", rate + loan_interest_increments]
           end
 
-          (rate + loan_interest_increments..max_loan).step(loan_interest_increments) do |r|
+          ((rate + loan_interest_increments)..max_loan).step(loan_interest_increments) do |r|
             loan_table << [r, loans_per_increment(r)]
           end
           [summary, loan_table]
@@ -739,7 +739,7 @@ module Engine
         end
 
         def unstarted_corporation_summary
-          [(@corporations.count { |c| !c.ipoed }).to_s, []]
+          [@corporations.count { |c| !c.ipoed }.to_s, []]
         end
 
         def liquidate!(corporation)
@@ -867,7 +867,7 @@ module Engine
 
         def remove_train(train, exported: false)
           inventor_payout(train)
-          super(train, exported: exported)
+          super
         end
 
         def loan_shark_private

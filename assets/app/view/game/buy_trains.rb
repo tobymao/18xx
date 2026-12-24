@@ -197,7 +197,6 @@ module View
         children = []
 
         @must_buy_train = @step.must_buy_train?(@corporation)
-        @should_buy_train = @step.should_buy_train?(@corporation)
 
         div_props = {
           style: {
@@ -226,7 +225,7 @@ module View
                         end
           end
 
-          case @should_buy_train
+          case @step.train_buy_obligation(@corporation)
           when :liquidation
             children << h(:div, "#{@corporation.name} must buy a train or it will be liquidated")
           when :close_corp
@@ -299,8 +298,8 @@ module View
            (issuable_cash = @game.emergency_issuable_cash(@corporation)).positive?
           issue_verb = 'issue'
           issue_verb = @step.issue_verb(@corporation) if @step.respond_to?(:issue_verb)
-          issue_str = "#{issuing_corporation(@corporation).name} can #{issue_verb} shares"\
-                      " to raise up to #{@game.format_currency(issuable_cash)}"
+          issue_str = "#{issuing_corporation(@corporation).name} can #{issue_verb} shares "\
+                      "to raise up to #{@game.format_currency(issuable_cash)}"
           if @step.must_issue_before_ebuy?(@corporation)
             issue_str += " (the corporation must #{issue_verb} shares before the president may contribute)"
           end
@@ -363,8 +362,6 @@ module View
             .flat_map do |name, variant|
             price = variant[:price]
             president_assist, _fee = @game.president_assisted_buy(@corporation, train, price)
-            entity = @corporation
-
             price, entity = discounted_train(train, price)
 
             buy_train = lambda do
@@ -447,9 +444,7 @@ module View
       # return checkbox values for slots (if any)
       def slots
         if !@slot_checkboxes.empty?
-          @slot_checkboxes.keys.map do |k|
-            k if Native(@slot_checkboxes[k]).elm.checked
-          end.compact
+          @slot_checkboxes.keys.select { |k| Native(@slot_checkboxes[k]).elm.checked }
         elsif @slot_dropdown
           [Native(@slot_dropdown).elm.value]
         end
@@ -528,7 +523,7 @@ module View
             line = if corp_owner(other) && (@show_other_players || other_owner(other) == corp_owner(@corporation))
                      [h(:div, train_props, name),
                       h('div.nowrap', train_props,
-                        "#{other.name} (#{count > 1 ? "#{count}, " : ''}#{corp_owner(other).name}#{real_name})"),
+                        "#{other.name} (#{"#{count}, " if count > 1}#{corp_owner(other).name}#{real_name})"),
                       input,
                       h('button.no_margin', { on: { click: buy_train_click } }, 'Buy')]
                    else
@@ -536,7 +531,7 @@ module View
                      nil
                    end
 
-            if line && @step.respond_to?(:extra_due) && @step.extra_due(group[0])
+            if line && @step.respond_to?(:extra_due?) && @step.extra_due?(group[0])
               extra_due_checkbox = h(
                 'input.no_margin',
                 style: {

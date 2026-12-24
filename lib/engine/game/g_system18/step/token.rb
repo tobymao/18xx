@@ -63,7 +63,7 @@ module Engine
 
           def tokener_available_hex(entity, hex)
             @game.icon_hexes(entity).include?(hex.id) ||
-              (@game.tokener_available_hex(entity, hex) && super)
+              (@game.tokener_available_hex?(entity, hex) && super)
           end
         end
       end

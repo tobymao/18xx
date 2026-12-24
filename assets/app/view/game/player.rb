@@ -110,7 +110,7 @@ module View
         if @game.active_step&.current_actions&.include?('bid') || @game.active_step&.auctioneer?
           committed = @game.active_step.committed_cash(@player, @show_hidden)
           if committed.positive?
-            trs.concat([
+            trs.push(
               h(:tr, [
                 h(:td, 'Committed'),
                 h('td.right', @game.format_currency(committed)),
@@ -119,20 +119,20 @@ module View
                 h(:td, 'Available'),
                 h('td.right', @game.format_currency(@player.cash - committed)),
               ]),
-            ])
+            )
           end
 
           if @game.active_step.respond_to?(:bidding_tokens)
-            trs.concat([
+            trs.push(
               h(:tr, [
                 h(:td, 'Bid tokens'),
                 h('td.right', "#{@game.active_step.bidding_tokens(@player)} / #{@game.bidding_token_per_player}"),
               ]),
-            ])
+            )
           end
         end
 
-        trs.concat([
+        trs.push(
           h(:tr, [
             h(:td, 'Value'),
             h('td.right', @game.format_currency(@game.player_value(@player))),
@@ -141,7 +141,7 @@ module View
             h(:td, 'Liquidity'),
             h('td.right', @game.format_currency(@game.liquidity(@player))),
           ]),
-        ])
+        )
 
         if @player.debt.positive?
           trs << h(:tr, [
@@ -176,7 +176,7 @@ module View
         ])
         trs << h(:tr, [
           h(:td, 'Shares'),
-          h('td.right', td_cert_props, (@game.all_corporations.sum { |c| c.minor? ? 0 : num_shares_of(@player, c) }).to_s),
+          h('td.right', td_cert_props, @game.all_corporations.sum { |c| c.minor? ? 0 : num_shares_of(@player, c) }.to_s),
         ])
         if @game.respond_to?(:player_card_rows)
           label, value = @game.player_card_rows(@player)

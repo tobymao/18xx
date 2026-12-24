@@ -211,11 +211,11 @@ module Engine
           :incremental
         end
 
-        def map_northern_italy_half_dividend
+        def map_northern_italy_half_dividend?
           false
         end
 
-        def map_northern_italy_share_price_change_for_dividend_as_full_cap
+        def map_northern_italy_share_price_change_for_dividend_as_full_cap?
           true
         end
 
@@ -348,7 +348,7 @@ module Engine
           raise GameError, "#{entity.name} can only place tokens in #{region} until phase 5"
         end
 
-        def map_northern_italy_tokener_available_hex(entity, hex)
+        def map_northern_italy_tokener_available_hex?(entity, hex)
           map_northern_italy_legal_token_hex?(entity, hex)
         end
 

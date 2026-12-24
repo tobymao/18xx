@@ -99,7 +99,7 @@ class Game < Base
       new_offset: opts['new'],
       active_offset: opts['active'],
       finished_offset: opts['finished'],
-    }.transform_values { |v| (v&.to_i || 0).clamp(0, offset_max) }
+    }.transform_values { |v| v.to_i.clamp(0, offset_max) }
 
     # Normalize titles to the valid, sorted set (an all-invalid request still
     # filters to nothing rather than falling back to every game).

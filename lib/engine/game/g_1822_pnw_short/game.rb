@@ -74,14 +74,14 @@ module Engine
 
           # Clear and add the companies in the correct randomize order sorted by type
           @companies.clear
-          @companies.concat([first_minor])
+          @companies.push(first_minor)
           stack_1 = (minors_assoc[0..1] + minors[0..4]).sort_by! { rand }
           @companies.concat(stack_1)
           stack_2 = (minors_assoc[2..3] + minors[5..9]).sort_by! { rand }
           @companies.concat(stack_2)
           stack_3 = (minors_assoc[4..5] + minors[10..15]).sort_by! { rand }
           @companies.concat(stack_3)
-          @companies.concat([last_minor])
+          @companies.push(last_minor)
           @companies.concat(privates)
 
           # Setup company abilities

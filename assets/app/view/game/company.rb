@@ -216,7 +216,7 @@ module View
           title_str += if uses[0].zero?
                          ', ability already used'
                        elsif uses[1] > 1
-                         ", #{uses[0]} ability use#{uses[0] > 1 ? 's' : ''} left"
+                         ", #{uses[0]} ability use#{'s' if uses[0] > 1} left"
                        else
                          ', ability still usable'
                        end

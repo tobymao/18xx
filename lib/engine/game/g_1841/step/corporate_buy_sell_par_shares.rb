@@ -54,14 +54,14 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle
-            return if entity == bundle.corporation
+            return false unless bundle
+            return false if entity == bundle.corporation
 
             super
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
+            return false if !bundle || !entity
 
             corporation = bundle.corporation
 

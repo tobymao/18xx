@@ -301,7 +301,7 @@ module Engine
         end
 
         def routes_revenue(routes)
-          revenue = super(routes)
+          revenue = super
           return 0 if revenue.zero?
           return revenue if routes.empty?
           return revenue unless abilities(routes.first.train.owner, :mail_contract)
@@ -704,10 +704,10 @@ module Engine
           end
         end
 
-        def check_sale_timing(entity, bundle)
+        def check_sale_timing?(entity, bundle)
           return false if @turn <= 1 && !@round.operating?
 
-          super(entity, bundle)
+          super
         end
 
         def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)

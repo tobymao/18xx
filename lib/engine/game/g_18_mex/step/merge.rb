@@ -41,7 +41,7 @@ module Engine
             @game.mergeable_candidates
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
 

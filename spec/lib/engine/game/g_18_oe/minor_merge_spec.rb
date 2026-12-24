@@ -199,6 +199,16 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     expect(game.merge_share(major).owner).to eq(major)
   end
 
+  it 'gives a BBBT owner without a custodial share an Open Market share (§14.4, §10.5)' do
+    give_company!(player, game.company_by_id('BBBT'))
+    major
+    minor
+    empty_treasury_into_pool!
+
+    expect(game.merge_share(major, player).owner).to eq(game.share_pool)
+    expect { merge! }.to change { player.num_shares_of(major) }.by(1)
+  end
+
   it 'gives the share even above 60% (§10.2)' do
     major
     take_treasury_shares!(game, player, major, 4)
@@ -300,6 +310,23 @@ describe 'G18OE merging a minor into a major in a Stock Round (§10.5)' do
     expect(placed.price).to eq(80)
     expect(city.tokens.compact.map(&:corporation)).not_to include(minor)
     expect(major.cash).to eq(cash + 120)
+    expect(minor).to be_closed
+  end
+
+  it 'replaces a minor token in a city extra slot without requiring a normal slot (§10.5)' do
+    major
+    other = start_major!(game, 'GWR', game.players.last)
+    lille = game.lille_city
+    lille.exchange_token(other.tokens.find { |token| !token.used })
+    minor_token = minor.next_token
+    lille.exchange_token(minor_token, extra_slot: true)
+    merge!
+
+    act!(round, Engine::Action::PlaceToken.new(major, city: lille, slot: 1))
+
+    expect(lille.extra_tokens.map(&:corporation)).to include(major)
+    expect(lille.extra_tokens.map(&:corporation)).not_to include(minor)
+    expect(lille.tokens.map { |token| token&.corporation }).to include(other)
     expect(minor).to be_closed
   end
 

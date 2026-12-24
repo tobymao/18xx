@@ -93,7 +93,7 @@ module Engine
       # If a player has sold shares they cannot buy in many 18xx games
       # Some 18xx games can only buy one share per turn.
       def can_buy?(entity, bundle)
-        return unless bundle&.buyable
+        return false unless bundle&.buyable
         return false if entity == bundle.owner
 
         corporation = bundle.corporation
@@ -115,12 +115,12 @@ module Engine
       end
 
       def can_sell?(entity, bundle)
-        return unless bundle
+        return false unless bundle
         return false if entity != bundle.owner
 
         corporation = bundle.corporation
 
-        timing = @game.check_sale_timing(entity, bundle)
+        timing = @game.check_sale_timing?(entity, bundle)
         timing &&
           !(@game.class::TURN_SELL_LIMIT && (bundle.percent + sold_this_turn(corporation)) > @game.class::TURN_SELL_LIMIT) &&
           !(@game.class::MUST_SELL_IN_BLOCKS && @round.players_sold[entity][corporation] == :now) &&
@@ -169,6 +169,9 @@ module Engine
       end
 
       def process_buy_shares(action)
+        corporation = action.bundle.corporation
+        raise GameError, "Cannot buy a share of #{corporation.name}" unless corporation.ipoed
+
         @round.players_bought[action.entity][action.bundle.corporation] += action.bundle.percent
         @round.bought_from_ipo = true if action.bundle.owner.corporation?
         buy_shares(action.purchase_for || action.entity, action.bundle,
@@ -250,7 +253,7 @@ module Engine
         end
 
         bundle = min_share&.to_bundle
-        return unless bundle
+        return false unless bundle
 
         available_cash(entity) >= modify_purchase_price(bundle) && can_gain?(entity, bundle)
       end
@@ -273,15 +276,15 @@ module Engine
       end
 
       def can_buy_any_from_player?(entity)
-        return unless @game.class::BUY_SHARE_FROM_OTHER_PLAYER
+        return false unless @game.class::BUY_SHARE_FROM_OTHER_PLAYER
 
         @game.players.reject { |p| p == entity }.any? { |p| can_buy_shares?(entity, p.shares) }
       end
 
       def can_buy_any?(entity)
-        (can_buy_any_from_market?(entity) ||
+        can_buy_any_from_market?(entity) ||
         can_buy_any_from_ipo?(entity) ||
-        can_buy_any_from_player?(entity))
+        can_buy_any_from_player?(entity)
       end
 
       def can_ipo_any?(entity)
@@ -356,7 +359,7 @@ module Engine
         @log << if owner == @game.bank
                   "#{entity.name} buys #{company.name} from #{owner.name} for #{@game.format_currency(price)}"
                 else
-                  "#{owner ? '-- ' : ''}#{entity.name} buys #{company.name} from "\
+                  "#{'-- ' if owner}#{entity.name} buys #{company.name} from "\
                     "#{owner ? owner.name : 'the market'} for #{@game.format_currency(price)}"
                 end
         @game.after_buy_company(entity, company, price) if entity.player?
@@ -374,7 +377,7 @@ module Engine
       def corporation_secure?(corporation)
         # Can any other player steal the corporation?
 
-        (corporation.owner.percent_of(corporation)) >= corporation_secure_percent
+        corporation.owner.percent_of(corporation) >= corporation_secure_percent
       end
 
       def action_is_shenanigan?(entity, other_entity, action, corporation, share_to_buy)
@@ -386,7 +389,7 @@ module Engine
           # If the player can sell shares or they're passing
           # they may wish to manipulate share price
           "Corporation #{corporation.name} parred" if !corp_buying ||
-            @game.check_sale_timing(entity, Share.new(corporation).to_bundle)
+            @game.check_sale_timing?(entity, @game.class::SHARE_CLASS.new(corporation).to_bundle)
         when Action::BuyShares
           # Redeeming a share from a player is definitely shenanigans (equivalent to the player selling).
           # The code doesn't have access to where the share came from, so it could potentially be market,
@@ -394,7 +397,7 @@ module Engine
           return "#{corporation.name} redeemed a share." if action.entity == corporation
 
           if corporation.owner == entity
-            return if corporation_secure?(corporation) # Don't care...
+            return false if corporation_secure?(corporation) # Don't care...
 
             unless corporation == corp_buying
               return "#{other_entity.name} bought on corporation #{corporation.name} and is unsecure"
@@ -402,7 +405,7 @@ module Engine
 
             percentage = corporation.owner.percent_of(corporation) + share_to_buy.percent
             # If next share is bought, is the corp secure? Then it's safe to buy...
-            return if percentage > corporation_secure_percent
+            return false if percentage > corporation_secure_percent
 
             # 1849: Don't automatically buy if shares that could potentially be purchased
             # Owner has 20% and buys 10%, Other Entity 20% and could buy the 20% becoming president
@@ -501,8 +504,8 @@ module Engine
 
           if shares_by_percent.size != 1
             return [Action::ProgramDisable.new(entity,
-                                               reason: 'Shares of different sizes exist, cannot auto buy'\
-                                                       " #{corporation.name} from #{source}")]
+                                               reason: 'Shares of different sizes exist, cannot auto buy '\
+                                                       "#{corporation.name} from #{source}")]
           end
 
           share = shares_by_percent.values.first.first

@@ -571,7 +571,7 @@ module Engine
         end
 
         def mhe_buy_train
-          return if !last_or_in_round || @mhe.trains.first.distance >= 5
+          return if !last_or_in_round? || @mhe.trains.first.distance >= 5
 
           scrap_train(@mhe.trains.first)
           train = @depot.upcoming.first
@@ -1226,7 +1226,7 @@ module Engine
           @phase.name == '5a' || @phase.name == 'D'
         end
 
-        def last_or_in_round
+        def last_or_in_round?
           @round.round_num == @operating_rounds
         end
 
@@ -1985,7 +1985,7 @@ module Engine
           allocate_pool_diesel(diesel)
         end
 
-        def delete_route_train(entity, route)
+        def delete_route_train!(entity, route)
           train = route.train
           return unless diesel?(train)
           return if entity.trains.include?(route.train)

@@ -41,7 +41,7 @@ module Engine
             maybe_skip_entity!
           end
 
-          def show_map
+          def show_map?
             true
           end
 

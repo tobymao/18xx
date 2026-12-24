@@ -40,7 +40,7 @@ module Engine
           end
 
           def can_sell_to_player?(buyer, owner, bundle)
-            return unless bundle
+            return false unless bundle
             return false if owner != bundle.owner
             return true unless (pres = bundle.presidents_share)
             return true if bundle.percent >= pres.percent # new owner can take presidency
@@ -78,8 +78,8 @@ module Engine
             raise GameError, 'Cannot purchase these shares' unless flexible_can_buy_shares?(entity, bundle.shares, price)
 
             # can't use share_pool.buy_shares since it uses bundle.share_price
-            @log << "-- #{entity.name} buys a #{bundle.percent}% share"\
-                    " of #{corporation.name} from #{owner.name} for #{@game.format_currency(price)} --"
+            @log << "-- #{entity.name} buys a #{bundle.percent}% share "\
+                    "of #{corporation.name} from #{owner.name} for #{@game.format_currency(price)} --"
 
             @game.share_pool.transfer_shares(bundle,
                                              entity,

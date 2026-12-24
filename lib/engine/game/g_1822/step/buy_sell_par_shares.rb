@@ -67,10 +67,10 @@ module Engine
           end
 
           def can_buy?(entity, bundle, available_cash: nil)
-            return unless bundle&.buyable
+            return false unless bundle&.buyable
 
             corporation = bundle.corporation
-            return unless corporation.type == :major
+            return false unless corporation.type == :major
 
             exchange_bundle = bundle.is_a?(ShareBundle) ? bundle : ShareBundle.new(bundle)
             exchange = exchange_bundle.presidents_share && @game.phase.status.include?('can_convert_concessions')
@@ -91,8 +91,8 @@ module Engine
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
-            return if bundle.owner&.player?
+            return false if !bundle || !entity
+            return false if bundle.owner&.player?
 
             corporation = bundle.corporation
             corporation.holding_ok?(entity, bundle.percent) &&
@@ -266,11 +266,11 @@ module Engine
               return "No longer winning bid on #{corporation.id}" if stored_winning_bids.include?(corporation)
 
               # Any other bid is fine (probably).
-              return
+              return false
             end
 
             # Off shore cannot cause presidency shift, ignore
-            return if action.is_a?(Action::Choose) && action.entity.id == @game.class::COMPANY_OSTH
+            return false if action.is_a?(Action::Choose) && action.entity.id == @game.class::COMPANY_OSTH
 
             super
           end

@@ -378,7 +378,7 @@ module Engine
           stops = visits.count { |s| !s.groups.include?('PORT') && (!s.town? || train_type(train) == :freight) }
           raise GameError, 'Train must visit at least 2 paying non-port stops' if stops < 2
 
-          cities = visits.count { |s| (s.city? && !s.groups.include?('CMD')) }
+          cities = visits.count { |s| s.city? && !s.groups.include?('CMD') }
           raise GameError, "#{cities} is too many stops for a #{train.name} train" if cities > train_size
 
           check_port(visits)
@@ -426,7 +426,8 @@ module Engine
 
         def status_array(corp)
           return ['5-Share'] if corp.type == :five_share
-          return ['10-Share'] if corp.type == :ten_share
+
+          ['10-Share'] if corp.type == :ten_share
         end
 
         def corporation_opts

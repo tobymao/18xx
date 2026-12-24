@@ -61,7 +61,7 @@ module Engine
             # bundles containing the pres share can only be sold if another player would become the president and thus
             # receive the pres share from the market
             sh = bundle.corporation.player_share_holders(corporate: true)
-            next_highest = (sh.reject { |k, _| k == entity }.values.max || 0)
+            next_highest = sh.reject { |k, _| k == entity }.values.max || 0
             next_highest > (entity.percent_of(bundle.corporation) - bundle.percent) && next_highest >= president_share.percent
           end
 
@@ -71,7 +71,7 @@ module Engine
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
+            return false if !bundle || !entity
             return false if bundle.owner.player? && !@game.can_gain_from_player?(entity, bundle)
 
             corporation = bundle.corporation
@@ -107,8 +107,8 @@ module Engine
             raise GameError, 'Cannot nationalize this corporation' unless can_nationalize?(buyer, corporation)
             raise GameError, "Can't buy a share of #{corporation&.name}" unless can_buy?(buyer, bundle)
 
-            @log << "-- Nationalization: #{buyer.name} buys a #{bundle.percent}% share"\
-                    " of #{corporation.name} from #{seller.name} for #{@game.format_currency(price)} --"
+            @log << "-- Nationalization: #{buyer.name} buys a #{bundle.percent}% share "\
+                    "of #{corporation.name} from #{seller.name} for #{@game.format_currency(price)} --"
 
             @game.share_pool.transfer_shares(bundle,
                                              buyer,

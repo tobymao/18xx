@@ -21,7 +21,7 @@ module Engine
           choices = {}
           choices['bbbt_repar'] = 'Re-set a par value' unless reparrable_corporations(player).empty?
           choices['bbbt_custody'] = 'Reserve a share' unless reserve_custodial_corporations(player).empty?
-          choices['bbbt_protect'] = 'Protect a share value' unless protected_corporations.empty?
+          choices['bbbt_protect'] = 'Protect share value' unless protected_corporations.empty?
           choices unless choices.empty?
         end
 
@@ -65,7 +65,7 @@ module Engine
             par_values(corporation).include?(price)
 
           old_price = corporation.par_price.price
-          @stock_market.move(corporation, price.coordinates, force: true)
+          @stock_market.move(corporation, price.coordinates, force: true) unless corporation.type == :major
           corporation.par_price = price if corporation.type == :major
           @log << "#{player.name} re-sets #{corporation.name}'s par value from "\
                   "#{format_currency(old_price)} to #{format_currency(price.price)}"
@@ -81,7 +81,7 @@ module Engine
           return if shares.empty?
           return if corporation.type == :regional && shares.size != 2
 
-          shares.last
+          unreserved_treasury_share(corporation)
         end
 
         def reserve_custodial_corporations(player)
@@ -91,6 +91,7 @@ module Engine
         end
 
         def custodial_share(corporation)
+          release_custodial_share! if @custodial_share && !custodial_share_active?
           share = @custodial_share
           return unless share
           return unless share.corporation == corporation
@@ -99,14 +100,29 @@ module Engine
           share
         end
 
-        def custodial_share_active?
-          share = @custodial_share
-          !!share && share.owner == share.corporation.ipo_owner
+        def active_custodial_share
+          @custodial_share if custodial_share_active?
         end
 
-        def custodial_share_reserved_for?(player, bundle)
-          share = bundle && custodial_share(bundle.corporation)
-          !!share && bbbt_owner != player && bundle.shares.include?(share)
+        def custodial_share_active?
+          share = @custodial_share
+          return false unless share
+          return true if share.owner == share.corporation.ipo_owner
+
+          release_custodial_share!
+          false
+        end
+
+        def release_custodial_share!
+          clear_custodial_share!
+          resolve_private_state!(@bbbt_private) if @bbbt_private
+        end
+
+        def clear_custodial_share!
+          return unless (share = @custodial_share)
+
+          @custodial_share = nil
+          refresh_reserved_shares!([share])
         end
 
         def reserve_custodial_share!(corporation, player)
@@ -119,9 +135,18 @@ module Engine
           raise GameError, "#{corporation.name} has no share to reserve" unless share
 
           @custodial_share = share
+          refresh_reserved_shares!([share])
           @log << "#{player.name} reserves a share of #{corporation.name} with #{@bbbt_private.name}"
           use_bbbt!
+          describe_custodial_share!(corporation)
           flip_private!(@bbbt_private)
+        end
+
+        def describe_custodial_share!(corporation)
+          @bbbt_private.all_abilities.dup.each { |ability| @bbbt_private.remove_ability(ability) }
+          @bbbt_private.desc = "Used to reserve one of #{corporation.name}'s treasury shares, which no one else may "\
+                               "buy. Its owner may buy it once it is #{corporation.name}'s last non-president "\
+                               'treasury share.'
         end
 
         def mergeable_treasury_share?(corporation, minor_owner)
@@ -175,12 +200,9 @@ module Engine
 
         def bbbt_marker_status
           return if @bbbt_private.nil? || @bbbt_private.closed?
+          return unless (corporation = protected_corporation)
 
-          if custodial_share_active?
-            "Marker: reserved share of #{@custodial_share.corporation.name}"
-          elsif (corporation = protected_corporation)
-            "Marker: #{corporation.name} share value"
-          end
+          "Marker: #{corporation.name} share value"
         end
       end
     end

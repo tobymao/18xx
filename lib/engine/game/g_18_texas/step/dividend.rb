@@ -21,10 +21,6 @@ module Engine
               { share_direction: :right, share_times: 1 }
             end
           end
-
-          def pass!
-            super
-          end
         end
       end
     end

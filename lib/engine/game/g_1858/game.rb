@@ -404,7 +404,7 @@ module Engine
           revenue
         end
 
-        def metre_gauge_upgrade(old_tile, new_tile)
+        def metre_gauge_upgrade?(old_tile, new_tile)
           # Check if the only new track on the tile is metre gauge
           old_track = old_tile.paths.map(&:track)
           new_track = new_tile.paths.map(&:track)
@@ -417,7 +417,7 @@ module Engine
           return 0 if entity.minor? && home_hex?(entity, hex)
 
           cost = tile.upgrades[0].cost
-          return cost unless metre_gauge_upgrade(tile, hex.tile)
+          return cost unless metre_gauge_upgrade?(tile, hex.tile)
 
           discount = cost / 2
           log_cost_discount(entity, nil, discount, :terrain)
@@ -645,13 +645,13 @@ module Engine
         end
 
         def reset_corporation(corporation)
-          corporation = super(corporation)
+          restarted = super
 
           # The corporation will be restarted as a five-share corporation. It
           # might need to be converted to a ten-share corporation.
-          convert!(corporation, quiet: true) if @phase.tiles.include?(:brown)
+          convert!(restarted, quiet: true) if @phase.tiles.include?(:brown)
 
-          corporation
+          restarted
         end
 
         # Finds any reservation abilities for a hex that have custom icons,

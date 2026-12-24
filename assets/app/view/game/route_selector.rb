@@ -308,7 +308,7 @@ module View
         end
 
         delete_train = lambda do
-          if @game.delete_route_train(current_entity, @selected_route)
+          if @game.delete_route_train!(current_entity, @selected_route)
             stop_autorouter
             @routes.delete(@selected_route)
             @selected_route = @routes[0]

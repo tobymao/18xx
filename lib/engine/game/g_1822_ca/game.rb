@@ -501,7 +501,7 @@ module Engine
           return unless receives_sawmill_bonus?(routes[0].train.owner)
 
           sawmill_bonuses = routes.map { |r| calculate_sawmill_bonus(r) }.compact
-          sawmill_bonuses.sort_by { |v| v[:revenue] }.reverse&.first
+          sawmill_bonuses.reverse.max_by { |v| v[:revenue] }
         end
 
         def calculate_sawmill_bonus(route)
@@ -596,14 +596,14 @@ module Engine
           description = ''
           if train == @train_with_grain
             port_bonus = 20 * ports
-            description += " + Port#{ports == 1 ? '' : 's'} ($#{port_bonus})" if port_bonus.positive?
+            description += " + Port#{'s' unless ports == 1} ($#{port_bonus})" if port_bonus.positive?
             { revenue: port_bonus, description: description }
           else
             grain_bonus = 10 * grain_elevators
             description += " + Grain ($#{grain_bonus})"
 
             port_bonus = 10 * ports
-            description += " + Port#{ports == 1 ? '' : 's'} ($#{port_bonus})" if port_bonus.positive?
+            description += " + Port#{'s' unless ports == 1} ($#{port_bonus})" if port_bonus.positive?
 
             { revenue: grain_bonus + port_bonus, description: description }
           end

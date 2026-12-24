@@ -52,14 +52,15 @@ module Engine
           end
         end
 
-        def fc_rentable_cities(entity)
-          return [] unless fc_rental_opens_city?(entity)
-
-          fc_blocking_cities(entity)
-        end
-
         def fc_rental_opens_city?(entity)
           !(@fc_bypass_graph.tokenable_cities(entity) - token_graph_for_entity(entity).tokenable_cities(entity)).empty?
+        end
+
+        def fc_rental_opens_hex?(entity)
+          connected = graph_for_entity(entity).connected_hexes(entity)
+          @fc_bypass_graph.connected_hexes(entity).any? do |hex, edges|
+            !(edges - (connected[hex] || [])).empty?
+          end
         end
 
         def fc_station_blocks?(entity)
@@ -68,10 +69,6 @@ module Engine
 
         def ignore_fc_token!(city)
           fc_token(city).type = :neutral
-        end
-
-        def restore_fc_token!(city)
-          fc_token(city).type = :normal
         end
 
         def fc_token(city)
@@ -86,10 +83,11 @@ module Engine
           @log << "#{entity.name} pays #{format_currency(rent)} FC station rent for #{city.hex.name}"
         end
 
-        def end_fc_station_rentals!(entity, cities)
-          return if cities.empty?
+        def end_fc_station_rentals!(entity)
+          rented = @fc.placed_tokens.select { |token| token.type == :neutral }
+          return if rented.empty?
 
-          cities.each { |city| restore_fc_token!(city) }
+          rented.each { |token| token.type = :normal }
           clear_graph_for_entity(entity)
         end
 

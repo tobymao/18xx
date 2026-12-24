@@ -92,11 +92,12 @@ module Engine
       it 'sells whole for twice the price of a 5% share and queues two shares for price protection' do
         act_as(player_b)
         cash = player_b.cash
+        price = system.share_price.price
         bundle = game.sellable_bundles(player_b, system).first
 
         sell(player_b, bundle)
 
-        expect(player_b.cash).to eq(cash + (2 * system.share_price.price))
+        expect(player_b.cash).to eq(cash + (2 * price))
         expect(player_b.shares_of(system)).to be_empty
         expect(game.num_certs(player_b)).to eq(0)
         expect(game.share_pool.shares_of(system).map(&:percent)).to eq([10])

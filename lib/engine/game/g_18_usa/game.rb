@@ -42,8 +42,8 @@ module Engine
            ].freeze
 
         MARKET_TEXT = Base::MARKET_TEXT.merge(
-           safe_par: 'Minimum Price for a 2($53), 5($74) and 10($120) share'\
-                     ' corporation taking maximum loans to ensure it avoids acquisition',
+           safe_par: 'Minimum Price for a 2($53), 5($74) and 10($120) share '\
+                     'corporation taking maximum loans to ensure it avoids acquisition',
            acquisition: 'Acquisition (Dividends needed to move right: $20: ➤, $40: ➤➤, $60: ➤➤➤, $80: ➤➤➤➤)'
          ).freeze
 
@@ -653,7 +653,7 @@ module Engine
             'End of OR 1.2: All unsold 2+ trains are exported.',
             'End of OR 2.1: No trains are exported',
             'End of OR 2.2: All unsold 3 trains are exported',
-            'End of each subsequent OR: The next available train is exported', \
+            'End of each subsequent OR: The next available train is exported',
             '*Exported trains are removed from the game and can trigger phase changes as if purchased',
           ].freeze
         end

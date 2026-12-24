@@ -383,7 +383,7 @@ module Engine
 
         def after_buy_company(player, company, _price)
           super
-          return ols_start(player) if company.sym == 'OLS'
+          ols_start(player) if company.sym == 'OLS'
         end
 
         def after_sell_company(buyer, company, _price, _seller)
@@ -645,11 +645,11 @@ module Engine
         end
 
         def east_stop?(stops)
-          stops.find { |stop| (stop.groups.include?('E0') || stop.groups.include?('E1')) }
+          stops.find { |stop| stop.groups.include?('E0') || stop.groups.include?('E1') }
         end
 
         def west_stop?(stops)
-          stops.find { |stop| (stop.groups.include?('W0') || stop.groups.include?('W1')) }
+          stops.find { |stop| stop.groups.include?('W0') || stop.groups.include?('W1') }
         end
 
         def check_distance(route, visits, train = nil)
@@ -886,7 +886,7 @@ module Engine
           return 'Not available until SR3' unless corporation_available?(corp)
           return if @end_bonuses[corp].empty?
 
-          "End game bonus#{@end_bonuses[corp].one? ? '' : 'es'}: #{@end_bonuses[corp].join(',')}"
+          "End game bonus#{'es' unless @end_bonuses[corp].one?}: #{@end_bonuses[corp].join(',')}"
         end
 
         def player_value(player)
@@ -912,7 +912,7 @@ module Engine
             next if @end_bonuses[c].empty?
 
             cnt = @end_bonuses[c].size
-            @log << "#{c.name} - #{cnt} bonus token#{cnt > 1 ? 's' : ''} (#{format_currency(cnt * END_BONUS_VALUE)} per share)"
+            @log << "#{c.name} - #{cnt} bonus token#{'s' if cnt > 1} (#{format_currency(cnt * END_BONUS_VALUE)} per share)"
           end
           bstring = @players.reject(&:bankrupt).map do |p|
             next unless end_game_bonus_value(p).positive?

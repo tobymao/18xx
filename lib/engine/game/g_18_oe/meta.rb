@@ -16,12 +16,73 @@ module Engine
         GAME_LOCATION = 'Europe'
         GAME_RULES_URL = 'http://www.designsice.com/files/18OE%20Rulebook.pdf'
         GAME_TITLE = '18OE'
+        GAME_BASE_VARIANT = { name: 'Full Game' }.freeze
         GAME_VARIANTS = [
           {
+            sym: :oe_fr_pr,
+            name: 'France-Prussia',
+            title: '18OE France-Prussia Scenario',
+            group: 'Short Scenarios',
+          },
+          {
+            sym: :oe_ru_sc,
+            name: 'Russia-Scandinavia',
+            title: '18OE Russia-Scandinavia Scenario',
+            group: 'Short Scenarios',
+          },
+          {
+            sym: :oe_sp_it,
+            name: 'Spain-Italy',
+            title: '18OE Spain-Italy Scenario',
+            group: 'Short Scenarios',
+          },
+          {
+            sym: :oe_ru_ah,
+            name: 'Russia-Austria-Hungary',
+            title: '18OE Russia-Austria-Hungary Scenario',
+            group: 'Short Scenarios',
+          },
+          {
             sym: :oe_uk_fr,
-            name: 'UK-France Scenario',
+            name: 'UK-France',
             title: '18OE UK-France Scenario',
-            desc: 'UK-France Scenario',
+            group: 'Short Scenarios',
+          },
+          {
+            sym: :oe_uk_sp,
+            name: 'UK-Spain',
+            title: '18OE UK-Spain Scenario',
+            group: 'Short Scenarios',
+          },
+          {
+            sym: :oe_fr_sp,
+            name: 'France-Spain',
+            title: '18OE France-Spain Scenario',
+            group: 'Short Scenarios',
+          },
+          {
+            sym: :oe_uk_fr_sp,
+            name: 'UK-France-Spain',
+            title: '18OE UK-France-Spain Scenario',
+            group: 'Medium Scenarios',
+          },
+          {
+            sym: :oe_uk_fr_pr,
+            name: 'UK-France-Prussia',
+            title: '18OE UK-France-Prussia Scenario',
+            group: 'Medium Scenarios',
+          },
+          {
+            sym: :oe_uk_pr_sc,
+            name: 'UK-Prussia-Scandinavia',
+            title: '18OE UK-Prussia-Scandinavia Scenario',
+            group: 'Medium Scenarios',
+          },
+          {
+            sym: :oe_ru_ah_it,
+            name: 'Russia-Austria-Hungary-Italy',
+            title: '18OE Russia-Austria-Hungary-Italy Scenario',
+            group: 'Medium Scenarios',
           },
         ].freeze
 
@@ -84,6 +145,24 @@ module Engine
           elsif max_players && max_players > STANDARD_PLAYER_RANGE.last
             { error: 'Playing with 8 players requires Extended Full Game' }
           end
+        end
+      end
+
+      module ScenarioMeta
+        DEPENDS_ON = '18OE'
+        GAME_IS_VARIANT_OF = G18OE::Meta
+        GAME_ISSUE_LABEL = '18OE'
+
+        def self.optional_rules(player_range)
+          [
+            G18OE::Meta::OPTIONAL_RULES.find { |rule| rule[:sym] == :long_endgame },
+            {
+              sym: :concessions,
+              short_name: 'Concessions',
+              desc: 'Add the scenario\'s concession cards to the opening packet (PB 6.1, 6.2)',
+              players: (player_range.first..player_range.last).to_a,
+            },
+          ].freeze
         end
       end
     end

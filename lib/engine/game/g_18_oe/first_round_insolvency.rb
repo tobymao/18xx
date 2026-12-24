@@ -16,21 +16,22 @@ module Engine
           @depot.depot_trains.find { |train| train.name == reserved_train_name }
         end
 
-        def reserved_train_price
-          reserved_train&.price
+        def reserved_train_price(entity)
+          reserved_train&.min_price(ability: abilities(entity, :train_discount))
         end
 
         def reserved_train_due?(entity)
-          %i[minor regional].include?(entity.type) &&
+          %i[minor regional major].include?(entity.type) &&
             entity.floated? &&
             train_obligation_active? &&
             !fulfilled_train_obligation?(entity)
         end
 
         def first_round_insolvency?(entity)
+          return false unless %i[minor regional].include?(entity.type)
           return false unless reserved_train_due?(entity)
 
-          price = reserved_train_price
+          price = reserved_train_price(entity)
           !price.nil? && entity.cash + entity.owner.cash < price
         end
 
@@ -90,29 +91,24 @@ module Engine
         def declare_first_round_insolvency!(entity)
           raise GameError, "#{entity.name} cannot declare first-round insolvency" unless first_round_insolvency?(entity)
 
-          president = entity.owner
-          face_value = insolvency_face_value(entity)
-          moved = president.cash
-          if moved.positive?
-            @log << "#{president.name} moves #{format_currency(moved)} into #{entity.name}'s treasury"
-            president.spend(moved, entity)
-          end
-
+          insolvency_move_president_cash!(entity)
           train = reserved_train
+          price = reserved_train_price(entity)
           paid = entity.cash
-          unpaid = train.price - paid
+          unpaid = price - paid
           buy_train(entity, train, paid.positive? ? paid : :free)
           fulfill_train_obligation!(entity)
-          @insolvency_debts[entity] = unpaid
-          @log << "#{entity.name} receives a #{train.name} for #{format_currency(train.price)} " \
-                  "with #{format_currency(unpaid)} unpaid"
+          declare_insolvency!(entity, unpaid, "#{entity.name} receives a #{train.name} for #{format_currency(price)} " \
+                                              "with #{format_currency(unpaid)} unpaid")
+        end
 
-          @share_pool.transfer_shares(entity.presidents_share.to_bundle, @share_pool, allow_president_change: false)
-          entity.owner = nil
-          @log << "#{entity.name}'s #{insolvency_certificate_name(entity)} goes to the Open Market"
-          @bank.spend(face_value, president)
-          @log << "#{president.name} receives #{format_currency(face_value)} for the #{insolvency_certificate_name(entity)}"
-          @log << "#{entity.name} is dormant until a player buys it (§11.6.5)"
+        def declare_home_token_insolvency!(entity, region)
+          cost = track_rights_cost(region)
+          insolvency_move_president_cash!(entity)
+          unpaid = cost - entity.cash
+          @bank.spend(unpaid, entity)
+          declare_insolvency!(entity, unpaid, "#{entity.name} receives #{region} track rights for " \
+                                              "#{format_currency(cost)} with #{format_currency(unpaid)} unpaid")
         end
 
         def can_spend_without_first_round_insolvency?(entity, cost)
@@ -134,6 +130,30 @@ module Engine
           raise GameError, "#{entity.name} cannot spend #{format_currency(cost)}: it would leave " \
                            "#{format_currency(remaining)} plus its president's #{format_currency(president_cash)}, " \
                            "below the #{format_currency(price)} for its reserved #{reserved_train_name} (§11.6.5)"
+        end
+
+        private
+
+        def insolvency_move_president_cash!(entity)
+          president = entity.owner
+          moved = president.cash
+          return unless moved.positive?
+
+          @log << "#{president.name} moves #{format_currency(moved)} into #{entity.name}'s treasury"
+          president.spend(moved, entity)
+        end
+
+        def declare_insolvency!(entity, debt, receipt)
+          president = entity.owner
+          face_value = insolvency_face_value(entity)
+          @insolvency_debts[entity] = debt
+          @log << receipt
+          @share_pool.transfer_shares(entity.presidents_share.to_bundle, @share_pool, allow_president_change: false)
+          entity.owner = nil
+          @log << "#{entity.name}'s #{insolvency_certificate_name(entity)} goes to the Open Market"
+          @bank.spend(face_value, president)
+          @log << "#{president.name} receives #{format_currency(face_value)} for the #{insolvency_certificate_name(entity)}"
+          @log << "#{entity.name} is dormant until a player buys it (§11.6.5)"
         end
       end
     end

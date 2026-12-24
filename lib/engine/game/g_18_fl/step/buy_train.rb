@@ -11,7 +11,7 @@ module Engine
             depot_trains = @depot.depot_trains
             other_trains = @depot.other_trains(entity)
 
-            if entity.cash < (@depot.min_depot_price) && @last_share_sold_price
+            if entity.cash < @depot.min_depot_price && @last_share_sold_price
               other_trains.reject! { |t| t.price < spend_minmax(entity, t).first }
             end
 
@@ -22,7 +22,7 @@ module Engine
 
             # Trainbuying in 18FL is like 1836 except 6/3E trains are exempt
             # Both the 6 and 3E have the '6' name because 3E is a variant
-            other_trains + (depot_trains.reject { |x| @depot_trains_bought.include?(x.sym) && x.name != '6' })
+            other_trains + depot_trains.reject { |x| @depot_trains_bought.include?(x.sym) && x.name != '6' }
           end
 
           def setup

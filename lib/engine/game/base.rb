@@ -261,6 +261,8 @@ module Engine
       CORPORATION_CLASS = Corporation
       CORPORATIONS = [].freeze
 
+      SHARE_CLASS = Share
+
       TRAIN_CLASS = Train
       DEPOT_CLASS = Depot
       PLAYER_CLASS = Player
@@ -651,22 +653,22 @@ module Engine
         when :prealpha
           @log << "#{self.class.title} is in prealpha state, no support is provided at all"
         when :alpha
-          @log << "#{self.class.title} is currently considered 'alpha',"\
-                  ' the rules implementation is likely to not be complete.'
-          @log << 'As the implementation improves, games that are not compatible'\
-                  ' with the latest version will be archived without notice.'
+          @log << "#{self.class.title} is currently considered 'alpha', "\
+                  'the rules implementation is likely to not be complete.'
+          @log << 'As the implementation improves, games that are not compatible '\
+                  'with the latest version will be archived without notice.'
           @log << 'We suggest that any alpha quality game is concluded within 7 days.'
         when :beta
-          @log << "#{self.class.title} is currently considered 'beta',"\
-                  ' the rules implementation may allow illegal moves.'
-          @log << 'As the implementation improves, games that are not compatible'\
-                  ' with the latest version will be pinned but may be archived after 7 days.'
+          @log << "#{self.class.title} is currently considered 'beta', "\
+                  'the rules implementation may allow illegal moves.'
+          @log << 'As the implementation improves, games that are not compatible '\
+                  'with the latest version will be pinned but may be archived after 7 days.'
           @log << 'Because of this we suggest not playing games that may take months to complete.'
         end
 
         if self.class::PROTOTYPE
-          @log << "#{self.class.title} is currently a prototype game, "\
-                  ' the design is not final, and so may change at any time.'
+          @log << "#{self.class.title} is currently a prototype game,  "\
+                  'the design is not final, and so may change at any time.'
           @log << 'If the game is modified due to a design change, games will be pinned' unless self.class::DEV_STAGE == :alpha
 
         end
@@ -1217,7 +1219,7 @@ module Engine
         value
       end
 
-      def check_sale_timing(entity, bundle)
+      def check_sale_timing?(entity, bundle)
         corporation = bundle.corporation
 
         case self.class::SELL_AFTER
@@ -1412,7 +1414,7 @@ module Engine
 
         jumps = ''
         if steps && ((steps > 1) || log_steps)
-          jumps = " (#{steps} step#{steps == 1 ? '' : 's'})"
+          jumps = " (#{steps} step#{'s' unless steps == 1})"
         end
 
         r1, c1 = from.coordinates
@@ -1946,7 +1948,7 @@ module Engine
         raise NotImplementedError
       end
 
-      def home_token_can_be_cheater
+      def home_token_can_be_cheater?
         false
       end
 
@@ -1996,10 +1998,13 @@ module Engine
         if city.tokenable?(corporation, tokens: token, same_hex_allowed: same_hex_allowed)
           @log << "#{corporation.name} places a token on #{hex.name}"
           city.place_token(corporation, token, same_hex_allowed: same_hex_allowed)
-        elsif home_token_can_be_cheater
+        elsif home_token_can_be_cheater?
           @log << "#{corporation.name} places a token on #{hex.name}"
           city.place_token(corporation, token, cheater: true)
+        else
+          return
         end
+        clear_graph_for_entity(corporation)
       end
 
       def multiple_tokens_allowed_on_home_hex?
@@ -2103,7 +2108,7 @@ module Engine
         true
       end
 
-      def upgrade_ignore_num_cities(_from)
+      def upgrade_ignore_num_cities?(_from)
         false
       end
 
@@ -2125,7 +2130,7 @@ module Engine
         # - TODO: account for games that allow double dits to upgrade to one town
         return false if from.towns.size != to.towns.size
         return false if from.double_towns.size != to.double_towns.size
-        return false if !from.label && from.cities.size != to.cities.size && !upgrade_ignore_num_cities(from)
+        return false if !from.label && from.cities.size != to.cities.size && !upgrade_ignore_num_cities?(from)
         return false if from.cities.size > 1 && to.cities.size > 1 && !from.city_town_edges_are_subset_of?(to.city_town_edges)
 
         # but don't permit a labelled city to be downgraded to 0 cities.
@@ -2150,7 +2155,7 @@ module Engine
       end
 
       # Called by Engine::Step::BuyCompany to determine if the company's owner is even allowed to sell the company
-      def company_sellable(company)
+      def company_sellable?(company)
         !company.owner.is_a?(Corporation)
       end
 
@@ -2414,8 +2419,8 @@ module Engine
             ability_right_time?(ability,
                                 time,
                                 on_phase,
-                                passive_ok.nil? ? true : passive_ok,
-                                strict_time.nil? ? true : strict_time) &&
+                                passive_ok.nil? || passive_ok,
+                                strict_time.nil? || strict_time) &&
             ability_usable?(ability)
         end
 
@@ -2788,8 +2793,8 @@ module Engine
                            " : Game Ends at conclusion of #{round_end.short_name} #{turn}.#{@phase.operating_rounds}"
                          end
                        when :one_more_full_or_set
-                         " : Game Ends at conclusion of #{round_end.short_name}"\
-                         " #{@final_turn}.#{final_operating_rounds}"
+                         " : Game Ends at conclusion of #{round_end.short_name} "\
+                         "#{@final_turn}.#{final_operating_rounds}"
                        end
           after_text += additional_ending_after_text
         end
@@ -2879,8 +2884,8 @@ module Engine
         spending_entities.flatten.compact.map { |e| e.spender || e }.uniq
       end
 
-      def to_json(*args)
-        to_h.to_json(*args)
+      def to_json(*)
+        to_h.to_json(*)
       end
 
       private
@@ -3041,6 +3046,7 @@ module Engine
           self.class::CORPORATION_CLASS.new(
             min_price: stock_market.par_prices.map(&:price).min,
             capitalization: self.class::CAPITALIZATION,
+            share_class: self.class::SHARE_CLASS,
             **corporation.merge(corporation_opts),
           )
         end
@@ -3098,9 +3104,12 @@ module Engine
 
               tile =
                 begin
-                  Tile.for(tile_string, preprinted: true, index: index, revisitable_nodes: self.class::REVISITABLE_NODES)
+                  Tile.for(tile_string, preprinted: true, index: index,
+                                        reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
+                                        revisitable_nodes: self.class::REVISITABLE_NODES)
                 rescue Engine::GameError
                   Tile.from_code(coord, color, tile_string, preprinted: true, index: index,
+                                                            reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
                                                             revisitable_nodes: self.class::REVISITABLE_NODES)
                 end
 
@@ -3361,7 +3370,7 @@ module Engine
 
         final_or_in_set = final_or_in_set?(@round)
 
-        return (@turn == @final_turn) if final_or_in_set && (after == :one_more_full_or_set)
+        return @turn == @final_turn if final_or_in_set && (after == :one_more_full_or_set)
 
         final_or_in_set
       end
@@ -3665,7 +3674,7 @@ module Engine
         train.names_to_prices.keys.join(', ')
       end
 
-      def info_available_train(first_train, train)
+      def info_available_train?(first_train, train)
         train.sym == first_train&.sym
       end
 
@@ -3937,7 +3946,7 @@ module Engine
         return if (player_count = @players.size).between?(min_players, max_players)
 
         rules = optional_rules.empty? ? '' : " (#{optional_rules.join(',')})"
-        player_s = "player#{player_count == 1 ? '' : 's'}"
+        player_s = "player#{'s' unless player_count == 1}"
         raise GameError, "#{self.class.title}#{rules} does not support #{player_count} #{player_s}"
       end
     end

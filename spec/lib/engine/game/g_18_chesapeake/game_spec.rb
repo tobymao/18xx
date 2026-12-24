@@ -17,6 +17,14 @@ describe Engine::Game::G18Chesapeake::Game do
     end
   end
 
+  describe 1905 do
+    it 'credits the private company in the log when it lays a tile' do
+      game = fixture_at_action(142)
+
+      expect(game.log.last.message).to eq('B&O (B&S) lays tile #8 with rotation 3 on F4')
+    end
+  end
+
   describe 14_377 do
     it 'closes Cornelius Vanderbilt when the first 5-train is bought' do
       game = fixture_at_action(199)

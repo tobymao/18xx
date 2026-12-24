@@ -4,6 +4,16 @@ module Engine
   module Game
     module G18OE
       class NationalRevenue
+        class VisitedPathPruner
+          def initialize(paths)
+            @paths = paths
+          end
+
+          def prune?(path)
+            @paths.key?(path)
+          end
+        end
+
         def initialize(game, corporation)
           @game = game
           @corporation = corporation
@@ -82,14 +92,14 @@ module Engine
           end
         end
 
+        def trains
+          @trains ||= @corporation.trains.reject { |train| @game.pullman?(train) }
+        end
+
         private
 
         def zone_hexes
           @zone_hexes ||= @game.national_zone_hexes(@corporation)
-        end
-
-        def trains
-          @trains ||= @corporation.trains.reject { |train| @game.pullman?(train) }
         end
 
         def capacities
@@ -132,7 +142,7 @@ module Engine
         end
 
         def sea_linked?(hex)
-          return false if hex.tile.color != :red || !(ports = @game.class::PORTS[hex.id])
+          return false if hex.tile.color != :red || !(ports = @game.ports[hex.id])
 
           exits = hex.tile.paths.flat_map(&:exits).uniq
           return false if exits.empty? || !exits.all? { |exit| ports.key?(exit) }
@@ -146,9 +156,13 @@ module Engine
             found = []
             visited = {}
             visited_paths = {}
+            paths = {}
+            pruner = VisitedPathPruner.new(paths)
             zone_hexes.flat_map { |hex| hex.tile.cities }.reject { |city| city.paths.empty? }.each do |city|
               found << offshore_sea(city.hex)
-              city.walk(visited: visited, visited_paths: visited_paths, converging_path: false) do |path, _, _|
+              city.walk(visited: visited, visited_paths: visited_paths, converging_path: false,
+                        pruner: pruner) do |path, _, _|
+                paths[path] = true
                 found.concat(arrow_seas(path))
                 found.concat(path.nodes.select(&:city?).map { |node| offshore_sea(node.hex) })
               end
@@ -158,12 +172,12 @@ module Engine
         end
 
         def arrow_seas(path)
-          ports = @game.class::PORTS[path.hex.id] || {}
+          ports = @game.ports[path.hex.id] || {}
           path.exits.select { |exit| ports.dig(exit, :port) }.map { |exit| [path.hex.id, @game.port_sea_zone(path.hex.id, exit)] }
         end
 
         def offshore_sea(hex)
-          return unless @game.class::PORTS.dig(hex.id, :offshore, :port)
+          return unless @game.ports.dig(hex.id, :offshore, :port)
 
           [hex.id, @game.port_sea_zone(hex.id, :offshore)]
         end

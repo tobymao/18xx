@@ -14,7 +14,7 @@ module Engine
             @acted ? "Done (#{text})" : "Skip (#{text})"
           end
 
-          def should_buy_train?(entity)
+          def train_buy_obligation(entity)
             :liquidation if entity.trains.empty?
           end
 

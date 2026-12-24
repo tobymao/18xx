@@ -10,6 +10,14 @@ module Engine
         class BuySellParShares < Engine::Step::BuySellParShares
           include FactionCertificates
 
+          def can_gain?(entity, bundle, exchange: false)
+            return true if super
+
+            bundle &&
+              super(entity, bundle, exchange: true) &&
+              @game.num_certs(entity) - @game.certs_returned_for_presidency(entity, bundle) < @game.cert_limit(entity)
+          end
+
           def can_buy?(entity, bundle)
             faction = bundle.corporation
             return super unless @game.faction?(faction)
@@ -56,7 +64,7 @@ module Engine
             bundle.shares.each { |share| share.transfer(faction) }
             @log << "#{entity.name} sells #{bundle.percent}% of #{faction.name} "\
                     "to the Parliament for #{@game.format_currency(price)}"
-            bundle.num_shares.times { @game.faction_influence_lose(faction.id) }
+            bundle.num_shares.times { @game.faction_influence_lose!(faction.id) }
 
             update_faction_president(faction)
           end
