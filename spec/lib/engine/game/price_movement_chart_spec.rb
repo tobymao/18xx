@@ -4,20 +4,6 @@ require './spec/spec_helper'
 
 module Engine
   describe Game::PriceMovementChart do
-    core_dividend = Step::Dividend
-    core_stock_round = Round::Stock
-
-    sale_steps = {
-      'Each share sold' => ->(bundle, _president) { bundle.num_shares },
-      'Each 10% sold' => ->(bundle, _president) { bundle.percent / 10 },
-      'One or more shares sold' => ->(_bundle, _president) { 1 },
-      'Each share sold by the president' => ->(bundle, president) { president ? bundle.num_shares : 0 },
-      'Each 10% sold by the president' => ->(bundle, president) { president ? bundle.percent / 10 : 0 },
-      'One or more shares sold by the president' => ->(_bundle, president) { president ? 1 : 0 },
-      'One or more shares sold by another player' => ->(_bundle, president) { president ? 0 : 1 },
-      'Shares sold' => ->(_bundle, _president) { 0 },
-    }
-
     charted_classes = GAME_METAS.map { |meta| Engine.game_by_title(meta.title) }
                                 .select { |game_class| game_class::DIVIDEND_PRICE_MOVEMENTS }
 
@@ -27,14 +13,8 @@ module Engine
     end
 
     def middle_price(game)
-      market = game.stock_market
-      market.market.flatten.compact.find do |price|
-        row, column = price.coordinates
-        below = market.one_d? ? 0 : 2
-        above = market.one_d? ? 0 : 1
-        left = market.one_d? ? 4 : 2
-        row >= above && column >= left && market.market.dig(row + below, column) && market.market[row][column + 2]
-      end
+      par_prices = game.stock_market.par_prices
+      par_prices[par_prices.size / 2]
     end
 
     def start_corporation(game, share_price = middle_price(game))
@@ -70,7 +50,22 @@ module Engine
       [bundle, movement(corporation) { game.sell_shares_and_change_price(bundle) }]
     end
 
-    define_method(:expect_sales_to_match_chart) do |game|
+    def sale_steps(bundle, president)
+      shares = bundle.num_shares
+      tens = bundle.percent / 10
+      {
+        'Each share sold' => shares,
+        'Each 10% sold' => tens,
+        'One or more shares sold' => 1,
+        'Each share sold by the president' => president ? shares : 0,
+        'Each 10% sold by the president' => president ? tens : 0,
+        'One or more shares sold by the president' => president ? 1 : 0,
+        'One or more shares sold by another player' => president ? 0 : 1,
+        'Shares sold' => 0,
+      }
+    end
+
+    def expect_sales_to_match_chart(game)
       corporation = start_corporation(game)
       president, other = game.players
       start = corporation.share_price.coordinates
@@ -79,7 +74,8 @@ module Engine
         game.stock_market.move(corporation, start, force: true)
         rows = game.share_sale_price_movements
         bundle, moved = sell(game, corporation, seller, count)
-        charted = rows.map { |label, change| charted_movement(change, sale_steps.fetch(label).call(bundle, seller == president)) }
+        steps = sale_steps(bundle, seller == president)
+        charted = rows.map { |label, change| charted_movement(change, steps.fetch(label)) }
 
         expect(moved).to eq(charted.reduce({}, :merge))
       end
@@ -94,20 +90,20 @@ module Engine
         let(:game) { new_game(game_class) }
         let(:stock_round_class) { game.send(:stock_round).class }
         let(:dividend_class) do
-          game.send(:operating_round, 1).steps.find { |step| step.is_a?(core_dividend) }.class
+          game.send(:operating_round, 1).steps.find { |step| step.is_a?(Step::Dividend) }.class
         end
 
         it 'only uses the standard dividend rows with the core dividend rules' do
           next unless game.dividend_price_movements == described_class::STANDARD_DIVIDEND_PRICE_MOVEMENTS
 
           %i[share_price_change dividend_options change_share_price].each do |name|
-            expect(dividend_class.instance_method(name).owner).to eq(core_dividend)
+            expect(dividend_class.instance_method(name).owner).to eq(Step::Dividend)
           end
         end
 
         it 'only generates stock round rows for the core stock round rules' do
           %i[finish_round sold_out? sold_out_stock_movement].each do |name|
-            expect(stock_round_class.instance_method(name).owner).to eq(core_stock_round)
+            expect(stock_round_class.instance_method(name).owner).to eq(Round::Stock)
           end
           %i[sold_out? sold_out_increase? sold_out_stock_movement sell_shares_and_change_price].each do |name|
             expect(game_class.instance_method(name).owner).to eq(Game::Base)
@@ -178,6 +174,12 @@ module Engine
       expect(new_game(Engine.game_by_title('18FL')).market_edge_price_movements).to be_empty
     end
 
+    it 'keeps the chart a title writes itself' do
+      game = new_game(Engine.game_by_title('1822'))
+
+      expect(game.price_movement_chart).to include(['Minor company dividend > 0', '1 →'])
+    end
+
     it 'has no chart for a title that does not describe its dividends' do
       game = new_game(Engine.game_by_title('1889'))
       allow(game).to receive(:dividend_price_movements).and_return(nil)
@@ -188,7 +190,7 @@ module Engine
     describe '18FL dividends' do
       let(:game) { new_game(Engine.game_by_title('18FL')) }
       let(:corporation) { start_corporation(game) }
-      let(:step) { game.send(:operating_round, 1).steps.find { |s| s.is_a?(core_dividend) } }
+      let(:step) { game.send(:operating_round, 1).steps.find { |s| s.is_a?(Step::Dividend) } }
       let(:rows) { game.dividend_price_movements.to_h }
 
       def dividend_movement(corporation, step, revenue)
