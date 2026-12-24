@@ -124,5 +124,28 @@ module Engine
         expect(subject.current_entity).to eq(subject.players.first)
       end
     end
+
+    context 'with a refused bid' do
+      let(:game) { Game::G1889::Game.new(%w[a b c]) }
+
+      it 'reports the original error when the first action is refused' do
+        action = Engine::Action::Bid.new(game.current_entity, company: game.company_by_id('SIR'), price: 1)
+
+        expect { game.process_action(action, add_auto_actions: true).maybe_raise! }
+          .to raise_error(Engine::GameError, /Minimum bid is ¥85/)
+        expect(game.raw_actions).to be_empty
+      end
+
+      it 'keeps the last accepted action when a later action is refused' do
+        accepted = Engine::Action::Bid.new(game.current_entity, company: game.company_by_id('SIR'), price: 90)
+        game.process_action(accepted, add_auto_actions: true).maybe_raise!
+        refused = Engine::Action::Bid.new(game.current_entity, company: game.company_by_id('SIR'), price: 1)
+
+        expect { game.process_action(refused, add_auto_actions: true).maybe_raise! }
+          .to raise_error(Engine::GameError, /Minimum bid is ¥95/)
+        expect(game.raw_actions.size).to eq(1)
+        expect(game.raw_actions.last['price']).to eq(90)
+      end
+    end
   end
 end
