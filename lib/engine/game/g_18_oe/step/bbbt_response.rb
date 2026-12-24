@@ -60,7 +60,7 @@ module Engine
 
             target = corporation
             buying? ? reserve!(action) : protect!(action)
-            @round.players_history[action.entity.player][target] << action
+            @game.disable_other_programs!(action.entity, target)
           end
 
           def process_pass(action)

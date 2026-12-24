@@ -1998,6 +1998,17 @@ module Engine
           end
         end
 
+        def disable_other_programs!(player, corporation)
+          (@players - [player]).each do |other|
+            @programmed_actions[other].reject! do |program|
+              next if program.is_a?(Action::ProgramSharePass) && program.unconditional
+
+              player_log(other, "Disabled programmed action '#{program}' due to '#{player.name} acted on #{corporation.name}'")
+              true
+            end
+          end
+        end
+
         def reserved_for?(player, share)
           corporation = share.corporation
           (reserved_share(corporation) == share && corporation.owner == player) ||

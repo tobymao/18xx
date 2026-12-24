@@ -59,7 +59,7 @@ module Engine
             @log << "#{action.entity.name} reserves a share of #{regional.name}, #{buyer.name}'s purchase is cancelled"
             @log << "#{buyer.name} may buy the other 25% share of #{regional.name} or choose a different action"
             @game.reserve_share!(regional)
-            @round.players_history[action.entity.player][regional] << action
+            @game.disable_other_programs!(action.entity, regional)
             @round.pending_share_buy = nil
           end
 
