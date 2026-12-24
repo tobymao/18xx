@@ -411,7 +411,7 @@ module Engine
         end
 
         def grant_faction_influence!(faction, reason, place)
-          if faction_influence_gain(faction.id)
+          if faction_influence_gain!(faction.id)
             @log << "#{faction.name} gains 1 Influence from #{self.class::INFLUENCE_REASONS[reason]} (#{place})"
           end
           move_government(faction.id)
