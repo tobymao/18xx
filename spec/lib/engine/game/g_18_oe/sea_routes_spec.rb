@@ -611,6 +611,28 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
         .to raise_error(Engine::GameError, /do not cover every train/)
     end
 
+    it 'skips the pool check while loading and rejects the same run in play' do
+      long = long_crossing(first_train)
+      land = land_then_crossing(second_train)
+      long.routes = [long]
+      land.routes = [land]
+      expect(long.revenue).to eq(70)
+      expect(land.revenue).to eq(50)
+      routes = share(long, land)
+      game.instance_variable_set(:@loading, true)
+      step = round_step(enter_round!(game, game.operating_round(1)), Engine::Game::G18OE::Step::Route)
+      allow(step).to receive(:current_entity).and_return(corp)
+
+      expect { step.process_run_routes(Engine::Action::RunRoutes.new(corp, routes: routes)) }.not_to raise_error
+
+      game.instance_variable_set(:@loading, false)
+      step = round_step(enter_round!(game, game.operating_round(1)), Engine::Game::G18OE::Step::Route)
+      allow(step).to receive(:current_entity).and_return(corp)
+
+      expect { step.process_run_routes(Engine::Action::RunRoutes.new(corp, routes: routes)) }
+        .to raise_error(Engine::GameError, /do not cover every train/)
+    end
+
     it 'keeps a combo invalid after its routes were validated separately' do
       long = long_crossing(first_train)
       land = land_then_crossing(second_train)
