@@ -89,9 +89,6 @@ MRI specs pass even when the browser breaks, so follow these rules in `lib/engin
   `x >= a && x <= b` rather than `x.between?(a, b)`, and `x < low ? low : x` rather than `[x, low].max`. Elsewhere,
   choose the clearer form. The exception is a value bounded on both sides: use `x.clamp(low, high)`, which RuboCop
   enforces and which is much faster than nested `min`/`max`. It raises if `low > high`.
-- **Time a cop's rewrite in Opal before enforcing it.** MRI timings don't carry over. If the new form is slower or can
-  change results, turn the cop off in `.rubocop.yml` with a comment giving the reason, rather than disabling it line
-  by line.
 
 When a change affects what the UI renders, render the page headlessly (above) at a state that exercises it.
 
