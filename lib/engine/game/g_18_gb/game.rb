@@ -311,11 +311,11 @@ module Engine
         end
 
         def init_optional_rules(optional_rules)
-          optional_rules = super(optional_rules)
-          optional_rules.delete(:two_player_ew) if @players.size != 2
-          optional_rules.delete(:four_player_alt) if @players.size != 4
-          @scenario = init_scenario(optional_rules)
-          optional_rules
+          rules = super
+          rules.delete(:two_player_ew) if @players.size != 2
+          rules.delete(:four_player_alt) if @players.size != 4
+          @scenario = init_scenario(rules)
+          rules
         end
 
         def trigger_end_game_restrictions
@@ -791,7 +791,7 @@ module Engine
         end
 
         def compass_points_in_network(network_hexes)
-          @scenario['compass-hexes'].reject { |_compass, compass_hexes| (network_hexes & compass_hexes).empty? }.map(&:first)
+          @scenario['compass-hexes'].select { |_compass, compass_hexes| network_hexes.intersect?(compass_hexes) }.map(&:first)
         end
 
         def ns_bonus_offboard
@@ -802,7 +802,7 @@ module Engine
           @hexes.find { |hex| hex.coordinates == 'C10' }.tile.offboards.first
         end
 
-        def routes_intersect(first, second)
+        def routes_intersect?(first, second)
           !(first.visited_stops & second.visited_stops).reject(&:offboard?).empty?
         end
 
@@ -817,7 +817,7 @@ module Engine
               [sets + route_as_set],
               # but alternatively we could incorporate into one of the existing sets:
               sets.filter_map.with_index do |set, ix|
-                if set.any? { |route| routes_intersect(route, add_route) }
+                if set.any? { |route| routes_intersect?(route, add_route) }
                   sets.map.with_index { |s, s_ix| ix == s_ix ? s + [add_route] : s }
                 end
               end
@@ -854,7 +854,7 @@ module Engine
         def route_sets(routes)
           all_possible_route_sets(routes).max_by do |possible_sets|
             bonuses = possible_sets.reduce(0) do |total, route_set|
-              total + compass_bonuses_for_route_set(route_set).reduce(0) { |subtotal, bonus| subtotal + bonus['revenue'] }
+              total + compass_bonuses_for_route_set(route_set).reduce(0) { |subtotal, bonus| subtotal + bonus[:revenue] }
             end
             [bonuses, possible_sets.length]
           end

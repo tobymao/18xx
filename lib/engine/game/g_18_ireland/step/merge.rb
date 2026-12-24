@@ -12,6 +12,7 @@ module Engine
         class Merge < Engine::Step::Base
           include Engine::Step::TokenMerger
           include MergerCommon
+
           LIMIT_MERGE = 3
 
           def actions(entity)
@@ -108,9 +109,9 @@ module Engine
             merging_sorted = @round.merging.sort
             if (previous_proposer = @round.proposed_mergers[merging_sorted])
               # Filtering proposals would be quite complex as it can be 2 long or 3 long, this is easy.
-              @game.log << "#{previous_proposer.name} already proposed the same exact merger of"\
-                           " #{@round.merging.map(&:name).join(', ')}."\
-                           ' This is against the rules, clearing proposal.'
+              @game.log << "#{previous_proposer.name} already proposed the same exact merger of "\
+                           "#{@round.merging.map(&:name).join(', ')}. "\
+                           'This is against the rules, clearing proposal.'
               @round.merging = nil
               return
             end
@@ -207,7 +208,7 @@ module Engine
             tokens = target.tokens.map { |t| t.city&.hex&.id }
             charter_tokens = tokens.size - tokens.compact.size
             @log << "#{target.name} has tokens (#{tokens.size}: #{tokens.compact.size} on hexes #{tokens.compact}"\
-                    "#{charter_tokens.positive? ? " & #{charter_tokens} on the charter" : ''})"
+                    "#{" & #{charter_tokens} on the charter" if charter_tokens.positive?})"
 
             @round.merging = nil
             @round.vote_outcome = nil
@@ -226,8 +227,8 @@ module Engine
               if @round.merging.empty?
                 "#{action.entity.name} proposing merge of #{action.corporation.name}"
               else
-                "#{action.entity.name} adds #{action.corporation.name}"\
-                  " to proposed merge of #{@round.merging.map(&:name).join(', ')}"
+                "#{action.entity.name} adds #{action.corporation.name} "\
+                  "to proposed merge of #{@round.merging.map(&:name).join(', ')}"
               end
             @round.merging << action.corporation
 
@@ -341,7 +342,7 @@ module Engine
             end
           end
 
-          def show_other_players
+          def show_other_players?
             true # Could say this being true is actually the game...
           end
 

@@ -1,0 +1,314 @@
+# frozen_string_literal: true
+
+module Engine
+  module Game
+    module G18OE
+      class SeaConnectivity
+        SEA_ZONE_WATER_DISTANCE = 2
+
+        attr_reader :anchors
+
+        def initialize(game, corporation)
+          @game = game
+          @corporation = corporation
+          track_cities = game.hexes.flat_map { |hex| hex.tile.cities }.select { |city| game.city_tokened_by?(city, corporation) }
+          @token_cities = track_cities - game.pass_through_cities(corporation)
+          @token_hex_ids = @token_cities.map { |city| city.hex.id }.uniq
+          @track_hex_ids = track_cities.map { |city| city.hex.id }.uniq
+          @parent = {}
+          @island_ids = {}
+          @lille = game.lille_city
+          @lille_crossings = []
+          build_islands!
+          @track_islands = track_cities.flat_map { |city| city.paths.map { |path| island_of(path) } }.compact
+          build_anchors!
+          build_edges!
+          @base_costs, @costs = cost_layers(start_nodes)
+        end
+
+        def usable?(hex_id, exit)
+          data = @anchors[[hex_id, exit]]
+          return false unless data
+          return true unless data[:port]
+
+          @game.port_usable?(hex_id, exit, @corporation)
+        end
+
+        def ferry_links(hex_id, exit)
+          @game.ferry_links(hex_id, exit)
+        end
+
+        def island_of(path)
+          @island_ids[path]
+        end
+
+        def anchor_island_ids(hex_id, exit)
+          hex = @game.hex_by_id(hex_id)
+          paths = if exit == :offshore
+                    hex.tile.cities.reject { |city| city.blocks?(@corporation) }.flat_map(&:paths)
+                  else
+                    hex.paths[exit] || []
+                  end
+          paths.map { |path| island_of(path) }.compact.uniq
+        end
+
+        def hex_cost(hex)
+          return 0 if @token_hex_ids.include?(hex.id)
+
+          cheapest(island_costs(hex.tile.paths + neighbor_paths(hex, hex.neighbors.keys)))
+        end
+
+        def anchor_costs(hex)
+          @anchors.each_with_object({}) do |((hex_id, exit), data), costs|
+            next if hex_id != hex.id || !data[:port] || !usable?(hex_id, exit)
+
+            costs[exit] = @costs[[hex_id, exit]] if @costs.key?([hex_id, exit])
+          end
+        end
+
+        def tile_cost(hex, tile)
+          return 0 if @track_hex_ids.include?(hex.id)
+
+          paths = hex.tile.paths + neighbor_paths(hex, tile.exits)
+          return 0 if paths.any? { |path| @track_islands.include?(island_of(path)) }
+
+          anchors = @anchors.keys.select { |hex_id, exit| hex_id == hex.id && (exit == :offshore || tile.exits.include?(exit)) }
+          cheapest(island_costs(paths) + anchors.map { |key| @costs[key] })
+        end
+
+        def city_cost(city)
+          return 0 if @token_cities.include?(city)
+
+          offshore = @costs[[city.hex.id, :offshore]] if @anchors.key?([city.hex.id, :offshore])
+          cheapest(island_costs(city.paths) + [offshore])
+        end
+
+        def landings
+          landing_anchors.each_with_object({}) do |(hex_id, exit), result|
+            hex = @game.hex_by_id(hex_id)
+            edges = exit == :offshore ? hex.neighbors.keys : [exit]
+            edges.each { |edge| (result[hex] ||= {})[edge] = true }
+          end
+        end
+
+        def landing_nodes
+          landing_stops.reject { |node| node.blocks?(@corporation) }
+        end
+
+        def landing_stops
+          landing_anchors.flat_map { |hex_id, exit| anchor_nodes(hex_id, exit) }.uniq
+        end
+
+        def landing_paths
+          landing_anchors.flat_map { |hex_id, exit| anchor_paths(hex_id, exit) }
+        end
+
+        def anchor_paths(hex_id, exit)
+          hex = @game.hex_by_id(hex_id)
+          exit == :offshore ? hex.tile.cities.flat_map(&:paths) : hex.paths[exit] || []
+        end
+
+        def anchor_nodes(hex_id, exit)
+          hex = @game.hex_by_id(hex_id)
+          exit == :offshore ? hex.tile.cities : (hex.paths[exit] || []).flat_map(&:nodes)
+        end
+
+        private
+
+        def landing_anchors
+          @anchors.keys.select do |hex_id, exit|
+            @anchors[[hex_id, exit]][:port] && usable?(hex_id, exit) && @base_costs.key?([hex_id, exit])
+          end
+        end
+
+        def neighbor_paths(hex, edges)
+          edges.flat_map do |edge|
+            neighbor = hex.neighbors[edge]
+            neighbor ? neighbor.paths[hex.invert(edge)] || [] : []
+          end
+        end
+
+        def island_costs(paths)
+          paths.map { |path| island_of(path) }.compact.uniq.map { |id| @costs[id] }
+        end
+
+        def cheapest(costs)
+          costs.compact.min
+        end
+
+        def build_edges!
+          @edges = Hash.new { |hash, key| hash[key] = [] }
+          @anchors.each do |(hex_id, exit), data|
+            key = [hex_id, exit]
+            anchor_island_ids(hex_id, exit).each { |id| link!(key, id, 0) }
+            ferry_links(hex_id, exit).each do |other, distance|
+              link!(key, other, distance, ferry_sea(key, other)) if @anchors.key?(other)
+            end
+            zone = data[:port] && usable?(hex_id, exit) && @game.port_sea_zone(hex_id, exit)
+            next unless zone
+
+            extra = (data[:sea_zones] || 1) - 1
+            @edges[key] << [zone, SEA_ZONE_WATER_DISTANCE * (1 + extra), @game.sea(zone)]
+            @edges[zone] << [key, SEA_ZONE_WATER_DISTANCE * extra]
+          end
+          @game.sea_zone_neighbors.each do |zone, others|
+            others.each { |other| @edges[zone] << [other, SEA_ZONE_WATER_DISTANCE, @game.sea(other)] }
+          end
+          link_lille_ferry!
+        end
+
+        def link_lille_ferry!
+          return unless @lille&.blocks?(@corporation)
+
+          ferry_paths, land_paths = @lille.paths.partition { |path| @game.wcf_path?(path) }
+          ferry_paths.product(land_paths).each do |ferry_path, land_path|
+            next unless @game.can_continue_through_lille?(ferry_path, land_path, @corporation)
+
+            ferry_island = island_of(ferry_path)
+            land_island = island_of(land_path)
+            @lille_crossings << [ferry_island, land_island] << [land_island, ferry_island]
+          end
+        end
+
+        def link!(first, second, weight, ferry_sea = nil)
+          @edges[first] << [second, weight, ferry_sea, true]
+          @edges[second] << [first, weight, ferry_sea, true]
+        end
+
+        def ferry_sea(first, second)
+          zone = [first, second].map { |hex_id, exit| @game.port_sea_zone(hex_id, exit) }.compact.first
+          zone && @game.sea(zone)
+        end
+
+        def reduced_seas
+          @reduced_seas ||= @game.port_authorities(@corporation)
+        end
+
+        def cost_layers(starts)
+          best = costs_from({ reduced_seas.map { @game.port_authority_reduction } => starts.to_h { |node| [node, 0] } })
+          base = lowest_costs([best])
+          [base, @lille_crossings.empty? ? base : lowest_costs([best, costs_from(lille_crossing_starts(best))])]
+        end
+
+        def lille_crossing_starts(best)
+          best.transform_values do |costs|
+            @lille_crossings.each_with_object({}) do |(from, to), seeds|
+              seeds[to] = costs[from] if costs.key?(from) && (!seeds.key?(to) || costs[from] < seeds[to])
+            end
+          end
+        end
+
+        def lowest_costs(layers)
+          layers.flat_map(&:values).each_with_object({}) do |costs, result|
+            costs.each { |key, cost| result[key] = cost if !result.key?(key) || cost < result[key] }
+          end
+        end
+
+        def costs_from(best)
+          queue = best.flat_map { |allowances, costs| costs.keys.map { |node| [allowances, node] } }
+          until queue.empty?
+            allowances, node = queue.shift
+            cost = best[allowances][node]
+            @edges[node].each do |other, weight, sea, ferry|
+              sea_index = reduced_seas.index(sea)
+              available = sea_index ? allowances[sea_index] : 0
+              steps = if available.zero?
+                        [[weight, 0]]
+                      elsif ferry
+                        (0..[available, weight].min).map { |spent| [weight - spent, spent] }
+                      else
+                        [[weight, 0], [0, 1]]
+                      end
+              steps.each do |step_weight, spent|
+                remaining = allowances
+                if spent.positive?
+                  remaining = allowances.dup
+                  remaining[sea_index] -= spent
+                end
+                candidate = cost + step_weight
+                costs = (best[remaining] ||= {})
+                known = costs[other]
+                next if known && known <= candidate
+
+                costs[other] = candidate
+                queue << [remaining, other]
+              end
+            end
+          end
+          best
+        end
+
+        def start_nodes
+          starts = @token_cities.flat_map { |city| city.paths.map { |path| island_of(path) } }.compact
+          @token_cities.each do |city|
+            hex_id = city.hex.id
+            starts << [hex_id, :offshore] if @anchors.key?([hex_id, :offshore])
+            city.paths.flat_map(&:exits).uniq.each { |exit| starts << [hex_id, exit] if @anchors.key?([hex_id, exit]) }
+          end
+          starts.uniq
+        end
+
+        def build_islands!
+          land_paths = @game.hexes.flat_map do |hex|
+            hex.tile.paths.reject { |path| path.terminal? || (@game.sea_zone(hex.id) && path.nodes.empty?) }
+          end
+          land_paths.each { |path| @parent[path] = path }
+          land_paths.each do |path|
+            adjacent_paths(path).each { |other| union(path, other) if @parent.key?(other) }
+          end
+          ids = {}
+          land_paths.each { |path| @island_ids[path] = (ids[find(path)] ||= ids.size) }
+        end
+
+        def adjacent_paths(path)
+          adjacent = path.junction ? path.junction.paths.dup : []
+          hex = path.hex
+          path.exits.each do |edge|
+            next unless (neighbor = hex.neighbors[edge])
+
+            adjacent.concat(neighbor.paths[hex.invert(edge)])
+          end
+          path.nodes.each do |node|
+            next if node.blocks?(@corporation)
+
+            adjacent.concat(node_exits(node, path))
+          end
+          adjacent
+        end
+
+        def node_exits(node, path)
+          return node.paths unless node == @lille
+
+          node.paths.select { |other| @game.can_continue_through_lille?(path, other, @corporation) }
+        end
+
+        def build_anchors!
+          @anchors = {}
+          @game.ports.each do |hex_id, exits|
+            next unless @game.hex_by_id(hex_id)
+
+            exits.each do |exit, data|
+              next if data[:dead_end]
+
+              @anchors[[hex_id, exit]] = data
+            end
+          end
+        end
+
+        def find(path)
+          while (parent = @parent[path]) != path
+            @parent[path] = @parent[parent]
+            path = parent
+          end
+          path
+        end
+
+        def union(first, second)
+          root_first = find(first)
+          root_second = find(second)
+          @parent[root_second] = root_first unless root_first == root_second
+        end
+      end
+    end
+  end
+end

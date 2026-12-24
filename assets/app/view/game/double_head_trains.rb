@@ -9,6 +9,8 @@ module View
       include Lib::Settings
 
       needs :selected_trains, store: true, default: {}
+      needs :routes, store: true, default: []
+      needs :selected_route, store: true, default: nil
 
       def render
         @step = @game.active_step

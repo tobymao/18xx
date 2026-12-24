@@ -32,18 +32,13 @@ module Engine
           end
         end
 
-        def player_value(player)
+        def player_shares_value(player)
           trainless_shares, train_shares = player.shares.partition { |s| s.corporation.trains.empty? }
           if @optional_rules&.include?(:non_operated_full_value)
-            unoperated_corps, operated_corps = trainless_shares.partition { |s| s.corporation.operating_history.empty? }
-            player.cash + train_shares.sum(&:price) + unoperated_corps.sum(&:price) + operated_corps.sum do |s|
-                                                                                        (s.price / 2).to_i
-                                                                                      end + player.companies.sum(&:value)
-          else
-            player.cash + train_shares.sum(&:price) + trainless_shares.sum do |s|
-                                                        (s.price / 2).to_i
-                                                      end + player.companies.sum(&:value)
+            unoperated_shares, trainless_shares = trainless_shares.partition { |s| s.corporation.operating_history.empty? }
+            train_shares += unoperated_shares
           end
+          train_shares.sum(&:price) + trainless_shares.sum { |s| (s.price / 2).to_i }
         end
       end
     end

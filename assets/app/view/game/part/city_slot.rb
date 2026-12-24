@@ -173,7 +173,7 @@ module View
           return unless step.available_hex(entity, @tile.hex)
 
           assign_step = @game.round.step_for(entity, 'assign')
-          if assign_step.respond_to?(:available_city) && assign_step&.available_city(entity, @city, @tile.hex)
+          if assign_step.respond_to?(:available_city?) && assign_step&.available_city?(entity, @city, @tile.hex)
             event.JS.stopPropagation
             city_index = @tile.cities.index(@city)
             process_action(Engine::Action::Assign.new(entity, target: @tile.hex, city: city_index))
@@ -185,12 +185,18 @@ module View
           place_token_step = @game.round.step_for(entity, 'place_token')
           buy_token_step = @game.round.step_for(entity, 'buy_token')
           return if !remove_token_step && !place_token_step && !buy_token_step
+          return if place_token_step.respond_to?(:available_city?) &&
+                    !place_token_step.available_city?(entity, @city)
+          return if place_token_step.respond_to?(:available_slot?) &&
+                    !place_token_step.available_slot?(entity, @city, @slot_index)
+
+          token_abilities = Array(@game.abilities(entity, :token))
           return if @token &&
-                    (!remove_token_step&.can_replace_token?(entity, @token) &&
+                    !remove_token_step&.can_replace_token?(entity, @token) &&
                      !place_token_step&.can_replace_token?(entity, @token) &&
-                     !buy_token_step&.can_replace_token?(entity, @token)) &&
-                    !(cheater = @game.abilities(entity, :token)&.cheater) &&
-                    !@game.abilities(entity, :token)&.extra_slot
+                     !buy_token_step&.can_replace_token?(entity, @token) &&
+                    !(cheater = token_abilities.find(&:cheater)&.cheater) &&
+                    token_abilities.none?(&:extra_slot)
           return if !@token && buy_token_step
 
           event.JS.stopPropagation

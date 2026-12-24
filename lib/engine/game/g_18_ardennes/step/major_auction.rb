@@ -9,6 +9,7 @@ module Engine
       module Step
         class MajorAuction < Engine::Step::Base
           include Engine::Step::Auctioner
+
           ACTIONS = %w[bid pass].freeze
 
           # Minimum bid on a concession.
@@ -40,7 +41,7 @@ module Engine
             maybe_skip_entity!
           end
 
-          def show_map
+          def show_map?
             true
           end
 

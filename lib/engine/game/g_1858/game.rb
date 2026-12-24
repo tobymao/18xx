@@ -58,13 +58,7 @@ module Engine
         end
 
         def corporation_view(entity)
-          return unless entity.minor?
-
-          # Override the default rendering for private railway companies that
-          # are owned by players. These would be rendered as minor companies
-          # (with treasury, trains and revenue). Instead render them in the same
-          # way as private companies that are owned by the bank.
-          'private_railway'
+          'G1858::PrivateRailway' if entity.minor?
         end
 
         def option_quick_start?
@@ -410,7 +404,7 @@ module Engine
           revenue
         end
 
-        def metre_gauge_upgrade(old_tile, new_tile)
+        def metre_gauge_upgrade?(old_tile, new_tile)
           # Check if the only new track on the tile is metre gauge
           old_track = old_tile.paths.map(&:track)
           new_track = new_tile.paths.map(&:track)
@@ -423,7 +417,7 @@ module Engine
           return 0 if entity.minor? && home_hex?(entity, hex)
 
           cost = tile.upgrades[0].cost
-          return cost unless metre_gauge_upgrade(tile, hex.tile)
+          return cost unless metre_gauge_upgrade?(tile, hex.tile)
 
           discount = cost / 2
           log_cost_discount(entity, nil, discount, :terrain)
@@ -651,13 +645,13 @@ module Engine
         end
 
         def reset_corporation(corporation)
-          corporation = super(corporation)
+          restarted = super
 
           # The corporation will be restarted as a five-share corporation. It
           # might need to be converted to a ten-share corporation.
-          convert!(corporation, quiet: true) if @phase.tiles.include?(:brown)
+          convert!(restarted, quiet: true) if @phase.tiles.include?(:brown)
 
-          corporation
+          restarted
         end
 
         # Finds any reservation abilities for a hex that have custom icons,
@@ -683,8 +677,10 @@ module Engine
             # companies reserving the slot has closed, make sure that its
             # reservation is pointing to this slot. Without this the city's
             # reservations array could be [nil, company] and no reservation
-            # would be shown on the map.
-            city.reservations.compact! if city.reservations.size > city.slots
+            # would be shown on the map. A reservation pointing past the city's
+            # slots can only be moved when no token is on the city, otherwise
+            # it would take the slot of a token that is already there.
+            city.reservations.compact! if city.reservations.size > city.slots && city.tokens.compact.empty?
           end
         end
 

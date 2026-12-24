@@ -9,7 +9,7 @@ module Engine
         include Game::Meta
 
         DEV_STAGE = :prealpha
-        DEPENDS_ON = '1850'
+        DEPENDS_ON = '1870'
 
         GAME_SUBTITLE = 'The South'
         GAME_DESIGNER = 'W. R. Dixon'
@@ -42,8 +42,9 @@ module Engine
           {
             sym: :historical_order,
             short_name: 'Historical Order',
-            desc: 'Corporations must start in historical order. A corporation\'s 6th share may not '\
-                  'be purchased until all predecessor corporations have sold 6 shares.',
+            desc: 'Corporations must float in historical order: ACL, SALR, CG, GRR, SOU, A&WP, N&W, L&N, '\
+                  'GMO, FECR. The 6th certificate of a corporation may not be bought from the initial '\
+                  'offering until every corporation before it has floated.',
           },
           {
             sym: :no_mergers,

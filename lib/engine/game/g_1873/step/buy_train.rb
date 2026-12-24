@@ -10,10 +10,6 @@ module Engine
         class BuyTrain < Engine::Step::BuyTrain
           include Engine::Step::Programmer
 
-          def setup
-            super
-          end
-
           def actions(entity)
             return [] if entity.company? || entity == @game.mhe
             return [] if entity != current_entity
@@ -325,7 +321,7 @@ module Engine
             'submines'
           end
 
-          def extra_due(train)
+          def extra_due?(train)
             @game.train_maintenance(train.name).positive?
           end
 

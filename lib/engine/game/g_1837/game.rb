@@ -508,7 +508,7 @@ module Engine
             num_shares = sh.shares_of(minor).size
             next if num_shares.zero?
 
-            @log << "#{sh.name} receives #{num_shares} share#{num_shares > 1 ? 's' : ''} of #{corporation.name}"
+            @log << "#{sh.name} receives #{num_shares} share#{'s' if num_shares > 1} of #{corporation.name}"
             shares = corporation.reserved_shares.take(num_shares)
             shares.each { |s| s.buyable = true }
             @share_pool.transfer_shares(ShareBundle.new(shares), sh, allow_president_change: allow_president_change)
@@ -523,7 +523,7 @@ module Engine
           end
 
           unless minor.trains.empty?
-            trains_str = "#{minor.trains.map(&:name).join(', ')} train#{minor.trains.size > 1 ? 's' : ''}"
+            trains_str = "#{minor.trains.map(&:name).join(', ')} train#{'s' if minor.trains.size > 1}"
             if @round.merged_trains[corporation].empty? && corporation.trains.size >= train_limit(corporation)
               @log << "Discarding #{minor.name}'s #{trains_str} because #{corporation.name} has reached its train limit"
               minor.trains.each { |t| @depot.reclaim_train(t) }
@@ -644,6 +644,18 @@ module Engine
           ], round_num: round_num)
         end
 
+        def round_description(name, round_number = nil)
+          return super unless name == 'Exchange'
+
+          round_number ||= @round.round_num
+
+          if @round_after_exchange == Engine::Round::Stock
+            "Exchange Round before Stock Round #{@turn}"
+          else
+            "Exchange Round before Operating Round #{@turn}.#{round_number}"
+          end
+        end
+
         def corporation_show_individual_reserved_shares?
           false
         end
@@ -739,21 +751,30 @@ module Engine
         end
 
         def check_other(route)
-          if express_train?(route.train.name) && (route.stops.count { |s| s.type == :city } < 2)
-            raise GameError, 'Must include at least two cities'
+          stops = route.visited_stops
+          # count cities and coal mines once
+          city_count = 0
+          mine_count = 0
+          stop_index = 0
+          while stop_index < stops.size
+            stop = stops[stop_index]
+            city_count += 1 if stop.city?
+            mine_count += 1 if stop.hex.assigned?(:coal)
+            stop_index += 1
           end
 
-          mine_stops = route.stops.count { |s| s.hex.assigned?(:coal) }
+          raise GameError, 'Must include at least two cities' if express_train?(route.train.name) && city_count < 2
+
           if goods_train?(route.train.name)
-            raise GameError, 'Must visit one mine' if mine_stops.zero?
-            raise GameError, 'Cannot visit more than one mine' if mine_stops > 1
-          elsif mine_stops.positive?
+            raise GameError, 'Must visit one mine' if mine_count.zero?
+            raise GameError, 'Cannot visit more than one mine' if mine_count > 1
+          elsif mine_count.positive?
             raise GameError, 'Only goods trains can visit a mine'
           end
         end
 
         def route_distance(route)
-          return route.stops.count { |s| s.type == :city } if express_train?(route.train.name)
+          return route.stops.count(&:city?) if express_train?(route.train.name)
 
           super
         end
@@ -763,7 +784,15 @@ module Engine
         end
 
         def mine_revenue(route, stops)
-          stops.select { |s| s.hex.assigned?(:coal) }.sum { |s| s.route_revenue(route.phase, route.train) }
+          # sum revenue from coal-mine stops
+          revenue = 0
+          stop_index = 0
+          while stop_index < stops.size
+            stop = stops[stop_index]
+            revenue += stop.route_revenue(route.phase, route.train) if stop.hex.assigned?(:coal)
+            stop_index += 1
+          end
+          revenue
         end
 
         def subsidy_name

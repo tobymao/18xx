@@ -12,7 +12,7 @@ module Engine
       def initialize(revenue, axis: nil, revenue_loc: nil, **town_opts)
         super(revenue, loc: 'center', style: 'hidden', **town_opts)
         @towns = Array.new(2) { Town.new(revenue, loc: 'center', **town_opts) }
-        @axis = axis&.to_f || 0.0
+        @axis = axis.to_f
         @revenue_locs = revenue_loc ? revenue_loc.split('|').map(&:to_f) : DEFAULT_REVENUE_LOCS.dup
       end
 

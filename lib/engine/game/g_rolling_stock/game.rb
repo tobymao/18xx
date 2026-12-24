@@ -876,9 +876,9 @@ module Engine
         end
 
         def dividend_help_str(entity, max)
-          "Dividend per share. Range: From #{format_currency(0)}"\
-            " to #{format_currency(max)}. Issued shares: #{num_issued(entity)}."\
-            " Market Cap: #{format_currency(market_cap(entity, entity.share_price))}"
+          "Dividend per share. Range: From #{format_currency(0)} "\
+            "to #{format_currency(max)}. Issued shares: #{num_issued(entity)}. "\
+            "Market Cap: #{format_currency(market_cap(entity, entity.share_price))}"
         end
 
         def dividend_arrows(diff)
@@ -912,11 +912,11 @@ module Engine
         end
 
         def corporation_view(_corp)
-          'rs_corporation'
+          'GRollingStock::Corporation'
         end
 
         def company_view(_company)
-          'rs_company'
+          'GRollingStock::Company'
         end
 
         def company_card_only?

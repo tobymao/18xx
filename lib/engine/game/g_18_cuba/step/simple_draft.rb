@@ -61,9 +61,21 @@ module Engine
           end
 
           def process_bid(action)
-            super
             player = action.entity.player
             @completed_actions_player[player] += 1
+            super
+            @game.after_buy_company(action.entity, action.company, action.price)
+          end
+
+          def action_finalized
+            return unless finished?
+
+            @companies.each do |company|
+              @log << "#{company.name} is removed from the game"
+              @game.companies.delete(company)
+              company.close!
+            end
+            @round.reset_entity_index!
           end
         end
       end

@@ -86,8 +86,7 @@ module View
             hex_or_tile_ids = hexes_or_tiles.split('+')
 
             if (game_class = load_game_class(game_title))
-              players = Array.new(game_class::PLAYER_RANGE.max) { |n| "Player #{n + 1}" }
-              game = game_class.new(players)
+              game = preview_game(game_class)
 
               [
                 h(:h2, game_class.full_title),
@@ -119,7 +118,7 @@ module View
       end
     end
 
-    def render_individual_tile_from_game(game, hex_or_tile_id, scale: 3.0, **kwargs)
+    def render_individual_tile_from_game(game, hex_or_tile_id, scale: 3.0, **)
       id, rotation = hex_or_tile_id.split('-')
       rotations = rotation ? [rotation.to_i] : @rotations
 
@@ -143,13 +142,12 @@ module View
         rotations: rotations,
         hex_coordinates: hex_coordinates,
         game: game,
-        **kwargs,
+        **,
       )
     end
 
     def map_hexes_and_tile_manifest_for(game_class)
-      players = Array.new(game_class::PLAYER_RANGE.max) { |n| "Player #{n + 1}" }
-      game = game_class.new(players)
+      game = preview_game(game_class)
 
       # map_tiles: hash; key is hex ID, value is the Tile there
       map_tiles = game.hexes.to_h { |h| [h.name, h.tile] }
@@ -348,8 +346,7 @@ module View
             end
 
           else
-            players = Array.new(game_class::PLAYER_RANGE.max) { |n| "Player #{n + 1}" }
-            game = game_class.new(players)
+            game = preview_game(game_class)
             actions[nil].each do |hex_or_tile, opts|
               rendered_test_tiles.concat(
                 Array(render_individual_tile_from_game(game, hex_or_tile, scale: scale, top_text: "#{title}: #{hex_or_tile}",

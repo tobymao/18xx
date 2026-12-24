@@ -11,6 +11,7 @@ module Engine
         class HomeTrack < Engine::Step::Base
           include Engine::Step::Tracker
           include Engine::Step::Tokener
+
           ACTIONS = %w[lay_tile].freeze
 
           def actions(entity)

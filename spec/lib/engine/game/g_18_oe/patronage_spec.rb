@@ -40,6 +40,52 @@ describe 'G18OE patronage tiles (§2.9, §3.1, §9.1, §11.1.8)' do
     expect(tiles.values.map { |t| [t[:group], t[:zone]] }.tally).to eq([:yellow, 'F'] => 2, [:pink, 'U'] => 2)
   end
 
+  describe 'draws by zones (PB scenario patronage lines, Errata 16)' do
+    let(:white_tiles) { Engine::Game::G18OE::Map::PATRONAGE_TILES.select { |_id, data| data[:group] == :white } }
+
+    def game_with(draws, excluded: [])
+      klass = Class.new(Engine::Game::G18OE::Game) do
+        const_set(:PATRONAGE_DRAWS, draws)
+        const_set(:PATRONAGE_EXCLUDED, excluded)
+      end
+      new_game(klass: klass)
+    end
+
+    it 'draws only tiles in the listed zones' do
+      (1..5).each do |seed|
+        klass = Class.new(Engine::Game::G18OE::Game) do
+          const_set(:PATRONAGE_DRAWS,
+                    [{ group: :green, zones: %w[S], count: 4 }, { group: :green, zones: %w[N], count: 1 }].freeze)
+        end
+        tiles = drawn(klass.new(%w[a b c], seed: seed))
+
+        expect(tiles.values.map { |t| t[:zone] }.tally).to eq('S' => 4, 'N' => 1)
+      end
+    end
+
+    it 'never draws a hex in patronage_excluded_hexes' do
+      excluded = white_tiles.keys - [white_tiles.keys.first]
+      tiles = drawn(game_with([{ group: :white, count: 1 }].freeze, excluded: excluded))
+
+      expect(tiles.keys).to eq([white_tiles.keys.first])
+    end
+
+    it 'never draws a hex that is not on the map' do
+      off_map = white_tiles.keys.first
+      draw_count = white_tiles.size - 1
+      klass = Class.new(Engine::Game::G18OE::Game) do
+        const_set(:PATRONAGE_DRAWS, [{ group: :white, count: draw_count }].freeze)
+        define_method(:hex_by_id) { |id| id == off_map ? nil : super(id) }
+      end
+
+      (1..3).each do |seed|
+        tiles = drawn(klass.new(%w[a b c], seed: seed))
+        expect(tiles.keys).not_to include(off_map)
+        expect(tiles.size).to eq(draw_count)
+      end
+    end
+  end
+
   it 'assigns the payouts to the tile on its city' do
     game.place_patronage_tile!('V27')
 
@@ -94,23 +140,44 @@ describe 'G18OE patronage tiles (§2.9, §3.1, §9.1, §11.1.8)' do
     end
   end
 
-  context 'when a minor places its home token on a patronage city (designer ruling over §9.1)' do
-    it 'removes the tile without paying anyone' do
+  context 'when a minor places its home token on a patronage city (§9.1)' do
+    def float_minor_at!(game, hex_id)
       round = enter_round!(game, game.stock_round)
       player = round.current_entity
       minor = game.corporation_by_id('A')
       give_company!(player, game.company_by_id('A'))
       fund!(game, minor, 120)
-      game.place_patronage_tile!('V27')
+      game.place_patronage_tile!(hex_id)
       price = round.active_step.get_par_prices(player, minor).first
       act!(round, Engine::Action::Par.new(player, corporation: minor, share_price: price))
-      city = game.hex_by_id('V27').tile.cities.first
+      [minor, round, game.hex_by_id(hex_id).tile.cities.first]
+    end
 
-      expect { act!(round, Engine::Action::PlaceToken.new(minor, city: city, slot: 0)) }.to change { minor.cash }.by(-20)
+    it 'pays the lowest printed payout to the minor and removes the tile' do
+      minor, round, city = float_minor_at!(game, 'V27')
+
+      # Toulouse pays 20; the home token costs 20, so the treasury is unchanged overall.
+      expect { act!(round, Engine::Action::PlaceToken.new(minor, city: city, slot: 0)) }.not_to(change { minor.cash })
 
       expect(patronage(game, 'V27')).to be_nil
-      expect(game.log.map(&:message)).to include('The Toulouse patronage tile is removed')
+      expect(game.log.map(&:message)).to include('A fulfills the Toulouse patronage tile and receives £20')
       expect { game.fulfill_patronage!(minor, game.hex_by_id('V27')) }.not_to(change { minor.cash })
+    end
+
+    it 'pays the lowest printed value, not the current Track Phase colour' do
+      minor, round, city = float_minor_at!(game, 'V27')
+      allow(game.phase).to receive(:tiles).and_return([:brown])
+
+      expect { act!(round, Engine::Action::PlaceToken.new(minor, city: city, slot: 0)) }.not_to(change { minor.cash })
+      expect(game.log.map(&:message)).to include('A fulfills the Toulouse patronage tile and receives £20')
+    end
+
+    it 'uses the tile’s own lowest value, which can exceed the home token cost' do
+      minor, round, city = float_minor_at!(game, 'T69')
+
+      # Klausenburg pays 60; the AH home token costs 20, so the treasury gains 40.
+      expect { act!(round, Engine::Action::PlaceToken.new(minor, city: city, slot: 0)) }.to change { minor.cash }.by(40)
+      expect(game.log.map(&:message)).to include('A fulfills the Klausenburg patronage tile and receives £60')
     end
   end
 end

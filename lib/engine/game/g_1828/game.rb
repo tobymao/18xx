@@ -304,8 +304,8 @@ module Engine
           'brown_par' => ['Brown phase pars',
                           '$120 par price is now available'],
           'remove_corporations' => ['Unparred corporations removed',
-                                    'All unparred corporations are removed at the beginning of next stock round.' \
-                                    ' Blocking tokens placed in home stations.']
+                                    'All unparred corporations are removed at the beginning of next stock round. ' \
+                                    'Blocking tokens placed in home stations.']
         ).freeze
 
         VA_COALFIELDS_HEX = 'K11'
@@ -741,7 +741,7 @@ module Engine
           end
         end
 
-        def remove_train(train)
+        def remove_train(train, exported: false)
           super
 
           train.owner.remove_train(train) if train.owner&.system?
@@ -755,6 +755,16 @@ module Engine
 
         def purchasable_companies(entity = nil)
           return [] if entity&.minor?
+
+          super
+        end
+
+        def check_connected(route, corporation)
+          if route_includes_coalfields?(route) && !coal_marker?(corporation)
+            raise GameError, 'route to Virginia Coalfields requires Coal Marker'
+          end
+
+          raise GameError, 'route must include laid tile' if corporation.id == 'C&P' && !route_uses_tile_lay?(route)
 
           super
         end
@@ -863,28 +873,18 @@ module Engine
           new_market_price
         end
 
-        def check_connected(route, corporation)
-          if route_includes_coalfields?(route) && !coal_marker?(corporation)
-            raise GameError, 'route to Virginia Coalfields requires Coal Marker'
-          end
-
-          raise GameError, 'route must include laid tile' if corporation.id == 'C&P' && !route_uses_tile_lay(route)
-
-          super
-        end
-
         def route_includes_coalfields?(route)
           route.connection_hex_ids.include?(self.class::VA_COALFIELDS_HEX)
         end
 
-        def route_uses_tile_lay(route)
+        def route_uses_tile_lay?(route)
           stops = route.visited_stops
           tile = @round.laid_hexes.first&.tile
 
-          return !(stops & tile.nodes).empty? unless tile.nodes.empty?
+          return stops.intersect?(tile.nodes) unless tile.nodes.empty?
 
           tile.paths.each do |path|
-            path.walk { |p| return true unless (stops & p.nodes).empty? }
+            path.walk { |p| return true if stops.intersect?(p.nodes) }
           end
 
           false

@@ -9,11 +9,22 @@ module Engine
             if action.bundle.owner.player?
               nationalize(action.entity, action.bundle)
               track_action(action, action.bundle.corporation)
+              @round.nationalizations << action
             else
               owner = action.bundle.owner
               super
               @game.maybe_ipo_next_block(action.bundle.corporation) unless owner == @game.share_pool
             end
+          end
+
+          def round_state
+            super.merge(nationalizations: [])
+          end
+
+          def action_is_shenanigan?(entity, other_entity, action, corporation, share_to_buy)
+            return 'Nationalization' if @round.nationalizations.include?(action)
+
+            super
           end
 
           def track_action(action, corporation, player_action = true)
@@ -43,13 +54,24 @@ module Engine
             true
           end
 
+          def can_dump?(entity, bundle)
+            president_share = bundle.presidents_share
+            return true unless president_share
+
+            # bundles containing the pres share can only be sold if another player would become the president and thus
+            # receive the pres share from the market
+            sh = bundle.corporation.player_share_holders(corporate: true)
+            next_highest = sh.reject { |k, _| k == entity }.values.max || 0
+            next_highest > (entity.percent_of(bundle.corporation) - bundle.percent) && next_highest >= president_share.percent
+          end
+
           def allow_president_change?(corporation)
             # PR president can only change hands after it has been floated
             corporation.id != 'PR' || corporation.floated?
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
+            return false if !bundle || !entity
             return false if bundle.owner.player? && !@game.can_gain_from_player?(entity, bundle)
 
             corporation = bundle.corporation
@@ -85,8 +107,8 @@ module Engine
             raise GameError, 'Cannot nationalize this corporation' unless can_nationalize?(buyer, corporation)
             raise GameError, "Can't buy a share of #{corporation&.name}" unless can_buy?(buyer, bundle)
 
-            @log << "-- Nationalization: #{buyer.name} buys a #{bundle.percent}% share"\
-                    " of #{corporation.name} from #{seller.name} for #{@game.format_currency(price)} --"
+            @log << "-- Nationalization: #{buyer.name} buys a #{bundle.percent}% share "\
+                    "of #{corporation.name} from #{seller.name} for #{@game.format_currency(price)} --"
 
             @game.share_pool.transfer_shares(bundle,
                                              buyer,

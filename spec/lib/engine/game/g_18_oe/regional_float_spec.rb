@@ -23,7 +23,7 @@ describe 'G18OE regionals (§8.2, §9.2)' do
     expect(step.get_par_prices(player, game.corporation_by_id('LNWR')).map(&:price).sort).to eq([60, 65, 70, 75])
   end
 
-  it 'funds the treasury with twice par less the home token cost' do
+  it 'funds the treasury with twice par less the track rights cost' do
     cash = [par!('LNWR').cash]
     act!(round, Engine::Action::Pass.new(round.current_entity))
     cash << par!('PLM').cash
@@ -33,7 +33,7 @@ describe 'G18OE regionals (§8.2, §9.2)' do
     expect(cash).to eq([80, 100, 170])
   end
 
-  it 'places the home token and charges it once' do
+  it 'places the home token and charges track rights once' do
     lnwr = par!('LNWR')
 
     expect(lnwr.tokens.first.used).to be(true)
@@ -66,6 +66,19 @@ describe 'G18OE regionals (§8.2, §9.2)' do
     expect(step.actions(buyer)).not_to include('buy_shares')
   end
 
+  it 'rejects buying a share of an unparred regional while a parred regional is on sale (§8.2)' do
+    lnwr = game.corporation_by_id('LNWR')
+    game.par_corporation(lnwr, cell(game, 60, :par))
+    lnwr.ipoed = true
+    buyer = fund!(game, round.current_entity)
+    gswr = game.corporation_by_id('GSWR')
+    action = Engine::Action::BuyShares.new(buyer, shares: gswr.shares.last, percent: 25)
+
+    expect(step.actions(buyer)).to include('buy_shares')
+    expect { act!(round, action) }.to raise_error(Engine::GameError, 'Cannot buy a share of GSWR')
+    expect(buyer.shares_of(gswr)).to be_empty
+  end
+
   it 'puts the 25% shares on sale once the Major RR Phase begins' do
     par!('LNWR')
     act!(round, Engine::Action::Pass.new(round.current_entity))
@@ -77,10 +90,12 @@ describe 'G18OE regionals (§8.2, §9.2)' do
 
   it 'removes every unfloated regional when the 18th floats' do
     float_regionals!(game, 17, except: ['LNWR'])
+    leftovers = game.corporations.select { |c| c.type == :regional && !c.ipoed && c.id != 'LNWR' }
     par!('LNWR')
 
     expect(game.corporations.count { |c| c.type == :regional }).to eq(18)
     expect(game.corporations.select { |c| c.type == :regional && !c.ipoed }).to be_empty
+    expect(game.removed_regionals).to eq(leftovers)
   end
 
   it 'runs the regional closing once (§8.2)' do
@@ -185,10 +200,11 @@ describe 'G18OE regionals (§8.2, §9.2)' do
       expect(plm.closed?).to be(true)
       expect(game.corporations).not_to include(plm)
       expect(game.hex_by_id('U34').tile.cities.first.reservations).to be_empty
+      expect(game.removed_regionals).to eq([plm])
     end
 
     it "opens the removed regional's home city to minors" do
-      minor = regional('A')
+      minor = fund!(game, regional('A'), 120)
       expect(game.home_token_locations(minor).map(&:id)).not_to include('U34')
 
       remove!('PLM')

@@ -9,6 +9,9 @@ module View
   class Chat < Snabberb::Component
     include Lib::Settings
 
+    QUOTED_BASE_URL = Regexp.quote(`window.location.origin || ''`)
+    GAME_LINK_RE = Regexp.new("((?:game #?|#|#{QUOTED_BASE_URL}/game/)(\\d+(?:\\?action=\\d+)?))")
+
     needs :user
     needs :connection
     needs :log, default: [], store: true
@@ -86,9 +89,6 @@ module View
     end
 
     private
-
-    QUOTED_BASE_URL = Regexp.quote(`window.location.origin || ''`)
-    GAME_LINK_RE = Regexp.new("((?:game #?|#|#{QUOTED_BASE_URL}/game/)(\\d+(?:\\?action=\\d+)?))")
 
     def parse_message(message)
       message_parts = message.split(GAME_LINK_RE)

@@ -677,18 +677,18 @@ module Engine
         def num_trains(train)
           return train[:num] unless train[:name] == '2'
 
-          optional_2_train ? 8 : 7
+          optional_2_train? ? 8 : 7
         end
 
-        def optional_2_train
+        def optional_2_train?
           @optional_rules&.include?(:optional_2_train)
         end
 
-        def optional_grey_phase
+        def optional_grey_phase?
           @optional_rules&.include?(:optional_grey_phase)
         end
 
-        def optional_existing_track
+        def optional_existing_track?
           @optional_rules&.include?(:optional_existing_track)
         end
 
@@ -697,9 +697,9 @@ module Engine
         end
 
         def optional_tiles
-          remove_tiles(OPTION_TILES_USE_GREY_PHASE) unless optional_grey_phase
-          remove_tiles(OPTION_TILES_REMOVE_GREY_PHASE) if optional_grey_phase
-          remove_tiles(OPTION_TILES_USE_EXISTING_TRACK) unless optional_existing_track
+          remove_tiles(OPTION_TILES_USE_GREY_PHASE) unless optional_grey_phase?
+          remove_tiles(OPTION_TILES_REMOVE_GREY_PHASE) if optional_grey_phase?
+          remove_tiles(OPTION_TILES_USE_EXISTING_TRACK) unless optional_existing_track?
         end
 
         def remove_tiles(tiles)
@@ -1045,7 +1045,7 @@ module Engine
           return true if @phase.current[:name] != '2' || !RHINE_PASSAGE.include?(hex.name)
 
           water_borders = hex.tile.borders.select { |b| b.type == :water }.map(&:edge)
-          (water_borders & tile.exits).empty?
+          !water_borders.intersect?(tile.exits)
         end
 
         def upgrades_to?(from, to, _special = false, selected_company: nil)
@@ -1298,7 +1298,7 @@ module Engine
             next unless bond?(c)
 
             c.name = if c.owner == @bank
-                       "#{bonds_count} Anleihen#{bonds_count.positive? ? 's' : ''} der Stadt Köln"
+                       "#{bonds_count} Anleihen#{'s' if bonds_count.positive?} der Stadt Köln"
                      else
                        'Anleihen der Stadt Köln'
                      end
@@ -1371,9 +1371,9 @@ module Engine
 
         def base_map
           simple_city = %w[I2 I8 L3 O2 O4 T3]
-          simple_city += %w[D7 E2] unless optional_existing_track
-          optional_d7 = optional_existing_track ? ['D7'] : []
-          optional_e2 = optional_existing_track ? ['E2'] : []
+          simple_city += %w[D7 E2] unless optional_existing_track?
+          optional_d7 = optional_existing_track? ? ['D7'] : []
+          optional_e2 = optional_existing_track? ? ['E2'] : []
           {
             red: {
               ['A4'] => 'town=revenue:yellow_20|green_30|brown_50;'\

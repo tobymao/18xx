@@ -61,6 +61,62 @@ describe Engine::Game::G1868WY::Game do
     end
   end
 
+  describe 'P8 The Pure Oil Camp' do
+    it 'can only be placed on hexes without a revenue location' do
+      game = Engine::Game::G1868WY::Game.new(%w[Alice Bob Carl Dana], id: 'test')
+      p8 = game.company_by_id('P8')
+      assign_hexes = p8.all_abilities.find { |ability| ability.type == :assign_hexes }
+      hexes = assign_hexes.hexes.map { |hex_id| game.hex_by_id(hex_id) }
+
+      expect(hexes.reject { |hex| hex.tile.cities.empty? && hex.tile.towns.empty? }).to be_empty
+      expect(assign_hexes.hexes).to include('K19')
+      expect(assign_hexes.hexes).not_to include('B12', 'L20')
+    end
+  end
+
+  describe 144_719 do
+    describe 'Ames Brothers double share' do
+      def dump_up_presidency(game)
+        3.times { game.process_action(Engine::Action::Pass.new(game.current_entity)) }
+        president = game.current_entity
+        shares = %w[UP_0 UP_1 UP_3].map { |id| game.share_by_id(id) }
+        game.process_action(Engine::Action::SellShares.new(president, shares: shares, percent: 40))
+        game.maybe_raise!
+      end
+
+      it 'lets the double share holder buy shares and keep the Ames Brothers cert' do
+        game = fixture_at_action(490, clear_cache: true)
+        player = game.player_by_id(690)
+        dump_up_presidency(game)
+
+        expect(game.active_step.class).to eq(Engine::Game::G1868WY::Step::DoubleShareProtection)
+        expect(game.active_step.active_entities).to eq([player])
+
+        game.process_action(Engine::Action::Choose.new(player, choice: 1))
+        game.maybe_raise!
+
+        expect(game.union_pacific.owner).to eq(player)
+        expect(player.shares_of(game.union_pacific).map(&:id)).to contain_exactly('UP_7', 'UP_0')
+        expect(game.share_pool.shares_of(game.union_pacific).map(&:id))
+          .to contain_exactly('UP_6', 'UP_1', 'UP_3', 'UP_5')
+      end
+
+      it 'lets the double share holder swap the Ames Brothers cert for the presidency' do
+        game = fixture_at_action(490, clear_cache: true)
+        player = game.player_by_id(690)
+        dump_up_presidency(game)
+
+        game.process_action(Engine::Action::Choose.new(player, choice: 0))
+        game.maybe_raise!
+
+        expect(game.union_pacific.owner).to eq(player)
+        expect(player.shares_of(game.union_pacific).map(&:id)).to contain_exactly('UP_5', 'UP_0')
+        expect(game.share_pool.shares_of(game.union_pacific).map(&:id))
+          .to contain_exactly('UP_6', 'UP_1', 'UP_3', 'UP_7')
+      end
+    end
+  end
+
   describe 'tokenless DPR' do
     describe 'tokenless_dpr_choose_new_home' do
       it 'must choose home city when started' do

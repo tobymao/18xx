@@ -8,6 +8,7 @@ module Engine
       module Step
         class Acquire < G1817::Step::Acquire
           include ScrapTrainModule
+
           def actions(entity)
             actions = super
             if entity == @buyer && can_scrap_train?(entity)
@@ -52,7 +53,7 @@ module Engine
 
           # This version is needed to reference @passed_scrap_trains
           def can_scrap_train?(entity)
-            return true if entity.corporation? && !@passed_scrap_trains && entity.trains.find { |t| @game.pullman_train?(t) }
+            true if entity.corporation? && !@passed_scrap_trains && entity.trains.find { |t| @game.pullman_train?(t) }
           end
 
           def max_bid_for_corporation(corporation, acquired_corp)

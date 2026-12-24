@@ -148,7 +148,9 @@ describe 'G18OE Lille ferry passage (§11.2.2)' do
 
     describe 'routes' do
       def route_through(*paths)
-        instance_double(Engine::Route, ordered_paths: paths)
+        chain = { paths: paths, crossing: nil }
+        segment = { left: paths.first.nodes.first, right: paths.last.nodes.first, chain: chain }
+        instance_double(Engine::Route, connection_data: [segment])
       end
 
       it 'rejects entering and leaving Lille by land' do
@@ -185,11 +187,213 @@ describe 'G18OE Lille ferry passage (§11.2.2)' do
     end
   end
 
+  context 'with the WCF token placed and a free normal Lille position' do
+    let(:wcf_owner) { game.corporation_by_id('B') }
+
+    def route_through(*paths)
+      chain = { paths: paths, crossing: nil }
+      segment = { left: paths.first.nodes.first, right: paths.last.nodes.first, chain: chain }
+      instance_double(Engine::Route, connection_data: [segment])
+    end
+
+    before do
+      lay_tile!('N31', 'OE33', 0)
+      lay_tile!('O30', '57', 0)
+      lay_tile!('O32', '9', 2)
+      token!(lille, game.corporation_by_id('PLM'))
+      game.remove_wcf_placeholder!
+      lille.place_token(wcf_owner, wcf_owner.next_token, free: true, check_tokenable: false, extra_slot: true)
+      game.graph.clear
+    end
+
+    it 'keeps the ferry to London closed to a RR without a Lille token' do
+      token!(west, corp)
+      game.graph.clear
+
+      expect(lille.blocks?(corp)).to be(false)
+      expect(reachable('O32')).to be(true)
+      expect(reachable('M28')).to be_nil
+    end
+
+    it 'lets a RR without a Lille token reach Lille from London but not pass through' do
+      token!(london, corp)
+      game.graph.clear
+
+      expect(reachable('N31')).to be(true)
+      expect(reachable('O30')).to be_nil
+      expect(reachable('O32')).to be_nil
+    end
+
+    it 'opens the ferry to London for a RR with a Lille token' do
+      token!(west, corp)
+      token!(lille, corp)
+      game.graph.clear
+
+      expect(reachable('M28')).to be(true)
+    end
+
+    it 'opens the ferry to London for a RR with the Central Circle token on Lille' do
+      operator = start_major!(game, 'GWR', game.players.first)
+      token!(west, operator)
+      game.place_pass_through_token!(game.company_by_id('CCTC'), operator, lille)
+
+      expect(game.graph.reachable_hexes(operator)[game.hex_by_id('M28')]).to be(true)
+    end
+
+    it 'opens the ferry to London for the RR holding the WCF token' do
+      token!(west, wcf_owner)
+      game.graph.clear
+
+      expect(game.graph.reachable_hexes(wcf_owner)[game.hex_by_id('M28')]).to be(true)
+    end
+
+    it 'rejects entering Lille by land and leaving by the ferry without a Lille token' do
+      route = route_through(lille_path(5), lille_path(1))
+
+      expect { game.check_connected(route, corp) }.to raise_error(Engine::GameError, 'Route is not connected')
+    end
+
+    it 'rejects entering Lille by the ferry and leaving by land without a Lille token' do
+      route = route_through(lille_path(1), lille_path(5))
+
+      expect { game.check_connected(route, corp) }.to raise_error(Engine::GameError, 'Route is not connected')
+    end
+
+    it 'accepts entering and leaving Lille by land without a Lille token' do
+      route = route_through(lille_path(0), lille_path(5))
+
+      expect { game.check_connected(route, corp) }.not_to raise_error
+    end
+
+    it 'accepts the ferry through Lille with a Lille token' do
+      token!(lille, corp)
+      route = route_through(lille_path(5), lille_path(1))
+
+      expect { game.check_connected(route, corp) }.not_to raise_error
+    end
+
+    it 'finds no auto-route from the France side to London for a RR without a Lille token' do
+      train = game.trains.find { |t| t.name == '3' && !t.owner.is_a?(Engine::Corporation) }
+      token!(west, corp)
+      game.buy_train(corp, train, :free)
+      game.graph.clear
+      routes = Engine::AutoRouter.new(game).path([train], corp).first[train]
+
+      expect(routes.any? { |route| route.visited_stops.include?(west) && route.visited_stops.include?(lille) }).to be(true)
+      expect(routes.any? { |route| route.visited_stops.include?(london) }).to be(false)
+    end
+  end
+
+  describe 'when the WCF position token is removed by national formation' do
+    let(:alice) { game.players.first }
+    let(:holder) { start_major!(game, 'GWR', alice) }
+
+    before do
+      lay_tile!('N31', 'OE33', 0)
+      lay_tile!('O30', '57', 0)
+      lay_tile!('O32', '9', 2)
+      fill_lille!
+    end
+
+    def take_wcf_position!(corporation)
+      game.remove_wcf_placeholder!
+      lille.place_token(corporation, corporation.next_token, free: true, check_tokenable: false, extra_slot: true)
+    end
+
+    def route_through(*paths)
+      chain = { paths: paths, crossing: nil }
+      segment = { left: paths.first.nodes.first, right: paths.last.nodes.first, chain: chain }
+      instance_double(Engine::Route, connection_data: [segment])
+    end
+
+    it 'puts the placeholder back in the extra position and removes the RR token' do
+      take_wcf_position!(holder)
+
+      game.form_national!(holder)
+
+      expect(game.wcf_placeholder).not_to be_nil
+      expect(lille.extra_tokens).to eq([game.wcf_placeholder])
+      expect(game.log.map(&:message)).to include("-- Event: Lille's White Cliffs Ferry position is open again --")
+    end
+
+    it 'lets a tokenless RR pass between London and the land side of a full Lille' do
+      token!(west, corp)
+      take_wcf_position!(holder)
+      game.form_national!(holder)
+
+      expect(reachable('M28')).to be(true)
+      expect(reachable('O32')).to be_nil
+      expect { game.check_connected(route_through(lille_path(1), lille_path(5)), corp) }.not_to raise_error
+    end
+
+    it 'still rejects entering and leaving a full Lille by land' do
+      take_wcf_position!(holder)
+      game.form_national!(holder)
+
+      expect { game.check_connected(route_through(lille_path(0), lille_path(5)), corp) }
+        .to raise_error(Engine::GameError, 'Route is not connected')
+    end
+
+    it 'does not reopen the position when the RR only held a normal Lille position' do
+      lille.tokens.last.remove!
+      token!(lille, holder)
+      game.remove_wcf_placeholder!
+
+      game.form_national!(holder)
+
+      expect(game.wcf_placeholder).to be_nil
+      expect(lille.extra_tokens).to be_empty
+    end
+
+    it 'does not reopen the position when the RR only held the Central Circle token' do
+      game.remove_wcf_placeholder!
+      company = game.company_by_id('CCTC')
+      game.place_pass_through_token!(company, holder, lille)
+
+      game.form_national!(holder)
+
+      expect(game.wcf_placeholder).to be_nil
+    end
+
+    it 'reopens the position for the RR holding a transferred WCF token' do
+      buyer = start_major!(game, 'LNWR', alice)
+      take_wcf_position!(holder)
+      old = lille.extra_tokens.first
+      fund!(game, buyer, 100)
+      game.transfer_token!(buyer, buyer.next_token, old, 10)
+
+      game.form_national!(buyer)
+
+      expect(game.wcf_placeholder).not_to be_nil
+      expect(lille.extra_tokens).to eq([game.wcf_placeholder])
+    end
+
+    it 'keeps the position open when WCF is removed from the game before use (§14.7)' do
+      wcf = game.company_by_id('WCF')
+      wcf.owner = alice
+      alice.companies << wcf
+      token!(west, corp)
+
+      game.remove_private!(wcf)
+
+      expect(wcf).to be_closed
+      expect(wcf.owner).to be_nil
+      expect(game.wcf_placeholder).not_to be_nil
+      expect(lille.extra_tokens).to eq([game.wcf_placeholder])
+      expect(reachable('M28')).to be(true)
+      expect(reachable('O32')).to be_nil
+      expect { game.check_connected(route_through(lille_path(1), lille_path(5)), corp) }.not_to raise_error
+      expect { game.check_connected(route_through(lille_path(0), lille_path(5)), corp) }
+        .to raise_error(Engine::GameError, 'Route is not connected')
+    end
+  end
+
   context 'with a second Channel crossing' do
     let(:p27_code) { 'path=a:4,b:1' }
 
     def lay_code!(hex_id, code)
-      game.hex_by_id(hex_id).lay(Engine::Tile.from_code("X#{hex_id}", :yellow, code))
+      game.hex_by_id(hex_id).lay(Engine::Tile.from_code("X#{hex_id}", :yellow, code,
+                                                        revisitable_nodes: game.class::REVISITABLE_NODES))
     end
 
     before do

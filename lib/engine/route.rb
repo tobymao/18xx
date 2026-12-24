@@ -5,7 +5,7 @@ require_relative 'game_error'
 module Engine
   class Route
     attr_accessor :halts, :routes, :bitfield
-    attr_reader :last_node, :phase, :train, :abilities
+    attr_reader :last_node, :phase, :train, :abilities, :router_cost
 
     def initialize(game, phase, train, **opts)
       @game = game
@@ -30,13 +30,21 @@ module Engine
       @stops = nil
 
       @bitfield = opts[:bitfield] # array of ints used only by auto-routing algorithm
+      @router_cost = opts[:router_cost] # extra connection cost used only by auto-routing algorithm
+    end
+
+    # Scratch cache shared by callers that derive values from this route.
+    def shared_cache
+      @shared_cache ||= {}
     end
 
     def clear_cache!(all: false, only_routes: false)
+      @shared_cache&.clear
       @connection_hexes = nil if all
       @node_signatures = nil if all
       @revenue = nil
       @revenue_str = nil
+      @check_distance = nil
 
       return if !all && only_routes
 
@@ -50,7 +58,6 @@ module Engine
       @subsidy = nil
       @visited_stops = nil
       @check_connected = nil
-      @check_distance = nil
     end
 
     def reset!
@@ -108,7 +115,7 @@ module Engine
         other_paths.concat(c[:chain][:paths])
       end
 
-      get_node_chains(node, other).select { |c| (c[:paths] & other_paths).empty? }
+      get_node_chains(node, other).reject { |c| c[:paths].intersect?(other_paths) }
     end
 
     # walk paths from start_node, and only keep connections that end at end_node
@@ -130,7 +137,7 @@ module Engine
               }
             end
           end
-          new_chains.sort_by { |chain| chain[:paths].size }
+          new_chains.sort_by { |chain| chain[:paths].size } + @game.route_links(start_node, end_node, corporation)
         end
     end
 
@@ -148,7 +155,7 @@ module Engine
 
     def touch_node(node)
       if !connection_data.empty? && !local_connection?
-        revisited = @game.route_node_revisitable?(node) && extend!(node)
+        revisited = node.revisitable? && extend!(node)
         unless revisited
           case node
           when head[:left]
@@ -249,14 +256,26 @@ module Engine
         .flat_map { |c| [c[:left], c[:right]] }
         .chunk(&:itself)
         .to_a # opal has a bug that needs this conversion from enum
-        .map(&:first)
-        .map(&:hex)
+        .map { |node, _| node.hex }
         .compact
     end
 
     def all_hexes
       # All hexes, including those not considered stops (1817 mines)
-      paths.map(&:hex).uniq
+      # collect unique hexes in path order
+      hexes = []
+      seen = {}
+      route_paths = paths
+      index = 0
+      while index < route_paths.size
+        hex = route_paths[index].hex
+        unless seen[hex]
+          seen[hex] = true
+          hexes << hex
+        end
+        index += 1
+      end
+      hexes
     end
 
     def check_cycles!
@@ -269,7 +288,7 @@ module Engine
       connection_data.each do |c|
         right = c[:right]
         cycles[c[:left]] = true
-        raise ReusesCity, "Cannot use #{right.hex.name} twice" if cycles[right] && !@game.route_node_revisitable?(right)
+        raise ReusesCity, "Cannot use #{right.hex.name} twice" if cycles[right] && !right.revisitable?
 
         cycles[right] = true
       end
@@ -297,9 +316,18 @@ module Engine
     end
 
     def check_terminals!
-      return if paths.size < 3
+      route_paths = paths
+      return if route_paths.size < 3
 
-      raise GameError, 'Route cannot pass through terminal' if ordered_paths[1..-2].any?(&:terminal?)
+      ordered = ordered_paths
+      # terminals cannot be in the middle of the route
+      index = 1
+      last = ordered.size - 1
+      while index < last
+        raise GameError, 'Route cannot pass through terminal' if ordered[index].terminal?
+
+        index += 1
+      end
     end
 
     def distance_str
@@ -328,7 +356,17 @@ module Engine
           visited = visited_stops
           raise RouteTooShort, 'Route must have at least 2 stops' if !connection_data.empty? && visited.size < 2 && !@train.local?
 
-          token = visited.find { |stop| @game.city_tokened_by?(stop, corporation) }
+          token = nil
+          visited_index = 0
+          # find the first tokened stop
+          while visited_index < visited.size
+            stop = visited[visited_index]
+            if @game.city_tokened_by?(stop, corporation)
+              token = stop
+              break
+            end
+            visited_index += 1
+          end
           @game.check_route_token(self, token) unless supress_route_token_check
 
           visited.flat_map(&:groups).flatten.group_by(&:itself).each do |key, group|
@@ -368,7 +406,7 @@ module Engine
                               connection_data&.map do |c|
                                 {
                                   'from' => c[:left].signature,
-                                  'hexes' => chain_id(c[:chain][:paths]),
+                                  'hexes' => c[:chain][:id] || chain_id(c[:chain][:paths]),
                                   'to' => c[:right].signature,
                                 }
                               end
@@ -434,10 +472,14 @@ module Engine
     end
 
     def extend!(node)
-      if (chain = select(head[:left], node)[0])
-        connection_data.unshift(segment(chain, right: head[:left]))
-      elsif (chain = select(tail[:right], node)[0])
-        connection_data << segment(chain, left: tail[:right])
+      head_track, head_pathless = select(head[:left], node).partition { |c| !c[:paths].empty? }
+      tail_track, tail_pathless = select(tail[:right], node).partition { |c| !c[:paths].empty? }
+      head_chain, tail_chain = [[head_track.first, tail_track.first], [head_pathless.first, tail_pathless.first]].find(&:any?)
+
+      if head_chain
+        connection_data.unshift(segment(head_chain, right: head[:left]))
+      elsif tail_chain
+        connection_data << segment(tail_chain, left: tail[:right])
       end
     end
 
@@ -446,20 +488,19 @@ module Engine
     end
 
     def read_connection(saved, index, used, previous)
-      hex_ids = saved
+      hex_ids = hex_ids_of(saved)
       if saved.is_a?(Hash)
         from = node_by_signature(saved['from'])
         to = node_by_signature(saved['to'])
         if from && to
           found = (get_node_chains(from, to) + get_node_chains(to, from)).find do |ch|
-            ch[:id] == saved['hexes'] && (ch[:paths] & used).empty?
+            ch[:id] == saved['hexes'] && !ch[:paths].intersect?(used)
           end
           return segment(found, left: from) if found
         end
-        hex_ids = saved['hexes']
       end
 
-      candidates = find_matching_chains(hex_ids).reject { |chain| (chain[:paths] & used).any? }
+      candidates = find_matching_chains(hex_ids).reject { |chain| chain[:paths].intersect?(used) }
       if previous
         picked = prefer_saved_nodes(candidates.select { |ch| ch[:nodes].include?(previous[:right]) }) { |ch| ch[:nodes] }
         picked && segment(picked, left: previous[:right])
@@ -477,11 +518,11 @@ module Engine
     end
 
     def read_first_connection(candidates, next_hex_ids, used)
-      next_candidates = find_matching_chains(next_hex_ids).reject { |chain| (chain[:paths] & used).any? }
+      next_candidates = find_matching_chains(next_hex_ids).reject { |chain| chain[:paths].intersect?(used) }
       triples = candidates.flat_map do |a|
         next_candidates.map do |b|
           shared = a[:nodes] & b[:nodes]
-          next if !shared.one? || (a[:paths] & b[:paths]).any?
+          next if !shared.one? || a[:paths].intersect?(b[:paths])
 
           [a, (a[:nodes] - shared)[0], shared[0], (b[:nodes] - shared)[0]]
         end.compact
@@ -508,11 +549,14 @@ module Engine
       options.max_by { |option| yield(option).count { |node| @node_signatures.include?(node.signature) } }
     end
 
-    def find_matching_chains(hex_ids)
+    def find_matching_chains(saved)
+      hex_ids = hex_ids_of(saved)
       return [] if !hex_ids || hex_ids.empty?
 
       start_hex = @game.hex_by_id(hex_ids.first.split.first)
       end_hex = @game.hex_by_id(hex_ids.last.split.first)
+      return [] if start_hex.nil? || end_hex.nil?
+
       matching = []
       start_hex.tile.nodes.each do |start_node|
         end_hex.tile.nodes.each do |end_node|

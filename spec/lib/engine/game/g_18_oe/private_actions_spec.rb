@@ -107,6 +107,25 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(step.entity_choices(wcf)).to include('flip_private')
   end
 
+  it 'allows closing privates until back under the certificate limit, then a stock action (§4.1)' do
+    start_regional!(game, 'PLM', player)
+    wcf
+    rsc
+    pec = give_company!(player, game.company_by_id('PeC'))
+    allow(game).to receive(:cert_limit).and_return(game.num_certs(player) - 2)
+
+    flip!(wcf)
+
+    expect(step.actions(player)).to eq(%w[choose])
+    expect(step.entity_choices(rsc)).to include('flip_private')
+
+    flip!(rsc)
+
+    expect(step.entity_choices(pec)).to eq({})
+    expect(step.choice_companies(player)).to be_empty
+    expect(step.actions(player)).to include('pass')
+  end
+
   it 'does not offer a face-down private during forced certificate correction (§4.1)' do
     start_regional!(game, 'PLM', player)
     wcf
@@ -127,14 +146,14 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     let(:minor) { game.corporation_by_id('K') }
     let(:remove_regional_action) { Engine::Action::Choose.new(player, choice: 'remove', target: regional) }
     let(:reserve_regional_action) { Engine::Action::Choose.new(player, choice: 'reserve', target: regional) }
-    let(:merge_minor_action) { Engine::Action::Choose.new(player, choice: minor.id) }
+    let(:merge_minor_action) { Engine::Action::Choose.new(player, choice: regional.id) }
 
     before do
       start_regional!(game, 'PLM', player)
       wcf
       allow(game).to receive(:removable_regional?).and_return(true)
       allow(game).to receive(:can_reserve_regional?).and_return(true)
-      allow(game).to receive(:merge_targets).and_return([regional])
+      allow(game).to receive(:merge_minors).and_return([minor])
     end
 
     it 'rejects corporation choices while over the certificate limit (§4.1)' do
@@ -151,7 +170,7 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
 
     it 'keeps corporation choices when not over the certificate limit (§10)' do
       expect(step.entity_choices(regional)).to eq('remove' => 'Remove from game', 'reserve' => 'Reserve share')
-      expect(step.can_merge?(player, minor)).to be(true)
+      expect(step.can_merge?(player, regional)).to be(true)
     end
   end
 
@@ -210,5 +229,21 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     expect(wcf.owner).to be_nil
     expect(player.companies).not_to include(wcf)
     expect(wcf.abilities).to be_empty
+  end
+
+  it 'keeps the White Cliffs Ferry position open when WCF is removed before use (§14.7, BGG t/1372761)' do
+    placeholder = game.wcf_placeholder
+    lille = game.lille_city
+    wcf
+
+    expect(step.entity_choices(wcf)).to include('remove_private' => 'Remove from game')
+
+    choose!(player, 'remove_private', wcf)
+
+    expect(wcf.closed?).to be(true)
+    expect(wcf.owner).to be_nil
+    expect(wcf.abilities).to be_empty
+    expect(game.wcf_placeholder).to eq(placeholder)
+    expect(lille.extra_tokens).to eq([placeholder])
   end
 end

@@ -11,6 +11,7 @@ module Engine
       PHASES = %i[yellow green brown gray diesel].freeze
 
       def initialize(revenue, **opts)
+        super()
         @revenue = parse_revenue(revenue, opts[:format])
         @groups = (opts[:groups] || '').split('|')
         @hide = opts[:hide]
@@ -18,18 +19,26 @@ module Engine
         @loc = opts[:loc]
         @rows = (opts[:rows] || 1).to_i
         @route = (opts[:route] || :mandatory).to_sym
+        @routable = [true, '1', 'true'].include?(opts[:routable])
+        @revisitable = opts[:revisitable] || false
+      end
+
+      def routable?
+        @routable
+      end
+
+      def revisitable?
+        @revisitable
       end
 
       # number, or something like "yellow_30|green_40|brown_50|gray_70|diesel_90"
       def parse_revenue(revenue, format = nil)
         @revenue =
           if revenue.include?('|')
-            # rubocop:disable Style/MapToHash
             rev = revenue
               .split('|')
               .map { |s| s.split('_') }
               .to_h { |c, r| [c.to_sym, r.to_i] }
-            # rubocop:enable Style/MapToHash
             @revenue_to_render = rev
             @revenue_to_render =
               if format
@@ -60,9 +69,17 @@ module Engine
       end
 
       def route_base_revenue(phase, train)
-        return (@revenue[:diesel]) if train.name.upcase == 'D' && @revenue[:diesel]
+        return @revenue[:diesel] if train.name.upcase == 'D' && @revenue[:diesel]
 
-        phase.tiles.reverse_each { |color| return (@revenue[color]) if @revenue[color] }
+        # use the latest phase with revenue
+        tiles = phase.tiles
+        index = tiles.size - 1
+        while index >= 0
+          revenue = @revenue[tiles[index]]
+          return revenue if revenue
+
+          index -= 1
+        end
         0
       end
 

@@ -43,7 +43,7 @@ module Engine
           end
 
           def split_active_entities
-            [@split_corporation&.owner].compact
+            [@game.acting_for_entity(@split_corporation)].compact
           end
 
           def split_choice_entity
@@ -81,10 +81,6 @@ module Engine
             when SPLIT_PICK_HUNSLET
               { yes: 'Yes', no: 'No' }
             end
-          end
-
-          def show_map
-            @split == SPLIT_PICK_TOKENS
           end
 
           def split_description

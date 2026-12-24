@@ -28,10 +28,16 @@ describe 'G18OE Orient Express (§12)' do
 
   def route_for(train, stops, phase: phase_named('3'), game: self.game)
     route = Engine::Route.new(game, phase, train)
+    allow(game).to receive(:visited_stops).with(route).and_return(stops)
     allow(route).to receive(:visited_stops).and_return(stops)
     allow(route).to receive(:stops).and_return(stops)
     allow(route).to receive(:hexes).and_return(stops.map(&:hex))
+    allow(route).to receive(:chains).and_return([{ paths: [path_on('N31', game: game)] }])
     route
+  end
+
+  def path_on(hex_id, color: nil, game: self.game)
+    double('path', hex: game.hex_by_id(hex_id), color: color)
   end
 
   def route_set(*routes)
@@ -49,12 +55,12 @@ describe 'G18OE Orient Express (§12)' do
       expect(game.orient_express_origin_hexes.flat_map { |hex| hex.tile.offboards }).to be_empty
     end
 
-    it 'uses only Paris and London as origins in UK-FR, leaving out the Berlin and Madrid offboards' do
+    it 'uses only Paris and London as origins in UK-FR, with Constantinople as a red-zone destination' do
       uk_fr = Engine::Game::G18OEUKFR::Game.new(%w[a b c])
 
-      expect(Engine::Game::G18OEUKFR::Game::ORIENT_EXPRESS_ORIGINS).to eq(Engine::Game::G18OE::Game::ORIENT_EXPRESS_ORIGINS)
-      expect(uk_fr.orient_express_origin_hexes.map(&:id)).to contain_exactly('Q30', 'M28')
-      expect(uk_fr.orient_express_destination_hexes.map(&:id)).to contain_exactly('AA38')
+      expect(Engine::Game::G18OEUKFR::Game::ORIENT_EXPRESS_ORIGINS).to eq(%w[Paris London])
+      expect(uk_fr.orient_express_origin_hexes.map(&:id)).to contain_exactly('Q30', 'M28', 'M32')
+      expect(uk_fr.orient_express_destination_hexes.map(&:id)).to contain_exactly('AE46')
     end
   end
 
@@ -62,8 +68,8 @@ describe 'G18OE Orient Express (§12)' do
     let(:graph) { game.graph_for_entity(major) }
 
     def reach(*hex_ids)
-      nodes = hex_ids.to_h { |hex_id| [city_at(hex_id), true] }
-      allow(graph).to receive(:connected_nodes).with(major).and_return(nodes)
+      hexes = hex_ids.to_h { |hex_id| [game.hex_by_id(hex_id), true] }
+      allow(graph).to receive(:reachable_hexes).with(major).and_return(hexes)
     end
 
     it 'is reachable when the network connects a destination and an origin' do
@@ -83,6 +89,18 @@ describe 'G18OE Orient Express (§12)' do
 
       expect(game.orient_express_reachable?(major)).to be(false)
     end
+
+    it 'is reachable when the only origins are full cities reached by sea' do
+      { 'M28' => %w[BEL], 'C74' => %w[MZA PLM] }.each do |hex_id, corporation_ids|
+        game.hex_by_id(hex_id).tile.cities.zip(corporation_ids).each do |city, corporation_id|
+          other = game.corporation_by_id(corporation_id)
+          city.place_token(other, other.next_token, free: true, check_tokenable: false)
+        end
+      end
+      game.clear_graph
+
+      expect(game.orient_express_reachable?(major)).to be(true)
+    end
   end
 
   describe 'orient_express_run?' do
@@ -100,6 +118,23 @@ describe 'G18OE Orient Express (§12)' do
 
     it 'needs a metropolis as well as Constantinople' do
       route = route_for(train_for(major, '2+2'), [city_at('AA82'), city_at('N31')])
+
+      expect(game.orient_express_run?(route)).to be(false)
+    end
+
+    it 'does not count a run of sea crossings only (§12)' do
+      route = route_for(train_for(major, '5'), [city_at('M28'), city_at('AA82')])
+      allow(route).to receive(:chains).and_return([{ paths: [] }])
+
+      expect(game.orient_express_run?(route)).to be(false)
+      expect { game.check_other(route) }.not_to raise_error
+    end
+
+    it 'does not count ferry track or track in the end cities as land track (§12)' do
+      route = route_for(train_for(major, '5'), [city_at('M28'), city_at('AA82')])
+      ferry = path_on('Y80', color: game.class::FERRY_TRACK_COLOR)
+      end_city = path_on('AA82')
+      allow(route).to receive(:chains).and_return([{ paths: [] }, { paths: [ferry, end_city] }])
 
       expect(game.orient_express_run?(route)).to be(false)
     end
@@ -183,6 +218,7 @@ describe 'G18OE Orient Express (§12)' do
       visits = { route_a => [city_at('AA82'), city_at('M50')], route_b => [city_at('AA82'), city_at('C74')] }
       visits.each do |route, stops|
         allow(route).to receive(:stops).and_call_original
+        allow(game).to receive(:visited_stops).with(route).and_return(stops)
         allow(route).to receive(:visited_stops).and_return(stops)
         allow(route.train).to receive(:requires_token).and_return(false)
       end
@@ -214,6 +250,7 @@ describe 'G18OE Orient Express (§12)' do
 
     before do
       allow(game).to receive(:can_run_route?).and_return(true)
+      allow(game).to receive(:sea_connectivityable?).and_return(false)
       allow(step).to receive(:current_entity).and_return(major)
     end
 
@@ -237,6 +274,16 @@ describe 'G18OE Orient Express (§12)' do
       three
       second_two
 
+      expect(step.actions(major)).to eq(%w[run_routes])
+    end
+
+    it 'does not offer combining when no Orient Express city can be reached' do
+      major.tokens.each(&:remove!)
+      game.clear_graph
+      first_two
+      three
+
+      expect(game.orient_express_reachable?(major)).to be(false)
       expect(step.actions(major)).to eq(%w[run_routes])
     end
 
@@ -512,9 +559,16 @@ describe 'G18OE Orient Express (§12)' do
 
     it 'treats a run between Paris and Constantinople as an Orient Express run (PB 6.1.5)' do
       train = train_for(uk_fr_major, '2+2', game: uk_fr)
-      route = route_for(train, [city_at('Q30', game: uk_fr), uk_fr.hex_by_id('AA38').tile.offboards.first], game: uk_fr)
+      route = route_for(train, [city_at('Q30', game: uk_fr), uk_fr.hex_by_id('AE46').tile.offboards.first], game: uk_fr)
 
       expect(uk_fr.orient_express_run?(route)).to be(true)
+    end
+
+    it 'reaches Constantinople by sea for combining trains (§12.1)' do
+      city_at('M28', game: uk_fr).place_token(uk_fr_major, uk_fr_major.next_token, free: true, check_tokenable: false)
+      uk_fr.clear_graph
+
+      expect(uk_fr.orient_express_reachable?(uk_fr_major)).to be(true)
     end
   end
 end

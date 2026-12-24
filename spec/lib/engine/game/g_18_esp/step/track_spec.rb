@@ -39,7 +39,7 @@ describe Engine::Game::G18ESP::Game do
         before do
           step.instance_variable_set(:@acted, true)
           allow(sfva).to receive(:destination_connected?).and_return(false)
-          allow(game).to receive(:check_for_destination_connection).with(sfva).and_return(false)
+          allow(game).to receive(:check_for_destination_connection?).with(sfva).and_return(false)
         end
 
         it 'returns [] (no emission when nothing new)' do
@@ -51,7 +51,7 @@ describe Engine::Game::G18ESP::Game do
         before do
           step.instance_variable_set(:@acted, true)
           allow(sfva).to receive(:destination_connected?).and_return(false)
-          allow(game).to receive(:check_for_destination_connection).with(sfva).and_return(true)
+          allow(game).to receive(:check_for_destination_connection?).with(sfva).and_return(true)
         end
 
         it 'emits DestinationConnection with the entity' do
@@ -88,12 +88,12 @@ describe Engine::Game::G18ESP::Game do
         before { allow(sfva).to receive(:destination_connected?).and_return(false) }
 
         it 'includes destination_connection when newly connected' do
-          allow(game).to receive(:check_for_destination_connection).with(sfva).and_return(true)
+          allow(game).to receive(:check_for_destination_connection?).with(sfva).and_return(true)
           expect(step.actions(sfva)).to include('destination_connection')
         end
 
         it 'does not include destination_connection when no new connection' do
-          allow(game).to receive(:check_for_destination_connection).with(sfva).and_return(false)
+          allow(game).to receive(:check_for_destination_connection?).with(sfva).and_return(false)
           expect(step.actions(sfva)).not_to include('destination_connection')
         end
       end

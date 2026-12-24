@@ -154,7 +154,7 @@ module Engine
         end
 
         def close_companies_on_event!(entity, event)
-          remove_corporation_block(corporation_by_id('GN')) if event == :bought_train && entity.name == 'MILW'
+          remove_corporation_block(corporation_by_id('GN')) if event == 'bought_train' && entity.name == 'MILW'
 
           super
         end
@@ -259,7 +259,7 @@ module Engine
         def reduced_bundle_price_for_market_drop(bundle)
           return bundle if bundle.num_shares == 1
 
-          new_price = (0..bundle.num_shares - 1).sum do |max_drops|
+          new_price = (0..(bundle.num_shares - 1)).sum do |max_drops|
             @stock_market.find_share_price(bundle.corporation, (1..max_drops).map { |_| :down }).price
           end
 
@@ -272,11 +272,8 @@ module Engine
           @soo ||= company_by_id('SOO')
         end
 
-        def player_value(player)
-          value = player.value
-          return value unless soo&.owner == player
-
-          value - soo.value
+        def player_companies_value(player)
+          (player.companies - [soo]).sum(&:value)
         end
 
         def buy_train(operator, train, price = nil)

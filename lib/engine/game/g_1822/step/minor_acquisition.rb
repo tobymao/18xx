@@ -31,7 +31,8 @@ module Engine
 
           def auto_actions(entity)
             return nil if @acquire_state == :choose_pay || @acquire_state == :choose_token
-            return [Engine::Action::Pass.new(entity)] if mergeable(entity).empty?
+
+            [Engine::Action::Pass.new(entity)] if mergeable(entity).empty?
           end
 
           def can_acquire?(entity)
@@ -339,7 +340,7 @@ module Engine
             choices
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 

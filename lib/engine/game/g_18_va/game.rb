@@ -234,16 +234,30 @@ module Engine
         ).freeze
 
         include CompanyPrice50To150Percent
+
         MIN_BID_INCREMENT = 5
         ASSIGNMENT_TOKENS = {
           'P1' => '/icons/18_va/port.svg',
         }.freeze
 
         def new_auction_round
-          Engine::Round::Auction.new(self, [
+          G18VA::Round::Auction.new(self, [
             Engine::Step::CompanyPendingPar,
             G18VA::Step::WaterfallAuction,
           ])
+        end
+
+        # Auto pass armed during the auction is meant for the auction only;
+        # ProgramSharePass#disable? would otherwise keep it into SR1.
+        def init_round_finished
+          @programmed_actions.each do |entity, programs|
+            programs.reject! do |program|
+              next false if !program.is_a?(Action::ProgramSharePass) || program.indefinite
+
+              player_log(entity, "Programmed action '#{program}' removed due to round change")
+              true
+            end
+          end
         end
 
         def stock_round
@@ -364,7 +378,7 @@ module Engine
           stops = visits.count { |s| !s.groups.include?('PORT') && (!s.town? || train_type(train) == :freight) }
           raise GameError, 'Train must visit at least 2 paying non-port stops' if stops < 2
 
-          cities = visits.count { |s| (s.city? && !s.groups.include?('CMD')) }
+          cities = visits.count { |s| s.city? && !s.groups.include?('CMD') }
           raise GameError, "#{cities} is too many stops for a #{train.name} train" if cities > train_size
 
           check_port(visits)
@@ -412,7 +426,8 @@ module Engine
 
         def status_array(corp)
           return ['5-Share'] if corp.type == :five_share
-          return ['10-Share'] if corp.type == :ten_share
+
+          ['10-Share'] if corp.type == :ten_share
         end
 
         def corporation_opts

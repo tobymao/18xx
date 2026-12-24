@@ -15,8 +15,8 @@ module Engine
             Array(@game.mountain_railways.find { |c| c.owner&.player? && c.abilities.find { |a| a.type == :tile_lay } })
           end
 
-          def abilities(entity, **kwargs, &block)
-            @game.abilities(entity, :tile_lay, time: 'stock_round', **kwargs, &block)
+          def abilities(entity, **, &block)
+            @game.abilities(entity, :tile_lay, time: 'stock_round', **, &block)
           end
 
           def blocks?

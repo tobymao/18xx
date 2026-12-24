@@ -198,7 +198,7 @@ module Engine
 
     def share_prices_with_types(types)
       # Find prices which types includes one of the types passed in
-      @market.flat_map { |m| m.select { |sp| sp && (types & sp&.types).any? } }
+      @market.flat_map { |m| m.select { |sp| sp && types.intersect?(sp&.types) } }
       .sort_by(&:price)
       .reverse
     end

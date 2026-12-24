@@ -105,7 +105,7 @@ def validate(**kwargs)
     when :max
       [Etc.nprocessors - 1, game_count].min
     else
-      [[[Etc.nprocessors - 1, process_count.to_i].min, 1].max, game_count].min
+      [process_count.to_i.clamp(1, [Etc.nprocessors - 1, 1].max), game_count].min
     end
   puts "#{desc}: Will fork into #{process_count} processes" if process_count > 1
 
@@ -133,7 +133,7 @@ def validate(**kwargs)
     process_slices(slices, page_size, desc, strict, quiet, trace, fork_retries, index_delta: first_process,
                                                                                 validate_result: validate_result)
 
-    data = combine_forked_data!(data, desc, (first_process..last_process))
+    data = combine_forked_data!(data, desc, first_process..last_process)
 
     loop_id_counts << ids.size
     ids = data.except('processes').filter_map { |id, g| g.empty? && id.to_i }
@@ -149,7 +149,7 @@ def validate(**kwargs)
 
   total_games = selected_ids.size
   failed = data.count { |_id, g| g['exception'] }
-  total_time = data.sum { |_id, g| g['time']&.to_i || 0 }
+  total_time = data.sum { |_id, g| g['time'].to_i }
   avg_time = total_time / total_games
 
   data['summary'] = {

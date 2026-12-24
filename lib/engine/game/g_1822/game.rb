@@ -238,12 +238,14 @@ module Engine
           },
           {
             name: '2P',
+            extra: true,
             distance: 2,
             num: 2,
             price: 0,
           },
           {
             name: 'LP',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -267,6 +269,7 @@ module Engine
           },
           {
             name: 'P+',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -344,12 +347,12 @@ module Engine
         TWO_HOME_CORPORATION = 'LNWR'
 
         BIDDING_TOKENS = {
-          '2': 8,
-          '3': 6,
-          '4': 5,
-          '5': 4,
-          '6': 3,
-          '7': 3,
+          '2' => 8,
+          '3' => 6,
+          '4' => 5,
+          '5' => 4,
+          '6' => 3,
+          '7' => 3,
         }.freeze
 
         BIDDING_TOKENS_PER_ACTION = 3
@@ -371,9 +374,6 @@ module Engine
           'NER' => 3,
         }.freeze
 
-        # These trains don't count against train limit, they also don't count as a train
-        # against the mandatory train ownership. They cant the bought by another corporation.
-        EXTRA_TRAINS = %w[2P P+ LP].freeze
         EXTRA_TRAIN_PULLMAN = 'P+'
         EXTRA_TRAIN_PERMANENTS = %w[2P LP].freeze
         LOCAL_TRAINS = %w[L LP].freeze
@@ -545,6 +545,7 @@ module Engine
         UPGRADEABLE_S_HEX_NAME = 'D35'
 
         UPGRADE_COST_L_TO_2 = 80
+        UPGRADE_COST_L_TO_2_PHASE_2 = 80
 
         attr_reader :minor_14_city_exit, :tax_haven
         attr_accessor :bidding_token_per_player
@@ -564,11 +565,12 @@ module Engine
           entity.trains.any? { |t| self.class::LOCAL_TRAINS.include?(t.name) } || super
         end
 
-        def check_distance(route, visits)
-          raise GameError, 'Cannot run Pullman train' if pullman_train?(route.train)
+        def check_distance(route, visits, train = nil)
+          train ||= route.train
+          raise GameError, 'Cannot run Pullman train' if pullman_train?(train)
 
           if (english_channel_visits = english_channel_visit(visits)).positive?
-            if self.class::LOCAL_TRAINS.include?(route.train.name)
+            if self.class::LOCAL_TRAINS.include?(train.name)
               raise GameError, 'LP train cannot have a route over the English Channel'
             end
 
@@ -582,7 +584,7 @@ module Engine
             end
           end
 
-          if train_type(route.train) == :etrain
+          if train_type(train) == :etrain
             tokened_city = ->(visit) { visit.city? && visit.tokened_by?(route.corporation, types: %i[normal destination]) }
 
             tokens_visited = visits.count(&tokened_city)
@@ -701,7 +703,7 @@ module Engine
             return "(#{format_currency(@phase_revenue[company.sym].cash)})"
           end
 
-          if company.sym == self.class::COMPANY_OSTH && company.owner&.player? && @tax_haven.value.positive?
+          if company.sym == self.class::COMPANY_OSTH && company.owner&.player? && player_value(@tax_haven).positive?
             cash = format_currency(@tax_haven.cash)
             shares = @tax_haven.shares.map { |s| s.corporation.name }.join(',')
             return "(#{cash},#{shares})"
@@ -804,8 +806,7 @@ module Engine
         end
 
         def crowded_corp?(corp)
-          trains = corp.trains.count { |t| !extra_train?(t) }
-          crowded = trains > train_limit(corp)
+          crowded = num_corp_trains(corp) > train_limit(corp)
           crowded |= extra_train_permanent_count(corp) > 1
           crowded |= pullman_train_count(corp) > 1
           crowded
@@ -814,8 +815,13 @@ module Engine
         def discountable_trains_for(corporation)
           discount_info = super
 
+          upgrade_cost = if @phase.name.to_i < 2
+                           self.class::UPGRADE_COST_L_TO_2
+                         else
+                           self.class::UPGRADE_COST_L_TO_2_PHASE_2
+                         end
           corporation.trains.select { |t| t.name == 'L' }.each do |train|
-            discount_info << [train, train, '2', self.class::UPGRADE_COST_L_TO_2]
+            discount_info << [train, train, '2', upgrade_cost]
           end
           discount_info
         end
@@ -825,13 +831,12 @@ module Engine
 
           return 0 unless company
           return 0 if company.owner != player
-          return 0 unless @tax_haven.value.positive?
 
-          @tax_haven.value
+          [player_value(@tax_haven), 0].max
         end
 
         def company_value(company)
-          company.id == self.class::COMPANY_OSTH ? @tax_haven.value : company.value
+          company.id == self.class::COMPANY_OSTH ? player_value(@tax_haven) : company.value
         end
 
         def entity_can_use_company?(entity, company)
@@ -1060,11 +1065,6 @@ module Engine
           end
         end
 
-        def must_buy_train?(entity)
-          entity.trains.none? { |t| !extra_train?(t) } &&
-          !depot.depot_trains.empty?
-        end
-
         # TODO: [1822] Make include with 1861, 1867
         def operating_order
           minors, majors = @corporations.select(&:floated?).sort.partition { |c| c.type == :minor }
@@ -1136,7 +1136,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value + tax_haven_value(player)
+          super + tax_haven_value(player)
         end
 
         def purchasable_companies(entity = nil)
@@ -1364,14 +1364,14 @@ module Engine
           end
         end
 
-        def upgrades_to?(from, to, _special = false, selected_company: nil)
+        def upgrades_to?(from, to, special = false, selected_company: nil)
           # This is needed because the S tile upgrade removes the town in yellow
           if self.class::UPGRADEABLE_S_HEX_NAME == from.hex&.name && from.color == :white
             return self.class::UPGRADEABLE_S_YELLOW_CITY_TILE == to.name
           end
 
           # Special case for P2 Middleton Railway where we remove a town from a tile
-          if self.class::TRACK_TOWN.include?(from.name) && self.class::TRACK_PLAIN.include?(to.name)
+          if special && self.class::TRACK_TOWN.include?(from.name) && self.class::TRACK_PLAIN.include?(to.name)
             return Engine::Tile::COLORS.index(to.color) == (Engine::Tile::COLORS.index(from.color) + 1)
           end
 
@@ -1610,7 +1610,7 @@ module Engine
         end
 
         def company_choices_osth(company, time)
-          return {} if @tax_haven.value.positive? && !company_tax_haven_can_own_multiple?
+          return {} if player_value(@tax_haven).positive? && !company_tax_haven_can_own_multiple?
           return {} if !company.owner&.player? || time != :stock_round || @round.tax_haven_bought
 
           choices = {}
@@ -1728,7 +1728,7 @@ module Engine
         end
 
         def tax_haven_spender(company)
-          return company.owner if !company_tax_haven_can_own_multiple? || @tax_haven.value.zero?
+          return company.owner if !company_tax_haven_can_own_multiple? || player_value(@tax_haven).zero?
 
           @tax_haven
         end
@@ -1741,7 +1741,7 @@ module Engine
         end
 
         def company_tax_haven_payout(entity, per_share)
-          return unless @tax_haven.value.positive?
+          return unless player_value(@tax_haven).positive?
 
           amount = @tax_haven.num_shares_of(entity) * per_share
           return unless amount.positive?
@@ -1760,7 +1760,7 @@ module Engine
           # If multiple routes gets destination bonus, get the biggest one. If we got E trains
           # this is bigger then normal train.
           destination_bonus = routes.map { |r| calculate_destination_bonus(r) }.compact
-          destination_bonus.sort_by { |v| v[:revenue] }.reverse&.first
+          destination_bonus.reverse.max_by { |v| v[:revenue] }
         end
 
         def english_channel_visit(visits)
@@ -1781,10 +1781,6 @@ module Engine
           return 0 unless ability
 
           ability.count
-        end
-
-        def extra_train?(train)
-          self.class::EXTRA_TRAINS.include?(train.name)
         end
 
         def extra_train_permanent?(train)
@@ -2101,6 +2097,13 @@ module Engine
           end
         end
 
+        def route_distance_str(route)
+          return pullman_route_distance_str(route) if route.train.name[-1] == '+'
+          return e_route_distance_str(route) if route.train.name == 'E'
+
+          super
+        end
+
         private
 
         def find_and_remove_train_by_id(train_id, buyable: true)
@@ -2139,9 +2142,9 @@ module Engine
           # If have have activated 1822+, 3 companies will be removed from the game
           if optional_plus_expansion? && !optional_plus_expansion_no_removals?
             # Make sure we have correct order of the bidboxes
-            bid_box_1 = privates.map { |c| c if self.class::PLUS_EXPANSION_BIDBOX_1.include?(c.id) }.compact
-            bid_box_2 = privates.map { |c| c if self.class::PLUS_EXPANSION_BIDBOX_2.include?(c.id) }.compact
-            bid_box_3 = privates.map { |c| c if self.class::PLUS_EXPANSION_BIDBOX_3.include?(c.id) }.compact
+            bid_box_1 = privates.select { |c| self.class::PLUS_EXPANSION_BIDBOX_1.include?(c.id) }
+            bid_box_2 = privates.select { |c| self.class::PLUS_EXPANSION_BIDBOX_2.include?(c.id) }
+            bid_box_3 = privates.select { |c| self.class::PLUS_EXPANSION_BIDBOX_3.include?(c.id) }
             privates = bid_box_1 + bid_box_2 + bid_box_3
 
             # Remove one of the bidbox 2 privates, except London, Chatham and Dover Railway
@@ -2288,13 +2291,6 @@ module Engine
           total_laid_tokens = corp.tokens.count { |t| t.used && %i[normal destination].include?(t.type) }
           paying_stops = route.visited_stops.count { |stop| stop.tokened_by?(corp, types: %i[normal destination]) }
           "#{paying_stops}/#{total_laid_tokens}"
-        end
-
-        def route_distance_str(route)
-          return pullman_route_distance_str(route) if route.train.name[-1] == '+'
-          return e_route_distance_str(route) if route.train.name == 'E'
-
-          super(route)
         end
       end
     end

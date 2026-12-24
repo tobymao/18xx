@@ -29,6 +29,7 @@ require_relative '../publisher'
 require_relative '../share_pool'
 require_relative '../stock_market'
 require_relative '../tile'
+require_relative '../timeline'
 require_relative '../train'
 require_relative '../player_info'
 require_relative '../game_log'
@@ -252,11 +253,15 @@ module Engine
       # :single_slot_cities -- token cannot be placed if tile contains any single slot cities
       TILE_RESERVATION_BLOCKS_OTHERS = :never
 
+      REVISITABLE_NODES = [].freeze
+
       COMPANIES = [].freeze
       COMPANY_CLASS = Company
 
       CORPORATION_CLASS = Corporation
       CORPORATIONS = [].freeze
+
+      SHARE_CLASS = Share
 
       TRAIN_CLASS = Train
       DEPOT_CLASS = Depot
@@ -303,6 +308,8 @@ module Engine
       # integer representing percentage of loan balance, endgame penalty on
       # player's final score for taking a loan
       PLAYER_LOAN_ENDGAME_PENALTY = 0
+
+      PLAYER_VALUE_INCLUDES_COMPANIES = true
 
       # where should sold shares go to?
       # :bank - bank pool
@@ -377,6 +384,16 @@ module Engine
       STATUS_TEXT = {
         'can_buy_companies' =>
           ['Can Buy Companies', 'All corporations can buy companies from players'],
+      }.freeze
+
+      TIMELINE = [].freeze
+
+      TIMELINE_TYPES = {
+        PRE: { color: :green },
+        SR: { color: :green },
+        End: { color: :blue },
+        Export: { color: :yellow, icon: 'train_export', label: '', step: false },
+        Info: { step: false },
       }.freeze
 
       MARKET_TEXT = {
@@ -636,22 +653,22 @@ module Engine
         when :prealpha
           @log << "#{self.class.title} is in prealpha state, no support is provided at all"
         when :alpha
-          @log << "#{self.class.title} is currently considered 'alpha',"\
-                  ' the rules implementation is likely to not be complete.'
-          @log << 'As the implementation improves, games that are not compatible'\
-                  ' with the latest version will be archived without notice.'
+          @log << "#{self.class.title} is currently considered 'alpha', "\
+                  'the rules implementation is likely to not be complete.'
+          @log << 'As the implementation improves, games that are not compatible '\
+                  'with the latest version will be archived without notice.'
           @log << 'We suggest that any alpha quality game is concluded within 7 days.'
         when :beta
-          @log << "#{self.class.title} is currently considered 'beta',"\
-                  ' the rules implementation may allow illegal moves.'
-          @log << 'As the implementation improves, games that are not compatible'\
-                  ' with the latest version will be pinned but may be archived after 7 days.'
+          @log << "#{self.class.title} is currently considered 'beta', "\
+                  'the rules implementation may allow illegal moves.'
+          @log << 'As the implementation improves, games that are not compatible '\
+                  'with the latest version will be pinned but may be archived after 7 days.'
           @log << 'Because of this we suggest not playing games that may take months to complete.'
         end
 
         if self.class::PROTOTYPE
-          @log << "#{self.class.title} is currently a prototype game, "\
-                  ' the design is not final, and so may change at any time.'
+          @log << "#{self.class.title} is currently a prototype game,  "\
+                  'the design is not final, and so may change at any time.'
           @log << 'If the game is modified due to a design change, games will be pinned' unless self.class::DEV_STAGE == :alpha
 
         end
@@ -791,6 +808,17 @@ module Engine
         @log << "-- #{msg}" if entity.id == @user
       end
 
+      def disable_takeover_programs!(player, corporation)
+        @programmed_actions[player].reject! do |program|
+          next if !program.is_a?(Action::ProgramBuyShares) && !program.is_a?(Action::ProgramSharePass)
+          next if program.is_a?(Action::ProgramSharePass) && program.unconditional
+
+          player_log(player, "Disabled programmed action '#{program}' due to "\
+                             "'#{corporation.owner.name} became president of #{corporation.name}'")
+          true
+        end
+      end
+
       def available_programmed_actions
         # By default assume normal 1830esk buy shares
         [Action::ProgramBuyShares, Action::ProgramSharePass]
@@ -867,6 +895,7 @@ module Engine
 
         # Process the main action we came here to do first
         process_single_action(action)
+        return self if @exception
 
         unless action.is_a?(Action::Message)
           @redo_possible = false
@@ -878,6 +907,8 @@ module Engine
           auto_actions = []
           until (actions = round.auto_actions || []).empty?
             actions.each { |a| process_single_action(a) }
+            return self if @exception
+
             auto_actions.concat(actions)
           end
           if validate_auto_actions
@@ -1049,7 +1080,8 @@ module Engine
       end
 
       def clone(actions)
-        self.class.new(@names, id: @id, pin: @pin, seed: @seed, actions: actions, optional_rules: @optional_rules)
+        self.class.new(@names, id: @id, pin: @pin, seed: @seed, actions: actions, optional_rules: @optional_rules,
+                               user: @user)
       end
 
       def trains
@@ -1161,7 +1193,15 @@ module Engine
       def after_sell_company(_buyer, _company, _price, _seller); end
 
       def player_value(player)
-        player.value
+        player.cash + player_shares_value(player) + player_companies_value(player) - player.debt - player.penalty
+      end
+
+      def player_shares_value(player)
+        player.shares.select { |s| s.corporation.ipoed }.sum(&:price)
+      end
+
+      def player_companies_value(player)
+        self.class::PLAYER_VALUE_INCLUDES_COMPANIES ? player.companies.sum(&:value) : 0
       end
 
       def liquidity(player, emergency: false)
@@ -1191,7 +1231,7 @@ module Engine
         value
       end
 
-      def check_sale_timing(entity, bundle)
+      def check_sale_timing?(entity, bundle)
         corporation = bundle.corporation
 
         case self.class::SELL_AFTER
@@ -1386,7 +1426,7 @@ module Engine
 
         jumps = ''
         if steps && ((steps > 1) || log_steps)
-          jumps = " (#{steps} step#{steps == 1 ? '' : 's'})"
+          jumps = " (#{steps} step#{'s' unless steps == 1})"
         end
 
         r1, c1 = from.coordinates
@@ -1414,12 +1454,14 @@ module Engine
       # consent is not required.
       def consenter_for_choice(_entity, _choice, _label); end
 
+      def consenter_for_lay_tile(_entity, _hex, _tile); end
+
       def can_run_route?(entity)
         graph_for_entity(entity).route_info(entity)&.dig(:route_available)
       end
 
       def must_buy_train?(entity)
-        entity.trains.empty? &&
+        entity.trains.all? { |train| extra_train?(train) } &&
           !depot.depot_trains.empty? &&
           (self.class::MUST_BUY_TRAIN == :always ||
            (self.class::MUST_BUY_TRAIN == :route && @graph.route_info(entity)&.dig(:route_train_purchase)))
@@ -1480,7 +1522,11 @@ module Engine
       end
 
       def compute_other_paths(routes, route)
-        routes.reject { |r| r == route }.flat_map(&:paths)
+        routes.reject { |r| r == route }.flat_map(&:paths).reject { |path| shared_track?(path) }
+      end
+
+      def shared_track?(_path)
+        false
       end
 
       def city_tokened_by?(city, entity)
@@ -1496,33 +1542,59 @@ module Engine
       end
 
       def check_overlap(routes)
-        tracks = {}
-
-        check = lambda do |key|
-          raise GameError, "Route cannot reuse track on #{key[0].id}" if tracks[key]
-
-          tracks[key] = true
-        end
+        # track reuse separately for edges, town slots and intra-tile paths
+        edge_tracks = Hash.new { |h, k| h[k] = {} }
+        node_tracks = Hash.new { |h, k| h[k] = {} }
+        path_tracks = Hash.new { |h, k| h[k] = {} }
 
         routes.each do |route|
           route.paths.each do |path|
+            next if shared_track?(path)
+
+            hex = path.hex
             a = path.a
             b = path.b
 
-            check.call([path.hex, a.num, path.lanes[0][1]]) if a.edge?
-            check.call([path.hex, b.num, path.lanes[1][1]]) if b.edge?
+            if a.edge?
+              key = (a.num << 8) | path.lanes[0][1]
+              tracks = edge_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
+            end
+            if b.edge?
+              key = (b.num << 8) | path.lanes[1][1]
+              tracks = edge_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
+            end
 
             # check track between edges and towns not in center
             # (essentially, that town needs to act like an edge for this purpose)
             if b.edge? && a.town? && (nedge = a.tile.preferred_city_town_edges[a]) && nedge != b.num
-              check.call([path.hex, a, path.lanes[0][1]])
+              key = (a.object_id << 8) | path.lanes[0][1]
+              tracks = node_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
             end
             if a.edge? && b.town? && (nedge = b.tile.preferred_city_town_edges[b]) && nedge != a.num
-              check.call([path.hex, b, path.lanes[1][1]])
+              key = (b.object_id << 8) | path.lanes[1][1]
+              tracks = node_tracks[hex]
+              raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+              tracks[key] = true
             end
 
             # check intra-tile paths between nodes
-            check.call([path.hex, path]) if path.nodes.size > 1
+            next if path.nodes.size <= 1
+
+            key = path.object_id
+            tracks = path_tracks[hex]
+            raise GameError, "Route cannot reuse track on #{hex.id}" if tracks[key]
+
+            tracks[key] = true
           end
         end
       end
@@ -1535,9 +1607,15 @@ module Engine
 
       def check_distance(route, visits, train = nil)
         train ||= route.train
-        distance = train.distance
+        distance = route_train_distance(route, train)
         if distance.is_a?(Numeric)
-          route_distance = visits.sum(&:visit_cost)
+          # total the visit cost of all stops
+          route_distance = 0
+          visit_index = 0
+          while visit_index < visits.size
+            route_distance += visits[visit_index].visit_cost
+            visit_index += 1
+          end
           raise RouteTooLong, "#{route_distance} is too many stops for #{distance} train" if distance < route_distance
 
           return
@@ -1545,29 +1623,48 @@ module Engine
 
         type_info = Hash.new { |h, k| h[k] = [] }
 
-        distance.each do |h|
+        distance_index = 0
+        while distance_index < distance.size
+          h = distance[distance_index]
           pay = h['pay']
           visit = h['visit'] || pay
           info = { pay: pay, visit: visit }
-          h['nodes'].each { |type| type_info[type] << info }
+          type_index = 0
+          nodes = h['nodes']
+          while type_index < nodes.size
+            type_info[nodes[type_index]] << info
+            type_index += 1
+          end
+          distance_index += 1
         end
 
-        grouped = visits.group_by { |v| stop_type(v, train) }
+        # total visit cost by stop type
+        type_visit_costs = {}
+        visit_index = 0
+        while visit_index < visits.size
+          visit = visits[visit_index]
+          type = stop_type(visit, train)
+          type_visit_costs[type] = (type_visit_costs[type] || 0) + visit.visit_cost
+          visit_index += 1
+        end
 
-        grouped.sort_by { |t, _| type_info[t].size }.each do |type, group|
-          num = group.sum(&:visit_cost)
-
-          type_info[type].each do |info|
-            next unless info[:visit].positive?
-
-            if num <= info[:visit]
-              info[:visit] -= num
-              num = 0
-            else
-              num -= info[:visit]
-              info[:visit] = 0
+        type_visit_costs.keys.sort_by { |stop_type| type_info[stop_type].size }.each do |visit_type|
+          num = type_visit_costs[visit_type]
+          infos = type_info[visit_type]
+          info_index = 0
+          while info_index < infos.size
+            info = infos[info_index]
+            if info[:visit].positive?
+              if num <= info[:visit]
+                info[:visit] -= num
+                num = 0
+              else
+                num -= info[:visit]
+                info[:visit] = 0
+              end
+              break unless num.positive?
             end
-            break unless num.positive?
+            info_index += 1
           end
 
           raise RouteTooLong, 'Route has too many stops' if num.positive?
@@ -1577,8 +1674,23 @@ module Engine
       # Intended for game specific rules that only depend on one route
       def check_other(_route); end
 
-      def route_node_revisitable?(_node)
-        false
+      def route_train_distance(_route, train)
+        train.distance
+      end
+
+      # Limits on the number of city and town stops a train can use in one
+      # route, used by the auto-router to prune path walks. Return a hash with
+      # :city and :town limits, using nil for an unlimited stop type.
+      def max_route_stops(_train)
+        { city: nil, town: nil }
+      end
+
+      def auto_router_connection_cost(_connection_data, _corporation)
+        0
+      end
+
+      def route_links(_start_node, _end_node, _corporation)
+        []
       end
 
       # Intended for game specific rules that depend on multiple routes
@@ -1587,7 +1699,7 @@ module Engine
       def compute_stops(route, train = nil)
         train ||= route.train
         visits = revenue_stops(route)
-        distance = train.distance
+        distance = route_train_distance(route, train)
         return visits if distance.is_a?(Numeric)
         return [] if visits.empty?
 
@@ -1601,40 +1713,161 @@ module Engine
         # in a city/town/offboard slot.
         distance = distance.sort_by { |h| h['nodes'].size }
 
-        max_num_stops = [distance.sum { |h| h['pay'].to_i }, visits.size].min
+        # precompute row capacities and stop metadata
+        row_count = distance.size
+        row_pay = Array.new(row_count) { |index| distance[index]['pay'].to_i }
+        corporation = route.corporation
+        requires_token = train.requires_token
 
-        max_num_stops.downto(1) do |num_stops|
-          # to_i to work around Opal bug
-          stops, revenue = visits.combination(num_stops.to_i).map do |stops|
-            # Make sure this set of stops is legal
-            # 1) At least one stop must have a token (if enabled)
-            next if train.requires_token && stops.none? { |stop| stop.tokened_by?(route.corporation) }
+        candidates = []
+        candidate_rows = []
+        candidate_tokened = [] if requires_token
 
-            # 2) We can't ask for more revenue centers of a type than are allowed
-            types_used = Array.new(distance.size, 0) # how many slots of each row are filled
+        # keep stops that fit at least one distance row
+        visit_index = 0
+        while visit_index < visits.size
+          stop = visits[visit_index]
+          type = stop_type(stop, train)
+          rows = []
+          row_index = 0
+          while row_index < row_count
+            rows << row_index if row_pay[row_index].positive? && distance[row_index]['nodes'].include?(type)
+            row_index += 1
+          end
 
-            next unless stops.all? do |stop|
-              row = distance.index.with_index do |h, i|
-                h['nodes'].include?(stop_type(stop, train)) && types_used[i] < h['pay']
-              end
+          unless rows.empty?
+            candidates << stop
+            candidate_rows << rows
+            candidate_tokened << stop.tokened_by?(corporation) if candidate_tokened
+          end
+          visit_index += 1
+        end
 
-              types_used[row] += 1 if row
-              row
+        return [] if candidates.empty?
+
+        if candidate_tokened
+          token_index = 0
+          tokened = false
+          while token_index < candidate_tokened.size
+            if candidate_tokened[token_index]
+              tokened = true
+              break
             end
+            token_index += 1
+          end
+          return [] unless tokened
+        end
 
-            [stops, revenue_for(route, stops)]
-          end.compact.max_by(&:last)
+        pay_total = 0
+        row_index = 0
+        while row_index < row_count
+          pay_total += row_pay[row_index]
+          row_index += 1
+        end
+        max_num_stops = [pay_total, candidates.size].min
 
-          revenue ||= 0
+        # try the largest stop sets first
+        num_stops = max_num_stops
+        while num_stops >= 1
+          stops = best_stop_set(route, candidates, candidate_rows, candidate_tokened, row_pay, num_stops.to_i)
+          return stops if stops
 
-          # We assume that no stop collection with m < n stops could be
-          # better than a stop collection with n stops, so if we found
-          # anything usable with this number of stops we return it
-          # immediately.
-          return stops if revenue.positive?
+          num_stops -= 1
         end
 
         []
+      end
+
+      def best_stop_set(route, visits, eligible_rows, tokened, row_pay, num_stops)
+        indices = Array.new(num_stops) { |index| index }
+        stops = Array.new(num_stops)
+        types_used = Array.new(row_pay.size, 0)
+        best = nil
+        best_revenue = 0
+        running = true
+
+        while running
+          stop_index = 0
+          while stop_index < num_stops
+            stops[stop_index] = visits[indices[stop_index]]
+            stop_index += 1
+          end
+
+          valid = true
+          if tokened
+            token_index = 0
+            has_token = false
+            while token_index < num_stops
+              if tokened[indices[token_index]]
+                has_token = true
+                break
+              end
+              token_index += 1
+            end
+            valid = has_token
+          end
+
+          if valid
+            row_index = 0
+            while row_index < row_pay.size
+              types_used[row_index] = 0
+              row_index += 1
+            end
+
+            # assign each stop to the first row with room
+            stop_index = 0
+            while stop_index < num_stops
+              rows = eligible_rows[indices[stop_index]]
+              row_index = 0
+              assigned_row = nil
+              while row_index < rows.size
+                row = rows[row_index]
+                if types_used[row] < row_pay[row]
+                  assigned_row = row
+                  break
+                end
+                row_index += 1
+              end
+
+              unless assigned_row
+                valid = false
+                break
+              end
+
+              types_used[assigned_row] += 1
+              stop_index += 1
+            end
+
+            if valid
+              revenue = revenue_for(route, stops)
+              if revenue > best_revenue
+                best = stops.dup
+                best_revenue = revenue
+              end
+            end
+          end
+
+          running = next_stop_combination!(indices, visits.size)
+        end
+
+        best
+      end
+
+      def next_stop_combination!(indices, size)
+        index = indices.size - 1
+        while index >= 0
+          if indices[index] < size - indices.size + index
+            indices[index] += 1
+            next_index = index + 1
+            while next_index < indices.size
+              indices[next_index] = indices[next_index - 1] + 1
+              next_index += 1
+            end
+            return true
+          end
+          index -= 1
+        end
+        false
       end
 
       def stop_type(stop, _train)
@@ -1642,7 +1875,36 @@ module Engine
       end
 
       def visited_stops(route)
-        route.connection_data.flat_map { |c| [c[:left], c[:right]] }.uniq.compact.flat_map(&:stops)
+        # collect stops from unique connection nodes
+        stops = []
+        seen = {}
+        connection_data = route.connection_data
+        connection_index = 0
+        while connection_index < connection_data.size
+          connection = connection_data[connection_index]
+          left = connection[:left]
+          if left && !seen[left]
+            seen[left] = true
+            stop_index = 0
+            left_stops = left.stops
+            while stop_index < left_stops.size
+              stops << left_stops[stop_index]
+              stop_index += 1
+            end
+          end
+          right = connection[:right]
+          if right && !seen[right]
+            seen[right] = true
+            stop_index = 0
+            right_stops = right.stops
+            while stop_index < right_stops.size
+              stops << right_stops[stop_index]
+              stop_index += 1
+            end
+          end
+          connection_index += 1
+        end
+        stops
       end
 
       def revenue_stops(route)
@@ -1698,7 +1960,7 @@ module Engine
         raise NotImplementedError
       end
 
-      def home_token_can_be_cheater
+      def home_token_can_be_cheater?
         false
       end
 
@@ -1748,10 +2010,13 @@ module Engine
         if city.tokenable?(corporation, tokens: token, same_hex_allowed: same_hex_allowed)
           @log << "#{corporation.name} places a token on #{hex.name}"
           city.place_token(corporation, token, same_hex_allowed: same_hex_allowed)
-        elsif home_token_can_be_cheater
+        elsif home_token_can_be_cheater?
           @log << "#{corporation.name} places a token on #{hex.name}"
           city.place_token(corporation, token, cheater: true)
+        else
+          return
         end
+        clear_graph_for_entity(corporation)
       end
 
       def multiple_tokens_allowed_on_home_hex?
@@ -1855,7 +2120,7 @@ module Engine
         true
       end
 
-      def upgrade_ignore_num_cities(_from)
+      def upgrade_ignore_num_cities?(_from)
         false
       end
 
@@ -1877,7 +2142,7 @@ module Engine
         # - TODO: account for games that allow double dits to upgrade to one town
         return false if from.towns.size != to.towns.size
         return false if from.double_towns.size != to.double_towns.size
-        return false if !from.label && from.cities.size != to.cities.size && !upgrade_ignore_num_cities(from)
+        return false if !from.label && from.cities.size != to.cities.size && !upgrade_ignore_num_cities?(from)
         return false if from.cities.size > 1 && to.cities.size > 1 && !from.city_town_edges_are_subset_of?(to.city_town_edges)
 
         # but don't permit a labelled city to be downgraded to 0 cities.
@@ -1902,7 +2167,7 @@ module Engine
       end
 
       # Called by Engine::Step::BuyCompany to determine if the company's owner is even allowed to sell the company
-      def company_sellable(company)
+      def company_sellable?(company)
         !company.owner.is_a?(Corporation)
       end
 
@@ -2140,6 +2405,10 @@ module Engine
         nil
       end
 
+      def bundle_annotation(bundle)
+        bundle.shares.any? { |s| s.last_cert || s.double_cert } ? '[d]' : ''
+      end
+
       def corporation_show_loans?(_corporation)
         true
       end
@@ -2162,8 +2431,8 @@ module Engine
             ability_right_time?(ability,
                                 time,
                                 on_phase,
-                                passive_ok.nil? ? true : passive_ok,
-                                strict_time.nil? ? true : strict_time) &&
+                                passive_ok.nil? || passive_ok,
+                                strict_time.nil? || strict_time) &&
             ability_usable?(ability)
         end
 
@@ -2245,9 +2514,9 @@ module Engine
         end
       end
 
-      def remove_train(train)
+      def remove_train(train, exported: false)
         return unless (owner = train.owner)
-        return @depot.remove_train(train) if train.from_depot?
+        return @depot.remove_train(train, exported: exported) if train.from_depot?
 
         owner.trains.delete(train)
         @crowded_corps = nil
@@ -2259,8 +2528,13 @@ module Engine
         train.owner = nil
       end
 
+      def extra_train?(train)
+        train.extra
+      end
+
       def num_corp_trains(entity)
-        self.class::OBSOLETE_TRAINS_COUNT_FOR_LIMIT ? entity.trains.size : entity.trains.count { |t| !t.obsolete }
+        trains = entity.trains.reject { |train| extra_train?(train) }
+        self.class::OBSOLETE_TRAINS_COUNT_FOR_LIMIT ? trains.size : trains.count { |t| !t.obsolete }
       end
 
       def crowded_corps
@@ -2373,7 +2647,13 @@ module Engine
         false
       end
 
-      def progress_information; end
+      def game_timeline
+        @game_timeline ||= Timeline.new(self.class::TIMELINE, self.class::TIMELINE_TYPES, self)
+      end
+
+      def timeline_step
+        @round_counter
+      end
 
       def assignment_tokens(assignment, simple_logos = false)
         if assignment.is_a?(Engine::Corporation)
@@ -2525,8 +2805,8 @@ module Engine
                            " : Game Ends at conclusion of #{round_end.short_name} #{turn}.#{@phase.operating_rounds}"
                          end
                        when :one_more_full_or_set
-                         " : Game Ends at conclusion of #{round_end.short_name}"\
-                         " #{@final_turn}.#{final_operating_rounds}"
+                         " : Game Ends at conclusion of #{round_end.short_name} "\
+                         "#{@final_turn}.#{final_operating_rounds}"
                        end
           after_text += additional_ending_after_text
         end
@@ -2616,8 +2896,8 @@ module Engine
         spending_entities.flatten.compact.map { |e| e.spender || e }.uniq
       end
 
-      def to_json(*args)
-        to_h.to_json(*args)
+      def to_json(*)
+        to_h.to_json(*)
       end
 
       private
@@ -2711,8 +2991,9 @@ module Engine
 
       def init_train_handler
         trains = game_trains.flat_map do |train|
-          Array.new(num_trains(train)) do |index|
-            self.class::TRAIN_CLASS.new(**train, index: index)
+          unlimited = num_trains(train) == 'unlimited'
+          Array.new(train_rank_count(train)) do |index|
+            self.class::TRAIN_CLASS.new(**train, unlimited: unlimited, index: index)
           end
         end
 
@@ -2723,12 +3004,21 @@ module Engine
         self.class::TRAINS
       end
 
+      # The number of trains available of a train type.
+      # @param train [Hash] The train definition.
+      # @return [integer, String] The number of trains available, or 'unlimited'.
       def num_trains(train)
-        if train[:num] == 'unlimited'
-          (train[:events] || []).filter_map { |e| e['when'] }.max || 1
-        else
-          train[:num]
-        end
+        train[:num]
+      end
+
+      # The number of Train objects to create at the start of a game for a train type.
+      # @param train [Hash] The train definition.
+      # @return [integer] The number of train objects to be created.
+      def train_rank_count(train)
+        count = num_trains(train)
+        return count unless count == 'unlimited'
+
+        (train[:events] || []).filter_map { |e| e['when'] }.max || 1
       end
 
       def init_minors
@@ -2768,6 +3058,7 @@ module Engine
           self.class::CORPORATION_CLASS.new(
             min_price: stock_market.par_prices.map(&:price).min,
             capitalization: self.class::CAPITALIZATION,
+            share_class: self.class::SHARE_CLASS,
             **corporation.merge(corporation_opts),
           )
         end
@@ -2825,9 +3116,13 @@ module Engine
 
               tile =
                 begin
-                  Tile.for(tile_string, preprinted: true, index: index)
+                  Tile.for(tile_string, preprinted: true, index: index,
+                                        reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
+                                        revisitable_nodes: self.class::REVISITABLE_NODES)
                 rescue Engine::GameError
-                  Tile.from_code(coord, color, tile_string, preprinted: true, index: index)
+                  Tile.from_code(coord, color, tile_string, preprinted: true, index: index,
+                                                            reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
+                                                            revisitable_nodes: self.class::REVISITABLE_NODES)
                 end
 
               # name the location (city/town)
@@ -2882,6 +3177,7 @@ module Engine
               name,
               index: i,
               reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
+              revisitable_nodes: self.class::REVISITABLE_NODES,
               unlimited: val == 'unlimited'
             )
           end
@@ -2897,6 +3193,7 @@ module Engine
               code,
               index: i,
               reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
+              revisitable_nodes: self.class::REVISITABLE_NODES,
               unlimited: val['count'] == 'unlimited',
               hidden: hidden
             )
@@ -3085,7 +3382,7 @@ module Engine
 
         final_or_in_set = final_or_in_set?(@round)
 
-        return (@turn == @final_turn) if final_or_in_set && (after == :one_more_full_or_set)
+        return @turn == @final_turn if final_or_in_set && (after == :one_more_full_or_set)
 
         final_or_in_set
       end
@@ -3389,7 +3686,7 @@ module Engine
         train.names_to_prices.keys.join(', ')
       end
 
-      def info_available_train(first_train, train)
+      def info_available_train?(first_train, train)
         train.sym == first_train&.sym
       end
 
@@ -3661,7 +3958,7 @@ module Engine
         return if (player_count = @players.size).between?(min_players, max_players)
 
         rules = optional_rules.empty? ? '' : " (#{optional_rules.join(',')})"
-        player_s = "player#{player_count == 1 ? '' : 's'}"
+        player_s = "player#{'s' unless player_count == 1}"
         raise GameError, "#{self.class.title}#{rules} does not support #{player_count} #{player_s}"
       end
     end

@@ -29,18 +29,36 @@ describe 'G18OE lay track (§11.1)' do
     act!(round, Engine::Action::PlaceToken.new(game.corporation_by_id('SB'), city: game.hex_by_id('R55').tile.cities[1], slot: 0))
   end
 
+  it 'makes only plain curve and straight tiles 8 and 9 unlimited (BGG 1139759)' do
+    expect(game.tiles.select(&:unlimited).map(&:name).uniq).to match_array(%w[8 9])
+  end
+
   it 'budgets tile points by railroad type (§11.1)' do
-    entity = Struct.new(:type, :abilities)
+    entity = Struct.new(:type, :abilities) { def corporation? = true }
     budgets = %i[minor regional major national].to_h { |type| [type, game.tile_point_budget(entity.new(type, []))] }
 
     expect(budgets).to eq(minor: 3, regional: 3, major: 6, national: 9)
+  end
+
+  it "gives Minor G's ability two extra tile points" do
+    g = start_minor!(game, 'G', player, 'UK')
+
+    expect(game.tile_point_budget(g)).to eq(5)
+  end
+
+  it "keeps Minor G's two extra tile points after merging into a major" do
+    g = start_minor!(game, 'G', player, 'UK')
+    major = start_major!(game, 'LNWR', player)
+    game.add_minor_charter!(g, major)
+
+    expect(game.tile_point_budget(major)).to eq(8)
   end
 
   it 'gives a regional 3 tile points' do
     start_regional!(game, 'LNWR', player)
     round = operating!
 
-    expect(round.active_step.description).to eq('3 track points')
+    expect(round.active_step.help).to eq('3 track points')
   end
 
   it 'charges 1 point for a yellow tile' do
@@ -48,7 +66,7 @@ describe 'G18OE lay track (§11.1)' do
     round = operating!
     lay_first_legal!(game, round, 'J29')
 
-    expect(round.active_step.description).to eq('2 track points')
+    expect(round.active_step.help).to eq('2 track points')
   end
 
   it 'charges 2 points for a yellow metropolis and lets SB choose its home station (§11.1.9)' do
@@ -60,7 +78,7 @@ describe 'G18OE lay track (§11.1)' do
 
     act!(round, Engine::Action::PlaceToken.new(sb, city: game.hex_by_id('R55').tile.cities[1], slot: 0))
 
-    expect(round.active_step.description).to eq('1 track points')
+    expect(round.active_step.help).to eq('1 track points')
     expect(game.hex_by_id('R55').tile.cities[1].tokened_by?(sb)).to be(true)
   end
 
@@ -70,7 +88,7 @@ describe 'G18OE lay track (§11.1)' do
     round = operating!
     lay_first_legal!(game, round, 'J27')
 
-    expect(round.active_step.description).to eq('1 track points')
+    expect(round.active_step.help).to eq('1 track points')
   end
 
   it 'refuses a lay that costs more points than remain' do
@@ -88,7 +106,155 @@ describe 'G18OE lay track (§11.1)' do
     start_major!(game, 'LNWR', player)
     round = operating!
 
-    expect(round.active_step.description).to eq('6 track points')
+    expect(round.active_step.help).to eq('6 track points')
+  end
+
+  describe 'upgrading to all legally usable sides (§11.1.7)' do
+    let!(:operator) { start_major!(game, 'LNWR', player) }
+    let(:round) { operating! }
+
+    def tile_named(name)
+      game.tiles.find { |tile| tile.name == name }
+    end
+
+    def put_tile!(hex, name, rotation)
+      tile = tile_named(name)
+      tile.rotate!(rotation)
+      game.update_tile_lists(tile, hex.tile)
+      hex.lay(tile)
+      tile
+    end
+
+    def place_track_token!(hex)
+      hex.tile.cities.first.place_token(operator, operator.next_token, free: true, check_tokenable: false)
+    end
+
+    def advance_to_tile_color!(color)
+      game.phase.next! until game.phase.tiles.include?(color)
+      game.national_formation_done!(game.national_formation_player) while game.national_formation_player
+    end
+
+    def offered_tiles(hex, operating_round = round)
+      operating_round.active_step.upgradeable_tiles(operator, hex)
+    end
+
+    def upgrade_action(hex, name, rotation)
+      Engine::Action::LayTile.new(operator, tile: tile_named(name), hex: hex, rotation: rotation)
+    end
+
+    context 'at the double town on J77' do
+      let(:hex) { game.hex_by_id('J77') }
+
+      before do
+        city_hex = game.hex_by_id('I76')
+        put_tile!(city_hex, '57', 5)
+        place_track_token!(city_hex)
+      end
+
+      it 'offers only the brown double town that reaches all six usable sides and rejects a partial lay', :aggregate_failures do
+        advance_to_tile_color!(:brown)
+        old_tile = put_tile!(hex, 'OE9', 0)
+
+        expect(offered_tiles(hex).map(&:name)).to eq(['OE22'])
+        expect { round.process_action(upgrade_action(hex, 'OE21', 0)) }
+          .to raise_error(Engine::GameError, /not legally rotated/)
+        expect(hex.tile).to equal(old_tile)
+      end
+
+      it 'disallows the brown upgrade when the tile that reaches all six sides is unavailable' do
+        advance_to_tile_color!(:brown)
+        put_tile!(hex, 'OE9', 0)
+        game.tiles.reject! { |tile| tile.name == 'OE22' }
+
+        expect(offered_tiles(hex)).to be_empty
+      end
+
+      it 'allows a green double town with fewer exits than usable sides' do
+        advance_to_tile_color!(:green)
+        put_tile!(hex, 'OE1', 2)
+
+        expect(offered_tiles(hex).map(&:name)).to include('OE9')
+      end
+    end
+
+    it 'requires the brown grand city tile that reaches all six usable sides' do
+      advance_to_tile_color!(:brown)
+      hex = game.hex_by_id('N35')
+      put_tile!(hex, '208', 0)
+      place_track_token!(hex)
+
+      expect(offered_tiles(hex).map(&:name)).to eq(['OE33'])
+
+      game.tiles.reject! { |tile| tile.name == 'OE33' }
+
+      expect(offered_tiles(hex)).to be_empty
+    end
+
+    it 'rejects a partial gray upgrade at a normal city and accepts the six-sided upgrade' do
+      advance_to_tile_color!(:gray)
+      hex = game.hex_by_id('J27')
+      old_tile = put_tile!(hex, 'OE24', 0)
+
+      expect(offered_tiles(hex).map(&:name)).to eq(['OE36'])
+      expect { round.process_action(upgrade_action(hex, 'OE34', 0)) }
+        .to raise_error(Engine::GameError, /not legally rotated/)
+      expect(hex.tile).to equal(old_tile)
+
+      round.process_action(upgrade_action(hex, 'OE36', 0))
+
+      expect(hex.tile.name).to eq('OE36')
+      expect(hex.tile.cities.first.tokened_by?(operator)).to be(true)
+    end
+
+    it 'allows brown normal city upgrades with fewer exits than usable sides' do
+      advance_to_tile_color!(:brown)
+      hex = game.hex_by_id('J27')
+      put_tile!(hex, '205', 1)
+
+      expect(offered_tiles(hex).map(&:name)).to include('OE24')
+    end
+
+    it 'uses Birmingham’s labeled brown and gray tiles to reach all six sides' do
+      advance_to_tile_color!(:brown)
+      hex = game.hex_by_id('K26')
+      put_tile!(hex, 'OE12', 0)
+      place_track_token!(hex)
+
+      expect(offered_tiles(hex).map(&:name)).to eq(['OE26'])
+      round.process_action(upgrade_action(hex, 'OE26', 0))
+      expect(hex.tile.exits).to match_array(Engine::Tile::ALL_EDGES)
+
+      advance_to_tile_color!(:gray)
+      next_round = operating!
+
+      expect(offered_tiles(hex, next_round).map(&:name)).to eq(['OE37'])
+      next_round.process_action(upgrade_action(hex, 'OE37', 0))
+      expect(hex.tile.exits).to match_array(Engine::Tile::ALL_EDGES)
+    end
+
+    { '18OE' => Engine::Game::G18OE::Game, 'UK–France' => Engine::Game::G18OEUKFR::Game }.each do |title, klass|
+      context "in #{title}" do
+        let(:game) { new_game(klass: klass) }
+
+        it 'preserves the ferry exit when Lille upgrades to brown and gray with four usable sides' do
+          advance_to_tile_color!(:brown)
+          hex = game.hex_by_id('N31')
+          put_tile!(hex, '207', 4)
+          place_track_token!(hex)
+
+          expect(offered_tiles(hex).map(&:name)).to eq(['OE31'])
+          round.process_action(upgrade_action(hex, 'OE31', 5))
+          expect(hex.tile.exits).to match_array([0, 1, 4, 5])
+
+          advance_to_tile_color!(:gray)
+          next_round = operating!
+
+          expect(offered_tiles(hex, next_round).map(&:name)).to eq(['OE42'])
+          next_round.process_action(upgrade_action(hex, 'OE42', 5))
+          expect(hex.tile.exits).to match_array([0, 1, 4, 5])
+        end
+      end
+    end
   end
 
   it 'keeps a regional inside its track rights zone (§11.1.4)' do
@@ -106,10 +272,29 @@ describe 'G18OE lay track (§11.1)' do
     expect(game.hex_within_national_region?(game.corporation_by_id('PLM'), nancy)).to be(true)
   end
 
-  it 'does not restrict majors to a zone (§11.1.4)' do
+  it 'restricts a major to its zone until the first merger (errata 12)' do
     major = start_major!(game, 'LNWR', player)
 
+    expect(game.hex_within_national_region?(major, game.hex_by_id('J29'))).to be(true)
+    expect(game.hex_within_national_region?(major, game.hex_by_id('Q30'))).to be(false)
+    game.minor_merged
     expect(game.hex_within_national_region?(major, game.hex_by_id('Q30'))).to be(true)
+  end
+
+  it 'keeps regionals in their zone after the release (§11.1.4)' do
+    regional = game.corporation_by_id('GWR')
+    game.minor_merged
+
+    expect(game.hex_within_national_region?(regional, game.hex_by_id('Q30'))).to be(false)
+  end
+
+  it 'keeps a national in its zone after the release (§11.1.4)' do
+    major = start_major!(game, 'PLM', player)
+    game.form_national!(major)
+    game.minor_merged
+
+    expect(game.hex_within_national_region?(major, game.hex_by_id('J29'))).to be(false)
+    expect(game.city_in_track_rights?(major, game.hex_by_id('J29'))).to be(false)
   end
 
   it 'charges full terrain cost outside the discount zones (§11.1.5)' do
@@ -239,11 +424,11 @@ describe 'G18OE lay track (§11.1)' do
       expect([cost('M30', 'E'), cost('Z23', 'E')]).to eq([45, 24])
     end
 
-    it 'excludes nationals from inherited minor cash benefits (§6.2)' do
+    it 'charges nationals no terrain cost despite inherited minor benefits (§11.1.5)' do
       major = major_with_terrain_minor!('E')
       major.type = :national
 
-      expect(cost('M30', 'LNWR')).to eq(45)
+      expect(cost('M30', 'LNWR')).to eq(0)
     end
 
     it 'does not charge terrain again when upgrading a laid tile (§11.1.5)' do
@@ -268,8 +453,12 @@ describe 'G18OE lay track (§11.1)' do
         description = game.corporation_by_id(id).abilities.first.description
 
         expect(description).to include('Terrain discount: 33%', 'Track-rights zone discount: 20%',
-                                       'combine to give a 50% discount', 'down to whole pounds',
-                                       'Extra tile point for matching terrain: not yet implemented')
+                                       'combine to give a 50% discount', 'down to whole pounds')
+        if id == 'E'
+          expect(description).to include('Each OR, 1 extra tile point for a yellow lay on blue terrain')
+        else
+          expect(description).to include('Each OR, 1 extra tile point for a yellow lay on green terrain')
+        end
       end
     end
 
@@ -302,7 +491,7 @@ describe 'G18OE lay track (§11.1)' do
       hex.lay(game.tiles.find { |t| t.name == tile_name }) if tile_name
       round = operating!
       step = round.active_step
-      step.instance_variable_set(:@points_used, game.tile_point_budget(entity) - points_left)
+      step.instance_variable_get(:@round).tile_points_used = game.tile_point_budget(entity) - points_left
       [round, step, hex]
     end
 
@@ -317,7 +506,7 @@ describe 'G18OE lay track (§11.1)' do
       round, step, hex = prepared_step(major, 'J29', '7', 3)
       upgrade!(round, major, hex, '80')
 
-      expect(step.description).to eq('2 track points')
+      expect(step.help).to eq('2 track points')
     end
 
     it 'charges B one point for a town upgrade' do
@@ -325,7 +514,7 @@ describe 'G18OE lay track (§11.1)' do
       round, step, hex = prepared_step(major, 'J29', '3', 3)
       upgrade!(round, major, hex, '143')
 
-      expect(step.description).to eq('2 track points')
+      expect(step.help).to eq('2 track points')
     end
 
     it 'lets B upgrade plain track with one tile point left' do
@@ -363,9 +552,9 @@ describe 'G18OE lay track (§11.1)' do
       round, step, hex = prepared_step(major, 'J29', '7', 1)
 
       expect(step.tracker_available_hex(major, hex)).to be_nil
-      step.instance_variable_set(:@points_used, 3)
+      step.instance_variable_get(:@round).tile_points_used = 3
       upgrade!(round, major, hex, '80')
-      expect(step.description).to eq('1 track points')
+      expect(step.help).to eq('1 track points')
     end
 
     it 'keeps the two point cost for B on a city upgrade' do
@@ -373,9 +562,9 @@ describe 'G18OE lay track (§11.1)' do
       round, step, hex = prepared_step(major, 'J27', nil, 1)
 
       expect(step.tracker_available_hex(major, hex)).to be_nil
-      step.instance_variable_set(:@points_used, 3)
+      step.instance_variable_get(:@round).tile_points_used = 3
       upgrade!(round, major, hex, '205')
-      expect(step.description).to eq('1 track points')
+      expect(step.help).to eq('1 track points')
     end
 
     it 'keeps the four point cost for B on a metropolis upgrade' do
@@ -391,7 +580,7 @@ describe 'G18OE lay track (§11.1)' do
       round, step, = prepared_step(major, 'J29', nil, 6)
       lay_first_legal!(game, round, 'J29')
 
-      expect(step.description).to eq('5 track points')
+      expect(step.help).to eq('5 track points')
     end
 
     it 'gives the discount only to the major that received B (§10.5)' do
@@ -400,7 +589,7 @@ describe 'G18OE lay track (§11.1)' do
       _round, step, hex = prepared_step(major, 'J29', '7', 1)
 
       expect(step.tracker_available_hex(major, hex)).not_to be_nil
-      step.instance_variable_set(:@points_used, game.tile_point_budget(other) - 1)
+      step.instance_variable_get(:@round).tile_points_used = game.tile_point_budget(other) - 1
       expect(step.tracker_available_hex(other, hex)).to be_nil
     end
   end

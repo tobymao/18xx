@@ -106,9 +106,7 @@ module Engine
 
           protected
 
-          def active_auction
-            false
-          end
+          def active_auction; end
 
           def all_passed!
             # Run a fake OR where all privates pay once

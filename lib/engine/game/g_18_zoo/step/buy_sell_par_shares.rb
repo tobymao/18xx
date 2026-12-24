@@ -44,10 +44,10 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            super && more_than_80_only_from_market(entity, bundle)
+            super && more_than_80_only_from_market?(entity, bundle)
           end
 
-          def more_than_80_only_from_market(entity, bundle)
+          def more_than_80_only_from_market?(entity, bundle)
             corporation = bundle.corporation
             is_ipo_share = bundle.owner.corporation?
             percent = entity.percent_of(corporation)
@@ -86,8 +86,8 @@ module Engine
             @game.sell_shares_and_change_price(shares, swap: swap, movement: (should_move ? @game.sell_movement : :none))
             return if should_move
 
-            @game.log << ("#{shares.corporation.name}'S share price protected " \
-              '(share protection rule: avoid the "wait-and-sell-in-player-order" technique)')
+            @game.log << "#{shares.corporation.name}'S share price protected " \
+                         '(share protection rule: avoid the "wait-and-sell-in-player-order" technique)'
           end
         end
       end

@@ -8,9 +8,9 @@ module Engine
       module Step
         class BuySellParShares < Engine::Step::BuySellParShares
           def can_buy_any?(entity)
-            (can_buy_any_from_market?(entity) ||
+            can_buy_any_from_market?(entity) ||
              can_buy_any_from_ipo?(entity) ||
-             can_buy_any_from_treasury?(entity))
+             can_buy_any_from_treasury?(entity)
           end
 
           def can_buy_any_from_treasury?(entity)
@@ -23,7 +23,7 @@ module Engine
           end
 
           def can_sell?(entity, bundle)
-            super && (@game.oscarian_era || bundle.corporation.floated?)
+            super && (@game.oscarian_era? || bundle.corporation.floated?)
           end
 
           def can_ipo_any?(entity)

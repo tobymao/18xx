@@ -404,7 +404,7 @@ module View
             '',
             route_prop_string(index, :color),
             route_prop(index, :color),
-            attrs: { title: "color of route, train and player #{index + 1}#{index.zero? ? ' (you)' : ''}" },
+            attrs: { title: "color of route, train and player #{index + 1}#{' (you)' if index.zero?}" },
           ),
           render_input(
             '',

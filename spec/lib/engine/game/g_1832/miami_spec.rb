@@ -34,14 +34,14 @@ module Engine
         run_with(other_stop)
         next_round
 
-        expect(game.miami_has_been_run).to be(false)
+        expect(game.miami_has_been_run?).to be(false)
         expect(game.miami_scores_zero?).to be(true)
       end
 
       it 'stays zero for every corporation that runs there in the round it is first reached' do
         run_with(other_stop, miami_stop)
 
-        expect(game.miami_has_been_run).to be(true)
+        expect(game.miami_has_been_run?).to be(true)
         expect(game.miami_scores_zero?).to be(true)
         expect(game.miami_revenue(route, [other_stop, miami_stop])).to eq(-printed_value)
       end
@@ -65,10 +65,119 @@ module Engine
         expect(game.miami_scores_zero?).to be(false)
       end
 
+      describe 'with the Key West token placed' do
+        let(:fecr_route) { Struct.new(:phase, :train, :corporation).new(game.phase, game.depot.trains.first, game.fecr_corp) }
+
+        before { game.place_miami_token }
+
+        it 'adds $50 for the FECR even while Miami scores $0' do
+          expect(game.miami_scores_zero?).to be(true)
+          expect(game.miami_revenue(fecr_route, [other_stop, miami_stop])).to eq(-printed_value + 50)
+        end
+
+        it 'adds $50 for the FECR once Miami pays its printed value' do
+          run_with(other_stop, miami_stop)
+          next_round
+
+          expect(game.miami_scores_zero?).to be(false)
+          expect(game.miami_revenue(fecr_route, [other_stop, miami_stop])).to eq(50)
+        end
+
+        it 'adds nothing for another corporation' do
+          expect(game.miami_revenue(route, [other_stop, miami_stop])).to eq(-printed_value)
+        end
+
+        it 'adds nothing for the FECR when the route does not reach Miami' do
+          expect(game.miami_revenue(fecr_route, [other_stop])).to eq(0)
+        end
+      end
+
+      it 'tells the players when Miami is first reached, and only then' do
+        run_with(other_stop)
+        expect(game.log.map(&:message).grep(/Miami/)).to be_empty
+
+        run_with(other_stop, miami_stop)
+        run_with(other_stop, miami_stop)
+
+        expect(game.log.map(&:message).grep(/Miami is included in a route for the first time/).size).to eq(1)
+      end
+
+      it 'stays zero for the rest of the round in which Miami was first reached when phase 5 starts' do
+        run_with(other_stop, miami_stop)
+        game.phase.next! until game.phase.name == '5'
+
+        expect(game.miami_scores_zero?).to be(true)
+        expect(game.miami_revenue(route, [other_stop, miami_stop])).to eq(-printed_value)
+
+        next_round
+
+        expect(game.miami_scores_zero?).to be(false)
+      end
+
+      it 'is triggered by the first 5-train' do
+        five = game.depot.trains.find { |train| train.name == '5' }
+
+        expect(five.events.map { |event| event['type'] }).to include('miami_pays_printed_value')
+      end
+
+      it 'tells the players when phase 5 ends the rule before Miami has been reached' do
+        game.event_miami_pays_printed_value!
+
+        expect(game.log.map(&:message).grep(/Miami is no longer worth \$0/).size).to eq(1)
+      end
+
+      it 'does not tell the players about phase 5 once Miami has been reached' do
+        run_with(other_stop, miami_stop)
+        game.event_miami_pays_printed_value!
+
+        expect(game.log.map(&:message).grep(/no longer worth/)).to be_empty
+      end
+
+      it 'does not announce a first run once the rule no longer applies' do
+        game.phase.next! until game.phase.name == '5'
+        run_with(other_stop, miami_stop)
+
+        expect(game.miami_scores_zero?).to be(false)
+        expect(game.log.map(&:message).grep(/Miami/)).to be_empty
+      end
+
       it 'pays its printed value once the rule no longer applies, in a later phase' do
         game.phase.next! until game.phase.name == '5'
 
         expect(game.miami_scores_zero?).to be(false)
+      end
+    end
+
+    describe 'Key West token availability' do
+      let(:round) { Struct.new(:routes).new([]) }
+      let(:token_step) { Game::G1832::Step::Token.new(game, round) }
+      let(:fecr) { game.fecr_corp }
+      let(:cost) { token_step.miami_token_ability(fecr).cost }
+
+      before { game.phase.next! until game.phase.status.include?('can_place_miami_token') }
+
+      def fund(corporation, amount)
+        corporation.spend(corporation.cash, game.bank) if corporation.cash.positive?
+        game.bank.spend(amount, corporation) if amount.positive?
+      end
+
+      it 'is offered to the FECR when it can afford the token' do
+        fund(fecr, cost)
+
+        expect(token_step.can_place_miami_token?(fecr)).to be(true)
+      end
+
+      it 'is not offered to the FECR when it cannot afford the token' do
+        fund(fecr, cost - 1)
+
+        expect(token_step.can_place_miami_token?(fecr)).to be(false)
+      end
+
+      it 'is not offered to another corporation' do
+        other = game.corporations.find { |c| c != fecr }
+        fund(other, cost)
+
+        expect(token_step.can_place_miami_token?(other)).to be(false)
       end
     end
   end

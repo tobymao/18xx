@@ -1,32 +1,38 @@
 # frozen_string_literal: true
 
 require_relative '../../graph'
-require_relative 'sea_network'
+require_relative 'graph/sea_connectivity'
+require_relative 'graph/sea_link_walk'
 
 module Engine
   module Game
     module G18OE
       class Graph < Engine::Graph
+        include SeaLinkWalk
+
         def initialize(game, **opts)
-          @sea_networks = {}
+          @sea_connectivityes = {}
+          @corporation_ports = nil
           super
         end
 
         def clear
           super
-          @sea_networks.clear
+          @routes.clear
+          @sea_connectivityes.clear
+          @corporation_ports = nil
         end
 
-        def sea_network(corporation)
-          @sea_networks[corporation] ||= SeaNetwork.new(@game, corporation)
+        def sea_connectivity(corporation)
+          @sea_connectivityes[corporation] ||= SeaConnectivity.new(@game, corporation)
         end
 
         def extra_root_hexes(corporation)
-          super.merge(sea_network(corporation).landings) { |_, first, second| first.merge(second) }
+          super.merge(sea_connectivity(corporation).landings) { |_, first, second| first.merge(second) }
         end
 
         def extra_root_nodes(corporation)
-          super.merge(sea_network(corporation).landing_nodes.to_h { |node| [node, true] })
+          super.merge(sea_connectivity(corporation).landing_nodes.to_h { |node| [node, true] })
         end
 
         def compute(corporation, **opts, &block)
@@ -34,8 +40,17 @@ module Engine
           reachable = @reachable_hexes[corporation]
           return result if opts[:one_token] || !reachable
 
-          sea_network(corporation).landing_nodes.each { |node| reachable[node.hex] = true }
+          network = sea_connectivity(corporation)
+          network.landing_stops.each { |node| reachable[node.hex] = true }
+          network.landing_paths.each { |path| @connected_paths[corporation][path] = true }
           result
+        end
+
+        def walk_token(node, skip_paths:, corporation:, links: false, **, &block)
+          ports = links && corporation ? corporation_ports(corporation) : []
+          return walk_track(node, skip_paths: skip_paths, corporation: corporation, **, &block) if ports.empty?
+
+          walk_with_sea_links(node, ports, skip_paths: skip_paths, corporation: corporation, **, &block)
         end
 
         def can_token?(corporation, **opts)
@@ -46,31 +61,34 @@ module Engine
           (super + landing_tokenable_cities(corporation)).uniq
         end
 
-        def walk_token(node, skip_paths:, corporation:, **opts)
-          return super unless @game.wcf_placeholder
+        private
 
+        def walk_track(node, skip_paths:, corporation:, **opts, &block)
           lille = @game.lille_city
+          if !lille || (@game.can_pass_through_lille_by_land?(corporation) && @game.can_use_lille_ferry?(corporation))
+            return node.walk(skip_paths: skip_paths, corporation: corporation, **opts, &block)
+          end
+
           walker = proc do |path, visited_paths, visited|
-            result = yield path, visited_paths, visited
-            if result != :abort && path.nodes.include?(lille) && !visited[lille] && @game.wcf_restricted?(corporation)
+            result = yield(path, visited_paths, visited)
+            next result unless path.nodes.include?(lille)
+
+            if result != :abort && !visited[lille]
+              closed = lille.paths.reject { |exit| @game.can_continue_through_lille?(path, exit, corporation) }
               ferry_arrival = @game.wcf_path?(path)
-              land_paths = ferry_arrival ? [] : lille.paths.reject { |other| @game.wcf_path?(other) }
               lille.walk(**opts.merge(visited: ferry_arrival ? visited : visited.dup,
                                       visited_paths: ferry_arrival ? visited_paths : visited_paths.dup,
                                       corporation: corporation,
-                                      skip_paths: (skip_paths || {}).merge(land_paths.to_h { |other| [other, true] }),
+                                      skip_paths: (skip_paths || {}).merge(closed.to_h { |exit| [exit, true] }),
                                       counter: Hash.new(0)), &walker)
             end
-            result
+            :abort
           end
-          opts = opts.merge(pruner: nil) if @game.wcf_restricted?(corporation)
-          super(node, skip_paths: skip_paths, corporation: corporation, **opts, &walker)
+          node.walk(skip_paths: skip_paths, corporation: corporation, **opts.merge(pruner: nil), &walker)
         end
 
-        private
-
         def landing_tokenable_cities(corporation)
-          sea_network(corporation).landing_nodes.select do |node|
+          sea_connectivity(corporation).landing_nodes.select do |node|
             node.city? && node.tokenable?(corporation, free: true)
           end
         end

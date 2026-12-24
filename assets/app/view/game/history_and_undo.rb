@@ -10,6 +10,7 @@ module View
   module Game
     class HistoryAndUndo < Snabberb::Component
       include Actionable
+
       needs :last_action_id, default: 0
 
       def render

@@ -1,0 +1,29 @@
+# Cops that flag existing code since the update from rubocop 1.27. All are off, so new code isn't checked
+# either. Remove an entry in the PR that fixes its offenses.
+
+Layout/LineContinuationSpacing:
+  Enabled: false
+
+Naming/MethodName:
+  Enabled: false
+
+Style/DirectiveScope:
+  Enabled: false
+
+Style/InverseMethods:
+  Enabled: false
+
+Style/SafeNavigation:
+  Enabled: false
+
+Style/SafeNavigationChainLength:
+  Enabled: false
+
+Style/SymbolProc:
+  Enabled: false
+
+Style/YodaCondition:
+  Enabled: false
+
+Style/ZeroLengthPredicate:
+  Enabled: false

@@ -18,12 +18,12 @@ module Engine
                   :name, :opposite, :reservations, :upgrades, :color, :future_label, :future_paths, :halts, :patronage
     attr_reader :borders, :cities, :edges, :junction, :nodes, :labels, :parts, :preprinted, :rotation, :stops, :towns,
                 :offboards, :blockers, :city_towns, :double_towns, :unlimited, :stubs, :partitions, :id, :frame, :stripes,
-                :hidden, :hidden_blockers, :code
+                :hidden, :hidden_blockers, :code, :revisitable_nodes
     attr_writer :revenue_to_render
 
     ALL_EDGES = [0, 1, 2, 3, 4, 5].freeze
 
-    def self.for(name, **opts)
+    def self.for(name, **)
       if (code = WHITE[name])
         color = :white
       elsif (code = YELLOW[name])
@@ -63,10 +63,10 @@ module Engine
         raise Engine::GameError, "Tile '#{name}' not found"
       end
 
-      from_code(name, color, code, **opts)
+      from_code(name, color, code, **)
     end
 
-    def self.decode(code)
+    def self.decode(code, **opts)
       cache = []
 
       code.split(';').map do |part_code|
@@ -75,15 +75,17 @@ module Engine
 
         params = params.split(',').to_h { |param| param.split(':') } if params.include?(':')
 
-        part(type, params, cache)
+        part(type, params, cache, **opts)
       end
     end
 
-    def self.from_code(name, color, code, **opts)
-      Tile.new(name, code: code, color: color, parts: decode(code), **opts)
+    def self.from_code(name, color, code, **)
+      Tile.new(name, code: code, color: color, parts: decode(code, **), **)
     end
 
-    def self.part(type, params, cache)
+    def self.part(type, params, cache, **opts)
+      revisitable = (opts[:revisitable_nodes] || []).include?(type)
+
       case type
       when 'path'
         params = params.to_h do |k, v|
@@ -120,7 +122,9 @@ module Engine
                               format: params['format'],
                               boom: params['boom'],
                               outline: params['outline'],
-                              loc: params['loc'])
+                              routable: params['routable'],
+                              loc: params['loc'],
+                              revisitable: revisitable)
         cache << city
         city
       when 'pass'
@@ -133,8 +137,10 @@ module Engine
                               format: params['format'],
                               boom: params['boom'],
                               loc: params['loc'],
+                              routable: params['routable'],
                               color: params['color'],
-                              size: params['size'])
+                              size: params['size'],
+                              revisitable: revisitable)
         cache << pass
         pass
       when 'town'
@@ -147,7 +153,9 @@ module Engine
                               loc: params['loc'],
                               boom: params['boom'],
                               style: params['style'],
-                              to_city: params['to_city'])
+                              routable: params['routable'],
+                              to_city: params['to_city'],
+                              revisitable: revisitable)
         cache << town
         town
       when 'double_town'
@@ -158,7 +166,8 @@ module Engine
                                            hide: params['hide'],
                                            visit_cost: params['visit_cost'],
                                            route: params['route'],
-                                           format: params['format'])
+                                           format: params['format'],
+                                           revisitable: revisitable)
         cache << double_town
         double_town
       when 'halt'
@@ -169,7 +178,8 @@ module Engine
                               visit_cost: params['visit_cost'],
                               route: params['route'],
                               format: params['format'],
-                              loc: params['loc'])
+                              loc: params['loc'],
+                              revisitable: revisitable)
         cache << halt
         halt
       when 'offboard'
@@ -179,7 +189,8 @@ module Engine
                                       visit_cost: params['visit_cost'],
                                       route: params['route'],
                                       format: params['format'],
-                                      rows: params['rows'])
+                                      rows: params['rows'],
+                                      revisitable: revisitable)
         cache << offboard
         offboard
       when 'label'
@@ -253,6 +264,7 @@ module Engine
       @index = index
       @blocks_lay = nil
       @reservation_blocks = opts[:reservation_blocks] || :never
+      @revisitable_nodes = opts[:revisitable_nodes] || []
       @unlimited = opts[:unlimited] || false
       @labels = []
       @future_label = nil
@@ -270,12 +282,13 @@ module Engine
       Tile.new(@name,
                code: @code,
                color: @color,
-               parts: Tile.decode(@code),
+               parts: Tile.decode(@code, revisitable_nodes: @revisitable_nodes),
                rotation: @rotation,
                preprinted: @preprinted,
                index: @index + 1,
                location_name: @location_name,
                reservation_blocks: @reservation_blocks,
+               revisitable_nodes: @revisitable_nodes,
                unlimited: @unlimited,
                hidden: @hidden)
     end
@@ -293,6 +306,7 @@ module Engine
       @nodes.each(&:clear!)
       @junction&.clear!
       @_paths = nil
+      @_paths_by_exit = nil
       @_exits = nil
       @_exit_count = nil
       @preferred_city_town_edges = nil
@@ -305,6 +319,12 @@ module Engine
 
     def paths
       @_paths ||= @paths.map { |path| path.rotate(@rotation) }
+    end
+
+    def paths_by_exit
+      @_paths_by_exit ||= paths.each_with_object(Hash.new { |h, k| h[k] = [] }) do |path, by_exit|
+        path.exits.each { |exit| by_exit[exit] << path }
+      end
     end
 
     def exits
@@ -328,6 +348,7 @@ module Engine
       @nodes.each(&:clear!)
       @junction&.clear!
       @_paths = nil
+      @_paths_by_exit = nil
     end
 
     def ignore_gauge_compare=(val)
@@ -335,6 +356,7 @@ module Engine
       @nodes.each(&:clear!)
       @junction&.clear!
       @_paths = nil
+      @_paths_by_exit = nil
     end
 
     def terrain
@@ -539,10 +561,10 @@ module Engine
     def crossover?
       return @_crossover if defined?(@_crossover)
 
-      @_crossover = compute_crossover
+      @_crossover = compute_crossover?
     end
 
-    def compute_crossover
+    def compute_crossover?
       return false unless @paths.size > 1
 
       edge_paths = Hash.new { |h, k| h[k] = [] }
@@ -714,7 +736,7 @@ module Engine
         part.tile = self
       end
 
-      @nodes = @paths.flat_map(&:nodes).uniq
+      @nodes = (@paths.flat_map(&:nodes) + (@cities + @towns).select(&:routable?)).uniq
       @stops = @paths.flat_map(&:stops).uniq
       @edges = @paths.flat_map(&:edges).uniq
 

@@ -9,6 +9,7 @@ module Engine
       module Step
         class BuySellParShares < G1817::Step::BuySellParShares
           include ScrapTrainModule
+
           MIN_BID = 100
           MAX_BID = 100_000
           MAX_PAR_PRICE = 200

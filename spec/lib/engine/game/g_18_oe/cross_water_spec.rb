@@ -53,17 +53,19 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
     token!('I50', dsj)
     landing = { game.hex_by_id('C48') => { 0 => true } }
     nodes = [game.hex_by_id('C48').tile.cities.first]
-    allow(game.graph).to receive(:sea_network).with(dsj).and_return(double(landings: landing, landing_nodes: nodes))
+    allow(game.graph).to receive(:sea_connectivity).with(dsj).and_return(double(landings: landing, landing_nodes: nodes,
+                                                                                landing_stops: nodes, landing_paths: []))
     game.clear_graph
     game.graph.route_info(dsj)
     expect(game.graph.reachable_hexes(dsj)).to have_key(game.hex_by_id('C48'))
   end
 
-  it 'does not connect a full city reached only by sea (§11.3.6)' do
+  it 'runs to but not through a full city reached only by sea (§11.3.1, §11.3.6)' do
     token!('I50', dsj)
     lay!('H21', '57', 1)
     token!('H21', game.corporation_by_id('GSWR'))
     game.clear_graph
+    expect(game.graph.reachable_hexes(dsj)).to have_key(game.hex_by_id('H21'))
     expect(game.graph.connected_nodes(dsj)).not_to have_key(game.hex_by_id('H21').tile.cities.first)
   end
 
@@ -93,17 +95,113 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
   it 'sees a private port once the corporation tokens its city' do
     token!('I50', dsj)
     game.clear_graph
-    expect(game.graph.sea_network(dsj).usable?('I52', 0)).to be(false)
+    expect(game.graph.sea_connectivity(dsj).usable?('I52', 0)).to be(false)
     token!('I52', dsj)
     game.clear_graph_for_entity(dsj)
-    expect(game.graph.sea_network(dsj).usable?('I52', 0)).to be(true)
+    expect(game.graph.sea_connectivity(dsj).usable?('I52', 0)).to be(true)
   end
 
   it 'drops every network when any entity clears the graph' do
     token!('I50', dsj)
-    before = game.graph.sea_network(dsj)
+    before = game.graph.sea_connectivity(dsj)
     game.clear_graph_for_entity(game.corporation_by_id('GSWR'))
-    expect(game.graph.sea_network(dsj)).not_to equal(before)
+    expect(game.graph.sea_connectivity(dsj)).not_to equal(before)
+  end
+
+  describe 'crossing both seas with port authorities (§11.1.6, §11.2.1)' do
+    let(:connectivity) { Engine::Game::G18OE::SeaConnectivity.allocate }
+    let(:edges) do
+      {
+        departure: [[:first_zone, 2, :north_sea]],
+        first_zone: [[:second_zone, 2, :north_sea]],
+        second_zone: [[:third_zone, 2, :north_sea]],
+        third_zone: [[:fourth_zone, 2, :mediterranean]],
+        fourth_zone: [[:arrival, 2, :mediterranean]],
+        arrival: [],
+      }
+    end
+
+    def crossing_cost(seas, graph = edges)
+      connectivity.instance_variable_set(:@game, game)
+      connectivity.instance_variable_set(:@corporation, dsj)
+      connectivity.instance_variable_set(:@edges, graph)
+      connectivity.instance_variable_set(:@lille_crossings, [])
+      game.instance_variable_get(:@port_authorities)[dsj] = seas
+      connectivity.send(:cost_layers, [:departure]).last.fetch(:arrival)
+    end
+
+    it 'uses up to two zones from each owned sea' do
+      expect(crossing_cost(%i[north_sea mediterranean])).to eq(2)
+    end
+
+    it 'charges for the unowned sea in full' do
+      expect(crossing_cost([:north_sea])).to eq(6)
+    end
+
+    it 'discounts the North Sea ferry and Mediterranean zone and charges the unclassified ferry' do
+      mixed_crossing = {
+        departure: [[:ferry_landing, 3, :north_sea, true]],
+        ferry_landing: [[:sea_zone, 2, :mediterranean]],
+        sea_zone: [[:arrival, 2, nil, true]],
+        arrival: [],
+      }
+
+      expect(crossing_cost(%i[north_sea mediterranean], mixed_crossing)).to eq(3)
+    end
+
+    it 'carries a cheaper route found late on to the hexes beyond it' do
+      late_shortcut = {
+        departure: [[:harbour, 10], [:first_zone, 2]],
+        first_zone: [[:harbour, 2]],
+        harbour: [[:arrival, 2]],
+        arrival: [],
+      }
+
+      expect(crossing_cost([:north_sea], late_shortcut)).to eq(6)
+    end
+  end
+
+  describe 'home token placement (§11.1.3, §11.1.6)' do
+    it 'clears a cached sea network when a home token makes a hex unreachable' do
+      token!('I50', dsj)
+      game.clear_graph
+      lnwr = game.corporation_by_id('LNWR')
+      hex = game.hex_by_id('J29')
+      tile = game.tiles.find { |t| t.name == '3' && !t.hex }
+
+      expect(game.cross_water_tile_fee(dsj, hex, tile)).to eq(40)
+
+      game.place_home_token(lnwr)
+
+      connectivity = game.graph.sea_connectivity(dsj)
+      expect(game.graph.connected_hexes(dsj)).not_to have_key(hex)
+      expect(connectivity.tile_cost(hex, tile)).to be_nil
+      expect(connectivity.tile_cost(game.hex_by_id('I50'), tile)).to eq(0)
+    end
+
+    it 'raises the cached cross-water fee when a home token blocks the cheaper sea route' do
+      lay!('AA20', '6', 5)
+      lay!('AC10', '4', 4)
+      lay!('AC12', '4', 1)
+      lay!('AC6', 'OE1', 4)
+      lay!('AC8', '57', 4)
+      lay!('AD15', '58', 2)
+      lay!('AD17', '621', 1)
+      token!('AA20', dsj)
+      game.clear_graph
+
+      hex = game.hex_by_id('AC14')
+      tile = game.tiles.find { |t| t.name == '8' && !t.hex }
+      tile.rotate!(5)
+
+      expect(game.cross_water_tile_fee(dsj, hex, tile)).to eq(10)
+
+      game.place_home_token(game.corporation_by_id('MZA'))
+
+      expect(game.graph.connected_hexes(dsj)).to have_key(hex)
+      expect(game.graph.sea_connectivity(dsj).tile_cost(hex, tile)).to eq(4)
+      expect(game.cross_water_tile_fee(dsj, hex, tile)).to eq(20)
+    end
   end
 
   describe 'laying across water (§11.1.3, §11.1.6)' do
@@ -148,7 +246,7 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
     it 'trusts the recorded fee on replay without building a sea network' do
       round = or_with_dsj!
       game.instance_variable_set(:@loading, true)
-      expect(Engine::Game::G18OE::SeaNetwork).not_to receive(:new)
+      expect(Engine::Game::G18OE::SeaConnectivity).not_to receive(:new)
       cash = dsj.cash
       act!(round, Engine::Action::LayTile.new(dsj, tile: tile('4', 1), hex: game.hex_by_id('D41'), rotation: 0, extra_cost: 10))
       expect(cash - dsj.cash).to eq(36 + 10)
@@ -167,6 +265,66 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
       token!('I20', gswr)
       expect(game.cross_water_tile_fee(gswr, game.hex_by_id('J23'), tile('4', 2))).to eq(5)
     end
+
+    it 'cuts the tile fee by two zones with a port authority (§11.1.6)' do
+      game.instance_variable_get(:@port_authorities)[dsj] = [:north_sea]
+      token!('I50', dsj)
+      game.clear_graph
+      expect(game.cross_water_tile_fee(dsj, game.hex_by_id('D41'), tile('4', 0))).to eq(0)
+    end
+
+    describe 'ferries with a port authority (§11.1.6)' do
+      let(:gswr) { game.corporation_by_id('GSWR') }
+
+      before do
+        token!('I20', gswr)
+        allow(game).to receive(:ferry_links).and_wrap_original do |original, hex_id, exit|
+          original.call(hex_id, exit).map { |other, distance| [other, distance + 1] }
+        end
+      end
+
+      def fee = game.cross_water_tile_fee(gswr, game.hex_by_id('J23'), tile('4', 2))
+
+      it 'cuts ferry distance by two within the matching sea' do
+        expect(fee).to eq(10)
+        game.instance_variable_get(:@port_authorities)[gswr] = [:north_sea]
+        game.clear_graph
+        expect(fee).to eq(0)
+      end
+
+      it 'leaves ferry distance alone for the other sea' do
+        game.instance_variable_get(:@port_authorities)[gswr] = [:mediterranean]
+        game.clear_graph
+        expect(fee).to eq(10)
+      end
+    end
+  end
+
+  describe 'upgrading a full public-port city by sea (§11.1, §11.3.6)' do
+    def upgrade_full_city!(regional_id, hex_id, rotation)
+      regional = start_regional!(game, regional_id, game.players.first)
+      game.phase.next!
+      lay!(hex_id, '57', rotation)
+      token!(hex_id, game.corporation_by_id('GWR'))
+      game.clear_graph
+      round = enter_round!(game, game.operating_round(1))
+      tile = game.tiles.find { |t| t.name == '206' }
+      act!(round, Engine::Action::LayTile.new(regional, tile: tile, hex: game.hex_by_id(hex_id), rotation: rotation))
+    end
+
+    it 'accepts the upgrade when the city has an onshore port' do
+      upgrade_full_city!('DSJ', 'H21', 1)
+      expect(game.hex_by_id('H21').tile.name).to eq('206')
+    end
+
+    it 'accepts the upgrade when the city has an offshore port' do
+      upgrade_full_city!('DSJ', 'L25', 0)
+      expect(game.hex_by_id('L25').tile.name).to eq('206')
+    end
+
+    it 'rejects the upgrade when the railroad does not reach the city' do
+      expect { upgrade_full_city!('SFR', 'H21', 1) }.to raise_error(Engine::GameError, /not legally rotated/)
+    end
   end
 
   describe 'tokens across water (§11.2.1)' do
@@ -181,6 +339,24 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
     it 'charges £40 per sea zone for three zones (§11.2.1 example)' do
       lnwr = game.corporation_by_id('LNWR')
       token!('M28', lnwr)
+      expect(game.cross_water_token_fee(lnwr, christiania)).to eq(120)
+    end
+
+    it 'cuts the token fee by two zones with a port authority (§11.2.1)' do
+      lnwr = game.corporation_by_id('LNWR')
+      game.instance_variable_get(:@port_authorities)[lnwr] = [:north_sea]
+      token!('M28', lnwr)
+      expect(game.cross_water_token_fee(lnwr, christiania)).to eq(40)
+    end
+
+    it 'ignores Minor H and the other sea for fees' do
+      lnwr = start_major!(game, 'LNWR', game.players.first)
+      game.instance_variable_get(:@port_authorities)[lnwr] = [:mediterranean]
+      token!('M28', lnwr)
+      expect(game.cross_water_token_fee(lnwr, christiania)).to eq(120)
+      game.add_minor_charter!(game.corporation_by_id('H'), lnwr)
+      game.clear_graph
+      expect(game.minor_h_reduction?(lnwr)).to be(true)
       expect(game.cross_water_token_fee(lnwr, christiania)).to eq(120)
     end
 
@@ -204,7 +380,7 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
       game.clear_graph
       game.instance_variable_set(:@loading, true)
       action = Engine::Action::PlaceToken.new(dsj, city: christiania, slot: 0, cost: 60)
-      expect(Engine::Game::G18OE::SeaNetwork).not_to receive(:new)
+      expect(Engine::Game::G18OE::SeaConnectivity).not_to receive(:new)
       cash = dsj.cash
       round.active_step.process_place_token(action)
       expect(cash - dsj.cash).to eq(20 + 40)
@@ -214,6 +390,30 @@ describe 'G18OE graph across water (§11.1.3, §11.3.6)' do
       round = or_at_token_step!
       expect { act!(round, Engine::Action::PlaceToken.new(dsj, city: christiania, slot: 0, cost: 20)) }
         .to raise_error(Engine::GameError, /Token costs £60, not £20/)
+    end
+
+    describe 'a selected charter token across a ferry' do
+      let(:gswr) { start_major!(game, 'GSWR', game.players.first) }
+      let(:round) { station_token_round!(game, gswr) }
+      let(:liverpool) { game.hex_by_id('J25').tile.cities.first }
+
+      it 'charges the selected £60 token price plus the £20 ferry fee' do
+        action = Engine::Action::PlaceToken.new(gswr, city: liverpool, slot: 0, token_index: 3, cost: 80)
+        cash = gswr.cash
+
+        act!(round, action)
+
+        expect(action.cost).to eq(80)
+        expect(gswr.cash).to eq(cash - 80)
+        expect(liverpool.tokens).to include(gswr.tokens[3])
+      end
+
+      it 'rejects a quote that omits the ferry fee' do
+        action = Engine::Action::PlaceToken.new(gswr, city: liverpool, slot: 0, token_index: 3, cost: 60)
+
+        expect { act!(round, action) }.to raise_error(Engine::GameError, /Token costs £80, not £60/)
+        expect(gswr.tokens[3]).to have_attributes(price: 60, used: false)
+      end
     end
   end
 end

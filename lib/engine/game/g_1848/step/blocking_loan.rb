@@ -9,18 +9,19 @@ module Engine
       module Step
         class BlockingLoan < Engine::Step::Base
           include SkipBoe
+
+          ACTIONS = %w[take_loan pass].freeze
+
           # Used when a company is one step away from receivership & places a token.
           # Should be able to take a loan before receivership
           def actions(entity)
-            return [] if !entity.corporation? || entity != current_entity
-            return [] if entity == @game.boe
+            return [] if !entity.corporation? || entity != current_entity || entity == @game.boe
+            return [] unless check_blocking_loan?(entity)
 
-            actions = []
-            actions << %w[take_loan pass] if check_blocking_loan(entity)
-            actions
+            ACTIONS
           end
 
-          def check_blocking_loan(entity)
+          def check_blocking_loan?(entity)
             @game.can_take_loan?(entity) && !@round.loan_taken && @game.first_column?(entity) && entity.trains.empty?
           end
 

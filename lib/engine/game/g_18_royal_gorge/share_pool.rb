@@ -22,6 +22,7 @@ module Engine
           corporation = bundle.corporation
           ipoed = corporation.ipoed
           floated = corporation.floated?
+          president = corporation.owner
 
           corporation.ipoed = true if bundle.presidents_share
           price = bundle.price
@@ -53,8 +54,8 @@ module Engine
             when Company
               unless silent
                 @log << if exchange_price
-                          "#{entity.name} exchanges #{exchange.name} and #{@game.format_currency(price)}"\
-                            " from #{from} for #{share_str}"
+                          "#{entity.name} exchanges #{exchange.name} and #{@game.format_currency(price)} "\
+                            "from #{from} for #{share_str}"
                         else
                           "#{entity.name} exchanges #{exchange.name} from #{from} for #{share_str}"
                         end
@@ -98,6 +99,7 @@ module Engine
             )
           end
 
+          @game.disable_takeover_programs!(president, corporation) if president != corporation.owner && corporation.type == :rail
           @game.float_corporation(corporation) if corporation.floatable && floated != corporation.floated?
         end
 

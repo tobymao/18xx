@@ -8,9 +8,7 @@ unless ENV['RACK_ENV'] == 'production'
 
   # Specs
   RSpec::Core::RakeTask.new(:spec)
-  RuboCop::RakeTask.new do |task|
-    task.requires << 'rubocop-performance'
-  end
+  RuboCop::RakeTask.new
 
   desc 'Build the main JavaScript files'
   task :compile do
@@ -132,13 +130,13 @@ desc 'Profile loading data'
 task 'stackprof', [:json] do |_task, args|
   require 'stackprof'
   require_relative 'lib/engine'
-  starttime = Time.new
+  starttime = Time.now
   StackProf.run(mode: :cpu, out: 'stackprof.dump', raw: true, interval: 10) do
     10.times do
       Engine::Game.load(args[:json])
     end
   end
-  endtime = Time.new
+  endtime = Time.now
   puts "#{endtime - starttime} seconds"
 end
 
@@ -146,7 +144,7 @@ desc 'Migrate JSON'
 task 'migrate_json', [:json] do |_task, args|
   require_relative 'models'
   require_relative 'lib/engine'
-  require_relative 'migrate_game'
+  require_relative 'scripts/migrate_game'
   migrate_json(args[:json])
 end
 
@@ -219,7 +217,7 @@ task 'fixture_import', [:id] do |_task, args|
   retried = false
   begin
     game_id = args[:id].to_i
-    db_game = ::Game[game_id]
+    db_game = Game[game_id]
     raise "Cannot find game in local DB: #{game_id}" if db_game.nil?
 
     puts 'Found game in local DB'
@@ -334,7 +332,7 @@ task 'disposable:mx_cluster', [:min] do |_task, args|
   banned = DisposableEmail::BANNED_MX_DOMAINS
   puts "# mx_backend | disposable_domains | examples  (>= #{min}; * already banned)"
   counts.select { |_, v| v[:n] >= min }.sort_by { |_, v| -v[:n] }.each do |p, v|
-    puts "#{p} | #{v[:n]} | #{v[:examples].join(', ')}#{banned.include?(p) ? ' *' : ''}"
+    puts "#{p} | #{v[:n]} | #{v[:examples].join(', ')}#{' *' if banned.include?(p)}"
   end
   puts "\nReview before adding -- EXCLUDE legit shared infra (cloudflare.net, google.com, " \
        'mailgun.org, amazonaws.com, outlook.com, zoho.com, protonmail.ch, yandex.net, ovh.net, ' \

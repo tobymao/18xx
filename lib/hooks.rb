@@ -68,7 +68,7 @@ module Hooks
   def self.send(user, message)
     return unless ENV['RACK_ENV'] == 'production'
 
-    target = safe_target(user.settings['webhook_url'] || ENV['SLACK_WEBHOOK_URL'])
+    target = safe_target(user.settings['webhook_url'] || ENV.fetch('SLACK_WEBHOOK_URL', nil))
     return unless target # non-https, unresolvable, or internal-facing: refuse (SSRF guard)
 
     uri, ip = target

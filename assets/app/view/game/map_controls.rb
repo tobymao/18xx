@@ -6,6 +6,7 @@ module View
   module Game
     class MapControls < Snabberb::Component
       include Lib::Settings
+
       needs :show_starting_map, default: false, store: true
       needs :historical_routes, default: [], store: true
       needs :historical_laid_hexes, default: nil, store: true
@@ -74,7 +75,7 @@ module View
         step = @game.round.active_step
         actions = step&.actions(step&.current_entity) || []
         # Route controls are disabled during dividend and run routes step
-        if (%w[run_routes dividend] & actions).any?
+        if %w[run_routes dividend].intersect?(actions)
           store(:historical_routes, []) if @historical_routes.any?
           return ''
         end
