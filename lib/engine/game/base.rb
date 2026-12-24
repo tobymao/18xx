@@ -3394,6 +3394,7 @@ module Engine
         return unless active_step&.actions(current_entity)&.empty?
 
         @round.skip_steps
+        @round.clear_cache!
         @round.next_entity!
       end
 

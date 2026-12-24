@@ -490,17 +490,6 @@ module Engine
           super
         end
 
-        def action_processed(_action)
-          return unless close_corporations_in_close_cell!
-          return unless active_step&.actions(current_entity)&.empty?
-
-          @round.skip_steps
-
-          # skipping passes the step that was just memoized as the active one
-          @round.clear_cache!
-          @round.next_entity!
-        end
-
         def restore_share_price(corporation, original_price, original_place)
           old_price = corporation.share_price
           @stock_market.move(corporation, original_price.coordinates, force: true)
