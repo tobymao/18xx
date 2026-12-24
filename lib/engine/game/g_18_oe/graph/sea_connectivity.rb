@@ -92,11 +92,11 @@ module Engine
         end
 
         def landing_nodes
-          landing_anchors.flat_map { |hex_id, exit| anchor_nodes(hex_id, exit) }.reject { |node| node.blocks?(@corporation) }.uniq
+          landing_stops.reject { |node| node.blocks?(@corporation) }
         end
 
-        def landing_offboards
-          landing_anchors.flat_map { |hex_id, exit| anchor_nodes(hex_id, exit) }.select(&:offboard?).uniq
+        def landing_stops
+          landing_anchors.flat_map { |hex_id, exit| anchor_nodes(hex_id, exit) }.uniq
         end
 
         def anchor_nodes(hex_id, exit)

@@ -40,8 +40,7 @@ module Engine
           reachable = @reachable_hexes[corporation]
           return result if opts[:one_token] || !reachable
 
-          network = sea_connectivity(corporation)
-          (network.landing_nodes + network.landing_offboards).each { |node| reachable[node.hex] = true }
+          sea_connectivity(corporation).landing_stops.each { |node| reachable[node.hex] = true }
           result
         end
 
