@@ -236,10 +236,7 @@ module Engine
         end
 
         def with_scenario_pullman_count(corporation)
-          count = self.class::TRAIN_COUNTS.fetch(self.class::PULLMAN)
-          corporation.merge(abilities: corporation[:abilities].map do |ability|
-            ability.merge(description: ability[:description].sub('10 Pullman cars', "#{count} Pullman cars"))
-          end)
+          with_pullman_count(corporation, self.class::TRAIN_COUNTS.fetch(self.class::PULLMAN))
         end
       end
     end

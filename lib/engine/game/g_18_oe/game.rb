@@ -133,7 +133,10 @@ module Engine
         }.freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
-          'pullmans_available' => ['Pullmans Available', 'Pullman cars may be bought; Minor M receives one free'],
+          'pullmans_available' => [
+            'Pullmans Available',
+            'Pullman cars may be bought; Minor M receives one free if it is in play',
+          ],
           'national_formation' => ['National Formation', 'Players may convert majors to nationals'],
           'minor_d_token' => ['Minor D +£40 Token', 'Minor D\'s +£20 token is removed; its +£40 token may be placed'],
           'level_8_available' => ['Level 8 Trains Available', 'Level 8 trains may be bought'],
@@ -146,6 +149,14 @@ module Engine
             'Remainder Cash Added',
             '£100,000 remainder cash added to bank',
           ]
+        ).freeze
+
+        STATUS_TEXT = Base::STATUS_TEXT.merge(
+          'train_obligation' => [
+            'Reserved Trains',
+            'Each regional, minor, and major must buy its reserved 2+2 train in its first OR after it floats; ' \
+            'a regional converted to a major before its first OR must still buy one',
+          ],
         ).freeze
 
         MARKET_TEXT = {
@@ -962,6 +973,22 @@ module Engine
         def init_companies(players)
           companies = super
           concessions? ? companies : companies.reject { |company| concession?(company) }
+        end
+
+        def game_corporations
+          super.map do |corporation|
+            if corporation[:sym] == 'M' && extended_full_game?
+              with_pullman_count(corporation, extended_pullman_count)
+            else
+              corporation
+            end
+          end
+        end
+
+        def with_pullman_count(corporation, count)
+          corporation.merge(abilities: corporation[:abilities].map do |ability|
+            ability.merge(description: ability[:description].sub('10 Pullman cars', "#{count} Pullman cars"))
+          end)
         end
 
         def num_certs(entity)

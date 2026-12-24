@@ -60,8 +60,9 @@ module Engine
                   '(1) On your own stock action in any SR, or during a controlled RR\'s OR, re-set the par value of '\
                   'one regional or major you own that has a par marker, to another valid par value for its type; '\
                   'the new par value is permanent (a major\'s share value moves with it). '\
-                  '(2) At any time during a SR, reserve one share of a RR you own from its treasury for yourself: '\
-                  'no one else may buy it until you buy it or it is exchanged in a merger. '\
+                  '(2) At any time during a SR, if you are the president of a RR, reserve one of its '\
+                  'non-president treasury shares for yourself: no one else may buy it, and you may buy it once '\
+                  'it is the RR\'s last treasury share apart from the president\'s certificate. '\
                   'For a regional both secondary shares must still be in its treasury. '\
                   '(3) At any time during a SR, choose one RR: its share value cannot move DOWN for the rest of '\
                   'that SR. The certificate is removed when the SR ends.',
@@ -198,7 +199,8 @@ module Engine
                   'Only the owner\'s RRs may use track on hexes bearing these tokens. '\
                   'Turn the private face-down when the last token is placed; it is removed from the game '\
                   'when no tokens remain on the map. To remove a token, another RR must pay the printed terrain '\
-                  'cost (shown on the tile) and expend one tile point (two for a metropolis), without placing track. '\
+                  'cost (shown on the tile), less any construction discounts, and expend one tile point '\
+                  '(two for a metropolis), without placing track. '\
                   'Nationals skip the terrain cost but still expend tile points.',
             abilities: [
               {
@@ -464,7 +466,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the first stock action in the first stock round.',
+            desc: 'Right to take the first action in the Concession RR Phase.',
             auction_row: 8,
           },
           {
@@ -474,7 +476,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the second stock action in the first stock round.',
+            desc: 'Right to take the second action in the Concession RR Phase.',
             auction_row: 9,
           },
           {
@@ -484,7 +486,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the third stock action in the first stock round.',
+            desc: 'Right to take the third action in the Concession RR Phase.',
             auction_row: 9,
           },
           {
@@ -494,7 +496,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the fourth stock action in the first stock round.',
+            desc: 'Right to take the fourth action in the Concession RR Phase.',
             auction_row: 10,
           },
           {
@@ -504,7 +506,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the fifth stock action in the first stock round.',
+            desc: 'Right to take the fifth action in the Concession RR Phase.',
             auction_row: 10,
           },
           {
@@ -514,7 +516,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the sixth stock action in the first stock round.',
+            desc: 'Right to take the sixth action in the Concession RR Phase.',
             auction_row: 10,
           },
           {
@@ -524,7 +526,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the seventh stock action in the first stock round.',
+            desc: 'Right to take the seventh action in the Concession RR Phase.',
             auction_row: 11,
           },
           {
@@ -534,7 +536,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the eighth stock action in the first stock round.',
+            desc: 'Right to take the eighth action in the Concession RR Phase.',
             auction_row: 11,
           },
           {
@@ -544,7 +546,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the ninth stock action in the first stock round.',
+            desc: 'Right to take the ninth action in the Concession RR Phase.',
             auction_row: 11,
           },
           {
@@ -554,7 +556,7 @@ module Engine
             revenue: 0,
             type: :concession,
             abilities: [{ type: 'no_buy' }],
-            desc: 'Right to take the tenth stock action in the first stock round.',
+            desc: 'Right to take the tenth action in the Concession RR Phase.',
             auction_row: 11,
           },
           {

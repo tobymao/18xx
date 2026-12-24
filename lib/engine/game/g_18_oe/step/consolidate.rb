@@ -11,7 +11,7 @@ module Engine
           include MergeSteps
 
           def description
-            'Consolidate regionals into majors'
+            'Consolidate minors and regionals into majors and/or nationals'
           end
 
           def help

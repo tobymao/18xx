@@ -39,7 +39,7 @@ module Engine
             player = action.entity
             choice = action.choice
             if choice == 'done'
-              @log << "#{player.name} declines to form a national"
+              @log << "#{player.name} finishes forming nationals"
               return @game.national_formation_done!(player)
             end
 
