@@ -11,9 +11,11 @@ module Engine
       module Step
         class Exchange < Engine::Step::Exchange
           def can_gain?(entity, bundle, exchange: false)
-            return super if !exchange || entity != @game.london_company.owner
-
-            !bought? && @game.london_can_invest_in?(bundle.corporation) && !@game.historical_order_blocks?(bundle) && super
+            if exchange && entity == @game.london_company.owner
+              return false if bought? || !@game.london_can_invest_in?(bundle.corporation)
+              return false if @game.historical_order_blocks?(bundle)
+            end
+            super
           end
 
           def can_exchange?(entity, bundle = nil)
