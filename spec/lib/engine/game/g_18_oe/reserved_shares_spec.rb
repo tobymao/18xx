@@ -120,6 +120,19 @@ describe 'G18OE reserved shares (§8.4)' do
     expect(step.pass_description).to eq('Pass (Reserve Share)')
   end
 
+  it 'uses the ordinary pass label for a conversion with no share to buy, even if another regional could be reserved' do
+    lnwr
+    plm = start_regional!(game, 'PLM', president)
+    pass_until!(round, president)
+    allow(game).to receive(:major_phase?).and_return(true)
+    president.spend(president.cash, game.bank)
+    act!(round, Engine::Action::Convert.new(lnwr))
+
+    expect(game.can_reserve_regional?(president, plm)).to be(true)
+    expect(step.actions(president)).to eq(['pass'])
+    expect(step.pass_description).to eq('Done (Share)')
+  end
+
   it 'cannot be made once the president holds one of the secondary shares' do
     lnwr
     stub_major_phase!
