@@ -95,7 +95,7 @@ class Api
                   game: game,
                   user: user,
                   action_id: action_id,
-                  action: action.dup,
+                  action: action,
                 )
 
                 active_players = meta['active_players']
@@ -139,7 +139,7 @@ class Api
                   game: game,
                   user: user,
                   action_id: action['id'],
-                  action: action.dup,
+                  action: action,
                 )
 
                 acting = set_game_state(game, engine, users) - prev
