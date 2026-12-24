@@ -808,6 +808,17 @@ module Engine
         @log << "-- #{msg}" if entity.id == @user
       end
 
+      def disable_takeover_programs!(player, corporation)
+        @programmed_actions[player].reject! do |program|
+          next if !program.is_a?(Action::ProgramBuyShares) && !program.is_a?(Action::ProgramSharePass)
+          next if program.is_a?(Action::ProgramSharePass) && program.unconditional
+
+          player_log(player, "Disabled programmed action '#{program}' due to "\
+                             "'#{corporation.owner.name} became president of #{corporation.name}'")
+          true
+        end
+      end
+
       def available_programmed_actions
         # By default assume normal 1830esk buy shares
         [Action::ProgramBuyShares, Action::ProgramSharePass]
