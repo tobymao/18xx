@@ -240,7 +240,7 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
     before do
       lnwr
       mover
-      liverpool_hex.assign!('BBE')
+      game.place_brandt_token!(liverpool_hex)
       game.clear_graph
     end
 
@@ -423,7 +423,7 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
       expect(third).not_to eq(other_owner)
       midi = start_major!(game, 'MIDI', third)
       far = game.hex_by_id('R39')
-      far.assign!('BBE')
+      game.place_brandt_token!(far)
       game.clear_graph
       round = operating_round_for(midi)
 
@@ -476,7 +476,7 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
       let(:madrid) { game.hex_by_id('Y14') }
 
       before do
-        madrid.assign!('BBE')
+        game.place_brandt_token!(madrid)
         game.clear_graph
         allow(removal_step).to receive(:hex_neighbors).and_return(true)
       end
