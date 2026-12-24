@@ -135,7 +135,7 @@ module Engine
         end
 
         def base_land_coords
-          @base_land_coords ||= G18OE::Map::HEXES.reject { |color, _| %i[red blue].include?(color) }
+          @base_land_coords ||= G18OE::Map::HEXES.except(:red, :blue)
             .flat_map { |_, groups| groups.flat_map(&:first) }.to_h { |coord| [coord, true] }
         end
 

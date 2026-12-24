@@ -37,7 +37,7 @@ module Engine
       end
 
       def can_sell_any?(entity)
-        entity.corporate_shares.select { |share| can_sell?(entity, share.to_bundle) }.any?
+        entity.corporate_shares.any? { |share| can_sell?(entity, share.to_bundle) }
       end
 
       def can_sell?(entity, bundle)

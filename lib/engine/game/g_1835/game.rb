@@ -317,7 +317,7 @@ module Engine
 
         def maybe_ipo_next_block(corporation)
           block = @corporation_blocks.find { |corporation_block| corporation_block.include?(corporation) }
-          all_in_block_sold = block.all? { |corp| corp.shares.select(&:buyable).empty? }
+          all_in_block_sold = block.all? { |corp| corp.shares.none?(&:buyable) }
           return unless all_in_block_sold
           return if block == @corporation_blocks.last
 
