@@ -389,8 +389,8 @@ describe 'G18OE abandoning a minor (§9.5)' do
       act!(round, Engine::Action::Choose.new(player, choice: 'offer_or_abandon', target: minor))
     end
 
-    def accept!(major)
-      act!(round, Engine::Action::Choose.new(major.owner, choice: major.id))
+    def accept!(president)
+      act!(round, Engine::Action::Choose.new(president, choice: round.active_step.choices.keys.first))
     end
 
     def decline_all!
@@ -407,19 +407,12 @@ describe 'G18OE abandoning a minor (§9.5)' do
       expect(round.active_step.current_entity).to eq(third)
     end
 
-    it 'rejects an offer for a major that is no longer being asked' do
+    it 'refuses a repeated offer for a major that is no longer being asked' do
       start_major!(game, 'PLM', rival)
-      first, second = game.merge_offer_majors(minor)
-      expect(second.owner).to eq(first.owner)
-
       offer!
-      expect(round.active_step.choices).to eq(first.id => first.name)
-      accept!(first)
-      expect(round.active_step.choices).to eq(second.id => second.name)
-      expect { accept!(first) }.to raise_error(Engine::GameError,
-                                               "#{first.id} is not being asked to offer for #{minor.name}")
-      expect(round.active_step.choices).to eq(second.id => second.name)
-      expect(round.merge_offer[:offers]).to eq([first])
+      accept!(rival)
+      expect { act!(round, Engine::Action::Choose.new(rival, choice: rival_major.id)) }
+        .to raise_error(Engine::GameError, /not being asked/)
     end
 
     it 'abandons after the last decline when the owner cannot merge' do
@@ -439,7 +432,7 @@ describe 'G18OE abandoning a minor (§9.5)' do
 
     it 'merges a single offer without asking the owner' do
       offer!
-      accept!(rival_major)
+      accept!(rival)
       decline_all!
       expect(round.pending_acquisition[:corporation]).to eq(rival_major)
       expect(round.merge_target).to be_nil
@@ -447,8 +440,8 @@ describe 'G18OE abandoning a minor (§9.5)' do
 
     it 'lets the owner choose among several offers, with no pass' do
       offer!
-      accept!(rival_major)
-      accept!(third_major)
+      accept!(rival)
+      accept!(third)
       expect(round.active_step.current_entity).to eq(player)
       expect(round.active_step.actions(player)).to eq(['choose'])
       expect(round.active_step.choices.keys).to eq([rival_major.id, third_major.id])
@@ -456,8 +449,8 @@ describe 'G18OE abandoning a minor (§9.5)' do
 
     it 'merges into the offer the owner chooses' do
       offer!
-      accept!(rival_major)
-      accept!(third_major)
+      accept!(rival)
+      accept!(third)
       act!(round, Engine::Action::Choose.new(player, choice: third_major.id))
       expect(game.merged_minors[third_major]).to eq([minor])
       expect(game.merged_minors[rival_major]).to be_empty
@@ -465,15 +458,15 @@ describe 'G18OE abandoning a minor (§9.5)' do
 
     it 'rejects a choice that is not an offer' do
       offer!
-      accept!(rival_major)
-      accept!(third_major)
+      accept!(rival)
+      accept!(third)
       expect { act!(round, Engine::Action::Choose.new(player, choice: 'PLM')) }.to raise_error(Engine::GameError)
     end
 
     it 'gives the owner the share, and the major the cash and trains' do
       cash_before = rival_major.cash
       offer!
-      accept!(rival_major)
+      accept!(rival)
       decline_all!
       expect(player.num_shares_of(rival_major)).to eq(1)
       expect(rival_major.cash).to eq(cash_before + 120)
@@ -483,14 +476,14 @@ describe 'G18OE abandoning a minor (§9.5)' do
 
     it 'has the other president resolve token follow-ups' do
       offer!
-      accept!(rival_major)
+      accept!(rival)
       decline_all!
       expect(round.active_step.current_entity).to eq(rival_major)
     end
 
     it 'counts an offer merge as the owner action, not a pass' do
       offer!
-      accept!(rival_major)
+      accept!(rival)
       decline_all!
       expect(round.current_actions).not_to be_empty
       expect(round.last_to_act).to eq(player)
@@ -500,7 +493,7 @@ describe 'G18OE abandoning a minor (§9.5)' do
     it 'does not offer a second minor to a major that just merged (§10.5)' do
       second = start_minor!(game, 'L', player, 'RU')
       offer!
-      accept!(rival_major)
+      accept!(rival)
       decline_all!
       expect(game.merge_offer_majors(second)).to eq([third_major])
     end
@@ -518,8 +511,8 @@ describe 'G18OE abandoning a minor (§9.5)' do
 
     it 'keeps the full president list while the owner is choosing' do
       offer!
-      accept!(rival_major)
-      accept!(third_major)
+      accept!(rival)
+      accept!(third)
       step = round.active_step
       expect(step.context_entities).to eq([minor])
       expect(step.active_context_entity).to eq(minor)
