@@ -513,7 +513,7 @@ module Engine
           reason = should_stop_applying_program(entity, program, share)
           return [Action::ProgramDisable.new(entity, reason: reason)] if reason
 
-          [Action::BuyShares.new(entity, shares: share)]
+          [Action::BuyShares.new(entity, shares: share, share_price: modified_share_price(share.to_bundle))]
         elsif bought? && available_actions.include?('pass')
           # If the corporation has just been floated, don't pass
           # as some players like to sell the last share immediately
@@ -530,6 +530,11 @@ module Engine
 
       def modify_purchase_price(bundle)
         bundle.price
+      end
+
+      def modified_share_price(bundle)
+        price = modify_purchase_price(bundle)
+        price / bundle.num_shares(ceil: false) if price != bundle.price
       end
 
       def allow_president_change?(_corporation)
