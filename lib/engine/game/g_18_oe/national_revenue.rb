@@ -4,6 +4,16 @@ module Engine
   module Game
     module G18OE
       class NationalRevenue
+        class VisitedPathPruner
+          def initialize(paths)
+            @paths = paths
+          end
+
+          def prune?(path)
+            @paths.key?(path)
+          end
+        end
+
         def initialize(game, corporation)
           @game = game
           @corporation = corporation
@@ -121,13 +131,16 @@ module Engine
 
         def offshore_ferry?(path)
           path.exits.any? do |exit|
-            @game.ferry_links(path.hex.id, exit).any? { |(_, other_exit), _| other_exit == :offshore }
+            @game.ferry_links(path.hex.id, exit).any? do |(other_id, other_exit), _|
+              other_exit == :offshore && !@game.hex_by_id(other_id).assigned?(@game.class::BRANDT_TOKEN)
+            end
           end
         end
 
         def ferry_linked?(hex)
           @game.ferry_links(hex.id, :offshore).any? do |(other_id, exit), _|
-            exit.is_a?(Integer) && @game.hex_by_id(other_id).paths[exit].any? { |path| !path.nodes.empty? }
+            exit.is_a?(Integer) &&
+              @game.hex_by_id(other_id).paths[exit].any? { |path| !path.nodes.empty? && offshore_ferry?(path) }
           end
         end
 
@@ -146,9 +159,12 @@ module Engine
             found = []
             visited = {}
             visited_paths = {}
-            zone_hexes.flat_map { |hex| hex.tile.cities }.reject { |city| city.paths.empty? }.each do |city|
-              found << offshore_sea(city.hex)
-              city.walk(visited: visited, visited_paths: visited_paths, converging_path: false) do |path, _, _|
+            paths = {}
+            pruner = VisitedPathPruner.new(paths)
+            zone_hexes.flat_map { |hex| hex.tile.cities }.each do |city|
+              city.walk(visited: visited, visited_paths: visited_paths, converging_path: false,
+                        pruner: pruner, skip_paths: brandt_paths) do |path, _, _|
+                paths[path] = true
                 found.concat(arrow_seas(path))
                 found.concat(path.nodes.select(&:city?).map { |node| offshore_sea(node.hex) })
               end

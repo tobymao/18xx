@@ -107,8 +107,8 @@ module Engine
             raise GameError, 'Cannot nationalize this corporation' unless can_nationalize?(buyer, corporation)
             raise GameError, "Can't buy a share of #{corporation&.name}" unless can_buy?(buyer, bundle)
 
-            @log << "-- Nationalization: #{buyer.name} buys a #{bundle.percent}% share"\
-                    " of #{corporation.name} from #{seller.name} for #{@game.format_currency(price)} --"
+            @log << "-- Nationalization: #{buyer.name} buys a #{bundle.percent}% share "\
+                    "of #{corporation.name} from #{seller.name} for #{@game.format_currency(price)} --"
 
             @game.share_pool.transfer_shares(bundle,
                                              buyer,

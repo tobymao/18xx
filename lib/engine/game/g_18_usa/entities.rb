@@ -96,8 +96,8 @@ module Engine
                   'tile in a mining hex pointing to a revenue location, can place '\
                   'token to avoid $15 terrain fee. Marked yellow hexes cannot be '\
                   'upgraded. Hexes pay $10 extra revenue and do not count as a '\
-                  'stop. A tile upgrade action may be used to increase the revenue bonus to $20 in phase 3. '\
-                  ' May not start or end a route at an ore mine.',
+                  'stop. A tile upgrade action may be used to increase the revenue bonus to $20 in phase 3.  '\
+                  'May not start or end a route at an ore mine.',
             sym: 'P4',
             abilities: [
               {
@@ -485,8 +485,8 @@ module Engine
                   'tile in a mining hex pointing to a revenue location, can place '\
                   'token to avoid $15 terrain fee. Marked yellow hexes cannot be '\
                   'upgraded. Hexes pay $10 extra revenue and do not count as a '\
-                  'stop. A tile upgrade action may be used to increase the revenue bonus to $20 in phase 3. '\
-                  ' May not start or end a route at an ore mine.',
+                  'stop. A tile upgrade action may be used to increase the revenue bonus to $20 in phase 3.  '\
+                  'May not start or end a route at an ore mine.',
             sym: 'P24',
             abilities: [
               {
@@ -746,8 +746,8 @@ module Engine
             abilities: [],
             id: 'S11',
             name: '+10 / +20',
-            desc: 'This corporation\'s home city is worth $10 until phase 5, after which it is worth '\
-                  ' $20 more for the rest of the game',
+            desc: 'This corporation\'s home city is worth $10 until phase 5, after which it is worth  '\
+                  '$20 more for the rest of the game',
             value: 0,
           },
           {

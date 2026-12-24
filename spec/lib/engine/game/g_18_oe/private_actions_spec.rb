@@ -236,6 +236,8 @@ describe 'G18OE private pre-actions (§4.1, §6.1, §10)' do
     lille = game.lille_city
     wcf
 
+    expect(step.entity_choices(wcf)).to include('remove_private' => 'Remove from game')
+
     choose!(player, 'remove_private', wcf)
 
     expect(wcf.closed?).to be(true)

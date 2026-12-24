@@ -248,7 +248,7 @@ module Engine
           units[3] = true if optional_rules.include?(:unit_23)
           units[3] = true if optional_rules.include?(:unit_123)
 
-          case units.keys.sort.map(&:to_s).join
+          case units.keys.sort.join
           when '1', '2', '3'
             2
           when '12', '23'

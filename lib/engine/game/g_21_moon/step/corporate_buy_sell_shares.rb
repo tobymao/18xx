@@ -118,8 +118,8 @@ module Engine
             floated = corp.floated?
             old_price = corp.share_price
 
-            @log << "#{corp.name} issues #{share_str(bundle)} of #{corp.name} to the market"\
-                    " and receives #{@game.format_currency(bundle.price)}"
+            @log << "#{corp.name} issues #{share_str(bundle)} of #{corp.name} to the market "\
+                    "and receives #{@game.format_currency(bundle.price)}"
             @game.share_pool.transfer_shares(bundle,
                                              @game.share_pool,
                                              spender: @game.bank,

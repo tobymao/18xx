@@ -18,14 +18,14 @@ module Engine
 
             new_exits.all? { |edge| hex.neighbors[edge] } &&
               new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
-              old_paths_are_preserved(old_paths, new_paths) &&
+              old_paths_are_preserved?(old_paths, new_paths) &&
               # Count how many cities on the new tile that aren't included by any of the old tile.
               # Make sure this isn't more than the number of new cities added.
               # 1836jr30 D6 -> 54 adds more cities
               extra_cities >= new_ctedges.count { |newct| old_ctedges.none? { |oldct| newct.intersect?(oldct) } }
           end
 
-          def old_paths_are_preserved(old_paths, new_paths)
+          def old_paths_are_preserved?(old_paths, new_paths)
             # if gray phase, towns can be upgraded or downgraded
             # and there are no tiles mixed with towns and other things
             # so if it is gray phase, and the tile has towns, then we only need

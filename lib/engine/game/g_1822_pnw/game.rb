@@ -490,8 +490,6 @@ module Engine
           },
         ].freeze
 
-        UPGRADE_COST_L_TO_2_PHASE_2 = 80
-
         def operating_round(round_num)
           Engine::Game::G1822PNW::Round::Operating.new(self, [
             G1822::Step::DiscardTrain,
@@ -563,20 +561,6 @@ module Engine
         def total_rounds(name)
           # Return the total number of rounds for those with more than one.
           @operating_rounds if [self.class::OPERATING_ROUND_NAME, self.class::MERGER_ROUND_NAME].include?(name)
-        end
-
-        def discountable_trains_for(corporation)
-          discount_info = []
-
-          upgrade_cost = if @phase.name.to_i < 2
-                           self.class::UPGRADE_COST_L_TO_2
-                         else
-                           self.class::UPGRADE_COST_L_TO_2_PHASE_2
-                         end
-          corporation.trains.select { |t| t.name == 'L' }.each do |train|
-            discount_info << [train, train, '2', upgrade_cost]
-          end
-          discount_info
         end
 
         def starting_companies
@@ -1012,7 +996,7 @@ module Engine
 
           # If multiple routes gets mill bonus, get the biggest one.
           mill_bonus = routes.map { |r| calculate_mill_bonus(r) }.compact
-          mill_bonus.sort_by { |v| v[:revenue] }.reverse&.first
+          mill_bonus.reverse.max_by { |v| v[:revenue] }
         end
 
         def mill_hex?(hex)
@@ -1033,7 +1017,7 @@ module Engine
 
           # If multiple routes gets lumber baron bonus, get the biggest one.
           lumber_baron_bonus = routes.map { |r| calculate_lumber_baron_bonus(r) }.compact
-          lumber_baron_bonus.sort_by { |v| v[:revenue] }.reverse&.first
+          lumber_baron_bonus.reverse.max_by { |v| v[:revenue] }
         end
 
         def calculate_lumber_baron_bonus(route)
@@ -1096,14 +1080,14 @@ module Engine
           str
         end
 
-        def legal_city_and_town_tile(hex, tile)
+        def legal_city_and_town_tile?(hex, tile)
           @city_and_town_yellow_tiles ||= %w[5 6 57]
           @city_and_town_hex_names ||= %w[H19]
           @city_and_town_hex_names.include?(hex.name) && @city_and_town_yellow_tiles.include?(tile.name)
         end
 
         def upgrades_to?(from, to, special = false, selected_company: nil)
-          return true if legal_city_and_town_tile(from.hex, to) && from.color == :white
+          return true if legal_city_and_town_tile?(from.hex, to) && from.color == :white
           return true if from.color == :blue && to.color == :blue
           if to.name == 'PNW3' || boomtown_company?(selected_company)
             return to.name == 'PNW3' && boomtown_company?(selected_company)
@@ -1119,7 +1103,7 @@ module Engine
           super
         end
 
-        def upgrade_ignore_num_cities(from)
+        def upgrade_ignore_num_cities?(from)
           from.hex.id == 'O14' && from.color == :yellow
         end
 
@@ -1151,7 +1135,7 @@ module Engine
           tile.upgrades.sum { |u| u.terrains.empty? ? 0 : u.cost }
         end
 
-        def can_place_river(tile)
+        def can_place_river?(tile)
           @river_directions ||= { 'M4' => 5, 'N5' => 2, 'H13' => 1 }
           return false unless @river_directions.include?(tile.hex.id)
 
@@ -1249,7 +1233,7 @@ module Engine
           super
         end
 
-        def home_token_can_be_cheater
+        def home_token_can_be_cheater?
           true
         end
 

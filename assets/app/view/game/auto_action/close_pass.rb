@@ -11,9 +11,9 @@ module View
         end
 
         def description
-          'Automatically pass in the close companies phase.'\
-            ' This will persist from turn to turn.'\
-            ' It will deactivate itself when you control a company with negative income, unless configured not do so.'
+          'Automatically pass in the close companies phase. '\
+            'This will persist from turn to turn. '\
+            'It will deactivate itself when you control a company with negative income, unless configured not do so.'
         end
 
         def render

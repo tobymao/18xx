@@ -317,13 +317,13 @@ module Engine
 
         def maybe_ipo_next_block(corporation)
           block = @corporation_blocks.find { |corporation_block| corporation_block.include?(corporation) }
-          all_in_block_sold = block.all? { |corp| corp.shares.select(&:buyable).empty? }
+          all_in_block_sold = block.all? { |corp| corp.shares.none?(&:buyable) }
           return unless all_in_block_sold
           return if block == @corporation_blocks.last
 
           next_block = @corporation_blocks[@corporation_blocks.index(block) + 1]
-          @log << 'All shares of the current block have been sold.'\
-                  " The next block is now available, starting with #{next_block.first.name}"
+          @log << 'All shares of the current block have been sold. '\
+                  "The next block is now available, starting with #{next_block.first.name}"
           next_block.each { |corp_to_ipo| corp_to_ipo.ipoed = true }
         end
 
@@ -343,7 +343,7 @@ module Engine
           @cert_limit + @corporations.count { |corporation| major?(corporation) && player.percent_of(corporation) >= 80 }
         end
 
-        def check_sale_timing(entity, bundle)
+        def check_sale_timing?(entity, bundle)
           return super unless bundle.corporation == prussian
 
           prussian.floated?
@@ -579,7 +579,7 @@ module Engine
           end
 
           unless minor.trains.empty?
-            trains_str = "#{minor.trains.map(&:name).join(', ')} train#{minor.trains.size > 1 ? 's' : ''}"
+            trains_str = "#{minor.trains.map(&:name).join(', ')} train#{'s' if minor.trains.size > 1}"
             @log << "#{prussian.name} receives #{trains_str}"
             minor.trains.dup.each { |t| buy_train(prussian, t, :free) }
           end

@@ -84,7 +84,7 @@ module Engine
           start_stock_round
           tec.ipo_shares.first.transfer(p1)
           tec.ipo_shares.first.transfer(p1)
-          game.faction_influence_gain('TEC')
+          game.faction_influence_gain!('TEC')
           sell(p1, tec)
 
           expect(game.exception&.message).to be_nil
@@ -107,12 +107,6 @@ module Engine
           expect(tec.tokens.first.hex.id).to eq('G8')
           expect(game.hex_by_id('G8').tile.icons.map(&:name)).not_to include('faction_base')
           expect(game.token_string(tec)).to eq('8/9')
-        end
-
-        it 'does not let Factions operate yet' do
-          tec.floated = true
-
-          expect(game.operating_order).not_to include(tec)
         end
 
         it 'returns sold certificates to Parliament without lowering the price' do

@@ -301,9 +301,9 @@ module Engine
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
           {
             'nationalization' => ['CGR Formation',
-                                  'Corporations must pay back loans or forcefully be merged into the CGR.' \
-                                  ' Presidents may contribute personal cash but may not sell shares.' \
-                                  ' CGR does not form if all corporations pay back their loans'],
+                                  'Corporations must pay back loans or forcefully be merged into the CGR. ' \
+                                  'Presidents may contribute personal cash but may not sell shares. ' \
+                                  'CGR does not form if all corporations pay back their loans'],
             'remove_tokens' => ['Remove Port Token'],
             'no_more_escrow_corps' => ['New Corporations are Incremental Cap',
                                        'Does not affect corporations which have already been parred'],
@@ -538,8 +538,8 @@ module Engine
             dest_arr = Array(dest)
             d_goals = Array(dest_arr.first)
             d_start = dest_arr.size > 1 ? dest_arr.last : corporation_by_id(corp).coordinates
-            @destination_statuses[corp] = "Dest: Connect #{hex_by_id(d_start).tile.location_name} (#{d_start}) to"\
-                                          " #{hex_by_id(d_goals.first).tile.location_name} (#{d_goals})"
+            @destination_statuses[corp] = "Dest: Connect #{hex_by_id(d_start).tile.location_name} (#{d_start}) to "\
+                                          "#{hex_by_id(d_goals.first).tile.location_name} (#{d_goals})"
             dest_arr.each do |d|
               # Array(d).first allows us to treat 'E5' or %[O2 N3] identically
               hex_by_id(Array(d).first).original_tile.icons << Part::Icon.new(icon_path(corp))
@@ -800,14 +800,14 @@ module Engine
         STATUS_TEXT = {
           'escrow' => [
             'Escrow Cap',
-            'New corporations will be capitalized for the first 5 shares sold.'\
-            ' The money for the last 5 shares is held in escrow until'\
-            ' the corporation has destinated',
+            'New corporations will be capitalized for the first 5 shares sold. '\
+            'The money for the last 5 shares is held in escrow until '\
+            'the corporation has destinated',
           ],
           'incremental' => [
             'Incremental Cap',
-            'New corporations will be capitalized for all 10 shares as they are sold'\
-            ' regardless of if a corporation has destinated',
+            'New corporations will be capitalized for all 10 shares as they are sold '\
+            'regardless of if a corporation has destinated',
           ],
           'fullcap' => [
             'Full Cap',
@@ -1115,7 +1115,7 @@ module Engine
           index_for_trigger = @players.index(@nationalization_trigger)
           # This is based off the code in 18MEX; 10 appears to be an arbitrarily large integer
           #  where the exact value doesn't really matter
-          players_in_order = (0..@players.count - 1).to_a.sort_by { |i| i < index_for_trigger ? i + 10 : i }
+          players_in_order = (0..(@players.count - 1)).to_a.sort_by { |i| i < index_for_trigger ? i + 10 : i }
           # Determine the president before exchanging shares for ease of distribution
           shares_left_to_distribute = max_national_shares
           president_shares = 0
@@ -1139,8 +1139,8 @@ module Engine
               @false_national_president = player
               national.add_ability(FALSE_PRESIDENCY_ABILITY)
             elsif @false_national_president
-              @log << "Since #{president.name} is no longer president of the #{national.name} "\
-                      ' and is no longer obligated to buy a second share in the following SR'
+              @log << "Since #{president.name} is no longer president of the #{national.name}  "\
+                      'and is no longer obligated to buy a second share in the following SR'
               @false_national_president = nil
               national.remove_ability(FALSE_PRESIDENCY_ABILITY)
             end

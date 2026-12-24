@@ -47,8 +47,8 @@ module Engine
       -1
     end
 
-    def path(trains, corporation, **opts)
-      start_path_search(trains, corporation, **opts)
+    def path(trains, corporation, **)
+      start_path_search(trains, corporation, **)
       walk_path_slice { path_search_finished? }
       finish_path_search
     end

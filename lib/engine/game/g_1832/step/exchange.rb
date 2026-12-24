@@ -13,7 +13,7 @@ module Engine
           def can_gain?(entity, bundle, exchange: false)
             return super if !exchange || entity != @game.london_company.owner
 
-            !bought? && @game.london_can_invest_in?(bundle.corporation) && super
+            !bought? && @game.london_can_invest_in?(bundle.corporation) && !@game.historical_order_blocks?(bundle) && super
           end
 
           def can_exchange?(entity, bundle = nil)

@@ -828,8 +828,8 @@ module Engine
                          when :full_or
                            " : Game Ends at conclusion of #{round_end.short_name} #{turn}.#{operating_rounds}"
                          when :one_more_full_or_set
-                           " : Game Ends at conclusion of #{round_end.short_name}"\
-                           " #{@final_turn}.#{final_operating_rounds}"
+                           " : Game Ends at conclusion of #{round_end.short_name} "\
+                           "#{@final_turn}.#{final_operating_rounds}"
                          end
           end
 
@@ -846,7 +846,7 @@ module Engine
         def train_help(_entity, trains, _routes)
           help = []
 
-          if trains.select { |t| t.owner == @depot }.any? && !option_original_insolvency?
+          if trains.any? { |t| t.owner == @depot } && !option_original_insolvency?
             help << 'Leased trains ignore town/halt allowance.'
             if option_simplified_insolvency?
               help << "Simplified insolvency revenue: #{@depot.min_depot_train.name} train runs
@@ -856,7 +856,7 @@ module Engine
               help << "Max revenue possible: #{format_currency(40 + (@depot.min_depot_train.distance[0]['pay'] * 20))}"
             end
           end
-          if trains.select { |t| t.owner == @depot }.any? && option_original_insolvency?
+          if trains.any? { |t| t.owner == @depot } && option_original_insolvency?
             help << 'Leased trains run for half revenue (but full subsidies).'
           end
 

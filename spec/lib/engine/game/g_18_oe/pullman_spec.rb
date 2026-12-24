@@ -65,10 +65,13 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     expect(game.pullman(m)).to be_nil
   end
 
-  it 'gives no free Pullman when M is not floated' do
+  it "puts the free Pullman on M's charter when M is not floated" do
     game.event_pullmans_available!
+    m = game.corporation_by_id('M')
 
-    expect(depot_pullmans).to eq(10)
+    expect(depot_pullmans).to eq(9)
+    expect(game.pullman(m)).not_to be_nil
+    expect(m.cash).to eq(0)
   end
 
   it 'does not count a Pullman against the train limit' do
@@ -259,10 +262,11 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       advance_to_phase!(game, '4')
       allow(game).to receive(:can_buy_train_from_others?).and_return(true)
       minor = start_minor!(game, 'M', player, 'RU')
-      train = give!(minor, pullman_card)
+      game.event_pullmans_available!
+      train = game.pullman(minor)
       game.abandon_minor!(minor)
 
-      expect { buy!(major, train, 75) }.to raise_error(Engine::GameError, /abandoned/)
+      expect { buy!(major, train, 75) }.to raise_error(Engine::GameError, /Not a buyable train/)
     end
 
     it 'lets the first 4 buyer buy a Pullman in the same step' do
@@ -401,7 +405,8 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     end
 
     it "keeps M's Pullman on its charter when M is abandoned" do
-      held = give!(m, pullman_card)
+      game.event_pullmans_available!
+      held = game.pullman(m)
       other = fund!(game, start_major!(game, 'GWR', player), 500)
       allow(game).to receive(:can_buy_train_from_others?).and_return(true)
 
@@ -414,8 +419,27 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect(offered.map(&:name)).to include('P')
     end
 
+    it 'sends a non-M minor Pullman to the Open Market where another RR can buy it' do
+      non_m = start_minor!(game, 'G', player, 'UK')
+      held = give!(non_m, pullman_card)
+      three = give!(non_m, game.depot.upcoming.find { |t| t.name == '3' })
+      buyer = fund!(game, start_major!(game, 'GWR', player), 500)
+      round = operate_as!(enter_round!(game, game.operating_round(1)), buyer)
+      step = round_step(round, Engine::Game::G18OE::Step::BuyTrain)
+
+      game.abandon_minor!(non_m)
+
+      expect(non_m.trains).to be_empty
+      expect(game.pullman(non_m)).to be_nil
+      expect(game.depot.discarded).to include(held, three)
+      expect(step.buyable_trains(buyer)).to include(held)
+      step.process_buy_train(Engine::Action::BuyTrain.new(buyer, train: held, price: held.price))
+      expect(game.pullman(buyer)).to eq(held)
+      expect(game.depot.discarded).not_to include(held)
+    end
+
     it 'has no room for a RR at its train limit without a Pullman when only abandoned M holds one' do
-      give!(m, pullman_card)
+      game.event_pullmans_available!
       game.abandon_minor!(m)
       game.depot.upcoming.select { |t| game.pullman?(t) }.each { |t| game.depot.remove_train(t) }
       game.depot.depot_trains(clear: true)
@@ -426,7 +450,8 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     end
 
     it "gives M's Pullman to the major that buys abandoned M" do
-      held = give!(m, pullman_card)
+      game.event_pullmans_available!
+      held = game.pullman(m)
       game.abandon_minor!(m)
 
       game.add_minor_charter!(m, major)
@@ -434,8 +459,23 @@ describe 'G18OE Pullman cars (§11.6.2)' do
       expect(game.pullman(major)).to eq(held)
     end
 
+    it 'discards the earlier Pullman when the major buying abandoned M already owns one' do
+      own = give!(major, pullman_card)
+      m
+      game.event_pullmans_available!
+      held = game.pullman(m)
+      game.abandon_minor!(m)
+
+      game.add_minor_charter!(m, major)
+
+      expect(game.pullman(major)).to eq(held)
+      expect(game.depot.discarded).to include(own)
+      expect(game.depot.discarded).not_to include(held)
+    end
+
     it 'logs the trains taken from an abandoned minor when its charter is bought' do
-      give!(m, pullman_card)
+      m
+      game.event_pullmans_available!
       game.abandon_minor!(m)
 
       game.add_minor_charter!(m, major)
@@ -458,6 +498,47 @@ describe 'G18OE Pullman cars (§11.6.2)' do
 
       expect(major.trains.count { |t| game.pullman?(t) }).to eq(1)
       expect(game.depot.discarded.count { |t| game.pullman?(t) }).to eq(1)
+    end
+
+    it "keeps M's own Pullman when another merged minor brings a Pullman" do
+      m
+      major
+      game.event_pullmans_available!
+      held = game.pullman(m)
+      game.transfer(:trains, m, major)
+      game.add_minor_charter!(m, major)
+      c = start_minor!(game, 'C', player, 'UK')
+      other = give!(c, pullman_card)
+      game.transfer(:trains, c, major)
+      game.add_minor_charter!(c, major)
+
+      expect(game.pullman(major)).to equal(held)
+      expect(major.trains.count { |t| game.pullman?(t) }).to eq(1)
+      expect(game.depot.discarded).to include(other)
+      expect(game.depot.discarded).not_to include(held)
+    end
+
+    it "returns M's own Pullman to M's charter when its major forms a national" do
+      m
+      major
+      game.event_pullmans_available!
+      held = game.pullman(m)
+      game.transfer(:trains, m, major)
+      game.add_minor_charter!(m, major)
+      c = start_minor!(game, 'C', player, 'UK')
+      other = give!(c, pullman_card)
+      game.transfer(:trains, c, major)
+      game.add_minor_charter!(c, major)
+
+      game.form_national!(major)
+
+      expect(game.pullman(m)).to equal(held)
+      expect(game.depot.discarded).to include(other)
+      expect(game.depot.discarded).not_to include(held)
+      expect(major.trains.count { |t| game.pullman?(t) }).to eq(1)
+      expect(game.pullman(major)).not_to equal(held)
+      expect(game.abandoned_minor?(m)).to be(true)
+      expect(game.log.map(&:message)).to include("M's Pullman returns to M's charter")
     end
 
     it 'does not let a merging major decline the Pullman' do

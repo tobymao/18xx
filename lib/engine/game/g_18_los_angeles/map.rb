@@ -8,7 +8,7 @@ module Engine
       module Map
         TILES =
           G1846::Map::TILES
-            .reject { |k, _v| %w[298 299 300].include?(k) }
+            .except('298', '299', '300')
             .merge(
               {
                 '7' => 4,

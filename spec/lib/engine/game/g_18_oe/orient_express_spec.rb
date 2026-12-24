@@ -68,8 +68,8 @@ describe 'G18OE Orient Express (§12)' do
     let(:graph) { game.graph_for_entity(major) }
 
     def reach(*hex_ids)
-      nodes = hex_ids.to_h { |hex_id| [city_at(hex_id), true] }
-      allow(graph).to receive(:connected_nodes).with(major).and_return(nodes)
+      hexes = hex_ids.to_h { |hex_id| [game.hex_by_id(hex_id), true] }
+      allow(graph).to receive(:reachable_hexes).with(major).and_return(hexes)
     end
 
     it 'is reachable when the network connects a destination and an origin' do
@@ -88,6 +88,18 @@ describe 'G18OE Orient Express (§12)' do
       reach('M50')
 
       expect(game.orient_express_reachable?(major)).to be(false)
+    end
+
+    it 'is reachable when the only origins are full cities reached by sea' do
+      { 'M28' => %w[BEL], 'C74' => %w[MZA PLM] }.each do |hex_id, corporation_ids|
+        game.hex_by_id(hex_id).tile.cities.zip(corporation_ids).each do |city, corporation_id|
+          other = game.corporation_by_id(corporation_id)
+          city.place_token(other, other.next_token, free: true, check_tokenable: false)
+        end
+      end
+      game.clear_graph
+
+      expect(game.orient_express_reachable?(major)).to be(true)
     end
   end
 
@@ -262,6 +274,16 @@ describe 'G18OE Orient Express (§12)' do
       three
       second_two
 
+      expect(step.actions(major)).to eq(%w[run_routes])
+    end
+
+    it 'does not offer combining when no Orient Express city can be reached' do
+      major.tokens.each(&:remove!)
+      game.clear_graph
+      first_two
+      three
+
+      expect(game.orient_express_reachable?(major)).to be(false)
       expect(step.actions(major)).to eq(%w[run_routes])
     end
 
@@ -540,6 +562,13 @@ describe 'G18OE Orient Express (§12)' do
       route = route_for(train, [city_at('Q30', game: uk_fr), uk_fr.hex_by_id('AE46').tile.offboards.first], game: uk_fr)
 
       expect(uk_fr.orient_express_run?(route)).to be(true)
+    end
+
+    it 'reaches Constantinople by sea for combining trains (§12.1)' do
+      city_at('M28', game: uk_fr).place_token(uk_fr_major, uk_fr_major.next_token, free: true, check_tokenable: false)
+      uk_fr.clear_graph
+
+      expect(uk_fr.orient_express_reachable?(uk_fr_major)).to be(true)
     end
   end
 end

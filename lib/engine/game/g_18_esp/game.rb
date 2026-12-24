@@ -415,7 +415,7 @@ module Engine
             hex_by_id(hex).tile.cities.first.exchange_token(block_token)
             hex_by_id(hex).tile.cities.first.exchange_token(block_token)
           end
-          remove_extra_corporation_destination_icons if core
+          remove_extra_corporation_destination_icons if core?
         end
 
         def setup_corporations
@@ -445,7 +445,7 @@ module Engine
         end
 
         def setup_preround
-          setup_corporations unless core
+          setup_corporations unless core?
           setup_companies
         end
 
@@ -624,7 +624,7 @@ module Engine
           @log << "#{corporation.name} receives #{format_currency(corporation.cash)}"
         end
 
-        def home_token_can_be_cheater
+        def home_token_can_be_cheater?
           true
         end
 
@@ -688,7 +688,7 @@ module Engine
           #   fine (e.g., 18Chesapeake's OO cities merge to one city in brown)
           # - TODO: account for games that allow double dits to upgrade to one town
           return false if from.towns.count { |t| !t.halt? } != to.towns.count { |t| !t.halt? }
-          return false if !from.label && from.cities.size != to.cities.size && !upgrade_ignore_num_cities(from)
+          return false if !from.label && from.cities.size != to.cities.size && !upgrade_ignore_num_cities?(from)
           return false if from.cities.size > 1 && to.cities.size > 1 && !from.city_town_edges_are_subset_of?(to.city_town_edges)
 
           # but don't permit a labelled city to be downgraded to 0 cities.
@@ -736,7 +736,7 @@ module Engine
           routes.sum(&:subsidy)
         end
 
-        def check_for_destination_connection(entity)
+        def check_for_destination_connection?(entity)
           return false unless entity&.corporation?
           return true if entity.destination_connected?
 
@@ -750,7 +750,7 @@ module Engine
         def new_destination_connection?(entity)
           entity&.corporation? &&
             !entity.destination_connected? &&
-            check_for_destination_connection(entity)
+            check_for_destination_connection?(entity)
         end
 
         def clear_graph_for_entity(entity)
@@ -839,7 +839,7 @@ module Engine
         def revenue_for(route, stops)
           revenue = stops.sum { |stop| stop.halt? ? 0 : stop.route_revenue(route.phase, route.train) }
           bonus = route.hexes.sum do |hex|
-            tokened_mountain_pass(hex, route.train.owner) ? MOUNTAIN_PASS_TOKEN_BONUS[hex.id] : 0
+            tokened_mountain_pass?(hex, route.train.owner) ? MOUNTAIN_PASS_TOKEN_BONUS[hex.id] : 0
           end
           revenue += bonus
 
@@ -882,7 +882,7 @@ module Engine
           bonus
         end
 
-        def tokened_mountain_pass(hex, entity)
+        def tokened_mountain_pass?(hex, entity)
           mountain_pass_token_hex?(hex) &&
           hex.tile.stops.first.tokened_by?(entity)
         end
@@ -1253,8 +1253,8 @@ module Engine
             city.remove_reservation!(nonsurvivor)
           end
 
-          @log << "Replaced #{nonsurvivor.name} token in #{city.hex.id} with #{survivor.name}"\
-                  ' token'
+          @log << "Replaced #{nonsurvivor.name} token in #{city.hex.id} with #{survivor.name} "\
+                  'token'
 
           if nonsurvivor.ipoed
             new_token.place(city)
@@ -1309,13 +1309,13 @@ module Engine
           end
         end
 
-        def core
+        def core?
           @optional_rules&.include?(:core)
         end
 
         def game_corporations
           corps = self.class::CORPORATIONS
-          corps += self.class::EXTRA_CORPORATIONS unless core
+          corps += self.class::EXTRA_CORPORATIONS unless core?
           corps
         end
 

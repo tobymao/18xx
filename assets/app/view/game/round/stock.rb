@@ -244,7 +244,7 @@ module View
           partial = @current_entity.cash < @current_entity.debt
           amount = [@current_entity.cash, @current_entity.debt].min
           [h(:button, { on: { click: payoffdebt } },
-             "Pay off debt#{partial ? ' (Partial)' : ''} - #{@game.format_currency(amount)}")]
+             "Pay off debt#{' (Partial)' if partial} - #{@game.format_currency(amount)}")]
         end
 
         def render_payoff_player_debt_partial_button
@@ -287,8 +287,8 @@ module View
                                                            corporations: @step.merging_corporations))
           end
 
-          text = 'The merger has failed. The President did not have a share to donate to the system.' \
-                 " Press the 'Merge Failed' button to continue. You will not be able to undo to this point afterwards."
+          text = 'The merger has failed. The President did not have a share to donate to the system. ' \
+                 "Press the 'Merge Failed' button to continue. You will not be able to undo to this point afterwards."
           [h(:div, text),
            h(:button, { on: { click: failed_merge } }, 'Merge Failed')]
         end
@@ -421,7 +421,7 @@ module View
           children << h(:div, props, @step.mergeable_type(@mergeable_entity))
 
           hidden_corps = false
-          @show_other_players = true if @step.show_other_players
+          @show_other_players = true if @step.show_other_players?
           @step.mergeable_entities.each do |target|
             if @show_other_players || target.owner == @mergeable_entity.owner || !target.owner
               children << h(Corporation, corporation: target, selected_corporation: @selected_corporation)

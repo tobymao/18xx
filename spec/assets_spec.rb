@@ -405,6 +405,12 @@ describe 'Assets' do
       end
     end
 
+    ['1822PNW SRS', '1822PNW Short Scenario', '1880 Romania'].each do |title|
+      it "loads the parent of #{title} before the title itself" do
+        expect(render(titles: [title], app_route: "/map/#{title}")).to include("<h2>#{title}</h2>")
+      end
+    end
+
     it 'renders new_game' do
       expect(render(app_route: '/new_game')).to include('Create New Game')
       expect(render(app_route: '/new_game', title: '1889')).to include('Shikoku 1889')
@@ -753,6 +759,19 @@ describe 'Assets' do
       expect(late_html).not_to include('href="/icons/18_oe/plus_twenty.svg"')
     end
 
+    it 'renders the action log after a saved skip from a converted 18OE fixture' do
+      fixture = JSON.parse(File.read('public/fixtures/18OEUKSpainScenario/uk_spain_3p.json'))
+      action = fixture['actions'].find { |a| (a['auto_actions'] || []).any? { |auto| auto['type'] == 'skip' } }
+      data = fixture.merge('actions' => fixture['actions'].take_while { |a| a['id'] <= action['id'] })
+      html = render(titles: [fixture['title']], app_route: '/game/1',
+                    game_data: data, user: { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } })
+
+      expect(action['auto_actions'].map { |auto| auto['type'] }).to include('skip')
+      expect(html).to include('History', 'D lays tile #8 with rotation 3 on W12', 'D skips place a token',
+                              'D skips run routes', 'D does not run')
+      expect(html).not_to include('cannot be continued')
+    end
+
     describe 'Frost 1831' do
       def frost_game_until_float
         game = Engine::Game::GFrost1831::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1)
@@ -849,6 +868,132 @@ describe 'Assets' do
         }
 
         expect(render(app_route: '/game/1', **needs)).to include('Allocate Influence for CM (Influence Zone)', 'Influence Arena')
+      end
+
+      def frost_bot_action(game, step, entity, actions, neutral: false)
+        if actions.include?('choose')
+          choice = (frost_neutral_choice(game, step) if neutral) || step.choices.keys.first
+          choice = game.intervention_choices.keys.first if step.is_a?(Engine::Game::GFrost1831::Step::Intervention)
+          Engine::Action::Choose.new(entity, choice: choice)
+        elsif actions.include?('place_token')
+          hex = game.hexes.find { |h| step.available_hex(entity, h) }
+          Engine::Action::PlaceToken.new(entity, city: hex.tile.cities.first, slot: 0)
+        elsif actions.include?('buy_shares')
+          (frost_neutral_buy(game, step, entity) if neutral) || frost_bot_buy(game, step, entity)
+        elsif actions.include?('run_routes')
+          Engine::Action::RunRoutes.new(entity, routes: [])
+        elsif actions.include?('dividend')
+          Engine::Action::Dividend.new(entity, kind: 'withhold')
+        elsif actions.include?('buy_train') && frost_bot_train(game, step, entity)
+          train = game.depot.min_depot_train
+          Engine::Action::BuyTrain.new(entity, train: train, price: train.price)
+        else
+          Engine::Action::Pass.new(entity)
+        end
+      end
+
+      def frost_neutral_distances
+        movements = Engine::Game::GFrost1831::ParliamentMovement::MOVEMENTS
+        distances = { '3,4' => 0 }
+        until distances.size == movements.size
+          movements.each do |from, destinations|
+            reachable = destinations.filter_map { |d| distances[d] }.min
+            distances[from] = reachable + 1 if reachable && !distances[from]
+          end
+        end
+        distances
+      end
+
+      def frost_neutral_choice(game, step)
+        row, col = game.government_marker
+        step.choices.keys.min_by do |sym|
+          destination = Engine::Game::GFrost1831::ParliamentMovement.move(row, col, sym)
+          destination ? frost_neutral_distances[destination.join(',')] : 99
+        end
+      end
+
+      def frost_neutral_buy(game, step, player)
+        return Engine::Action::Pass.new(player) if game.government_neutral? && game.founded_factions.size > 1
+
+        row, col = game.government_marker
+        faction = game.factions.select { |f| step.can_buy?(player, f.ipo_shares.first&.to_bundle) }.min_by do |f|
+          frost_neutral_distances[Engine::Game::GFrost1831::ParliamentMovement.move(row, col, f.id)&.join(',')] || 99
+        end
+        Engine::Action::BuyShares.new(player, shares: faction.ipo_shares.first, percent: 10) if faction
+      end
+
+      def frost_bot_buy(game, step, player)
+        cm = game.corporation_by_id('CM')
+        intervening = game.corporation_factions(cm).map { |f| game.corporation_by_id(game.opposite_faction(f)) }
+        faction = intervening.find do |f|
+          !f.floated? && game.players.none? { |p| p != player && p.percent_of(f).positive? } &&
+            step.can_buy?(player, f.ipo_shares.first.to_bundle)
+        end
+        return Engine::Action::BuyShares.new(player, shares: faction.ipo_shares.first, percent: 10) if faction
+
+        corporations = game.corporations.reject { |c| game.faction?(c) }
+        unless corporations.any? { |c| c.owner == player }
+          corporation = corporations.find { |c| game.can_par?(c, player) }
+          price = game.stock_market.par_prices.find { |p| p.price == 100 }
+          return Engine::Action::Par.new(player, corporation: corporation, share_price: price)
+        end
+
+        corporation = corporations.find { |c| c.owner == player && !c.floated? }
+        share = corporation&.ipo_shares&.first
+        return Engine::Action::Pass.new(player) if !share || !step.can_buy?(player, share.to_bundle)
+
+        Engine::Action::BuyShares.new(player, shares: share, percent: 10)
+      end
+
+      def frost_bot_train(game, step, corporation)
+        train = game.depot.min_depot_train
+        wanted = train.name == '2' || (train.name == '3' && !game.parliament_open?)
+        wanted &&= corporation.id != 'CM' || corporation.trains.empty?
+        wanted && corporation.cash >= train.price && step.room?(corporation)
+      end
+
+      def frost_play_until(game, step_class, neutral: false)
+        200.times do
+          step = game.round.active_step
+          break if step.is_a?(step_class)
+
+          entity = game.current_entity
+          game.process_action(frost_bot_action(game, step, entity, step.actions(entity), neutral: neutral))
+        end
+        expect(game.round.active_step).to be_a(step_class)
+      end
+
+      def render_frost(game)
+        player = game.active_players.first
+        player = player.owner unless player.player?
+        render(
+          app_route: '/game/1',
+          game_data: {
+            id: 1,
+            user: { id: player.id, name: player.name },
+            players: game.players.sort_by(&:id).map { |p| { id: p.id, name: p.name } },
+            title: 'Frost 1831',
+            actions: game.actions.map(&:to_h),
+            loaded: true,
+          },
+          user: { id: player.id, name: player.name, settings: { consent: true } },
+        )
+      end
+
+      it 'renders the map to choose the stations of an Intervention' do
+        game = frost_game_until_float
+        frost_play_until(game, Engine::Game::GFrost1831::Step::Intervention)
+
+        expect(render_frost(game)).to include('New Grand Junction is being intervened.',
+                                              'Choose which faction between Guardians and Expansionists receives the station.',
+                                              'map-hexes')
+      end
+
+      it 'renders the choice of the first Faction to operate' do
+        game = frost_game_until_float
+        frost_play_until(game, Engine::Game::GFrost1831::Step::FirstOperatingFaction, neutral: true)
+
+        expect(render_frost(game)).to include('Which Faction operates first?', 'Technicians', 'Lords')
       end
     end
 

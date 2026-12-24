@@ -768,7 +768,7 @@ module Engine
           description
         end
 
-        def check_for_foreign_investor_connection(fi)
+        def check_for_foreign_investor_connection?(fi)
           return false unless fi&.shares&.first
 
           corporation = fi.shares.first.corporation

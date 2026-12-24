@@ -3,7 +3,7 @@
 module Engine
   module Step
     module TokenMerger
-      def tokens_in_same_hex(surviving, others)
+      def tokens_in_same_hex?(surviving, others)
         # Are there tokens in the same hex?
         # Most will be released by remove_duplicate_tokens, but NY style tiles need to be solved by the user
         surviving.tokens.filter_map(&:hex).intersect?(others_tokens(others).filter_map(&:hex))
@@ -13,7 +13,7 @@ module Engine
         tokens = surviving.tokens.map(&:hex).compact
 
         tokens.uniq.size != tokens.size ||
-        tokens_in_same_hex(surviving, others) ||
+        tokens_in_same_hex?(surviving, others) ||
         (surviving.tokens + others_tokens(others)).count(&:used) > @game.class::LIMIT_TOKENS_AFTER_MERGER
       end
 

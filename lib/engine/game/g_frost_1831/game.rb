@@ -8,12 +8,15 @@ require_relative 'faction'
 require_relative 'tiles'
 require_relative 'stock_market'
 require_relative 'round/stock'
+require_relative 'round/operating'
 require_relative 'step/buy_sell_par_shares'
 require_relative 'step/choose_factions'
 require_relative 'step/choose_influence'
 require_relative 'step/track'
 require_relative 'step/home_token'
 require_relative 'step/token'
+require_relative 'step/intervention'
+require_relative 'step/first_operating_faction'
 require_relative 'step/exchange'
 require_relative 'step/special_choose'
 require_relative 'step/buy_cert'
@@ -294,6 +297,8 @@ module Engine
 
         FACTION_BASE_ICON = 'faction_base'
 
+        INTERVENTION_CARDS = { 2 => 2, 3 => 2, 4 => 1, 5 => 1 }.freeze
+
         D_TRAIN = 'D'
 
         INFLUENCE_REASONS = {
@@ -430,7 +435,7 @@ module Engine
           corporation_influence_for(corporation, faction_sym) < corporation_influence_limit
         end
 
-        attr_reader :government_marker, :regulations
+        attr_reader :government_marker, :intervention, :regulations
 
         FACTION_TREASURY = 500
 
@@ -453,6 +458,11 @@ module Engine
           @pending_faction_choices = []
           @pending_influence_queue = []
           @deferred_turmoil = false
+          @intervention = nil
+          @first_operating_faction = nil
+          @intervention_certificates = Hash.new(0)
+          @intervention_cards_given = 0
+          @corporations_removed = 0
 
           setup_use_influence
         end
@@ -493,6 +503,19 @@ module Engine
           @corporations.select { |c| faction?(c) }
         end
 
+        def bank_sort(corporations)
+          factions, others = corporations.partition { |c| faction?(c) }
+          super(factions) + super(others)
+        end
+
+        def sorted_corporations
+          start = faction_order.index(governing_faction_sym || @first_operating_faction) || 0
+          arena = faction_order.rotate(start).map { |sym| corporation_by_id(sym) }
+          floated, others = (@corporations - factions).partition(&:floated?)
+          ipoed, rest = others.partition(&:ipoed)
+          arena + floated.sort + ipoed.sort + rest
+        end
+
         def faction_by_id(id)
           corporation_by_id(id)
         end
@@ -515,10 +538,13 @@ module Engine
 
         def status_array(corporation)
           if faction?(corporation)
-            return [
+            rows = [
               ["Influence: #{faction_influence(corporation.id)}/#{faction_influence_limit}", ''],
               ["Tokens: #{token_string(corporation)}", ''],
             ]
+            certificates = intervention_certificates(corporation)
+            rows << ["Intervention Certificates: #{certificates}", ''] if certificates.positive?
+            return rows
           end
 
           influence = corporation_influence(corporation)
@@ -583,7 +609,7 @@ module Engine
           end
 
           @corporation_influence[corporation.id][faction_sym] += 1
-          faction_influence_gain(faction_sym)
+          faction_influence_gain!(faction_sym)
           move_government(faction_sym)
         end
 
@@ -662,7 +688,7 @@ module Engine
           spend_player_influence!(player)
 
           if target == self.class::FACTION_CHOICE
-            faction_influence_gain(faction)
+            faction_influence_gain!(faction)
             @log << "#{player.name} allocates Influence directly to #{faction_display_name(faction)}"
           else
             corporation = corporation_by_id(target)
@@ -718,6 +744,7 @@ module Engine
         def stock_round
           GFrost1831::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
+            GFrost1831::Step::Intervention,
             GFrost1831::Step::ChooseFactions,
             GFrost1831::Step::ChooseInfluence,
             GFrost1831::Step::HomeToken,
@@ -733,10 +760,17 @@ module Engine
                                       sold_out_top_row_movement: self.class::SOLD_OUT_TOP_ROW_MOVEMENT)
         end
 
+        def new_operating_round(round_num = 1)
+          @first_operating_faction = governing_faction_sym
+          super
+        end
+
         def operating_round(round_num)
-          Engine::Round::Operating.new(self, [
+          GFrost1831::Round::Operating.new(self, [
             Engine::Step::Bankrupt,
             GFrost1831::Step::HomeToken,
+            GFrost1831::Step::Intervention,
+            GFrost1831::Step::FirstOperatingFaction,
             GFrost1831::Step::ChooseInfluence,
             GFrost1831::Step::SpecialChoose,
             GFrost1831::Step::SpecialTrack,
@@ -749,6 +783,166 @@ module Engine
             Engine::Step::BuyTrain,
             [Engine::Step::BuyCompany, { blocks: true }],
           ], round_num: round_num)
+        end
+
+        def close_corporations_in_close_cell!
+          return if @intervention
+
+          corporation = @corporations.find { |c| !faction?(c) && !c.closed? && c.share_price&.type == :close }
+          return unless corporation
+
+          start_intervention!(corporation)
+          true
+        end
+
+        def start_intervention!(corporation)
+          @log << "-- #{corporation.name} enters Intervention Zone! --"
+          factions = intervening_factions(corporation)
+          give_intervention_certificates!(corporation, factions)
+          compensate_certificates!(corporation)
+          @intervention = { corporation: corporation, factions: factions }
+          @round.clear_cache!
+          finish_intervention! if intervention_replacements.empty?
+        end
+
+        def intervening_factions(corporation)
+          corporation_factions(corporation).map { |f| faction_by_id(opposite_faction(f)) }.select(&:floated?)
+        end
+
+        def intervention_certificates(faction)
+          @intervention_certificates[faction.id]
+        end
+
+        def give_intervention_certificates!(corporation, factions)
+          factions.each do |faction|
+            @intervention_certificates[faction.id] += 1
+            @log << "#{faction.full_name} receives 1 certificate of #{corporation.name}"
+          end
+        end
+
+        def compensate_certificates!(corporation)
+          president = corporation.owner
+          corporation.player_share_holders.each do |player, percent|
+            next if player == president || !percent.positive?
+
+            amount = corporation.par_price.price * (percent.to_f / corporation.share_percent).floor
+            from_treasury = [corporation.cash, amount].min
+            corporation.spend(from_treasury, player) if from_treasury.positive?
+            pay_compensation_shortfall!(president, player, amount - from_treasury) if amount > from_treasury
+            @log << "#{player.name} receives #{format_currency(amount)} compensation for #{corporation.name} shares"
+          end
+        end
+
+        def pay_compensation_shortfall!(president, player, amount)
+          loan = amount - president.cash
+          if loan.positive?
+            president.take_cash_loan(loan, @bank)
+            @log << "#{president.name} takes on #{format_currency(loan)} loan"
+          end
+          president.spend(amount, player)
+        end
+
+        def action_processed(action)
+          repay_player_loans!
+          super
+        end
+
+        def repay_player_loans!
+          @players.each { |player| payoff_player_loan(player) if player.debt.positive? && player.cash.positive? }
+        end
+
+        def intervention_choices
+          return {} unless @intervention
+
+          intervention_replacements.to_h { |token, faction| ["#{token.city.hex.id}:#{faction.id}", [token, faction]] }
+        end
+
+        def replace_station!(token, faction)
+          corporation = @intervention[:corporation]
+          city = token.city
+          token.remove!
+          city.remove_reservation!(corporation)
+          city.place_token(faction, faction.next_base, check_tokenable: false)
+          from = faction.share_price
+          @stock_market.move_right(faction)
+          @log << "#{faction.full_name} replaces the station of #{corporation.name} in #{city.hex.name} with a base"
+          log_share_price(faction, from)
+          clear_graph
+          @intervention[:factions].delete(faction)
+          replacements = intervention_replacements
+          return finish_intervention! if replacements.empty?
+
+          replace_station!(*replacements.first) if replacements.one?
+        end
+
+        def intervention_replacements
+          stations = @intervention[:corporation].tokens.select(&:used)
+          factions = @intervention[:factions]
+          most = max_replacements(stations, factions)
+          return [] if most.zero?
+
+          stations.product(factions).select do |token, faction|
+            base_allowed?(faction, token) &&
+              max_replacements(stations - [token], factions - [faction]) == most - 1
+          end
+        end
+
+        def max_replacements(stations, factions)
+          return 0 if stations.empty? || factions.empty?
+
+          faction, *others = factions
+          with_faction = stations.select { |token| base_allowed?(faction, token) }
+                                 .map { |token| 1 + max_replacements(stations - [token], others) }
+          [max_replacements(stations, others), *with_faction].max
+        end
+
+        def base_allowed?(faction, token)
+          faction.tokens_available.positive? && !faction_base_in_hex?(faction, token.city.hex)
+        end
+
+        def faction_base_in_hex?(faction, hex)
+          hex.tile.cities.any? { |city| city.tokened_by?(faction) }
+        end
+
+        def finish_intervention!
+          corporation = @intervention[:corporation]
+          @intervention = nil
+          give_intervention_cards!(corporation.owner)
+          @corporation_influence.delete(corporation.id)
+          @corporation_factions.delete(corporation.id)
+          @log << "#{corporation.name} is removed from the game"
+          close_corporation(corporation, quiet: true)
+          corporation_removed!
+        end
+
+        def give_intervention_cards!(player)
+          count = intervention_card_count
+          count.times do
+            @intervention_cards_given += 1
+            card = Engine::Company.new(**self.class::INTERVENTION_CARD_COMPANY,
+                                       sym: "#{self.class::INTERVENTION_CARD_COMPANY[:sym]}#{@intervention_cards_given}")
+            card.owner = player
+            player.companies << card
+            @companies << card
+          end
+          update_cache(:companies)
+          @log << "#{player.name} receives #{count} Intervention #{count == 1 ? 'Card' : 'Cards'}"
+        end
+
+        def intervention_card_count
+          self.class::INTERVENTION_CARDS[@players.size]
+        end
+
+        def corporation_removed!
+          @corporations_removed += 1
+          return if @corporations_removed < 2
+
+          train = @depot.min_depot_train
+          return unless train
+
+          @depot.remove_train(train)
+          @log << "-- #{train.name} train removed from the game (#{@corporations_removed} corporations removed) --"
+          @phase.buying_train!(nil, train, @depot)
         end
 
         def parliament_open?
@@ -773,7 +967,29 @@ module Engine
         end
 
         def operating_order
-          super.reject { |c| faction?(c) }
+          faction_operating_order + super.reject { |c| faction?(c) }
+        end
+
+        def founded_factions
+          factions.select(&:floated?)
+        end
+
+        def faction_operating_order
+          start = faction_order.index(@first_operating_faction) || 0
+          faction_order.rotate(start).filter_map { |sym| founded_factions.find { |f| f.id == sym } }
+        end
+
+        def first_operating_faction_pending?
+          @first_operating_faction.nil? && founded_factions.size > 1
+        end
+
+        def first_operating_faction_chooser
+          @players.reject(&:bankrupt).first
+        end
+
+        def choose_first_operating_faction!(player, faction)
+          @first_operating_faction = faction.id
+          @log << "#{player.name} chooses #{faction.full_name} as the first Faction of the Operating Round"
         end
 
         def sold_shares_destination(corporation)
@@ -818,7 +1034,7 @@ module Engine
           self.class::FACTION_INFLUENCE_LIMITS[@phase.name]
         end
 
-        def faction_influence_gain(faction_sym)
+        def faction_influence_gain!(faction_sym)
           limit = faction_influence_limit
           if @faction_influence[faction_sym] >= limit
             @log << "#{faction_display_name(faction_sym)} has reached the limit of #{limit} "\
@@ -830,7 +1046,7 @@ module Engine
           true
         end
 
-        def faction_influence_lose(faction_sym)
+        def faction_influence_lose!(faction_sym)
           return false unless @faction_influence[faction_sym].positive?
 
           @faction_influence[faction_sym] -= 1
@@ -899,8 +1115,8 @@ module Engine
           @log << "Opposition: #{faction_display_name(opposition)}"
           return if level < self.class::TURMOIL_INFLUENCE_LEVEL
 
-          @log << "#{faction_display_name(governing)} gains 1 Influence in Parliament" if faction_influence_gain(governing)
-          return unless faction_influence_lose(opposition)
+          @log << "#{faction_display_name(governing)} gains 1 Influence in Parliament" if faction_influence_gain!(governing)
+          return unless faction_influence_lose!(opposition)
 
           @log << "#{faction_display_name(opposition)} loses 1 Influence in Parliament"
         end
@@ -912,7 +1128,7 @@ module Engine
         def move_regulation(regulation_id, direction)
           regulation = @regulations[regulation_id]
           position = regulation[:position] + (direction == :up ? 1 : -1)
-          regulation[:position] = [[position, self.class::LOOSE].max, self.class::TIGHT].min
+          regulation[:position] = position.clamp(self.class::LOOSE, self.class::TIGHT)
           apply_r3_limits if regulation_id == 'R3'
         end
 

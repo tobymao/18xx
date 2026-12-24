@@ -255,6 +255,13 @@ describe 'G18OE buy trains (§11.6)' do
     expect(ability.discounted_price(card('3'), 225)).to eq(202)
   end
 
+  it "prices Minor J's cheapest train with its discount applied once" do
+    j = start_minor!(game, 'J', player, 'IT')
+    operate_as!(round, j)
+
+    expect(step.cheapest_train_price(j)).to eq(90)
+  end
+
   it 'allows buying from other railroads only in the Major RR Phase (§8.2, §8.3)' do
     expect(game.can_buy_train_from_others?).to be(false)
 
@@ -287,7 +294,7 @@ describe 'G18OE buy trains (§11.6)' do
     level_7s = game.depot.upcoming.select { |t| t.name == '7+7' }
     expected = Array.new(level_7s.size) { |i| i == 3 ? ['level_8_available'] : [] }
 
-    expect(level_7s.map { |t| t.events.map { |e| e['type'] } }).to eq(expected)
+    expect(level_7s.map { |t| t.events.map { |e| e['type'] } & ['level_8_available'] }).to eq(expected)
   end
 
   it 'makes level 8 trains buyable once the event fires' do

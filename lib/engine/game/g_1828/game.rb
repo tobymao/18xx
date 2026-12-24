@@ -304,8 +304,8 @@ module Engine
           'brown_par' => ['Brown phase pars',
                           '$120 par price is now available'],
           'remove_corporations' => ['Unparred corporations removed',
-                                    'All unparred corporations are removed at the beginning of next stock round.' \
-                                    ' Blocking tokens placed in home stations.']
+                                    'All unparred corporations are removed at the beginning of next stock round. ' \
+                                    'Blocking tokens placed in home stations.']
         ).freeze
 
         VA_COALFIELDS_HEX = 'K11'
@@ -742,7 +742,7 @@ module Engine
         end
 
         def remove_train(train, exported: false)
-          super(train, exported: exported)
+          super
 
           train.owner.remove_train(train) if train.owner&.system?
         end
@@ -764,7 +764,7 @@ module Engine
             raise GameError, 'route to Virginia Coalfields requires Coal Marker'
           end
 
-          raise GameError, 'route must include laid tile' if corporation.id == 'C&P' && !route_uses_tile_lay(route)
+          raise GameError, 'route must include laid tile' if corporation.id == 'C&P' && !route_uses_tile_lay?(route)
 
           super
         end
@@ -877,7 +877,7 @@ module Engine
           route.connection_hex_ids.include?(self.class::VA_COALFIELDS_HEX)
         end
 
-        def route_uses_tile_lay(route)
+        def route_uses_tile_lay?(route)
           stops = route.visited_stops
           tile = @round.laid_hexes.first&.tile
 

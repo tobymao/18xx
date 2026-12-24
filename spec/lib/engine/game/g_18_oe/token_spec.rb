@@ -87,7 +87,7 @@ describe 'G18OE place token (§11.2)' do
       christiania.place_token(corp('GSWR'), corp('GSWR').next_token, free: true)
 
       expect { token_step.process_place_token(place_token(token_index: 3, cost: 100)) }
-        .to raise_error(Engine::GameError, /cannot place token/)
+        .to raise_error(Engine::GameError, /not connected/)
 
       expect(major.cash).to eq(110)
       expect(major.tokens[3]).to have_attributes(price: 60, used: false)
@@ -311,5 +311,82 @@ describe 'G18OE place token (§11.2)' do
 
       expect(hex.tile.cities[0].tokened_by?(sb)).to be(true)
     end
+  end
+end
+
+describe 'G18OE saved token skips' do
+  include G18OESpecHelpers
+
+  let(:game) { new_game }
+  let(:player) { game.players.first }
+  let(:minor) { start_minor!(game, 'K', player, 'RU') }
+  let(:steps) do
+    [Engine::Game::G18OE::Step::Track, Engine::Game::G18OE::Step::Token, Engine::Game::G18OE::Step::BuyTrain]
+  end
+
+  def prepare_round!(target_game, entity, step_classes)
+    round = Engine::Round::Operating.new(target_game, step_classes, round_num: 1)
+    round.entities = [entity]
+    round.instance_variable_set(:@current_operator, entity)
+    enter_round!(target_game, round)
+    round
+  end
+
+  it 'records and replays a token skip without asking the graph' do
+    round = prepare_round!(game, minor, steps)
+    action = Engine::Action::Pass.new(minor)
+    game.process_action(action, add_auto_actions: true).maybe_raise!
+    recorded = JSON.parse(JSON.generate(action.to_h))
+
+    autos = recorded.fetch('auto_actions')
+    expect(autos.map { |auto| auto['type'] }).to eq(%w[skip])
+    expect(autos.map { |auto| auto['entity'] }).to eq(%w[K])
+    expect(round_step(round, Engine::Game::G18OE::Step::Token)).to be_passed
+    expect(game.log.map(&:message)).to include('K skips place a token')
+
+    replay = new_game
+    replay_minor = start_minor!(replay, 'K', replay.players.first, 'RU')
+    replay_round = prepare_round!(replay, replay_minor, steps)
+    replay.instance_variable_set(:@loading, true)
+    expect(replay).not_to receive(:token_graph_for_entity)
+    expect(replay.graph).not_to receive(:compute)
+    replay.process_action(recorded).maybe_raise!
+
+    expect(round_step(replay_round, Engine::Game::G18OE::Step::Token)).to be_passed
+    expect(replay.log.map(&:message)).to include('K skips place a token')
+  end
+
+  it 'refuses a skip when the railroad can place a token' do
+    major = start_major!(game, 'DSJ', player)
+    round = station_token_round!(game, major)
+    step = round.active_step
+
+    expect(step.actions(major)).to eq(%w[place_token pass])
+    expect { act!(round, Engine::Action::Skip.new(major)) }
+      .to raise_error(Engine::GameError, /Blocking step Place a Token cannot process action skip/)
+  end
+
+  it 'trusts a saved token skip while loading even when the railroad can place a token' do
+    major = start_major!(game, 'DSJ', player)
+    round = station_token_round!(game, major)
+    step = round.active_step
+    game.instance_variable_set(:@loading, true)
+    expect(game).not_to receive(:token_graph_for_entity)
+
+    expect(step.actions(major)).to eq(%w[place_token pass skip])
+    act!(round, Engine::Action::Skip.new(major))
+
+    expect(step).to be_passed
+    expect(game.log.map(&:message)).to include("#{major.name} skips place a token")
+  end
+
+  it 'does not save a skip when the railroad has no station token left' do
+    round = station_token_round!(game, minor)
+    step = round.active_step
+    minor.tokens.each { |token| token.used = true }
+    expect(game).not_to receive(:token_graph_for_entity)
+
+    expect(step.actions(minor)).to eq([])
+    expect(step.auto_actions(minor)).to be_nil
   end
 end

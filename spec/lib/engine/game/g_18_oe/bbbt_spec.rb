@@ -71,6 +71,19 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(player.companies).not_to include(bbbt)
     end
 
+    it 'stops the other players\' programs on their next turn' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      act!(game, Engine::Action::ProgramBuyShares.new(fund!(game, rival), corporation: regional, until_condition: 2))
+      act!(game, Engine::Action::ProgramSharePass.new(game.players[2]))
+      choose!(player, 'bbbt_repar', bbbt)
+      choose!(player, 'repar_75', regional)
+
+      2.times do
+        act!(round, Engine::Action::Pass.new(round.current_entity))
+        expect(round.auto_actions.map(&:reason)).to eq(['Unknown action choose disabling for safety'])
+      end
+    end
+
     it 'can be cancelled without using the private or the stock action' do
       choose!(player, 'bbbt_repar', bbbt)
       act!(round, Engine::Action::Pass.new(player))
@@ -102,14 +115,14 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
     context 'with a major' do
       let!(:major) { start_major!(game, 'LNWR', player) }
 
-      it 'moves the par marker and the market value together' do
+      it 'moves the par marker but keeps the market value' do
         choose!(player, 'bbbt_repar', bbbt)
         choose!(player, 'repar_120', major)
 
         expect(major.par_price.price).to eq(120)
-        expect(major.share_price.price).to eq(120)
-        expect(cell(game, 120, :convert_range).corporations).to include(major)
-        expect(cell(game, 75, :convert_range).corporations).not_to include(major)
+        expect(major.share_price.price).to eq(75)
+        expect(cell(game, 75, :convert_range).corporations).to include(major)
+        expect(cell(game, 120, :convert_range).corporations).not_to include(major)
         expect(major.treasury_shares.first.price).to eq(120)
       end
 
@@ -194,6 +207,14 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(game.status_array(regional)).to include(['Custodianship: a'])
     end
 
+    it 'leaves the other players\' programs on' do
+      act!(game, Engine::Action::ProgramSharePass.new(rival))
+      reserve!
+      act!(round, Engine::Action::Pass.new(player))
+
+      expect(round.auto_actions.map(&:class)).to eq([Engine::Action::Pass])
+    end
+
     it 'blocks other players from buying the reserved share but not the other one' do
       allow(game).to receive(:major_phase?).and_return(true)
       reserve!
@@ -237,6 +258,23 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(game.custodial_share(regional)).to be_nil
       expect(share.buyable).to be(true)
       expect(bbbt).to be_closed
+    end
+
+    it 'offers the owner buy_shares when only the custodial share remains in a stock round' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      major = start_major!(game, 'PLM', player)
+      choose!(player, 'bbbt_custody', bbbt)
+      choose!(player, 'custody', major)
+      reservation = game.custodial_share(major)
+      [regional, major].each do |corporation|
+        (corporation.treasury_shares - [reservation]).each do |share|
+          game.share_pool.transfer_shares(Engine::ShareBundle.new(share), rival)
+        end
+      end
+      fund!(game, player)
+
+      expect(step.can_buy?(player, reservation.to_bundle)).to be(true)
+      expect(step.actions(player)).to include('buy_shares')
     end
 
     it 'never lets a rival buy the reserved share' do
@@ -419,6 +457,28 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(game.custodial_share(major)).to eq(reservation)
       expect(bbbt).not_to be_closed
       expect(game.face_down_private?(bbbt)).to be(true)
+    end
+
+    it 'offers the conversion step-5 purchase when the custodial share is first in the treasury (§9.3)' do
+      allow(game).to receive(:major_phase?).and_return(true)
+      reserve!
+      take_treasury_shares!(game, player, regional, 1)
+      expect(regional.ipo_shares).to eq([reserved])
+
+      act!(round, Engine::Action::Convert.new(regional))
+      expect(step.actions(player)).to include('buy_shares', 'pass')
+      act!(round, Engine::Action::Pass.new(player))
+
+      expect(regional.type).to eq(:major)
+      expect(round.current_entity).to eq(player)
+      expect(step.actions(player)).to include('buy_shares', 'pass')
+
+      buyable = regional.ipo_shares.find(&:buyable)
+      expect(buyable).not_to be_nil
+      act!(round, Engine::Action::BuyShares.new(player, shares: [buyable], percent: buyable.percent))
+
+      expect(player.shares_of(regional)).to include(buyable)
+      expect(round.current_entity).not_to eq(player)
     end
 
     it 'moves the custodial share to the Open Market and removes the marker when forming a national (§9.4)' do

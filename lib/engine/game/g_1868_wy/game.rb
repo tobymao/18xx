@@ -2130,7 +2130,7 @@ module Engine
           private_earns(
             10 * casper_trains,
             midwest_oil,
-            "#{casper_trains} train#{casper_trains == 1 ? '' : 's'} visited Casper (#{CASPER_HEX})"
+            "#{casper_trains} train#{'s' unless casper_trains == 1} visited Casper (#{CASPER_HEX})"
           )
         end
 
@@ -2196,7 +2196,7 @@ module Engine
 
           if forts.positive?
             revenue = forts * (route.corporation == trabing_bros.owner ? 20 : 10)
-            { revenue: revenue, description: " + #{forts} Fort#{forts == 1 ? '' : 's'}" }
+            { revenue: revenue, description: " + #{forts} Fort#{'s' unless forts == 1}" }
           else
             { revenue: 0, description: '' }
           end

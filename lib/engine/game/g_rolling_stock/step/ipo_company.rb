@@ -69,7 +69,7 @@ module Engine
             raise GameError, "#{player.name} does not have #{@game.format_currency(diff)} to spend on IPO" if player.cash < diff
 
             @log << "#{player.name} pays difference of #{@game.format_currency(diff)} to #{corporation.name} "\
-                    "and receives #{num_to_buy} share#{num_to_buy > 1 ? 's' : ''}"
+                    "and receives #{num_to_buy} share#{'s' if num_to_buy > 1}"
             player.spend(diff, corporation) if diff.positive?
             num_to_buy.times do |i|
               @game.share_pool.buy_shares(player, shares[i].to_bundle, exchange: :free, silent: true)
@@ -79,7 +79,7 @@ module Engine
             num_to_buy.times do |i|
               @game.share_pool.sell_shares(shares[num_to_buy + i].to_bundle, silent: true)
             end
-            @log << "#{corporation.name} issues #{num_to_buy} share#{num_to_buy > 1 ? 's' : ''} and receives "\
+            @log << "#{corporation.name} issues #{num_to_buy} share#{'s' if num_to_buy > 1} and receives "\
                     "#{@game.format_currency(share_price.price * num_to_buy)}"
           end
 
@@ -111,7 +111,7 @@ module Engine
             company.owner.cash
           end
 
-          def par_price_only(_corporation, _price)
+          def par_price_only?(_corporation, _price)
             true
           end
         end

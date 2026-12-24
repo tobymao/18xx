@@ -192,7 +192,7 @@ module View
 
         rows = @depot.trains.reject(&:reserved).group_by(&:sym).map do |sym, trains|
           remaining = @depot.upcoming.select { |t| t.sym == sym }
-          train = trains.first
+          train = remaining.find(&:unlimited) || trains.first
           # standard discount for entire train group (all variants)
           discounts = train.discount&.group_by { |_k, v| v }&.map do |price, price_discounts|
             h('span.nowrap', "#{price_discounts.map(&:first).join(', ')}→#{@game.format_currency(price)}")
@@ -232,10 +232,10 @@ module View
             end
           end
           event_text = event_text.flat_map { |e| [h('span.nowrap', e), ', '] }[0..-2]
-          name = (@game.info_available_train(first_train, train) ? '→' : '') + @game.info_train_name(train)
+          name = (@game.info_available_train?(first_train, train) ? '→' : '') + @game.info_train_name(train)
 
           remaining =
-            if trains.first.unlimited
+            if train.unlimited
               remaining.empty? ? '0' : '∞'
             else
               "#{remaining.size} / #{trains.size}"

@@ -206,10 +206,10 @@ module Engine
           return super if train[:num] == 'unlimited'
           return train[:num] unless train[:name] == '6'
 
-          optional_6_train ? 3 : 2
+          optional_6_train? ? 3 : 2
         end
 
-        def optional_6_train
+        def optional_6_train?
           @optional_rules&.include?(:optional_6_train)
         end
       end

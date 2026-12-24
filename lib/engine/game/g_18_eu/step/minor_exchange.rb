@@ -62,8 +62,8 @@ module Engine
         def transfer_treasury(source, destination)
           return unless source.cash.positive?
 
-          @game.log << "#{destination.name} takes #{@game.format_currency(source.cash)}"\
-                       " from #{source.name} remaining cash"
+          @game.log << "#{destination.name} takes #{@game.format_currency(source.cash)} "\
+                       "from #{source.name} remaining cash"
 
           source.spend(source.cash, destination)
         end
@@ -81,8 +81,8 @@ module Engine
             transferred = @game.transfer(:trains, source, destination)
           end
 
-          @game.log << "#{destination.name} takes #{transferred.map(&:name).join(', ')}"\
-                       " train#{transferred.one? ? '' : 's'} from #{source.name}"
+          @game.log << "#{destination.name} takes #{transferred.map(&:name).join(', ')} "\
+                       "train#{'s' unless transferred.one?} from #{source.name}"
 
           @game.maybe_discard_pullman(destination)
         end

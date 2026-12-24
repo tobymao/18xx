@@ -34,6 +34,10 @@ module Engine
           def num_trains(train)
             train[:name] == '7+7' ? 'unlimited' : super
           end
+
+          def with_unlimited_level_7_event(trains)
+            trains
+          end
         end
       end
       let(:game) { game_class.new(%w[a b c], seed: 1) }

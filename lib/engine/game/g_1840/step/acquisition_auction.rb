@@ -142,7 +142,7 @@ module Engine
             'Available Tramways'
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
 
@@ -169,7 +169,7 @@ module Engine
           protected
 
           def add_bid(bid)
-            super(bid)
+            super
             corporation = bid.corporation
             entity = bid.entity
             price = bid.price

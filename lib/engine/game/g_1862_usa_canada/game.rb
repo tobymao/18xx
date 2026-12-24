@@ -540,11 +540,6 @@ module Engine
           @phase.status.include?('two_tile_lays') ? self.class::TWO_TILE_LAYS : self.class::YELLOW_TILE_LAY
         end
 
-        def place_home_token(corporation)
-          super
-          clear_graph_for_entity(corporation)
-        end
-
         def corp_groups
           @corp_groups ||= CORP_GROUPS.transform_values { |syms| syms.map { |s| corporation_by_id(s) } }
         end
@@ -575,7 +570,7 @@ module Engine
         def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
           effective_percent = bundle.percent - (swap&.percent || 0)
           movement ||= effective_percent >= 10 ? :down_block : :none
-          super(bundle, allow_president_change: allow_president_change, swap: swap, movement: movement)
+          super
         end
 
         def stock_round

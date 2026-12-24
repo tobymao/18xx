@@ -19,7 +19,7 @@ module Engine
           def resolve_bids
             if @process_round_end_auction
               @companies.dup.each do |company|
-                resolve_bids_for_company(company)
+                resolve_bids_for_company!(company)
                 break if @auctioning == company
               end
 
@@ -58,7 +58,7 @@ module Engine
             @log << '-- Resume auction round --'
           end
 
-          def resolve_bids_for_company(company)
+          def resolve_bids_for_company!(company)
             resolved = false
             is_new_auction = company != @auctioning
             @auctioning = nil

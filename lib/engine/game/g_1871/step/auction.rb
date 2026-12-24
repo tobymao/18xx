@@ -59,11 +59,11 @@ module Engine
             yield company, bids unless bids.empty?
           end
 
-          def show_map
+          def show_map?
             true
           end
 
-          def show_companies
+          def show_companies?
             true
           end
 
@@ -164,7 +164,7 @@ module Engine
           private
 
           def add_bid(bid)
-            super(bid)
+            super
             company = bid.company
             entity = bid.entity
             price = bid.price

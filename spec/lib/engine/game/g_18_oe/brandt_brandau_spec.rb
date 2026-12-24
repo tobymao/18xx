@@ -240,7 +240,7 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
     before do
       lnwr
       mover
-      liverpool_hex.assign!('BBE')
+      game.place_brandt_token!(liverpool_hex)
       game.clear_graph
     end
 
@@ -423,7 +423,7 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
       expect(third).not_to eq(other_owner)
       midi = start_major!(game, 'MIDI', third)
       far = game.hex_by_id('R39')
-      far.assign!('BBE')
+      game.place_brandt_token!(far)
       game.clear_graph
       round = operating_round_for(midi)
 
@@ -476,7 +476,7 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
       let(:madrid) { game.hex_by_id('Y14') }
 
       before do
-        madrid.assign!('BBE')
+        game.place_brandt_token!(madrid)
         game.clear_graph
         allow(removal_step).to receive(:hex_neighbors).and_return(true)
       end
@@ -494,6 +494,18 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
         choose!(lnwr, 'Y14')
 
         expect(@round.tile_points_used).to eq(3)
+      end
+
+      it 'applies the track-rights zone discount to the removal price' do
+        minor = start_minor!(game, 'A', game.players.last, 'SP')
+
+        expect(game.brandt_removal_cost(minor, madrid)).to eq(36)
+      end
+
+      it "combines Minor F's discount with the zone discount to 50%" do
+        minor_f = start_minor!(game, 'F', game.players.last, 'SP')
+
+        expect(game.brandt_removal_cost(minor_f, madrid)).to eq(22)
       end
     end
 
@@ -539,6 +551,16 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
         expect(removal_step.get_tile_lay(minor_f)).to eq(points)
         expect(minor_f.abilities.first.count_this_or).to eq(1)
         expect(token_hex.assigned?('BBE')).to be(false)
+      end
+
+      it "applies Minor F's terrain discount to the removal price and payment (errata)" do
+        expect(game.brandt_removal_cost(minor_f, token_hex)).to eq(30)
+        expect(removal_step.choices).to include('J23' => 'Remove B&B token on J23 (£30, 1 pt)')
+        cash = minor_f.cash
+        choose!(minor_f, 'J23')
+
+        expect(cash - minor_f.cash).to eq(30)
+        expect(game.log.map(&:message)).to include('F receives a 33% F discount of £15')
       end
     end
 
@@ -594,6 +616,65 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
         expect(game.graph_skip_paths(lnwr)).to be_nil
         expect(game.brandt_token_placeable?(lnwr)).to be(false)
       end
+    end
+  end
+
+  describe 'stock round private actions' do
+    let(:round) { stock_round!(game) }
+    let(:step) { round.active_step }
+
+    def remove_private!(company)
+      act!(round, Engine::Action::Choose.new(player, choice: 'remove_private', target: company))
+    end
+
+    it 'does not offer or allow removing BBE while its tokens are on the map (§14.9)' do
+      bbe.abilities.first.use!
+      game.place_brandt_token!(hex)
+      game.place_brandt_token!(game.hex_by_id('I26'))
+
+      expect(step.entity_choices(bbe)).to eq('flip_private' => 'Flip face down')
+      expect { remove_private!(bbe) }.to raise_error(Engine::GameError)
+      expect(bbe.closed?).to be(false)
+      expect(game.brandt_hexes.map(&:id)).to contain_exactly('J23', 'I26')
+    end
+
+    it 'still allows closing face-up BBE while its tokens are on the map (§6.1)' do
+      bbe.abilities.first.use!
+      game.place_brandt_token!(hex)
+
+      act!(round, Engine::Action::Choose.new(player, choice: 'flip_private', target: bbe))
+
+      expect(bbe.closed?).to be(false)
+      expect(game.face_down_private?(bbe)).to be(true)
+      expect(game.brandt_hexes.map(&:id)).to eq(['J23'])
+    end
+
+    it 'allows removing BBE once no tokens remain on the map (§14.9)' do
+      bbe.abilities.first.use!
+      game.place_brandt_token!(hex)
+      game.remove_brandt_token!(lnwr, hex)
+
+      expect(step.entity_choices(bbe)).to eq(
+        'remove_private' => 'Remove from game',
+        'flip_private' => 'Flip face down',
+      )
+
+      remove_private!(bbe)
+
+      expect(bbe.closed?).to be(true)
+      expect(game.brandt_hexes).to be_empty
+    end
+
+    it 'still allows closing BBE once no tokens remain on the map (§6.1)' do
+      bbe.abilities.first.use!
+      game.place_brandt_token!(hex)
+      game.remove_brandt_token!(lnwr, hex)
+
+      act!(round, Engine::Action::Choose.new(player, choice: 'flip_private', target: bbe))
+
+      expect(bbe.closed?).to be(false)
+      expect(game.face_down_private?(bbe)).to be(true)
+      expect(game.brandt_hexes).to be_empty
     end
   end
 end

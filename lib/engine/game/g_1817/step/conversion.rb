@@ -54,7 +54,7 @@ module Engine
               when 5
                 tokens < 8 ? 1 : 0
               when 10
-                [[8 - tokens, 0].max, 2].min
+                (8 - tokens).clamp(0, 2)
               else
                 0
               end
@@ -151,7 +151,7 @@ module Engine
             "Corporations that can merge with #{corporation.name}"
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 

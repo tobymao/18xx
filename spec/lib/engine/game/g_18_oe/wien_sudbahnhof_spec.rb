@@ -95,7 +95,7 @@ describe 'G18OE Wien Südbahnhof (§14.3)' do
     it 'keeps the Place Token step closed when the RR can reach no city' do
       round = token_round!(lnwr)
       allow(game.token_graph_for_entity(lnwr)).to receive(:can_token?).and_return(false)
-      expect(round_step(round, Engine::Game::G18OE::Step::Token).actions(lnwr)).to eq([])
+      expect(round_step(round, Engine::Game::G18OE::Step::Token).actions(lnwr)).to eq(%w[skip])
     end
 
     it 'opens the Place Token step for a RR with no cash' do

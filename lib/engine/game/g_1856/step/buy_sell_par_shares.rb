@@ -25,7 +25,7 @@ module Engine
             actions << 'sell_shares' if can_sell_any?(entity)
             actions << 'buy_shares' if can_buy_any?(entity)
             # Force player to sell shares
-            failed_to_raise_money(entity) if actions.empty? && !national_buy_liquidity(entity)
+            failed_to_raise_money(entity) if actions.empty? && !national_buy_liquidity?(entity)
 
             actions
           end
@@ -43,7 +43,7 @@ module Engine
             @game.end_game!(:bankrupt)
           end
 
-          def national_buy_liquidity(player)
+          def national_buy_liquidity?(player)
             national_price = @game.national.share_price.price
 
             # Can't buy from possibly cheaper IPO if market is above limit
@@ -194,8 +194,8 @@ module Engine
             if actions(entity).include?('buy_shares') &&
                 program.until_condition == 'float' && !@game.phase.status.include?('facing_6') && corporation.floatable?
               return [Action::ProgramDisable.new(
-                entity, reason: "#{corporation.name} has enough shares sold to operate next OR"\
-                                " unless all of the #{train_to_operate} trains are sold out"
+                entity, reason: "#{corporation.name} has enough shares sold to operate next OR "\
+                                "unless all of the #{train_to_operate} trains are sold out"
               )]
             end
             super

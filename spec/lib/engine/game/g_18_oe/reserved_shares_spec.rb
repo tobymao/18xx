@@ -143,6 +143,58 @@ describe 'G18OE reserved shares (§8.4)' do
     end.to raise_error(Engine::GameError)
   end
 
+  it 'reserves the other secondary share when one is already in BBBT custody' do
+    lnwr
+    bbbt = give_company!(president, game.company_by_id('BBBT'))
+    pass_until!(round, president)
+    act!(round, Engine::Action::Choose.new(president, choice: 'bbbt_custody', target: bbbt))
+    act!(round, Engine::Action::Choose.new(president, choice: 'custody', target: lnwr))
+    custodial = game.custodial_share(lnwr)
+    other = lnwr.ipo_shares.reject(&:president).find { |share| share != custodial }
+
+    reserve!
+
+    expect(game.custodial_share(lnwr)).to eq(custodial)
+    expect(game.reserved_share(lnwr)).to eq(other)
+    expect(custodial.buyable).to be(false)
+    expect(other.buyable).to be(false)
+  end
+
+  it 'places the other secondary share in BBBT custody when one is already reserved' do
+    lnwr
+    bbbt = give_company!(president, game.company_by_id('BBBT'))
+    pass_until!(round, president)
+    reserve!
+    reserved = game.reserved_share(lnwr)
+    act!(round, Engine::Action::Choose.new(president, choice: 'bbbt_custody', target: bbbt))
+    act!(round, Engine::Action::Choose.new(president, choice: 'custody', target: lnwr))
+
+    expect(game.reserved_share(lnwr)).to eq(reserved)
+    expect(game.custodial_share(lnwr)).not_to eq(reserved)
+    expect(lnwr.ipo_shares.reject(&:president).map(&:buyable)).to eq([false, false])
+  end
+
+  it 'uses BBBT custody against a rival\'s purchase when one share is already reserved' do
+    lnwr
+    stub_major_phase!
+    bbbt = give_company!(president, game.company_by_id('BBBT'))
+    game.reserve_share!(lnwr)
+    reserved = game.reserved_share(lnwr)
+    free = lnwr.ipo_shares.reject(&:president).find { |share| share != reserved }
+    buyer = game.players[0]
+    pass_until!(round, buyer)
+    act!(round, Engine::Action::BuyShares.new(buyer, shares: [free], percent: free.percent))
+
+    expect(round.active_step).to be_a(Engine::Game::G18OE::Step::BBBTResponse)
+    act!(round, Engine::Action::Choose.new(president, choice: 'reserve'))
+
+    expect(buyer.percent_of(lnwr)).to eq(0)
+    expect(game.reserved_share(lnwr)).to eq(reserved)
+    expect(game.custodial_share(lnwr)).to eq(free)
+    expect(lnwr.ipo_shares.reject(&:president).map(&:buyable)).to eq([false, false])
+    expect(bbbt.owner).to eq(president)
+  end
+
   it 'moves the reserved share to the Reserved row and gives the president a reservation card' do
     lnwr
     game.reserve_share!(lnwr)

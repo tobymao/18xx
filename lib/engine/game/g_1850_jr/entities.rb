@@ -10,9 +10,9 @@ module Engine
             sym: 'TCM',
             value: 40,
             revenue: 10,
-            desc: 'A corporation owning the TCM may lay a tile on D4 without cost, even if this hex is not connected'\
-                  " to the corporation's track. This free tile placement is in addition to the corporation's normal tile"\
-                  ' placement. Blocks D4 while owned by a player.',
+            desc: 'A corporation owning the TCM may lay a tile on D4 without cost, even if this hex is not connected '\
+                  "to the corporation's track. This free tile placement is in addition to the corporation's normal tile "\
+                  'placement. Blocks D4 while owned by a player.',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: ['D4'] },
                         {
                           type: 'tile_lay',
@@ -30,9 +30,9 @@ module Engine
             sym: 'FSM',
             value: 110,
             revenue: 20,
-            desc: 'A player owning the MH may exchange it for a 10% share of the SFA if they do not already hold 60%'\
-                  ' of the SFA and there is SFA stock available in the Bank or the Pool. The exchange may be made during'\
-                  " the player's turn of a stock round or between the turns of other players or corporations in either "\
+            desc: 'A player owning the MH may exchange it for a 10% share of the SFA if they do not already hold 60% '\
+                  'of the SFA and there is SFA stock available in the Bank or the Pool. The exchange may be made during '\
+                  "the player's turn of a stock round or between the turns of other players or corporations in either "\
                   'stock or operating rounds. This action closes the private company. Blocks G9 while owned by a player.',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: ['G9'] },
                         {
@@ -49,11 +49,11 @@ module Engine
             sym: 'SFT',
             value: 220,
             revenue: 30,
-            desc: "The owner of this private company immediately receives the President's certificate of the"\
-                  ' IFT without further payment. This private company may not be sold to any corporation, and does'\
-                  ' not exchange hands if the owning player loses the Presidency of the IFT.'\
-                  ' When the IFT purchases its first train the private company is closed.'\
-                  ' Blocks F6 & G5 while owned by a player.',
+            desc: "The owner of this private company immediately receives the President's certificate of the "\
+                  'IFT without further payment. This private company may not be sold to any corporation, and does '\
+                  'not exchange hands if the owning player loses the Presidency of the IFT. '\
+                  'When the IFT purchases its first train the private company is closed. '\
+                  'Blocks F6 & G5 while owned by a player.',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: %w[F6 G5] },
                         { type: 'close', when: 'bought_train', corporation: 'IFT' },
                         { type: 'no_buy' },

@@ -17,11 +17,11 @@ module Engine
 
         def game_trains
           level_8 = self.class::LEVEL_8_CARD_UNDER
-          G18OE::Game::TRAINS.map do |train|
+          with_unlimited_level_7_event(G18OE::Game::TRAINS.map do |train|
             scenario = train.merge(num: self.class::TRAIN_COUNTS.fetch(train[:name], train[:num]))
             scenario[:events] = scenario_train_events(train[:events]) if train[:events]
             train[:name] == '7+7' ? scenario.merge(events: [{ 'type' => 'level_8_available', 'when' => level_8 }]) : scenario
-          end
+          end)
         end
 
         def scenario_train_events(events)
@@ -135,7 +135,7 @@ module Engine
         end
 
         def base_land_coords
-          @base_land_coords ||= G18OE::Map::HEXES.reject { |color, _| %i[red blue].include?(color) }
+          @base_land_coords ||= G18OE::Map::HEXES.except(:red, :blue)
             .flat_map { |_, groups| groups.flat_map(&:first) }.to_h { |coord| [coord, true] }
         end
 

@@ -145,7 +145,7 @@ module Engine
               end
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
 

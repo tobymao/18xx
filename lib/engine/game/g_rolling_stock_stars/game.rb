@@ -135,8 +135,7 @@ module Engine
           right = @stock_market.share_price([r, c + 1])
           left = @stock_market.share_price([r, c - 1])
 
-          diff = corporation_stars(corporation, cash) - target_stars(corporation)
-          diff = [[diff, 2].min, -2].max
+          diff = (corporation_stars(corporation, cash) - target_stars(corporation)).clamp(-2, 2)
 
           target = if diff > -2 && diff < 2
                      @stock_market.share_price([r, c + diff])
@@ -158,9 +157,9 @@ module Engine
         end
 
         def dividend_help_str(entity, max)
-          "Dividend per share. Range: From #{format_currency(0)}"\
-            " to #{format_currency(max)}. Issued shares: #{num_issued(entity)}."\
-            " Stars on share price: #{target_stars(entity)}★"
+          "Dividend per share. Range: From #{format_currency(0)} "\
+            "to #{format_currency(max)}. Issued shares: #{num_issued(entity)}. "\
+            "Stars on share price: #{target_stars(entity)}★"
         end
 
         def dividend_chart(corporation)

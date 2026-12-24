@@ -304,8 +304,6 @@ module Engine
             ['NdeM privatization', 'NdeM privatized, runs one last time, auctions token'],
         }.freeze
 
-        UPGRADE_COST_L_TO_2_PHASE_2 = 80
-
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
             G1822::Step::DiscardTrain,
@@ -331,20 +329,6 @@ module Engine
 
         def choose_step
           [G1822MX::Step::Choose]
-        end
-
-        def discountable_trains_for(corporation)
-          discount_info = []
-
-          upgrade_cost = if @phase.name.to_i < 2
-                           self.class::UPGRADE_COST_L_TO_2
-                         else
-                           self.class::UPGRADE_COST_L_TO_2_PHASE_2
-                         end
-          corporation.trains.select { |t| t.name == 'L' }.each do |train|
-            discount_info << [train, train, '2', upgrade_cost]
-          end
-          discount_info
         end
 
         def starting_companies
@@ -664,7 +648,16 @@ module Engine
 
         def revenue_for(route, stops)
           revenue = super
-          route.train.name.start_with?('3/2P') ? (revenue / 2).round(-1) : revenue
+          half_pay_train?(route.train) ? (revenue / 2).round(-1) : revenue
+        end
+
+        def destination_bonus(routes)
+          half_pay_routes, full_pay_routes = routes.partition { |route| half_pay_train?(route.train) }
+          super(full_pay_routes) || super(half_pay_routes)
+        end
+
+        def half_pay_train?(train)
+          train.name.start_with?('3/2P')
         end
 
         def upgrades_to?(from, to, special = false, selected_company: nil)

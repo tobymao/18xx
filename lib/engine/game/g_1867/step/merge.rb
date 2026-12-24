@@ -161,7 +161,7 @@ module Engine
             # PAR price is average of lowest and highest priced
             # rounded down between 100-200 in either convert or par_3 areas
             min, max = @merging.map { |c| c.share_price.price }.minmax
-            new_price = [200, [100, (max + min)].max].min
+            new_price = (max + min).clamp(100, 200)
             @game.stock_market.share_prices_with_types(%i[par par_2]).find do |sp|
               sp.price <= new_price
             end
@@ -224,7 +224,7 @@ module Engine
               tokens = target.tokens.map { |t| t.city&.hex&.id }
               charter_tokens = tokens.size - tokens.compact.size
               @log << "#{target.name} has tokens (#{tokens.size}: #{tokens.compact.size} on hexes #{tokens.compact}"\
-                      "#{charter_tokens.positive? ? " & #{charter_tokens} on the charter" : ''})"
+                      "#{" & #{charter_tokens} on the charter" if charter_tokens.positive?})"
             end
 
             # Deleting the entity changes turn order, restore it.
@@ -319,7 +319,7 @@ module Engine
             end
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 

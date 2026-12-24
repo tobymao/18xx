@@ -37,7 +37,7 @@ module Engine
 
           def can_sell_any?(entity)
             @game.corporations.any? { |corp| can_sell_any_of_corporation?(entity, corp) } ||
-              entity.ipo_shares.select { |share| can_sell?(entity, share.to_bundle) }.any?
+              entity.ipo_shares.any? { |share| can_sell?(entity, share.to_bundle) }
           end
 
           def can_buy_any_from_market?(entity)

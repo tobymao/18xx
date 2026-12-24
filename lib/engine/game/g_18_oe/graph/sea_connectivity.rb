@@ -17,11 +17,13 @@ module Engine
           @track_hex_ids = track_cities.map { |city| city.hex.id }.uniq
           @parent = {}
           @island_ids = {}
+          @lille = game.lille_city
+          @lille_crossings = []
           build_islands!
           @track_islands = track_cities.flat_map { |city| city.paths.map { |path| island_of(path) } }.compact
           build_anchors!
           build_edges!
-          @costs = reduced_seas.empty? ? shortest_costs(start_nodes) : reduced_costs(start_nodes)
+          @base_costs, @costs = cost_layers(start_nodes)
         end
 
         def usable?(hex_id, exit)
@@ -90,11 +92,20 @@ module Engine
         end
 
         def landing_nodes
-          landing_anchors.flat_map { |hex_id, exit| anchor_nodes(hex_id, exit) }.reject { |node| node.blocks?(@corporation) }.uniq
+          landing_stops.reject { |node| node.blocks?(@corporation) }
         end
 
-        def landing_offboards
-          landing_anchors.flat_map { |hex_id, exit| anchor_nodes(hex_id, exit) }.select(&:offboard?).uniq
+        def landing_stops
+          landing_anchors.flat_map { |hex_id, exit| anchor_nodes(hex_id, exit) }.uniq
+        end
+
+        def landing_paths
+          landing_anchors.flat_map { |hex_id, exit| anchor_paths(hex_id, exit) }
+        end
+
+        def anchor_paths(hex_id, exit)
+          hex = @game.hex_by_id(hex_id)
+          exit == :offshore ? hex.tile.cities.flat_map(&:paths) : hex.paths[exit] || []
         end
 
         def anchor_nodes(hex_id, exit)
@@ -106,7 +117,7 @@ module Engine
 
         def landing_anchors
           @anchors.keys.select do |hex_id, exit|
-            @anchors[[hex_id, exit]][:port] && usable?(hex_id, exit) && @costs.key?([hex_id, exit])
+            @anchors[[hex_id, exit]][:port] && usable?(hex_id, exit) && @base_costs.key?([hex_id, exit])
           end
         end
 
@@ -143,6 +154,20 @@ module Engine
           @game.sea_zone_neighbors.each do |zone, others|
             others.each { |other| @edges[zone] << [other, SEA_ZONE_WATER_DISTANCE, @game.sea(other)] }
           end
+          link_lille_ferry!
+        end
+
+        def link_lille_ferry!
+          return unless @lille&.blocks?(@corporation)
+
+          ferry_paths, land_paths = @lille.paths.partition { |path| @game.wcf_path?(path) }
+          ferry_paths.product(land_paths).each do |ferry_path, land_path|
+            next unless @game.can_continue_through_lille?(ferry_path, land_path, @corporation)
+
+            ferry_island = island_of(ferry_path)
+            land_island = island_of(land_path)
+            @lille_crossings << [ferry_island, land_island] << [land_island, ferry_island]
+          end
         end
 
         def link!(first, second, weight, ferry_sea = nil)
@@ -159,27 +184,31 @@ module Engine
           @reduced_seas ||= @game.port_authorities(@corporation)
         end
 
-        def reduced_costs(starts)
-          reduction = @game.port_authority_reduction
-          initial_allowances = Array.new(reduced_seas.size, reduction)
-          best = { initial_allowances => starts.to_h { |node| [node, 0] } }
-          settled = Hash.new { |hash, allowances| hash[allowances] = {} }
-          loop do
-            allowances = nil
-            node = nil
-            lowest = nil
-            best.each do |available, costs|
-              costs.each do |key, cost|
-                next if settled[available][key] || (lowest && cost >= lowest)
+        def cost_layers(starts)
+          best = costs_from({ reduced_seas.map { @game.port_authority_reduction } => starts.to_h { |node| [node, 0] } })
+          base = lowest_costs([best])
+          [base, @lille_crossings.empty? ? base : lowest_costs([best, costs_from(lille_crossing_starts(best))])]
+        end
 
-                allowances = available
-                node = key
-                lowest = cost
-              end
+        def lille_crossing_starts(best)
+          best.transform_values do |costs|
+            @lille_crossings.each_with_object({}) do |(from, to), seeds|
+              seeds[to] = costs[from] if costs.key?(from) && (!seeds.key?(to) || costs[from] < seeds[to])
             end
-            break unless node
+          end
+        end
 
-            settled[allowances][node] = true
+        def lowest_costs(layers)
+          layers.flat_map(&:values).each_with_object({}) do |costs, result|
+            costs.each { |key, cost| result[key] = cost if !result.key?(key) || cost < result[key] }
+          end
+        end
+
+        def costs_from(best)
+          queue = best.flat_map { |allowances, costs| costs.keys.map { |node| [allowances, node] } }
+          until queue.empty?
+            allowances, node = queue.shift
+            cost = best[allowances][node]
             @edges[node].each do |other, weight, sea, ferry|
               sea_index = reduced_seas.index(sea)
               available = sea_index ? allowances[sea_index] : 0
@@ -196,16 +225,17 @@ module Engine
                   remaining = allowances.dup
                   remaining[sea_index] -= spent
                 end
-                candidate = lowest + step_weight
+                candidate = cost + step_weight
                 costs = (best[remaining] ||= {})
                 known = costs[other]
-                costs[other] = candidate if !settled[remaining][other] && (known.nil? || candidate < known)
+                next if known && known <= candidate
+
+                costs[other] = candidate
+                queue << [remaining, other]
               end
             end
           end
-          best.values.each_with_object({}) do |costs, result|
-            costs.each { |key, cost| result[key] = cost if !result.key?(key) || cost < result[key] }
-          end
+          best
         end
 
         def start_nodes
@@ -216,19 +246,6 @@ module Engine
             city.paths.flat_map(&:exits).uniq.each { |exit| starts << [hex_id, exit] if @anchors.key?([hex_id, exit]) }
           end
           starts.uniq
-        end
-
-        def shortest_costs(starts)
-          costs = starts.to_h { |node| [node, 0] }
-          settled = {}
-          while (node = costs.keys.reject { |key| settled[key] }.min_by { |key| costs[key] })
-            settled[node] = true
-            @edges[node].each do |other, weight|
-              candidate = costs[node] + weight
-              costs[other] = candidate if !settled[other] && (!costs.key?(other) || candidate < costs[other])
-            end
-          end
-          costs
         end
 
         def build_islands!
@@ -252,9 +269,17 @@ module Engine
             adjacent.concat(neighbor.paths[hex.invert(edge)])
           end
           path.nodes.each do |node|
-            adjacent.concat(node.paths) unless node.blocks?(@corporation)
+            next if node.blocks?(@corporation)
+
+            adjacent.concat(node_exits(node, path))
           end
           adjacent
+        end
+
+        def node_exits(node, path)
+          return node.paths unless node == @lille
+
+          node.paths.select { |other| @game.can_continue_through_lille?(path, other, @corporation) }
         end
 
         def build_anchors!

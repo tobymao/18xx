@@ -204,7 +204,7 @@ module Engine
           }.freeze
 
         def check_other(route)
-          return unless route.stops.map(&:hex).map(&:id).intersect?(NEW_PORT_HEXES)
+          return unless route.stops.map { |stop| stop.hex.id }.intersect?(NEW_PORT_HEXES)
           raise GameError, 'Route must include two non-port stops.' unless route.stops.size > 2
         end
 

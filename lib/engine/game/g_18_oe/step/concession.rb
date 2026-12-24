@@ -38,7 +38,7 @@ module Engine
             super
           end
 
-          def par_price_only(corporation, _share_price)
+          def par_price_only?(corporation, _share_price)
             corporation.type == :regional && must_par_only?(current_entity)
           end
 

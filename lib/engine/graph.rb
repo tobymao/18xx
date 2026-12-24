@@ -340,8 +340,8 @@ module Engine
       end
     end
 
-    def walk_token(node, links: false, **opts, &block)
-      node.walk(**opts, &block)
+    def walk_token(node, links: false, **, &block)
+      node.walk(**, &block)
     end
 
     class Pruner

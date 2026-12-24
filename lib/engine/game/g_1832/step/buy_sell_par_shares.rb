@@ -28,6 +28,10 @@ module Engine
               super
           end
 
+          def can_buy?(entity, bundle)
+            super && !@game.historical_order_blocks?(bundle)
+          end
+
           def actions(entity)
             return corporate_actions(entity) if entity.corporation? && entity.owned_by?(current_entity)
 

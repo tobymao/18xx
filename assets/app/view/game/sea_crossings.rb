@@ -41,7 +41,7 @@ module View
       def polyline(index, hexes)
         width = route_prop(index, :width).to_f
         legs = hexes.each_cons(2).map { |a, b| leg(a, b, index) }
-        joins = legs.each_cons(2).each_with_index.map { |(a, b), i| vertex(a, b, hexes[i + 1]) }
+        joins = legs.each_cons(2).with_index.map { |(a, b), i| vertex(a, b, hexes[i + 1]) }
         points = [first_point(legs, hexes, width), *joins, last_point(legs, hexes, width)]
         return if points.first.nil? || points.last.nil?
 
@@ -170,7 +170,7 @@ module View
       end
 
       def sea_pieces(path, step_routes)
-        cuts = (1...path.size - 1).reject do |i|
+        cuts = (1...(path.size - 1)).reject do |i|
           step_routes[leg_key(path[i - 1], path[i])] == step_routes[leg_key(path[i], path[i + 1])]
         end
         bounds = [0, *cuts, path.size - 1]

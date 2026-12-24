@@ -322,7 +322,7 @@ module Engine
         # without any intervening hexes.
         def direct_path?(ordered_paths, stop1, stop2)
           ordered_paths.each_cons(2) do |paths|
-            return true if paths.map(&:stops).map(&:first).difference([stop1, stop2]).empty?
+            return true if paths.map { |path| path.stops.first }.difference([stop1, stop2]).empty?
           end
           false
         end

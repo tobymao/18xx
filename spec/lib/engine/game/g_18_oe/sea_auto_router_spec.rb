@@ -123,6 +123,7 @@ describe 'G18OE auto-router over sea (§11.3.4, §11.3.8)' do
   end
 
   it 'lands at New York and makes its hex clickable (row 12b)' do
+    game.phase.next!
     token!('I50', corp)
     five = buy_train!('5')
 
@@ -234,7 +235,7 @@ describe 'G18OE auto-router over sea (§11.3.4, §11.3.8)' do
       nil
     end
 
-    expect(ferries.map { |ferry| ferry.nodes.map(&:hex).map(&:id) }).to include(%w[G26 B41])
+    expect(ferries.map { |ferry| ferry.nodes.map { |node| node.hex.id } }).to include(%w[G26 B41])
   end
 
   it 'never asks for sea links while computing connectivity' do

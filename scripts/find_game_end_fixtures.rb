@@ -95,7 +95,7 @@ def find_game_end_fixtures(title, just_one: false)
 end
 
 def game_to_fixture!(id, reason)
-  db_game = ::Game[id]
+  db_game = Game[id]
   game = Engine::Game.load(db_game)
 
   # get the game data needed to dump game to JSON

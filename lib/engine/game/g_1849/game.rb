@@ -560,7 +560,7 @@ module Engine
 
         def check_other(route)
           check_e_train_track_type(route)
-          return unless route.stops.map(&:hex).map(&:id).intersect?(PORT_HEXES)
+          return unless route.stops.map { |stop| stop.hex.id }.intersect?(PORT_HEXES)
 
           raise GameError, 'Route must include two non-port stops.' unless route.stops.size > 2
         end
@@ -630,7 +630,7 @@ module Engine
             .reject { |bundle| bundle.shares.size > 1 || entity.cash < bundle.price || !last_cert_last?(bundle) }
         end
 
-        def dumpable_on(bundle, would_be_pres)
+        def dumpable_on?(bundle, would_be_pres)
           return true unless bundle.presidents_share
           return false unless would_be_pres
 
@@ -665,7 +665,7 @@ module Engine
         def bundles_for_corporation(share_holder, corporation, shares: nil)
           return [] unless corporation.ipoed
 
-          shares = shares || share_holder.shares_of(corporation)
+          shares ||= share_holder.shares_of(corporation)
 
           bundles = (1..shares.size).flat_map do |n|
             shares.combination(n).to_a.map { |ss| Engine::ShareBundle.new(ss) }
@@ -680,7 +680,7 @@ module Engine
           (if corporation.president?(share_holder)
              bundles << Engine::ShareBundle.new(corporation.presidents_share, 10)
              would_be_pres = find_would_be_pres(share_holder, corporation)
-             bundles.select { |b| dumpable_on(b, would_be_pres) }
+             bundles.select { |b| dumpable_on?(b, would_be_pres) }
            else
              bundles
            end).sort_by(&:percent)

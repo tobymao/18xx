@@ -949,8 +949,8 @@ module Engine
             loan_str = "#{corporation.name} loans double in value (#{format_currency(game_end_loan)})."
             if corporation_cash.negative?
               player = corporation.owner
-              @log << "#{loan_str} #{corporation.name} pays #{format_currency(corporation.cash)}, and #{player.name}"\
-                      " have to contribute #{format_currency(corporation_cash.abs)}"
+              @log << "#{loan_str} #{corporation.name} pays #{format_currency(corporation.cash)}, and #{player.name} "\
+                      "have to contribute #{format_currency(corporation_cash.abs)}"
               player_spend(player, corporation_cash.abs)
               corporation.spend(corporation.cash, @bank) if corporation.cash.positive?
             else
@@ -1609,8 +1609,8 @@ module Engine
             next if hex_operating_rights?(corporation, token.hex)
 
             next_token = corporation.placed_tokens.last
-            @log << "#{corporation.name} doesn't have operations right to the hex #{token.hex.name}, it's token "\
-                    ' comes back to the charter'
+            @log << "#{corporation.name} doesn't have operations right to the hex #{token.hex.name}, it's token  "\
+                    'comes back to the charter'
             token.remove!
             next if token == next_token
 
@@ -1686,10 +1686,7 @@ module Engine
           @log << "#{corporation.name} #{ipo_verb(corporation)} at #{format_currency(share_price.price)}"
 
           # Find the share holders to give a share, then close the minor
-          minor_corporations = []
-          minors.each do |m|
-            minor_corporations << corporation_by_id(m)
-          end
+          minor_corporations = minors.map { |m| corporation_by_id(m) }
 
           minor_corporations.group_by(&:owner).each do |player, player_minors|
             player_minors.each do |minor|
@@ -1876,8 +1873,8 @@ module Engine
           to_price = entity.share_price.price
           return if from_price == to_price && from_suffix == to_suffix
 
-          from = "#{format_currency(from_price)}#{from_suffix == to_suffix ? '' : from_suffix}"
-          to = "#{format_currency(to_price)}#{from_suffix == to_suffix ? '' : to_suffix}"
+          from = "#{format_currency(from_price)}#{from_suffix unless from_suffix == to_suffix}"
+          to = "#{format_currency(to_price)}#{to_suffix unless from_suffix == to_suffix}"
           @log << "#{entity.name}'s share price changes from #{from} to #{to}"
         end
 
@@ -2225,8 +2222,8 @@ module Engine
 
           company.name = name
           company.desc = if @round.operating?
-                           'Buy/Sell a stock turn token. If set to a higher price than the current operating value, it enters'\
-                             ' play as already operated. T = Top row, M = Middle row, and B = Bottom row.'
+                           'Buy/Sell a stock turn token. If set to a higher price than the current operating value, it enters '\
+                             'play as already operated. T = Top row, M = Middle row, and B = Bottom row.'
                          else
                            'Buy a stock turn token. T = Top row, M = Middle row and B = Bottom row.'
                          end
