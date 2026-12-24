@@ -163,7 +163,7 @@ module Engine
           influence(1)
           start_operating_round
 
-          expect(step.entity_table(step.current_entity).first).to eq(['Action', 'Influence Cost'])
+          expect(step.help.first).to eq('Lay yellow tile (plain): 1 Influence')
           expect(game.faction_action_costs).to eq([
             ['Lay yellow tile (plain)', 1],
             ['Lay yellow tile (mountain £50)', 2],

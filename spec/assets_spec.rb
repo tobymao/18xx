@@ -994,8 +994,8 @@ describe 'Assets' do
         game = frost_game_until_float
         frost_play_until(game, Engine::Game::GFrost1831::Step::FactionAction)
 
-        expect(render_frost(game)).to include('Lay Track or Place a Base', 'Skip (Track/Base)', 'Influence Cost',
-                                              'Lay yellow tile (plain)', 'Place a base')
+        expect(render_frost(game)).to include('Lay Track or Place a Base', 'Skip (Track/Base)',
+                                              'Lay yellow tile (plain): 1 Influence', 'Place a base: 5 Influence')
       end
     end
 

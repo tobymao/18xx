@@ -12,8 +12,6 @@ module Engine
           include Engine::Step::Tokener
           include NewLondonRoute
 
-          COSTS_HEADER = ['Action', 'Influence Cost'].freeze
-
           def actions(entity)
             return [] if entity != current_entity || !@game.faction?(entity)
 
@@ -32,8 +30,8 @@ module Engine
             'Skip (Track/Base)'
           end
 
-          def entity_table(_entity)
-            [self.class::COSTS_HEADER, *@game.faction_action_costs]
+          def help
+            @game.faction_action_costs.map { |action, cost| "#{action}: #{cost} Influence" }
           end
 
           def can_lay_tile?(entity)

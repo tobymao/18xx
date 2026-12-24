@@ -99,9 +99,6 @@ module View
             left << h(Player, player: entity, game: @game)
           elsif entity.operator? && entity.floated?
             left << h(Corporation, corporation: entity)
-            if @step.respond_to?(:entity_table) && (table = @step.entity_table(entity))
-              left << render_entity_table(table)
-            end
             if @step.respond_to?(:show_other) && @step.show_other
               Array(@step.show_other).each { |other_corporation| left << h(Corporation, corporation: other_corporation) }
             end
@@ -172,18 +169,6 @@ module View
           ]
 
           h(:div, children)
-        end
-
-        def render_entity_table(table)
-          header, *rows = table
-          rows = rows.map do |label, *values|
-            h('tr.hover_row', [h(:td, label), *values.map { |value| h('td.padded_number', value) }])
-          end
-
-          h(:table, { style: { margin: '1rem 0' } }, [
-            h(:thead, [h(:tr, header.map { |title| h(:th, title) })]),
-            h(:tbody, rows),
-          ])
         end
 
         def render_choice_corporations
