@@ -405,6 +405,12 @@ describe 'Assets' do
       end
     end
 
+    ['1822PNW SRS', '1822PNW Short Scenario', '1880 Romania'].each do |title|
+      it "loads the parent of #{title} before the title itself" do
+        expect(render(titles: [title], app_route: "/map/#{title}")).to include("<h2>#{title}</h2>")
+      end
+    end
+
     it 'renders new_game' do
       expect(render(app_route: '/new_game')).to include('Create New Game')
       expect(render(app_route: '/new_game', title: '1889')).to include('Shikoku 1889')
