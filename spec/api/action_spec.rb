@@ -249,6 +249,15 @@ describe 'POST /api/game/<game_id>/action', :api do
       expect(game.reload.values).to include(status: 'active', round: 'Stock Round', turn: 2, acting: [player.id])
     end
 
+    it 'broadcasts the action with its id and without the metadata' do
+      broadcasts = []
+      allow(MessageBus).to receive(:publish) { |channel, data| broadcasts << [channel, data] }
+      post_action(action.merge('_client_id' => 'client'), user: owner)
+
+      expected = action.except('meta').merge('user' => owner.id, :_client_id => 'client')
+      expect(broadcasts).to eq([["/game/#{game.id}", expected]])
+    end
+
     it 'refuses an action without metadata' do
       expect_refusal(action.except('meta'), user: owner, status: 400, error: 'Game missing metadata')
     end
