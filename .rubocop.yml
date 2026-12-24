@@ -206,7 +206,9 @@ Style/HashSyntax:
 # Array#reject in Opal doesn't unpack an item into several block arguments, so select { |a, b| !b } works in the
 # browser but reject { |a, b| b } doesn't
 Style/InverseMethods:
-  Enabled: false
+  InverseBlocks:
+    :select: ~
+    :select!: ~
 
 # [x, low].max allocates an array on every call, and in Opal is over 100 times slower than x < low ? low : x
 Style/MinMaxComparison:
