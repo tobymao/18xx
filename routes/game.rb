@@ -97,6 +97,7 @@ class Api
                   action_id: action_id,
                   action: action,
                 )
+                action.delete('id') if action['type'] == 'message'
 
                 active_players = meta['active_players']
                 acting = users.select { |u| active_players.include?(u.id) || active_players.include?(u.name) }

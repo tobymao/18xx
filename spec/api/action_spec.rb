@@ -255,6 +255,15 @@ describe 'POST /api/game/<game_id>/action', :api do
       expect(broadcasts).to eq([["/game/#{game.id}", expected]])
     end
 
+    it 'broadcasts a message without an id, so that browsers load the game again' do
+      broadcasts = []
+      allow(MessageBus).to receive(:publish) { |channel, data| broadcasts << [channel, data] }
+      expect_success(message(owner).merge('id' => 1, 'meta' => meta), user: owner)
+
+      expect(broadcasts).to eq([["/game/#{game.id}", message(owner).merge('user' => owner.id, :_client_id => nil)]])
+      expect(game.actions_dataset.last.action_id).to eq(1)
+    end
+
     it 'refuses an action without metadata' do
       expect_refusal(action.except('meta'), user: owner, status: 400, error: 'Game missing metadata')
     end
