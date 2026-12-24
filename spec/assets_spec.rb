@@ -450,19 +450,38 @@ describe 'Assets' do
         form.define_singleton_method(:store_app_route) {}
         form.html
         form.select_game(Engine.meta_by_title('1888'))
-        [View::CreateGame.html(title: '18OE', mode: :hotseat), form.html]
+        g1888 = form.html
+        form.select_game(Engine.meta_by_title('18OE'))
+        [
+          View::CreateGame.html(title: '18OE', mode: :hotseat),
+          View::CreateGame.html(title: '18OE', mode: :hotseat, min_players: 2, max_players: 8),
+          g1888,
+          form.html,
+          View::CreateGame.html(title: '1880 Romania', optional_rules: [:transylvania]),
+        ]
       RUBY
-      g18oe, g1888 = subject.context([]).eval(Opal.compile(script))
+      g18oe, g18oe8, g1888, g18oe_multi, g1880 = subject.context([]).eval(Opal.compile(script))
 
-      expect(g18oe).to match(/<input[^>]*id="fast_start"[^>]*disabled="true"/)
-      %w[medium_start aggressive_game extended_full_game].each do |rule|
+      expect(g18oe).to match(/<input[^>]*id="min_players"[^>]*value="2"/)
+      expect(g18oe).to match(/<input[^>]*id="max_players"[^>]*value="7"/)
+      %w[fast_start medium_start aggressive_game extended_full_game].each do |rule|
         expect(g18oe).to match(/<input[^>]*id="#{rule}"[^>]*disabled="false"/)
       end
-      expect(g18oe).to match(%r{<button[^>]*disabled="true"[^>]*>Create</button>})
-      expect(g18oe).to include('Playing with 8 players requires Extended Full Game')
+      expect(g18oe).to match(%r{<button[^>]*disabled="false"[^>]*>Create</button>})
+      expect(g18oe).not_to include('requires Extended Full Game')
+
+      expect(g18oe8).to match(/<input[^>]*id="fast_start"[^>]*disabled="true"/)
 
       expect(g1888).to match(/<input[^>]*id="min_players"[^>]*value="3"/)
       expect(g1888).to match(/<input[^>]*id="north"[^>]*checked="true"[^>]*disabled="false"/)
+
+      expect(g18oe_multi).to match(/<input[^>]*id="max_players"[^>]*value="7"/)
+      expect(g18oe_multi).to match(/<input[^>]*id="fast_start"[^>]*disabled="true"/)
+      expect(g18oe_multi).to match(%r{<button[^>]*disabled="false"[^>]*>Create</button>})
+
+      expect(g1880).to match(/<input[^>]*id="min_players"[^>]*value="2"/)
+      expect(g1880).to match(/<input[^>]*id="max_players"[^>]*value="2"/)
+      expect(g1880).to match(%r{<button[^>]*disabled="false"[^>]*>Create</button>})
     end
 
     it 'shows game variants as cards with the standard game first' do

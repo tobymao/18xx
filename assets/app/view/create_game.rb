@@ -125,9 +125,7 @@ module View
     end
 
     def render_inputs
-      title = selected_game_or_variant.title
-
-      game_max_players = @max_p[title]
+      game_max_players = selected_game_or_variant.max_players(@optional_rules, nil)
       game_min_players = selected_game_or_variant.min_players(@optional_rules, game_max_players)
 
       inputs = [
@@ -577,7 +575,7 @@ module View
 
       if title_change
         update_player_range(selected_game_or_variant)
-        game_max_players = @max_p[title]
+        game_max_players = selected_game_or_variant.max_players(@optional_rules, nil)
         game_min_players = selected_game_or_variant.min_players(@optional_rules, game_max_players)
         max_players_elm&.value = game_max_players
         min_players_elm&.value = game_min_players
@@ -748,7 +746,7 @@ module View
     end
 
     def set_default_player_counts
-      @max_players ||= @max_p[selected_game_or_variant.title]
+      @max_players ||= selected_game_or_variant.max_players(@optional_rules, nil)
       @min_players ||= selected_game_or_variant.min_players(@optional_rules, @max_players)
     end
 
