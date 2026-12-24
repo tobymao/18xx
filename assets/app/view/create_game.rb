@@ -68,6 +68,7 @@ module View
       else
         if selected_game_or_variant
           update_player_range(selected_game_or_variant)
+          set_default_player_counts
           inputs << render_create_button
           inputs << h(:h2, selected_game_or_variant.meta.full_title)
           inputs << render_inputs
@@ -94,7 +95,7 @@ module View
             end
           when :hotseat
             inputs << h(:label, { style: @label_style }, 'Player Names')
-            (1..(@max_players || @max_p[selected_game_or_variant.title])).each do |n|
+            (1..@max_players).each do |n|
               inputs << render_input('', id: "player_#{n}", attrs: { value: "Player #{n}" })
             end
           end
@@ -136,7 +137,7 @@ module View
           id: :min_players,
           type: :number,
           attrs: {
-            value: @min_players || @min_p[title],
+            value: @min_players,
             required: true,
           },
           container_style: @mode == :hotseat ? { display: 'none' } : {},
@@ -149,7 +150,7 @@ module View
           id: :max_players,
           type: :number,
           attrs: {
-            value: @max_players || @max_p[title],
+            value: @max_players,
             required: true,
           },
           input_style: { width: '3.5rem' },
@@ -577,17 +578,18 @@ module View
       if title_change
         update_player_range(selected_game_or_variant)
         game_max_players = @max_p[title]
-        game_min_players = selected_game_or_variant.min_players(@optional_rules, @max_players || game_max_players)
+        game_min_players = selected_game_or_variant.min_players(@optional_rules, game_max_players)
         max_players_elm&.value = game_max_players
         min_players_elm&.value = game_min_players
       end
 
       # NOTE: Letters resolve to 0 when converted to integers
-      max_players = max_players_elm&.value&.to_i
-      min_players = min_players_elm&.value&.to_i
+      @max_players = max_players_elm&.value&.to_i
+      @min_players = min_players_elm&.value&.to_i
+      set_default_player_counts
 
-      store(:max_players, max_players, skip: true)
-      store(:min_players, min_players, skip: true)
+      store(:max_players, @max_players, skip: true)
+      store(:min_players, @min_players, skip: true)
       store(:selected_game, selected_game, skip: true)
       store(:selected_variant, @selected_variant, skip: true)
       store(:game_variants, selected_game.game_variants, skip: true)
@@ -743,6 +745,11 @@ module View
     def update_player_range(meta)
       title = meta.title
       @min_p[title], @max_p[title] = meta::PLAYER_RANGE
+    end
+
+    def set_default_player_counts
+      @max_players ||= @max_p[selected_game_or_variant.title]
+      @min_players ||= selected_game_or_variant.min_players(@optional_rules, @max_players)
     end
 
     def render_engine_v2
