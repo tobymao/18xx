@@ -884,6 +884,7 @@ module Engine
 
         # Process the main action we came here to do first
         process_single_action(action)
+        return self if @exception
 
         unless action.is_a?(Action::Message)
           @redo_possible = false
