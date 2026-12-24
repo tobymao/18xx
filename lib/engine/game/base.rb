@@ -898,6 +898,7 @@ module Engine
         return clone(@raw_actions) if action.is_a?(Action::Undo) || action.is_a?(Action::Redo)
 
         @actions << action
+        check_share_bundle!(action) if add_auto_actions || validate_auto_actions
 
         # Process the main action we came here to do first
         process_single_action(action)
@@ -1301,6 +1302,68 @@ module Engine
 
       def bundles_for_corporation(share_holder, corporation, shares: nil)
         all_bundles_for_corporation(share_holder, corporation, shares: shares)
+      end
+
+      def check_share_bundle!(action)
+        case action
+        when Action::SellShares
+          check_sale_price!(action)
+        when Action::BuyShares
+          check_partial_purchase!(action)
+        end
+      end
+
+      def check_partial_purchase!(action)
+        bundle = action.bundle
+        return unless bundle.partial?
+
+        step = @round.active_step
+        offers = if step.respond_to?(:flexible_bundles)
+                   step.flexible_bundles(action.entity, bundle.owner, bundle.corporation)
+                 else
+                   []
+                 end
+        return unless matching_bundles(bundle, offers).empty?
+
+        raise GameError, "Cannot buy #{bundle.percent}% of #{bundle.corporation.name} with those shares"
+      end
+
+      def check_sale_price!(action)
+        bundle = action.bundle
+        return if offered_sale_bundles(action).any? { |offer| offer.price_per_share == bundle.price_per_share }
+
+        raise GameError, "Cannot sell #{bundle.percent}% of #{bundle.corporation.name} "\
+                         "for #{format_currency(bundle.price_per_share)} per share"
+      end
+
+      def offered_sale_bundles(action)
+        entity = action.entity
+        bundle = action.bundle
+        corporation = bundle.corporation
+
+        offers = matching_bundles(bundle, bundles_to_issue(entity, action.type))
+        offers = matching_bundles(bundle, bundles_to_sell(entity, corporation)) if offers.empty?
+        return offers unless offers.empty?
+
+        matching_bundles(bundle, bundles_for_corporation(entity, corporation))
+      end
+
+      def bundles_to_issue(entity, action_type)
+        step = @round.step_for(entity, action_type)
+        return [] if !entity.corporation? || !step.respond_to?(:issuable_shares)
+
+        step.issuable_shares(entity)
+      end
+
+      def bundles_to_sell(entity, corporation)
+        step = @round.active_step
+        return step.sellable_bundles(entity, corporation) if step.respond_to?(:sellable_bundles)
+
+        sellable_bundles(entity, corporation)
+      end
+
+      def matching_bundles(bundle, bundles)
+        bundles.select { |b| b.percent == bundle.percent && b.shares.size == bundle.shares.size }
       end
 
       # Needed for 18MEX
