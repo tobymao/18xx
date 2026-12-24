@@ -37,7 +37,9 @@ module Engine
           def auto_actions(entity)
             return super unless @game.national?(entity)
 
-            [Engine::Action::RunRoutes.new(entity, routes: [], extra_revenue: @game.national_revenue(entity).total)]
+            revenue = @game.national_revenue(entity)
+            [Engine::Action::RunRoutes.new(entity, routes: [], extra_revenue: revenue.total,
+                                                   extra_revenue_parts: revenue.parts)]
           end
 
           def combining_offered?(entity)
@@ -85,12 +87,9 @@ module Engine
           end
 
           def log_extra_revenue(entity, extra_revenue)
-            return super unless @game.national?(entity)
+            return if @game.national?(entity)
 
-            capacity = @game.national_revenue(entity)
-            @log << "#{entity.name} runs as a national (capacity #{capacity.city_capacity} cities, "\
-                    "#{capacity.doubled_capacity} doubled, #{capacity.town_capacity} towns): "\
-                    "#{@game.format_currency(extra_revenue)}"
+            super
           end
 
           def help
@@ -130,6 +129,7 @@ module Engine
           end
 
           def process_run_routes(action)
+            log_national_revenue(action) if @game.national?(action.entity)
             @game.check_sea_pool_coverage!(action.routes)
             super
             @round.orient_express_revenue = @game.orient_express_train_revenue(@round.routes)
@@ -178,6 +178,27 @@ module Engine
           end
 
           private
+
+          def log_national_revenue(action)
+            entity = action.entity
+            parts = action.extra_revenue_parts
+            cities = parts['cities']
+            towns = parts['towns']
+            revenue = @game.national_revenue(entity)
+            city_capacity = revenue.city_capacity
+            town_capacity = revenue.town_capacity
+            filler_cities = city_capacity - cities['linked'] - cities['unlinked']
+            filler_towns = town_capacity - towns['linked'] - towns['unlinked']
+            @log << "#{entity.name} runs as a national (capacity #{city_capacity} cities, "\
+                    "#{revenue.doubled_capacity} doubled, #{town_capacity} towns): "\
+                    "cities #{@game.format_currency(cities['revenue'])} (#{cities['linked']} linked, "\
+                    "#{cities['unlinked']} unlinked, #{filler_cities} at "\
+                    "#{@game.format_currency(@game.national_filler_city_revenue)}), "\
+                    "towns #{@game.format_currency(towns['revenue'])} (#{towns['linked']} linked, "\
+                    "#{towns['unlinked']} unlinked, #{filler_towns} at "\
+                    "#{@game.format_currency(@game.national_filler_town_revenue)}), "\
+                    "Pullman #{@game.format_currency(parts['pullman'])}"
+          end
 
           def attach_add_on!(train, type)
             save_original_train!(train)

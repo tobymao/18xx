@@ -73,6 +73,22 @@ module Engine
           city_revenue + town_revenue + pullman_revenue
         end
 
+        def parts
+          {
+            'cities' => {
+              'linked' => linked_city_values.size,
+              'unlinked' => unlinked_city_count,
+              'revenue' => city_revenue,
+            },
+            'towns' => {
+              'linked' => linked_town_values.size,
+              'unlinked' => unlinked_town_count,
+              'revenue' => town_revenue,
+            },
+            'pullman' => pullman_revenue,
+          }
+        end
+
         def city_stops
           @city_stops ||= zone_hexes.filter_map do |hex|
             nodes = hex.tile.cities + hex.tile.offboards
