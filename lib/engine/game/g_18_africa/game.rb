@@ -478,8 +478,12 @@ module Engine
           [@bank_discard.reverse]
         end
 
-        def ipo_row_title(_row_number)
-          "Bank Discard (Bank Deck: #{@bank_deck.size} cards)"
+        def ipo_row_name(_row_number)
+          'Bank Discard'
+        end
+
+        def ipo_row_title(row_number)
+          "#{ipo_row_name(row_number)} (Bank Deck: #{@bank_deck.size} cards)"
         end
 
         def buyable_bank_owned_companies
