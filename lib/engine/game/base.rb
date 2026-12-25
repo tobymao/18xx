@@ -2227,6 +2227,7 @@ module Engine
             hex.tile.reservations.delete(corporation)
           end
         end
+        clear_graph
 
         corporation.set_cash(0, @bank)
         if self.class::CLOSED_CORP_TRAINS_REMOVED
