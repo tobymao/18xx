@@ -131,6 +131,25 @@ module Engine
           end
         end
 
+        describe 'a share resold through the Bank Pool' do
+          it 'does not count again towards starting the company' do
+            reach_first_stock_round
+            advance while game.stock_round_number == 1
+            seller, buyer = game.players.rotate(game.players.index(current))
+            mf.ipo_shares.reject(&:president).first(2).each { |share| game.buy_share_from_card(seller, share, 76) }
+
+            bundle = game.bundles_for_corporation(seller, mf).first
+            process('sell_shares', seller, shares: bundle.shares.map(&:id), percent: bundle.percent)
+            process('pass', seller)
+            share = game.share_pool.shares_of(mf).first
+            process('buy_shares', buyer, shares: [share.id], percent: share.percent)
+
+            expect(buyer.shares_of(mf)).to include(share)
+            expect(mf.floated?).to be(false)
+            expect(game.float_str(mf)).to eq('Director or 1 share')
+          end
+        end
+
         describe 'Priority Deal' do
           it 'goes to the player after the last one to buy, not to one who only sold' do
             reach_first_stock_round

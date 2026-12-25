@@ -306,14 +306,11 @@ module Engine
 
         def buy_pool_shares(player, bundle)
           corporation = bundle.corporation
-          was_started = corporation.floated?
           price = bundle.price
           @share_pool.transfer_shares(bundle, player, spender: player, receiver: @bank, price: price,
                                                       allow_president_change: false)
-          corporation.ordinary_shares_bought += bundle.shares.size
           @log << "#{player.name} buys #{bundle.shares.size} share(s) of #{corporation.name} from the Bank Pool "\
                   "for #{format_currency(price)}"
-          start_corporation(corporation) if !was_started && corporation.floated?
           update_control(corporation)
         end
 
