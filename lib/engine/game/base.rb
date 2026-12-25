@@ -1346,9 +1346,10 @@ module Engine
         corporation = bundle.corporation
         return matching_bundles(bundle, bundles_to_swap(entity, corporation, action.swap)) if action.swap
 
-        offers = matching_bundles(bundle, bundles_to_issue(entity, action.type))
-        offers = matching_bundles(bundle, bundles_to_sell(entity, corporation)) if offers.empty?
-        offers
+        issue_offers = matching_bundles(bundle, bundles_to_issue(entity, action.type))
+        return issue_offers unless issue_offers.empty?
+
+        matching_bundles(bundle, bundles_to_sell(entity, corporation))
       end
 
       def bundles_to_issue(entity, action_type)
