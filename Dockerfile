@@ -20,8 +20,7 @@ RUN if [ "$RACK_ENV" = "production" ]; \
 CMD bundle exec rake dev_up && \
     bundle exec rerun --background -i 'build/*' -i 'public/*' 'unicorn -c config/unicorn.rb'
 
-# the dev config mounts the repo at /18xx, so its image does not need the code
-FROM base AS dev
-
-FROM base AS prod
+# the dev config stops at base because it mounts the repo at /18xx; only the
+# default target, which has to stay last, needs the code
+FROM base
 COPY . .
