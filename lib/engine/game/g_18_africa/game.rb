@@ -285,7 +285,7 @@ module Engine
 
           @log << "#{player.name} buys #{card.name} from #{source} for #{format_currency(price)}"
           if share_card?(card)
-            buy_share_from_card(player, card_share(card), price)
+            buy_share_from_card(player, card_share(card))
           else
             card.owner = player
             player.companies << card
@@ -294,21 +294,16 @@ module Engine
           end
         end
 
-        def buy_share_from_card(player, share, price)
-          corporation = share.corporation
-          was_started = corporation.floated?
+        def buy_share_from_card(player, share)
           share.buyable = true
-          @share_pool.transfer_shares(share.to_bundle, player, spender: player, receiver: corporation, price: price,
-                                                               allow_president_change: false)
-          start_corporation(corporation) if !was_started && corporation.floated?
-          update_control(corporation, buyer: player)
+          @share_pool.buy_shares(player, share.to_bundle, allow_president_change: false, silent: true)
+          update_control(share.corporation, buyer: player)
         end
 
         def buy_pool_shares(player, bundle)
           corporation = bundle.corporation
           price = bundle.price
-          @share_pool.transfer_shares(bundle, player, spender: player, receiver: @bank, price: price,
-                                                      allow_president_change: false)
+          @share_pool.buy_shares(player, bundle, allow_president_change: false, silent: true)
           @log << "#{player.name} buys #{bundle.shares.size} share(s) of #{corporation.name} from the Bank Pool "\
                   "for #{format_currency(price)}"
           update_control(corporation)
@@ -359,7 +354,7 @@ module Engine
           super
         end
 
-        def start_corporation(corporation)
+        def float_corporation(corporation)
           @log << "#{corporation.name} starts. Share Price marker placed at #{format_currency(corporation.share_price.price)}"
           corporation.share_price.corporations << corporation
           place_home_token(corporation)

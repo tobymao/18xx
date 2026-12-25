@@ -136,7 +136,7 @@ module Engine
             reach_first_stock_round
             advance while game.stock_round_number == 1
             seller, buyer = game.players.rotate(game.players.index(current))
-            mf.ipo_shares.reject(&:president).first(2).each { |share| game.buy_share_from_card(seller, share, 76) }
+            mf.ipo_shares.reject(&:president).first(2).each { |share| game.buy_share_from_card(seller, share) }
 
             bundle = game.bundles_for_corporation(seller, mf).first
             process('sell_shares', seller, shares: bundle.shares.map(&:id), percent: bundle.percent)
@@ -155,7 +155,7 @@ module Engine
             reach_first_stock_round
             advance while game.stock_round_number == 1
             buyer, seller, other = game.players.rotate(game.players.index(current))
-            game.buy_share_from_card(seller, mf.ipo_shares.reject(&:president).first, 76)
+            game.buy_share_from_card(seller, mf.ipo_shares.reject(&:president).first)
 
             bond = game.bonds_in_bank.first
             process('buy_company', buyer, company: bond.id, price: bond.value)
@@ -187,9 +187,9 @@ module Engine
           it 'is exchanged with a holder of at least two shares who then holds the most' do
             seller = current
             buyer = game.players.find { |p| p != seller }
-            game.buy_share_from_card(seller, director_share, 152)
-            game.buy_share_from_card(seller, ordinary[0], 76)
-            ordinary[1..3].each { |share| game.buy_share_from_card(buyer, share, 76) }
+            game.buy_share_from_card(seller, director_share)
+            game.buy_share_from_card(seller, ordinary[0])
+            ordinary[1..3].each { |share| game.buy_share_from_card(buyer, share) }
             expect(mf.owner).to eq(seller)
 
             bundle = director_bundle(seller)
@@ -206,8 +206,8 @@ module Engine
           it 'cannot be sold if nobody could take it over' do
             seller = current
             buyer = game.players.find { |p| p != seller }
-            game.buy_share_from_card(seller, director_share, 152)
-            game.buy_share_from_card(buyer, ordinary[0], 76)
+            game.buy_share_from_card(seller, director_share)
+            game.buy_share_from_card(buyer, ordinary[0])
 
             expect(step.can_sell?(seller, director_bundle(seller))).to be(false)
           end
