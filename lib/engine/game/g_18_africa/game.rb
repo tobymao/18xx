@@ -345,15 +345,6 @@ module Engine
           ShareBundle.new(seller.shares_of(corporation).reject(&:president).take(num_shares))
         end
 
-        def stock_round_number
-          @stock_round_number || 0
-        end
-
-        def new_stock_round
-          @stock_round_number = stock_round_number + 1
-          super
-        end
-
         def float_corporation(corporation)
           @log << "#{corporation.name} starts. Share Price marker placed at #{format_currency(corporation.share_price.price)}"
           corporation.share_price.corporations << corporation

@@ -47,7 +47,7 @@ module Engine
           end
 
           def first_stock_round?
-            @game.stock_round_number == 1
+            @game.turn == 1
           end
 
           def selling_turn?(entity)

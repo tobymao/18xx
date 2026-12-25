@@ -76,9 +76,9 @@ module Engine
         describe 'Bank Deck' do
           it 'flips the top card of the Bank Deck when a player passes after the first stock round' do
             reach_first_stock_round
-            advance while game.stock_round_number == 1
+            advance while game.turn == 1
 
-            expect(game.stock_round_number).to eq(2)
+            expect(game.turn).to eq(2)
             top = game.bank_deck.first
             process('pass', current)
             expect(game.bank_discard.last).to eq(top)
@@ -110,7 +110,7 @@ module Engine
 
           before do
             reach_first_stock_round
-            advance while game.stock_round_number == 1
+            advance while game.turn == 1
             game.stock_market.move_left(ur)
             put_in_pool(cnr, 3)
             put_in_pool(ur, 1)
@@ -134,7 +134,7 @@ module Engine
         describe 'a share resold through the Bank Pool' do
           it 'does not count again towards starting the company' do
             reach_first_stock_round
-            advance while game.stock_round_number == 1
+            advance while game.turn == 1
             seller, buyer = game.players.rotate(game.players.index(current))
             mf.ipo_shares.reject(&:president).first(2).each { |share| game.buy_share_from_card(seller, share) }
 
@@ -153,7 +153,7 @@ module Engine
         describe 'Priority Deal' do
           it 'goes to the player after the last one to buy, not to one who only sold' do
             reach_first_stock_round
-            advance while game.stock_round_number == 1
+            advance while game.turn == 1
             buyer, seller, other = game.players.rotate(game.players.index(current))
             game.buy_share_from_card(seller, mf.ipo_shares.reject(&:president).first)
 
@@ -166,7 +166,7 @@ module Engine
 
             [other, buyer, seller, other].each { |player| process('pass', player) }
 
-            expect(game.stock_round_number).to eq(3)
+            expect(game.turn).to eq(3)
             expect(game.players.first).to eq(seller)
           end
         end
@@ -177,7 +177,7 @@ module Engine
 
           before do
             reach_first_stock_round
-            advance while game.stock_round_number == 1
+            advance while game.turn == 1
           end
 
           def director_bundle(player)
