@@ -1305,6 +1305,8 @@ module Engine
       end
 
       def check_share_bundle!(action)
+        check_repeated_shares!(action.bundle) if action.is_a?(Action::SellShares) || action.is_a?(Action::BuyShares)
+
         case action
         when Action::SellShares
           check_sale_price!(action)
@@ -1313,17 +1315,19 @@ module Engine
         end
       end
 
+      def check_repeated_shares!(bundle)
+        return if bundle.shares.uniq.size == bundle.shares.size
+
+        raise GameError, "Cannot trade the same share of #{bundle.corporation.name} more than once"
+      end
+
       def check_partial_purchase!(action)
         bundle = action.bundle
         return unless bundle.partial?
 
         step = @round.active_step
-        offers = if step.respond_to?(:flexible_bundles)
-                   step.flexible_bundles(action.entity, bundle.owner, bundle.corporation)
-                 else
-                   []
-                 end
-        return unless matching_bundles(bundle, offers).empty?
+        return if step.respond_to?(:flexible_bundles) &&
+                  !matching_bundles(bundle, step.flexible_bundles(action.entity, bundle.owner, bundle.corporation)).empty?
 
         raise GameError, "Cannot buy #{bundle.percent}% of #{bundle.corporation.name} with those shares"
       end
@@ -1340,12 +1344,11 @@ module Engine
         entity = action.entity
         bundle = action.bundle
         corporation = bundle.corporation
+        return matching_bundles(bundle, bundles_to_swap(entity, corporation, action.swap)) if action.swap
 
         offers = matching_bundles(bundle, bundles_to_issue(entity, action.type))
         offers = matching_bundles(bundle, bundles_to_sell(entity, corporation)) if offers.empty?
-        return offers unless offers.empty?
-
-        matching_bundles(bundle, bundles_for_corporation(entity, corporation))
+        offers
       end
 
       def bundles_to_issue(entity, action_type)
@@ -1362,8 +1365,26 @@ module Engine
         sellable_bundles(entity, corporation)
       end
 
+      def bundles_to_swap(entity, corporation, pool_share)
+        step = @round.active_step
+        return [] if !step.respond_to?(:swap_sell) || !@share_pool.shares_of(corporation).include?(pool_share)
+
+        bundles_for_corporation(entity, corporation).select do |bundle|
+          step.swap_sell(entity, corporation, bundle, pool_share)
+        end
+      end
+
       def matching_bundles(bundle, bundles)
-        bundles.select { |b| b.percent == bundle.percent && b.shares.size == bundle.shares.size }
+        bundles.select do |b|
+          b.corporation == bundle.corporation &&
+            b.owner == bundle.owner &&
+            b.percent == bundle.percent &&
+            certificate_kinds(b) == certificate_kinds(bundle)
+        end
+      end
+
+      def certificate_kinds(bundle)
+        bundle.shares.map { |share| [share.percent, share.president ? 1 : 0] }.sort
       end
 
       # Needed for 18MEX
