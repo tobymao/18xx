@@ -310,9 +310,9 @@ module Engine
         end
 
         def director_exchange_target(seller, corporation, sold_shares)
-          remaining = corporation.num_shares_held_by(seller) - sold_shares
+          remaining = seller.num_shares_of(corporation) - sold_shares
           holders = (@players + @corporations).reject { |h| [seller, corporation].include?(h) }
-          counts = holders.to_h { |h| [h, corporation.num_shares_held_by(h)] }
+          counts = holders.to_h { |h| [h, h.num_shares_of(corporation)] }
           max = counts.values.max || 0
           return if max < 2 || max < remaining
 
@@ -354,7 +354,7 @@ module Engine
 
         def update_control(corporation, buyer: nil)
           holders = @players + @corporations.reject { |c| c == corporation }
-          counts = holders.to_h { |h| [h, corporation.num_shares_held_by(h)] }
+          counts = holders.to_h { |h| [h, h.num_shares_of(corporation)] }
           @control_checks = (@control_checks || 0) + 1
           corporation.track_holdings(counts, @control_checks)
           return unless corporation.floated?

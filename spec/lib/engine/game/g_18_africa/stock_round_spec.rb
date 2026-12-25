@@ -198,8 +198,8 @@ module Engine
 
             expect(mf.presidents_share.owner).to eq(buyer)
             expect(mf.owner).to eq(buyer)
-            expect(mf.num_shares_held_by(buyer)).to eq(3)
-            expect(mf.num_shares_held_by(seller)).to eq(1)
+            expect(buyer.num_shares_of(mf)).to eq(3)
+            expect(seller.num_shares_of(mf)).to eq(1)
             expect(game.share_pool.shares_of(mf).size).to eq(2)
           end
 

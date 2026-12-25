@@ -32,10 +32,6 @@ module Engine
         def share_holders_reached_at(holder)
           (@reached_at || {})[holder] || Float::INFINITY
         end
-
-        def num_shares_held_by(entity)
-          entity.shares_of(self).sum { |s| s.percent / share_percent }
-        end
       end
     end
   end
