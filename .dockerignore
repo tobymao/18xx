@@ -8,6 +8,11 @@ tmp/
 .idea/
 .claude/
 .rspec_status
+.env*
+.pgpass
+validate*.json
+migrate*.json
+validate/
 
 # the prod config mounts ./public
 public/
