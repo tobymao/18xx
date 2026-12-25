@@ -201,3 +201,64 @@ describe View::Game::BuyTrains, 'a forced conversion (§11.6.4)' do
     expect(game.national?(lnwr)).to be(true)
   end
 end
+
+describe View::Game::BuyTrains, 'train discounts' do
+  let(:nodes) { [] }
+
+  def load_game(fixture, at_action)
+    data = JSON.parse(File.read("#{FIXTURES_DIR}/#{fixture}.json"))
+    game = Engine::Game.load(data, at_action: at_action)
+    game.singleton_class.send(:public, :president_assisted_buy, :info_train_name, :info_train_price, :train_purchase_name)
+    game
+  end
+
+  def buy_first_depot_train(game, company)
+    component = described_class.new(nil, game: game, selected_company: company)
+    submitted = nil
+    allow(component).to receive(:h) do |tag, props = {}, children = nil|
+      node = [tag, props, children]
+      nodes << node
+      node
+    end
+    allow(component).to receive(:store)
+    allow(component).to receive(:process_action) { |action| submitted = action }
+    component.render
+    nodes.find { |tag, _, children| tag == 'button.no_margin' && children == 'Buy' }[1][:on][:click].call
+    submitted
+  end
+
+  context 'when the corporation has a discount in 18Norway' do
+    let(:game) { load_game('18Norway/18_norway_buy_ship', 21) }
+
+    it 'offers the discounted price' do
+      action = buy_first_depot_train(game, nil)
+
+      expect([action.entity, action.price]).to eq([game.current_entity, 72])
+    end
+
+    it 'keeps the discount while a company without one is selected' do
+      company = game.companies.find { |c| c.owner == game.current_entity.owner }
+      action = buy_first_depot_train(game, company)
+
+      expect(company).not_to be_nil
+      expect([action.entity, action.price]).to eq([game.current_entity, 72])
+    end
+  end
+
+  context 'when a company has a discount in 18AL' do
+    let(:game) { load_game('18AL/4714', 232) }
+
+    it 'buys as the company at the discounted price while it is selected' do
+      company = game.company_by_id('NDY')
+      action = buy_first_depot_train(game, company)
+
+      expect([action.entity, action.price]).to eq([company, 225])
+    end
+
+    it 'buys as the corporation at the list price while it is not selected' do
+      action = buy_first_depot_train(game, nil)
+
+      expect([action.entity, action.price]).to eq([game.current_entity, 450])
+    end
+  end
+end
