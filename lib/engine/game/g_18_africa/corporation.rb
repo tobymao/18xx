@@ -6,15 +6,8 @@ module Engine
   module Game
     module G18Africa
       class Corporation < Engine::Corporation
-        attr_accessor :ordinary_shares_bought
-
-        def initialize(**opts)
-          super
-          @ordinary_shares_bought = 0
-        end
-
         def floated?
-          @floated ||= director_in_play? || @ordinary_shares_bought >= 3
+          @floated ||= director_in_play? || super
         end
 
         def director_in_play?

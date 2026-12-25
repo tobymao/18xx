@@ -43,6 +43,7 @@ module Engine
         CERTS_DEALT = { 2 => 16, 3 => 14, 4 => 12, 5 => 10, 6 => 8, 7 => 6 }.freeze
 
         NUM_BONDS = 25
+        FLOAT_PERCENT = 30
         BOND_PRICE = 100
 
         MULTIPLE_BUY_MAX_PRICE = 61
@@ -299,7 +300,6 @@ module Engine
           share.buyable = true
           @share_pool.transfer_shares(share.to_bundle, player, spender: player, receiver: corporation, price: price,
                                                                allow_president_change: false)
-          corporation.ordinary_shares_bought += 1 unless share.president
           start_corporation(corporation) if !was_started && corporation.floated?
           update_control(corporation, buyer: player)
         end
@@ -447,6 +447,10 @@ module Engine
           bond: 'GOVERNMENT BOND',
         }.freeze
 
+        def corporation_opts
+          { float_percent: self.class::FLOAT_PERCENT }
+        end
+
         def company_header(company)
           COMPANY_HEADERS.fetch(company.type, 'PRIVATE COMPANY')
         end
@@ -455,7 +459,7 @@ module Engine
           return unless entity.corporation?
           return if entity.floated?
 
-          shares = 3 - entity.ordinary_shares_bought
+          shares = (entity.percent_to_float.to_f / entity.share_percent).ceil
           "Director or #{shares} share#{'s' if shares > 1}"
         end
 
