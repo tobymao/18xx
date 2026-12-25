@@ -97,7 +97,7 @@ module Engine
           }
         end
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_northern_italy_game_hexes
           {
             gray: {
@@ -139,7 +139,6 @@ module Engine
             },
           }
         end
-        # rubocop:enable Layout/LineLength
 
         def map_northern_italy_game_companies
           [

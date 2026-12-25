@@ -443,6 +443,28 @@ describe 'Assets' do
       expect(scenario).not_to include('Extended Full Game')
     end
 
+    it 'checks optional rules against the default player counts before they are edited' do
+      script = <<~RUBY
+        `globalThis.window = { history: { replaceState() {} }, scroll() {}, requestAnimationFrame() {} }`
+        form = View::CreateGame.new(nil, {})
+        form.define_singleton_method(:store_app_route) {}
+        form.html
+        form.select_game(Engine.meta_by_title('1888'))
+        [View::CreateGame.html(title: '18OE', mode: :hotseat), form.html]
+      RUBY
+      g18oe, g1888 = subject.context([]).eval(Opal.compile(script))
+
+      expect(g18oe).to match(/<input[^>]*id="fast_start"[^>]*disabled="true"/)
+      %w[medium_start aggressive_game extended_full_game].each do |rule|
+        expect(g18oe).to match(/<input[^>]*id="#{rule}"[^>]*disabled="false"/)
+      end
+      expect(g18oe).to match(%r{<button[^>]*disabled="true"[^>]*>Create</button>})
+      expect(g18oe).to include('Playing with 8 players requires Extended Full Game')
+
+      expect(g1888).to match(/<input[^>]*id="min_players"[^>]*value="3"/)
+      expect(g1888).to match(/<input[^>]*id="north"[^>]*checked="true"[^>]*disabled="false"/)
+    end
+
     it 'shows game variants as cards with the standard game first' do
       script = <<~RUBY
         [
@@ -875,7 +897,7 @@ describe 'Assets' do
           choice = (frost_neutral_choice(game, step) if neutral) || step.choices.keys.first
           choice = game.intervention_choices.keys.first if step.is_a?(Engine::Game::GFrost1831::Step::Intervention)
           Engine::Action::Choose.new(entity, choice: choice)
-        elsif actions.include?('place_token')
+        elsif actions.include?('place_token') && !step.is_a?(Engine::Game::GFrost1831::Step::FactionAction)
           hex = game.hexes.find { |h| step.available_hex(entity, h) }
           Engine::Action::PlaceToken.new(entity, city: hex.tile.cities.first, slot: 0)
         elsif actions.include?('buy_shares')
@@ -994,6 +1016,14 @@ describe 'Assets' do
         frost_play_until(game, Engine::Game::GFrost1831::Step::FirstOperatingFaction, neutral: true)
 
         expect(render_frost(game)).to include('Which Faction operates first?', 'Technicians', 'Lords')
+      end
+
+      it 'renders the turn of a Faction' do
+        game = frost_game_until_float
+        frost_play_until(game, Engine::Game::GFrost1831::Step::FactionAction)
+
+        expect(render_frost(game)).to include('Lay Track or Place a Base', 'Skip (Track/Base)',
+                                              'Lay yellow tile (plain): 1 Influence', 'Place a base: 5 Influence')
       end
     end
 

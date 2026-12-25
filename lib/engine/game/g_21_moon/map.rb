@@ -7,7 +7,7 @@ module Engine
   module Game
     module G21Moon
       module Map
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         TILES = {
           # Yellow
           '7' => 3,
@@ -276,7 +276,6 @@ module Engine
             'code' => 'city=revenue:yellow_30|brown_20|gray_10,slots:3;path=a:0,b:_0;path=a:2,b:_0;path=a:4,b:_0;label=T;frame=color:#ffa500',
           },
         }.freeze
-        # rubocop:enable Layout/LineLength
 
         LOCATION_NAMES = {
           'A3' => 'Power Plant',
@@ -286,7 +285,7 @@ module Engine
           'F8' => 'Terminal',
         }.freeze
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         HEXES = {
           gray: {
             %w[C3 C5 C9 C13 D8 D14 E1 E7 F10 F14 G11 G15 H8 H12 H14 I9 J4 J6 K3 L12] => '',
@@ -327,7 +326,6 @@ module Engine
             %w[L14] => 'offboard=revenue:20,groups:E1;path=a:2,b:_0;path=a:3,b:_0',
           },
         }.freeze
-        # rubocop:enable Layout/LineLength
         LAYOUT = :flat
       end
     end

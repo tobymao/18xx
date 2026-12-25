@@ -19,6 +19,15 @@ module Engine
             super.merge(redeemed_percent: Hash.new(0))
           end
 
+          def can_gain?(entity, bundle, exchange: false)
+            return super unless exchange
+
+            @game.london_company.owner == entity &&
+              !bought? &&
+              @game.london_can_invest_in?(bundle.corporation) &&
+              super
+          end
+
           def can_buy?(entity, bundle)
             super && !@game.historical_order_blocks?(bundle)
           end

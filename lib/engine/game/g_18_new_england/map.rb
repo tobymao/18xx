@@ -159,7 +159,7 @@ module Engine
           'G8' => %w[14 15 619],
         }.freeze
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         HEXES = {
           white: {
             %w[A16 A6 B13 C10 C12 C14 C16 C2 C6 C8 D3 F3 F7 F9 H11 H3 H9 I10 I12 I4 I8 J11 J13 J7 K2 L11 L9 M10 M8 N9 K6] => '',
@@ -198,7 +198,6 @@ module Engine
             %w[L1] => 'offboard=revenue:yellow_20|green_30|brown_40|gray_60;path=a:0,b:_0;path=a:1,b:_0',
           },
         }.freeze
-        # rubocop:enable Layout/LineLength
 
         LAYOUT = :flat
       end

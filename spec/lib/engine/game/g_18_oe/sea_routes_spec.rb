@@ -24,7 +24,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
           next false unless exits.key?(:offshore)
 
           tile = fresh.hex_by_id(hex_id)&.tile
-          tile && tile.city_towns.any? { |ct| ct.paths.empty? }
+          tile&.city_towns&.any? { |ct| ct.paths.empty? }
         end
         routable = fresh.hexes.select { |hex| hex.tile.city_towns.any?(&:routable?) }.map(&:id)
         expect(pathless_ports).not_to be_empty

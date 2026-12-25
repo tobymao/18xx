@@ -115,7 +115,7 @@ module Engine
           end
 
           def show_other
-            @merging ? @merging.last : nil
+            @merging&.last
           end
         end
       end

@@ -41,7 +41,7 @@ describe 'G18OE Concession RR Phase (§8, §8.1)' do
   end
 
   it 'describes which stock action each concession gives the right to take (§8)' do
-    expect(game.company_by_id('CON4').desc).to eq('Right to take the fourth stock action in the first stock round.')
+    expect(game.company_by_id('CON4').desc).to eq('Right to take the fourth action in the Concession RR Phase.')
   end
 
   it 'keeps an executed concession in the list that sets the stock round order (§8.1)' do

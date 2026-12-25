@@ -112,7 +112,7 @@ module Engine
           end
 
           def show_other
-            @merging ? @merging.last : nil
+            @merging&.last
           end
 
           def log_skip(_entity); end

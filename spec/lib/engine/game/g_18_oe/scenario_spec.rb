@@ -125,12 +125,6 @@ describe 'G18OE scenario framework' do
       expect(scenario.minor_available_regions).to eq('UK' => 2, 'FR' => 2)
     end
 
-    it 'says the scenario Pullman count on Minor M (PB 6.1.5)' do
-      ability = scenario.corporation_by_id('M').abilities.first
-
-      expect(ability.description).to include('3 Pullman cars')
-    end
-
     it 'makes the first 7+7 card carry the level 8 event (PB 6.1)' do
       train = scenario.depot.upcoming.find { |t| t.name == '7+7' }
 

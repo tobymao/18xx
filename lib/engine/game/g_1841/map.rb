@@ -9,7 +9,7 @@ module Engine
       module Map
         LAYOUT = :flat
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def game_tiles
           tiles = {
             '1' => 1,
@@ -165,7 +165,6 @@ module Engine
 
           tiles
         end
-        # rubocop:enable Layout/LineLength
 
         NO_ROTATION_TILES = %w[
           601
@@ -245,7 +244,7 @@ module Engine
           game_location_names[coord]
         end
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def game_hexes
           if version == 1
             firenze = 'city=revenue:30,loc:0;city=revenue:30,loc:3;path=a:_0,b:1;path=a:_1,b:2;label=Y'
@@ -457,7 +456,6 @@ module Engine
 
           ghexes
         end
-        # rubocop:enable Layout/LineLength
 
         # just need the hex for one side - code will add the other
         def regions_by_phase

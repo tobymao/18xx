@@ -849,7 +849,7 @@ module Engine
           super
           return unless owner&.corporation?
 
-          remove_connection_bonus_ability(owner) if owner.trains.size.zero? && current_entity != owner
+          remove_connection_bonus_ability(owner) if owner.trains.empty? && current_entity != owner
         end
 
         def must_buy_train?(entity)

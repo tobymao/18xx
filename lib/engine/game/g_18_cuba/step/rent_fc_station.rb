@@ -22,7 +22,7 @@ module Engine
             current_entity == entity &&
               entity.type == :major &&
               !entity.placed_tokens.empty? &&
-              @game.class::FC_STATION_RENT <= buying_power(entity) &&
+              buying_power(entity) >= @game.class::FC_STATION_RENT &&
               @game.fc_station_blocks?(entity)
           end
 

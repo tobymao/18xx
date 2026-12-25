@@ -28,6 +28,23 @@ jobs:
   build_and_test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      DATABASE_URL: postgres://root:password@localhost:5432/18xx_test
+    services:
+      # keep in sync with db/Dockerfile
+      postgres:
+        image: postgres:14.1
+        env:
+          POSTGRES_USER: root
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: 18xx_test
+        ports:
+        - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U root -d 18xx_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
     - uses: actions/checkout@v4
     - name: Set up Ruby
@@ -47,6 +64,9 @@ jobs:
         path: tmp/parallel_runtime_rspec.log
         key: spec-runtime-${{ github.run_id }}
         restore-keys: spec-runtime-
+    - name: Migrate the database
+      run: |
+        bundle exec rake dev_up
     - name: RSpec
       run: |
         bundle exec rake spec_parallel

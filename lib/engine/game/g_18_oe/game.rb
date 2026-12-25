@@ -133,19 +133,28 @@ module Engine
         }.freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
-          'pullmans_available' => ['Pullmans Available', 'Pullman cars may be bought; Minor M receives one free'],
+          'pullmans_available' => ['Pullmans Available', 'Pullman cars may be bought'],
           'national_formation' => ['National Formation', 'Players may convert majors to nationals'],
           'minor_d_token' => ['Minor D +£40 Token', 'Minor D\'s +£20 token is removed; its +£40 token may be placed'],
           'level_8_available' => ['Level 8 Trains Available', 'Level 8 trains may be bought'],
           'unlimited_level_7s_available' => ['Unlimited 7+7 Trains', 'Unlimited 7+7 trains may be bought'],
           'consolidation_triggered' => [
             'Consolidation Round',
-            'Consolidation round follows at end of current OR set; minors and regionals must merge or be abandoned',
+            'Consolidation round follows at end of current OR set; regionals must convert to majors; ' \
+            'minors must merge or be abandoned',
           ],
           'remainder_cash_added' => [
             'Remainder Cash Added',
             '£100,000 remainder cash added to bank',
           ]
+        ).freeze
+
+        STATUS_TEXT = Base::STATUS_TEXT.merge(
+          'train_obligation' => [
+            'Reserved Trains',
+            'In its first OR, each minor and regional must buy its reserved 2+2 train before any other train, ' \
+            'even if the regional has already converted to a major',
+          ],
         ).freeze
 
         MARKET_TEXT = {

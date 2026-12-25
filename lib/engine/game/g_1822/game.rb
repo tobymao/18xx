@@ -676,7 +676,7 @@ module Engine
           on_acquired_train(company, entity) if self.class::PRIVATE_TRAINS.include?(company.id)
           on_acquired_remove_revenue(company) if self.class::PRIVATE_REMOVE_REVENUE.include?(company.id)
           on_acquired_phase_revenue(company) if self.class::PRIVATE_PHASE_REVENUE.include?(company.id)
-          on_acquired_double_cash(company) if self.class::COMPANY_DOUBLE_CASH == company.id
+          on_acquired_double_cash(company) if company.id == self.class::COMPANY_DOUBLE_CASH
         end
 
         def company_status_str(company)
@@ -1366,8 +1366,8 @@ module Engine
 
         def upgrades_to?(from, to, special = false, selected_company: nil)
           # This is needed because the S tile upgrade removes the town in yellow
-          if self.class::UPGRADEABLE_S_HEX_NAME == from.hex&.name && from.color == :white
-            return self.class::UPGRADEABLE_S_YELLOW_CITY_TILE == to.name
+          if from.hex&.name == self.class::UPGRADEABLE_S_HEX_NAME && from.color == :white
+            return to.name == self.class::UPGRADEABLE_S_YELLOW_CITY_TILE
           end
 
           # Special case for P2 Middleton Railway where we remove a town from a tile
@@ -1818,7 +1818,7 @@ module Engine
 
           mail_bonuses = routes.map do |r|
             stops = r.visited_stops
-            next if stops.size.zero?
+            next if stops.empty?
 
             # LP does not work with Mail Contract, even if it stops at a
             # town. An exception for 1822PNW is made via
