@@ -24,17 +24,6 @@ module Engine
             @log << "#{company.name} closes"
             company.close!
           end
-
-          def ability(entity, train: nil)
-            return unless entity&.company?
-
-            @game.abilities(entity, :train_discount, time: ability_timing) do |ability|
-              break if entity.owner != @game.current_entity && entity.owner != @game.current_entity.owner
-              return ability if !train || ability.trains.include?(train.name)
-            end
-
-            nil
-          end
         end
       end
     end

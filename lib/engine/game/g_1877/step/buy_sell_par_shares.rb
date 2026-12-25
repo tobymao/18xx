@@ -122,6 +122,7 @@ module Engine
             train = action.train
             price = action.price
 
+            raise GameError, 'Not a buyable train' unless buyable_trains(entity).include?(train)
             raise GameError, 'Not a buyable train' unless buyable_train_variants(train,
                                                                                  entity).include?(train.variant)
             raise GameError, 'Must pay face value' if price != train.price

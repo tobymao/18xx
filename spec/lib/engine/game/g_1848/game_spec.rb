@@ -29,4 +29,26 @@ describe Engine::Game::G1848::Game do
       expect(sar.trains.map(&:name)).to include('2E')
     end
   end
+
+  describe '1848_hotseat_game' do
+    let(:game) { fixture_at_action(272, clear_cache: true) }
+    let(:company) { game.company_by_id('P4') }
+
+    it "accepts a train discount from the operating corporation's company" do
+      expect(company.owner).to eq(game.current_entity)
+      expect(game.round.actions_for(company)).to include('buy_train')
+    end
+
+    it "accepts a train discount from the president's company" do
+      company.owner = game.current_entity.owner
+
+      expect(game.round.actions_for(company)).to include('buy_train')
+    end
+
+    it "refuses a train discount from another player's company" do
+      company.owner = game.players.find { |player| player != game.current_entity.owner }
+
+      expect(game.round.actions_for(company)).not_to include('buy_train')
+    end
+  end
 end
