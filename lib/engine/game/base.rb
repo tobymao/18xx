@@ -898,7 +898,8 @@ module Engine
         return clone(@raw_actions) if action.is_a?(Action::Undo) || action.is_a?(Action::Redo)
 
         @actions << action
-        check_train_price!(action) if add_auto_actions || validate_auto_actions
+        new_action = add_auto_actions || validate_auto_actions
+        check_train_price!(action) if new_action
 
         # Process the main action we came here to do first
         process_single_action(action)
@@ -910,7 +911,7 @@ module Engine
           @last_game_action_id = action.id
         end
 
-        if add_auto_actions || validate_auto_actions
+        if new_action
           auto_actions = []
           until (actions = round.auto_actions || []).empty?
             actions.each { |a| process_single_action(a) }
