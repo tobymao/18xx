@@ -28,6 +28,22 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
     game.clear_graph
   end
 
+  it 'sees a route another railroad completes after its options were asked for' do
+    lay_code!('J79', 'city=revenue:20;path=a:4,b:_0;path=a:5,b:_0')
+    lay_code!('J83', 'city=revenue:40;path=a:1,b:_0')
+    station!(c1, corp)
+    pass_through!(cctc, corp, c3)
+    buy_train!('2+2')
+    expect(game.can_run_route?(corp)).to be_falsey
+
+    tile = Engine::Tile.from_code('XJ81', :green, 'town=revenue:10;path=a:0,b:_0;path=a:1,b:_0;path=a:4,b:_0',
+                                  revisitable_nodes: game.class::REVISITABLE_NODES)
+    game.hex_by_id('J81').lay(tile)
+    game.clear_graph_for_entity(other)
+
+    expect(game.can_run_route?(corp)).to be true
+  end
+
   context 'on a line J79 - K80 - J81 - J83' do
     before do
       lay_line!
