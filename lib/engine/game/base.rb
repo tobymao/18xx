@@ -1306,12 +1306,12 @@ module Engine
       end
 
       def check_share_bundle!(action)
-        check_repeated_shares!(action.bundle) if action.is_a?(Action::SellShares) || action.is_a?(Action::BuyShares)
-
         case action
         when Action::SellShares
+          check_repeated_shares!(action.bundle)
           check_sale_price!(action)
         when Action::BuyShares
+          check_repeated_shares!(action.bundle)
           check_partial_purchase!(action)
         end
       end
