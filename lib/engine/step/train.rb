@@ -64,7 +64,7 @@ module Engine
         @game.discard_discount(train, price)
       end
 
-      def train_price_offered?(action)
+      def valid_train_price?(action)
         entity = action.entity
         train = action.train
         name = action.variant || train.name

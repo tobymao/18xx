@@ -30,7 +30,7 @@ module Engine
             'First Turn Housekeeping'
           end
 
-          def train_price_offered?(action)
+          def valid_train_price?(action)
             entity = action.entity
             super(Action::BuyTrain.new(entity, train: buyable_trains(entity).first, price: action.price, variant: action.variant))
           end

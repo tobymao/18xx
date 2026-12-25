@@ -1490,8 +1490,8 @@ module Engine
         return unless action.is_a?(Action::BuyTrain)
 
         step = @round.step_for(action.entity, 'buy_train')
-        return unless step.respond_to?(:train_price_offered?)
-        return if step.train_price_offered?(action)
+        return unless step.respond_to?(:valid_train_price?)
+        return if step.valid_train_price?(action)
 
         raise GameError, "Cannot buy a #{action.variant || action.train.name} train "\
                          "for #{format_currency(action.price)}"
