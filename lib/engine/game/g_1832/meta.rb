@@ -33,13 +33,6 @@ module Engine
                   '5-trains are permanent.',
           },
           {
-            sym: :southern_bank,
-            short_name: 'Southern Bank',
-            desc: 'Adds P6, the Southern Bank private company. Starting capital increases to '\
-                  '$2400 divided by the number of players. This private currently does not do '\
-                  'anything special except give revenue of $10 per round.',
-          },
-          {
             sym: :historical_order,
             short_name: 'Historical Order',
             desc: 'Corporations must float in historical order: ACL, SALR, CG, GRR, SOU, A&WP, N&W, L&N, '\
