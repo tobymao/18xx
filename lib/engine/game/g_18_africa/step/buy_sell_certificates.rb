@@ -97,11 +97,11 @@ module Engine
               @game.buy_card(entity, card, 'their hand')
             elsif card.type == :bond
               @round.purchase_mode = :bond
-              buy_from_bank(entity, card)
+              @game.buy_card(entity, card, 'the Bank')
               end_turn!
             elsif pool_privates.include?(card)
               @round.purchase_mode = :pool
-              buy_from_bank(entity, card)
+              @game.buy_card(entity, card, 'the Bank')
               end_turn!
             elsif card == @round.deck_card
               buy_from_deck(entity, card)
@@ -113,14 +113,6 @@ module Engine
               @game.buy_card(entity, card, 'the Bank Discard')
               end_turn! if @game.bank_discard.empty?
             end
-          end
-
-          def buy_from_bank(entity, card)
-            @game.bank.companies.delete(card)
-            card.owner = entity
-            entity.companies << card
-            entity.spend(card.value, @game.bank)
-            @log << "#{entity.name} buys #{card.name} from the Bank for #{@game.format_currency(card.value)}"
           end
 
           def buy_from_deck(entity, card)
