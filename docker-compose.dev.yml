@@ -10,6 +10,7 @@ x-rack: &rack
     args:
       RACK_ENV: development
     dockerfile: ${DEV_DOCKERFILE:-Dockerfile}
+    target: dev
   volumes:
     - .:/18xx:z
     - /18xx/vendor
