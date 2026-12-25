@@ -6,7 +6,7 @@ module Engine
       class SeaConnectivity
         SEA_ZONE_WATER_DISTANCE = 2
 
-        attr_reader :anchors, :port_token_hex_ids
+        attr_reader :anchors, :port_token_hex_ids, :token_cities
 
         def initialize(game, corporation)
           @game = game

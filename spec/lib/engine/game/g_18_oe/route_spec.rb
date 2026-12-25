@@ -823,6 +823,20 @@ describe 'G18OE saved route skips' do
       .to raise_error(Engine::GameError, /Blocking step Run Routes cannot process action skip/)
   end
 
+  it 'offers a railroad its routes when only a sea crossing links its station to another stop' do
+    scenario = Engine::Game::G18OEFRSP::Game.new(%w[a b], seed: 1)
+    regional = start_regional!(scenario, 'CHN', scenario.players.first)
+    tile = scenario.tiles.find { |t| t.color == :yellow && scenario.upgrades_to?(scenario.hex_by_id('Z27').tile, t) }
+    tile.rotate!((0..5).find { |rotation| tile.rotate!(rotation).exits.include?(0) })
+    scenario.hex_by_id('Z27').lay(tile)
+    scenario.clear_graph
+    expect(scenario.can_run_route?(regional)).to be_falsey
+
+    give_train!(scenario, regional)
+
+    expect(scenario.can_run_route?(regional)).to be(true)
+  end
+
   it 'trusts a saved route skip while loading even when the railroad can run a route' do
     major = start_major!(game, 'DSJ', player)
     give_train!(game, major)

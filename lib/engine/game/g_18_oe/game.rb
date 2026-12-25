@@ -2415,7 +2415,8 @@ module Engine
         end
 
         def can_run_route?(entity)
-          token_graph_for_entity(entity).route_info(entity)&.dig(:route_available)
+          graph = token_graph_for_entity(entity)
+          graph.route_info(entity)&.dig(:route_available) || graph.sea_route_available?(entity)
         end
 
         def clear_graph
