@@ -53,6 +53,31 @@ module Engine
         true
       end
 
+      def depot_train_price(entity, train, list_price)
+        price = list_price
+        @game.abilities(entity, :train_discount, time: ability_timing) do |ability|
+          next if ability.count && !entity.company?
+
+          price = ability.discounted_price(train, price)
+        end
+
+        @game.discard_discount(train, price)
+      end
+
+      def train_price_offered?(action)
+        entity = action.entity
+        train = action.train
+        name = action.variant || train.name
+        if action.exchange
+          return discountable_trains_allowed?(entity) &&
+                 @game.discountable_trains_for(entity).include?([action.exchange, train, name, action.price])
+        end
+        return true unless train.from_depot?
+
+        variant = train.variants[name]
+        !!variant && depot_train_price(entity, train, variant[:price]) == action.price
+      end
+
       def buy_train_action(action, entity = nil, borrow_from: nil)
         entity ||= action.entity
         train = action.train

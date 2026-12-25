@@ -334,7 +334,7 @@ module View
       def discounted_train(train, price)
         entity = company_discounts?(train) ? @selected_company : @corporation
 
-        [@game.depot_train_price(entity, train, price), entity]
+        [@step.depot_train_price(entity, train, price), entity]
       end
 
       def company_discounts?(train)
@@ -343,7 +343,7 @@ module View
         return false unless @step.respond_to?(:ability_timing)
 
         Array(@game.abilities(@selected_company, :train_discount, time: @step.ability_timing)).any? do |ability|
-          ability.trains.empty? || ability.trains.include?(train.name)
+          ability.applies_to?(train)
         end
       end
 

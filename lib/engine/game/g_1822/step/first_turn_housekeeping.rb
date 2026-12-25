@@ -26,6 +26,11 @@ module Engine
             [l_train]
           end
 
+          def train_price_offered?(action)
+            entity = action.entity
+            super(Action::BuyTrain.new(entity, train: buyable_trains(entity).first, price: action.price, variant: action.variant))
+          end
+
           def process_buy_train(action)
             # Make sure the corp buy the correct train with a 2 variant
             new_action = Action::BuyTrain.new(

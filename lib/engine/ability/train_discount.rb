@@ -15,8 +15,12 @@ module Engine
         @round_up = round_up
       end
 
+      def applies_to?(train)
+        @trains.empty? || @trains.include?(train.name)
+      end
+
       def discounted_price(train, price)
-        return price if !@trains.empty? && !@trains.include?(train.name)
+        return price unless applies_to?(train)
 
         discount_value = discount.is_a?(Hash) ? discount[train.name] : discount
         amount = discount_value > 1 ? discount_value : price * discount_value

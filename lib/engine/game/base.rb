@@ -1485,50 +1485,15 @@ module Engine
         (price * (100.0 - self.class::DISCARDED_TRAIN_DISCOUNT.to_f) / 100.0).ceil.to_i
       end
 
-      def depot_train_price(entity, train, list_price)
-        step = train_buying_step(entity)
-        price = list_price
-        if step.respond_to?(:ability_timing)
-          abilities(entity, :train_discount, time: step.ability_timing) do |ability|
-            next if ability.count && !entity.company?
-
-            price = ability.discounted_price(train, price)
-          end
-        end
-
-        discard_discount(train, price)
-      end
-
-      def train_buying_step(entity)
-        step = @round.active_step
-        return step if !entity.company? || step.respond_to?(:buyable_trains)
-
-        @round.step_for(entity, 'buy_train')
-      end
-
       def check_train_price!(action)
         return unless action.is_a?(Action::BuyTrain)
-        return if !action.exchange && !action.train.from_depot?
-        return if offered_train_prices(action).include?(action.price)
+
+        step = @round.step_for(action.entity, 'buy_train')
+        return unless step.respond_to?(:train_price_offered?)
+        return if step.train_price_offered?(action)
 
         raise GameError, "Cannot buy a #{action.variant || action.train.name} train "\
                          "for #{format_currency(action.price)}"
-      end
-
-      def offered_train_prices(action)
-        train = action.train
-        name = action.variant || train.name
-        return exchange_prices(action.entity, action.exchange, train, name) if action.exchange
-
-        variant = train.variants[name]
-        variant ? [depot_train_price(action.entity, train, variant[:price])] : []
-      end
-
-      def exchange_prices(entity, exchange, train, name)
-        offers = discountable_trains_for(entity).select do |old_train, new_train, variant, _price|
-          old_train == exchange && new_train == train && variant == name
-        end
-        offers.map(&:last)
       end
 
       def end_game!(game_end_reason)

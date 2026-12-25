@@ -203,8 +203,6 @@ describe View::Game::BuyTrains, 'a forced conversion (§11.6.4)' do
 end
 
 describe View::Game::BuyTrains, 'train discounts' do
-  let(:nodes) { [] }
-
   def load_game(fixture, at_action)
     data = JSON.parse(File.read("#{FIXTURES_DIR}/#{fixture}.json"))
     game = Engine::Game.load(data, at_action: at_action)
@@ -212,8 +210,9 @@ describe View::Game::BuyTrains, 'train discounts' do
     game
   end
 
-  def buy_first_depot_train(game, company)
-    component = described_class.new(nil, game: game, selected_company: company)
+  def buy_first_depot_train(game, company, **needs)
+    component = described_class.new(nil, game: game, selected_company: company, **needs)
+    nodes = []
     submitted = nil
     allow(component).to receive(:h) do |tag, props = {}, children = nil|
       node = [tag, props, children]
@@ -242,6 +241,17 @@ describe View::Game::BuyTrains, 'train discounts' do
 
       expect(company).not_to be_nil
       expect([action.entity, action.price]).to eq([game.current_entity, 72])
+    end
+  end
+
+  context 'when buying in a stock round in 1877' do
+    let(:game) { load_game('1877Venezuela/1877Venezuela_game_end_bankrupt', 13) }
+
+    it 'offers the list price' do
+      corporation = game.corporation_by_id('BPC')
+      action = buy_first_depot_train(game, nil, corporation: corporation)
+
+      expect([action.entity, action.price]).to eq([corporation, 100])
     end
   end
 
