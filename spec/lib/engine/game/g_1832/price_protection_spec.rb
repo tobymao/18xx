@@ -236,6 +236,35 @@ module Engine
       end
     end
 
+    describe 'when the president sells shares of their own corporation' do
+      before do
+        start(salr, player_b)
+        give(player_b, salr.ipo_shares.reject(&:president).first(2))
+        give(player_a, salr.ipo_shares.reject(&:president).first(2))
+        round.process_action(Action::Pass.new(player_a))
+        @original = salr.share_price
+        sell(player_b, salr)
+        @fallen = salr.share_price
+        round.process_action(Action::Pass.new(player_b))
+      end
+
+      it 'does not let them price protect their own sale' do
+        expect(game.sell_queue).to be_empty
+        expect(salr.share_price).to eq(@fallen)
+        expect(@fallen).not_to eq(@original)
+      end
+
+      it 'lets them price protect another player\'s later sale of the same corporation' do
+        round.process_action(Action::Pass.new(player_c))
+        sell(player_a, salr)
+        round.process_action(Action::Pass.new(player_a))
+
+        expect(round.active_step).to be_a(Game::G1832::Step::PriceProtection)
+        expect(round.current_entity).to eq(player_b)
+        expect(round.active_step.actions(player_b)).to eq(%w[buy_shares pass])
+      end
+    end
+
     describe 'when shares of several corporations are sold in one turn' do
       before do
         start(acl, player_a)
