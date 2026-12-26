@@ -1,5 +1,3 @@
-inherit_from: .rubocop_todo.yml
-
 plugins: rubocop-performance
 
 AllCops:
@@ -18,6 +16,10 @@ Layout/FirstArrayElementIndentation:
 
 Layout/FirstHashElementLineBreak:
   Enabled: true
+
+# the code uses both 'a' \ and 'a'\, so either style would change thousands of lines without changing behavior
+Layout/LineContinuationSpacing:
+  Enabled: false
 
 Layout/LineLength:
   Max: 130
@@ -234,11 +236,15 @@ Style/ReduceToHash:
 Style/RedundantFreeze:
   Enabled: false
 
+# a chain of three &. is often the clearest form, and removing one that is needed crashes the game
+Style/SafeNavigationChainLength:
+  Enabled: false
+
 # grep(Array) is almost 3 times slower in Opal than select { |x| x.is_a?(Array) }
 Style/SelectByKind:
   Enabled: false
 
-# enabling would break compiling deps!
+# [n..-1] and [n..] do the same thing; either is fine
 Style/SlicingWithRange:
   Enabled: false
 
