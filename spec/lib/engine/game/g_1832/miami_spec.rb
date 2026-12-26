@@ -8,6 +8,11 @@ module Engine
     let(:miami_stop) { game.miami_hex.tile.offboards.first }
     let(:other_stop) { game.hex_by_id('H16').tile.cities.first }
 
+    def start_phase_5
+      game.phase.next! until game.phase.name == '5'
+      game.event_miami_pays_printed_value!
+    end
+
     describe 'Miami first-run rule' do
       let(:round) { Struct.new(:routes).new([]) }
       let(:dividend_step) { Game::G1832::Step::Dividend.new(game, round) }
@@ -34,14 +39,14 @@ module Engine
         run_with(other_stop)
         next_round
 
-        expect(game.miami_has_been_run?).to be(false)
+        expect(game.miami_zero_rule_settled?).to be(false)
         expect(game.miami_scores_zero?).to be(true)
       end
 
       it 'stays zero for every corporation that runs there in the round it is first reached' do
         run_with(other_stop, miami_stop)
 
-        expect(game.miami_has_been_run?).to be(true)
+        expect(game.miami_zero_rule_settled?).to be(true)
         expect(game.miami_scores_zero?).to be(true)
         expect(game.miami_revenue(route, [other_stop, miami_stop])).to eq(-printed_value)
       end
@@ -104,7 +109,7 @@ module Engine
 
       it 'stays zero for the rest of the round in which Miami was first reached when phase 5 starts' do
         run_with(other_stop, miami_stop)
-        game.phase.next! until game.phase.name == '5'
+        start_phase_5
 
         expect(game.miami_scores_zero?).to be(true)
         expect(game.miami_revenue(route, [other_stop, miami_stop])).to eq(-printed_value)
@@ -134,15 +139,15 @@ module Engine
       end
 
       it 'does not announce a first run once the rule no longer applies' do
-        game.phase.next! until game.phase.name == '5'
+        start_phase_5
         run_with(other_stop, miami_stop)
 
         expect(game.miami_scores_zero?).to be(false)
-        expect(game.log.map(&:message).grep(/Miami/)).to be_empty
+        expect(game.log.map(&:message).grep(/Miami is included in a route for the first time/)).to be_empty
       end
 
       it 'pays its printed value once the rule no longer applies, in a later phase' do
-        game.phase.next! until game.phase.name == '5'
+        start_phase_5
 
         expect(game.miami_scores_zero?).to be(false)
       end
@@ -151,8 +156,11 @@ module Engine
     describe 'Miami on the map' do
       let(:round) { Struct.new(:routes).new([]) }
       let(:dividend_step) { Game::G1832::Step::Dividend.new(game, round) }
+      let(:train) { game.depot.trains.first }
       let(:printed) { [{ yellow: 20, brown: 30, gray: 50 }] }
-      let(:zeroes) { [{ yellow: 0, brown: 0, gray: 0 }] }
+      def shown
+        game.miami_hex.tile.revenue_to_render
+      end
 
       def run_with(*stops)
         round.routes = [Struct.new(:stops).new(stops)]
@@ -163,36 +171,46 @@ module Engine
         game.send(:new_operating_round)
       end
 
-      it 'shows $0 from the start of the game' do
-        expect(game.miami_hex.tile.revenue_to_render).to eq(zeroes)
+      it 'shows $0 for what Miami scores in the current phase, and the printed values for the rest' do
+        expect(shown).to eq([{ yellow: 0, brown: 30, gray: 50 }])
       end
 
       it 'keeps showing $0 through the round Miami is first reached, then shows what it pays' do
         run_with(other_stop, miami_stop)
-        expect(game.miami_hex.tile.revenue_to_render).to eq(zeroes)
+        expect(shown).to eq([{ yellow: 0, brown: 30, gray: 50 }])
 
         next_round
 
-        expect(game.miami_hex.tile.revenue_to_render).to eq(printed)
+        expect(shown).to eq(printed)
       end
 
-      it 'keeps showing $0 when Miami is reached and the first 5-train is bought in the same round' do
+      it 'shows what it pays from the stock round after the round Miami is first reached' do
         run_with(other_stop, miami_stop)
-        game.phase.next! until game.phase.name == '5'
-        game.event_miami_pays_printed_value!
 
-        expect(game.miami_hex.tile.revenue_to_render).to eq(zeroes)
+        game.send(:new_stock_round)
+
+        expect(shown).to eq(printed)
+      end
+
+      it 'shows the $0 on the box for phase 5 when Miami is reached and the first 5-train is bought in the same round' do
+        run_with(other_stop, miami_stop)
+        start_phase_5
+
+        expect(shown).to eq([{ yellow: 20, brown: 0, gray: 50 }])
       end
 
       it 'shows what it pays as soon as the first 5-train is bought if Miami was never reached' do
-        game.phase.next! until game.phase.name == '5'
-        game.event_miami_pays_printed_value!
+        start_phase_5
 
-        expect(game.miami_hex.tile.revenue_to_render).to eq(printed)
+        expect(shown).to eq(printed)
       end
 
-      it 'does not change the revenue Miami pays' do
-        expect { game.event_miami_pays_printed_value! }.not_to(change { miami_stop.revenue })
+      it 'leaves the revenue Miami pays alone' do
+        expect(miami_stop.route_revenue(game.phase, train)).to eq(20)
+
+        start_phase_5
+
+        expect(miami_stop.route_revenue(game.phase, train)).to eq(30)
       end
     end
 
