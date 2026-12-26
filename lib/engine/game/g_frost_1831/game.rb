@@ -679,7 +679,8 @@ module Engine
 
         def after_buy_company(player, company, _price)
           abilities(company, :shares) do |ability|
-            ability.shares.reject(&:president).each do |share|
+            ability.shares.each do |share|
+              share.corporation.par_pending = true if share.president && !share.corporation.floated?
               share_pool.buy_shares(player, share, exchange: :free)
             end
           end

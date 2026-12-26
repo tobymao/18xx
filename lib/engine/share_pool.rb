@@ -51,7 +51,7 @@ module Engine
       name = entity.name
       name += " (#{entity.owner.name})" if @game.round.is_a?(Engine::Round::Stock) && entity != entity.owner
 
-      corporation.ipoed = true if bundle.presidents_share || corporation.owner&.player?
+      corporation.ipoed = true if !corporation.par_pending && (bundle.presidents_share || corporation.owner&.player?)
       price = bundle.price
       par_price = corporation.par_price&.price
 
@@ -127,7 +127,11 @@ module Engine
       end
 
       @game.disable_takeover_programs!(president, corporation) if president != corporation.owner
-      @game.float_corporation(corporation) if corporation.floatable && floated != corporation.floated?
+      return unless corporation.floatable
+      return if corporation.par_pending
+      return if floated == corporation.floated?
+
+      @game.float_corporation(corporation)
     end
 
     def sell_shares(bundle, allow_president_change: true, swap: nil, silent: nil)

@@ -263,13 +263,11 @@ module Engine
             @game.par_corporation(corporation, share_price)
             corporation.ipoed = true
             price = [share_price.price * 2, player.cash].min
-            @game.share_pool.transfer_shares(
-              corporation.shares.first.to_bundle,
-              player,
-              spender: player,
-              receiver: @game.bank,
-              price: price
-            )
+            player.spend(price, @game.bank) if price.positive?
+            if corporation.par_pending
+              corporation.par_pending = false
+              @game.float_corporation(corporation) if corporation.floatable && corporation.floated?
+            end
             @log << "#{player.name} pars #{corporation.name} at #{@game.format_currency(share_price.price)} "\
                     "(pays #{@game.format_currency(price)})"
           end

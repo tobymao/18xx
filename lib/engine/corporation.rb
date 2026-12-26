@@ -24,7 +24,7 @@ module Engine
 
     attr_accessor :ipoed, :floated, :par_via_exchange, :max_ownership_percent, :float_percent, :capitalization, :second_share,
                   :type, :floatable, :original_par_price, :reservation_color, :min_price, :ipo_owner,
-                  :always_market_price, :full_name
+                  :always_market_price, :full_name, :par_pending
     attr_reader :companies, :name, :fraction_shares, :id, :needs_token_to_par,
                 :presidents_share, :price_multiplier, :treasury_as_holding
     attr_writer :par_price, :share_price, :forced_share_percent
@@ -201,6 +201,7 @@ module Engine
     end
 
     def floated?
+      return false if @par_pending
       return false unless @floatable
 
       @floated ||= @ipo_owner.percent_of(self) <= (
