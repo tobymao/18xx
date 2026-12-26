@@ -37,6 +37,44 @@ module Engine
           act(Action::Choose, ju, choice: generation)
         end
 
+        def lay_tile(tile_name, hex_id, rotation)
+          act(Action::Pass) until game.current_entity == ju && game.round.active_step.is_a?(Engine::Step::Track)
+          tile = game.tiles.find { |t| t.name == tile_name }
+          act(Action::LayTile, ju, tile: tile, hex: game.hex_by_id(hex_id), rotation: rotation)
+        end
+
+        describe '#extra_revenue' do
+          before do
+            minor_in_buy_machine
+            game.phase.next!
+            %w[yellow green green].each { |generation| buy_machine(generation) }
+          end
+
+          it 'adds the machine bonus to the revenue and the sugar production of a running minor' do
+            lay_tile('L52', 'C4', 5)
+            lay_tile('L50', 'D5', 2)
+            act(Action::Pass) until game.round.active_step.is_a?(Engine::Step::Route)
+
+            route = Engine::Route.new(game, game.phase, ju.trains.first, connection_hexes: [%w[C4 D5]])
+            expect(route.revenue).to eq(30)
+
+            key = [game.turn, game.round.round_num]
+            act(Action::RunRoutes, ju, routes: [route], extra_revenue: game.extra_revenue(ju, [route]))
+            act(Action::Dividend, ju, kind: 'payout')
+
+            expect(ju.operating_history[key].revenue).to eq(80)
+            expect(game.sugar_cubes_for(ju)).to eq(2)
+          end
+
+          it 'counts once per minor and only when it runs' do
+            route = Engine::Route.new(game, game.phase, ju.trains.first, connection_hexes: [%w[C4 D5]])
+
+            expect(game.extra_revenue(ju, [])).to eq(0)
+            expect(game.extra_revenue(ju, [route, route])).to eq(50)
+            expect(game.extra_revenue(game.corporation_by_id('HG'), [route])).to eq(0)
+          end
+        end
+
         describe G18Cuba::Step::BuyMachine do
           it 'offers machine generations by phase' do
             minor_in_buy_machine
