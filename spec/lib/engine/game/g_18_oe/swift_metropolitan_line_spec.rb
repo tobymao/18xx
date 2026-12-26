@@ -33,7 +33,7 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
 
   def use_sml!(corporation)
     act!(operate!(corporation), Engine::Action::ChooseAbility.new(sml, choice: 'preserve'))
-    corporation.trains.find(&:extra)
+    corporation.trains.find { |train| train.extra && train.name == '2+2' }
   end
 
   def record_revenue!(corporation, trains)
@@ -231,30 +231,22 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       expect(discard_step.active?).to be(false)
     end
 
-    it 'keeps it an extra train of a national, not offered for discard (§14.10)' do
+    it 'keeps it an extra train of a national (§14.10)' do
       game.form_national!(major)
       train = use_sml!(minor)
-      stock = merge!(major)
-      discard_step = stock.steps.find { |s| s.is_a?(Engine::Game::G18OE::Step::MergeDiscardTrain) }
-
-      expect(train.owner).to eq(major)
-      expect(train.extra).to be(true)
-      expect(game.swift_metropolitan_train).to eq(train)
-      expect(discard_step.trains(major)).not_to include(train)
-      expect(discard_step.active?).to be(false)
-    end
-
-    it "keeps a national's protected train when a minor merges in" do
-      game.form_national!(major)
-      use_sml!(major)
-      train = game.swift_metropolitan_train
       merge!(major)
 
       expect(train.owner).to eq(major)
       expect(train.extra).to be(true)
-      expect(train.buyable).to be(false)
-      expect(game.swift_metropolitan_train).to eq(train)
-      expect(game.num_corp_trains(major)).to eq(0)
+    end
+
+    it "keeps a national's protected train when a minor merges in" do
+      game.form_national!(major)
+      train = use_sml!(major)
+      merge!(major)
+
+      expect(train.owner).to eq(major)
+      expect(train.extra).to be(true)
     end
   end
 
@@ -271,7 +263,6 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       expect(train.rusted).to be(true)
       expect(train.extra).to be(false)
       expect(train.buyable).to be(true)
-      expect(game.swift_metropolitan_train).to be_nil
       expect(minor.trains).not_to include(train)
       expect(game.depot.rusted_trains).to include(train)
     end

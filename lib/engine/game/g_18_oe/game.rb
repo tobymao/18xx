@@ -51,7 +51,7 @@ module Engine
         attr_accessor :minor_regional_order, :minor_available_regions, :minor_floated_regions,
                       :consolidation_triggered, :consolidation_complete
         attr_reader :fast_start_minors, :concessions, :merged_minors, :wcf_placeholder, :minor_c_ability, :hochberg_token_hex,
-                    :swift_metropolitan_train, :removed_regionals, :bbbt_private, :brandt_hexes
+                    :removed_regionals, :bbbt_private, :brandt_hexes
 
         PATRONAGE_DRAWS = [{ group: :pink, count: 3 }, { group: :yellow, count: 3 },
                            { group: :white, count: 3 }, { group: :green, count: 8 }].freeze
@@ -1039,8 +1039,6 @@ module Engine
           when 'BBBT'
             share = @custodial_share
             (!!share && share.owner == share.corporation.ipo_owner) || !protected_corporation.nil?
-          when 'SML'
-            !@swift_metropolitan_train.nil?
           when 'WCF'
             !@wcf_placeholder.nil?
           when 'D'
@@ -1621,8 +1619,6 @@ module Engine
         end
 
         def remove_swift_metropolitan_marker!
-          return unless @swift_metropolitan_train
-
           @swift_metropolitan_train.extra = false
           @swift_metropolitan_train.buyable = true
           @swift_metropolitan_train = nil
