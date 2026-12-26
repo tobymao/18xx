@@ -866,7 +866,8 @@ describe 'G18OE consecutive saved skips' do
     allow(game).to receive(:token_graph_for_entity).with(national).and_return(double(can_token?: false))
     round = Engine::Round::Operating.new(
       game,
-      [Engine::Game::G18OE::Step::Track, Engine::Game::G18OE::Step::Token, Engine::Game::G18OE::Step::Route],
+      [Engine::Game::G18OE::Step::Track, Engine::Game::G18OE::Step::Token, Engine::Game::G18OE::Step::Route,
+       Engine::Game::G18OE::Step::Dividend],
       round_num: 1
     )
     round.entities = [minor, national]
@@ -876,7 +877,7 @@ describe 'G18OE consecutive saved skips' do
     game.process_action(action, add_auto_actions: true).maybe_raise!
 
     expect(action.auto_actions.map { |auto| [auto.type, auto.entity] })
-      .to eq([['skip', minor], ['skip', minor], ['skip', national]])
+      .to eq([['skip', minor], ['skip', minor], ['skip', national], ['run_routes', national]])
     messages = game.log.map(&:message)
     token_skip = messages.index("#{minor.name} skips place a token")
     route_skip = messages.index("#{minor.name} skips run routes")

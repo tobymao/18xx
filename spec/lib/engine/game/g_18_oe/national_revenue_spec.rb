@@ -63,14 +63,14 @@ describe 'G18OE national revenue (§11.3.10)' do
       expect([revenue.city_capacity, revenue.town_capacity]).to eq([16, 4])
     end
 
-    it 'keeps the total unchanged by the pre-printed Pullman' do
+    it 'keeps the revenue unchanged by the pre-printed Pullman' do
       give!('4', '4+4')
 
-      with_pullman = revenue.total
+      with_pullman = revenue.parts
       national.trains.delete(game.pullman(national))
 
       expect(game.pullman(national)).to be_nil
-      expect(game.national_revenue(national).total).to eq(with_pullman)
+      expect(game.national_revenue(national).parts).to eq(with_pullman)
     end
 
     it 'does not count the Pullman toward capacity and levels it by the other trains' do
@@ -89,8 +89,7 @@ describe 'G18OE national revenue (§11.3.10)' do
       give!('8+8', '5D')
       stub_zone!([100, 80, 80, 80, 80, 60, 60, 40, 30], 1, [20, 20, 20, 20, 10, 10, 10, 10], 0)
 
-      expect([revenue.city_revenue, revenue.town_revenue, revenue.pullman_revenue, revenue.total])
-        .to eq([1210, 120, 80, 1410])
+      expect([revenue.city_revenue, revenue.town_revenue, revenue.pullman_revenue]).to eq([1210, 120, 80])
     end
 
     it 'doubles filler in a D slot and leaves unlinked slots undoubled' do
@@ -128,7 +127,7 @@ describe 'G18OE national revenue (§11.3.10)' do
     it 'has no revenue without trains' do
       stub_zone!([50], 0, [20], 0)
 
-      expect(revenue.total).to eq(0)
+      expect([revenue.city_revenue, revenue.town_revenue, revenue.pullman_revenue]).to eq([0, 0, 0])
     end
   end
 
@@ -140,8 +139,7 @@ describe 'G18OE national revenue (§11.3.10)' do
       expect([revenue.unlinked_city_count, revenue.filler_city_count]).to eq([0, 0])
       expect(revenue.linked_town_values).to eq([])
       expect(revenue.unlinked_town_count).to eq(2)
-      expect(revenue.pullman_revenue).to eq(20)
-      expect(revenue.total).to eq(80)
+      expect([revenue.city_revenue, revenue.town_revenue, revenue.pullman_revenue]).to eq([60, 0, 20])
     end
 
     it 'finds a port beyond a ferry fork that was first crossed from the other side' do

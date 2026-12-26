@@ -6,7 +6,7 @@ module Engine
       class SeaConnectivity
         SEA_ZONE_WATER_DISTANCE = 2
 
-        attr_reader :anchors
+        attr_reader :anchors, :port_token_hex_ids
 
         def initialize(game, corporation)
           @game = game
@@ -14,6 +14,8 @@ module Engine
           track_cities = game.hexes.flat_map { |hex| hex.tile.cities }.select { |city| game.city_tokened_by?(city, corporation) }
           @token_cities = track_cities - game.pass_through_cities(corporation)
           @token_hex_ids = @token_cities.map { |city| city.hex.id }.uniq
+          port_token_cities = track_cities.select { |city| game.port_token_city?(city, corporation) }
+          @port_token_hex_ids = port_token_cities.map { |city| city.hex.id }.uniq
           @track_hex_ids = track_cities.map { |city| city.hex.id }.uniq
           @parent = {}
           @island_ids = {}

@@ -516,6 +516,7 @@ module Engine
           'SC' => 'Sweden, Norway, Denmark',
           'RU' => 'Russia',
         }.freeze
+        TRACK_RIGHTS_ZONES = TRACK_RIGHTS_ZONE_NAMES.keys.freeze
 
         MAX_FLOATED_REGIONALS = 18
         MIN_REMAINING_REGIONALS = 18
@@ -1176,12 +1177,6 @@ module Engine
           self.class::TRACK_RIGHTS_ZONE_NAMES.fetch(region, region)
         end
 
-        def minor_track_rights_zones
-          self.class::TRACK_RIGHTS_ZONE_NAMES.keys.select do |zone|
-            @minor_available_regions.key?(zone) || @minor_floated_regions.value?(zone)
-          end
-        end
-
         def show_map_legend?
           true
         end
@@ -1205,7 +1200,7 @@ module Engine
 
         def track_rights_legend_rows
           header = ['Track Rights Zone', 'Home Token', 'Available']
-          rows = minor_track_rights_zones.map do |zone|
+          rows = self.class::TRACK_RIGHTS_ZONES.map do |zone|
             [
               "#{track_rights_zone_name(zone)} (#{zone})",
               format_currency(track_rights_cost(zone)),
@@ -2289,7 +2284,6 @@ module Engine
           buyer.spend(fee, seller)
           return_token_to_charter!(seller, old_token)
           clear_graph_for_entity(buyer)
-          clear_graph_for_entity(seller)
           hex = city.hex
           @log << "#{buyer.name} buys #{seller.name}'s token in #{hex.location_name} (#{hex.name}) for "\
                   "#{format_currency(new_token.price)} (bank) + #{format_currency(fee)} (#{seller.name})"
@@ -2427,6 +2421,10 @@ module Engine
         def clear_graph
           super
           @token_graph&.clear
+        end
+
+        def clear_graph_for_entity(_entity)
+          clear_graph
         end
 
         def check_other(route)
