@@ -647,7 +647,7 @@ module Engine
           pure_oil.close!
           @pure_oil_hex&.remove_assignment!(pure_oil.id)
           @pure_oil_hex&.remove_token(@pure_oil_hex_token) if @pure_oil_hex_token
-          to_ghost_town!(@pure_oil_hex)
+          to_ghost_town!(@pure_oil_hex) if @pure_oil_hex && boomer?(@pure_oil_hex.tile)
         end
 
         def event_close_big_boy!
