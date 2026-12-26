@@ -97,12 +97,14 @@ module View
           children.concat(render_bank_companies) if @bank_first
           children.concat(render_corporations) unless @hide_corporations
           children.concat(render_mergeable_entities) if @current_actions.include?('merge')
-          children.concat(render_player_companies) if @current_actions.include?('sell_company')
+          if @current_actions.include?('sell_company') ||
+             (@current_actions.include?('choose') && @step.respond_to?(:choice_companies))
+            children.concat(render_player_companies)
+          end
           children.concat(render_ipo_rows) if @game.show_ipo_rows?
           children.concat(render_bank_companies) unless @bank_first
           children << render_show_hand_button unless @game.hand_companies_for_stock_round.empty?
           children.concat(render_hand_companies) if show_sr_hand?
-          children.concat(render_choice_companies) if @current_actions.include?('choose') && @step.respond_to?(:choice_companies)
           children << h(Players, game: @game)
           if @current_actions.include?('buy_company') && @step.respond_to?(:purchasable_companies)
             companies = @step.purchasable_companies(@current_entity)
@@ -323,19 +325,6 @@ module View
           end.compact
         end
 
-        def render_choice_companies
-          props = {
-            style: {
-              display: 'inline-block',
-              verticalAlign: 'top',
-            },
-          }
-
-          @step.choice_companies(@current_entity).map do |company|
-            h(:div, props, [h(Company, company: company), h(Choose, entity: company)])
-          end
-        end
-
         def render_input(corporation)
           inputs =
             if @step.respond_to?(:ipo_type)
@@ -459,12 +448,19 @@ module View
             },
           }
 
-          @step.sellable_companies(@current_entity).map do |company|
+          sellable = @current_actions.include?('sell_company') ? @step.sellable_companies(@current_entity) : []
+          choosable = []
+          if @current_actions.include?('choose') && @step.respond_to?(:choice_companies)
+            choosable = @step.choice_companies(@current_entity)
+          end
+
+          (sellable | choosable).map do |company|
             children = []
             children << h(Company, company: company)
-            if @selected_company == company
+            if @selected_company == company && sellable.include?(company)
               children << h('div.margined_bottom', { style: { width: '20rem' } }, render_sell_input(company))
             end
+            children << h(Choose, entity: company) if choosable.include?(company)
             h(:div, props, children)
           end
         end
