@@ -815,7 +815,6 @@ module Engine
           @log << "The #{company.name} token on #{hex.name} (#{hex.location_name}) "\
                   'is removed from the game'
           token.destroy!
-          resolve_private_state!(company)
         end
 
         def setup_fast_start!
@@ -1031,8 +1030,6 @@ module Engine
 
         def private_board_items?(company)
           case company.sym
-          when 'SHTC', 'CCTC'
-            !pass_through_tokens_for_company(company).empty?
           when 'BBE'
             !brandt_hexes.empty?
           when 'HMLC'
@@ -1051,10 +1048,6 @@ module Engine
 
         def remove_private_board_items!(company)
           case company.sym
-          when 'SHTC', 'CCTC'
-            tokens = pass_through_tokens_for_company(company)
-            tokens.each { |token| remove_token_from_play!(token) }
-            clear_graph unless tokens.empty?
           when 'BBE'
             hexes = brandt_hexes.dup
             hexes.each do |hex|
@@ -1071,12 +1064,6 @@ module Engine
             remove_wcf_placeholder! if wcf_position_occupied?
           when 'D'
             remove_minor_d_token!
-          end
-        end
-
-        def pass_through_tokens_for_company(company)
-          corporations.flat_map(&:tokens).select do |token|
-            token.type == :pass_through && pass_through_company(token) == company
           end
         end
 
