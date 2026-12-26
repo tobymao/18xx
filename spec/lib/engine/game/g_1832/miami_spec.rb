@@ -148,6 +148,54 @@ module Engine
       end
     end
 
+    describe 'Miami on the map' do
+      let(:round) { Struct.new(:routes).new([]) }
+      let(:dividend_step) { Game::G1832::Step::Dividend.new(game, round) }
+      let(:printed) { [{ yellow: 20, brown: 30, gray: 50 }] }
+      let(:zeroes) { [{ yellow: 0, brown: 0, gray: 0 }] }
+
+      def run_with(*stops)
+        round.routes = [Struct.new(:stops).new(stops)]
+        dividend_step.send(:record_miami_run!)
+      end
+
+      def next_round
+        game.send(:new_operating_round)
+      end
+
+      it 'shows $0 from the start of the game' do
+        expect(game.miami_hex.tile.revenue_to_render).to eq(zeroes)
+      end
+
+      it 'keeps showing $0 through the round Miami is first reached, then shows what it pays' do
+        run_with(other_stop, miami_stop)
+        expect(game.miami_hex.tile.revenue_to_render).to eq(zeroes)
+
+        next_round
+
+        expect(game.miami_hex.tile.revenue_to_render).to eq(printed)
+      end
+
+      it 'keeps showing $0 when Miami is reached and the first 5-train is bought in the same round' do
+        run_with(other_stop, miami_stop)
+        game.phase.next! until game.phase.name == '5'
+        game.event_miami_pays_printed_value!
+
+        expect(game.miami_hex.tile.revenue_to_render).to eq(zeroes)
+      end
+
+      it 'shows what it pays as soon as the first 5-train is bought if Miami was never reached' do
+        game.phase.next! until game.phase.name == '5'
+        game.event_miami_pays_printed_value!
+
+        expect(game.miami_hex.tile.revenue_to_render).to eq(printed)
+      end
+
+      it 'does not change the revenue Miami pays' do
+        expect { game.event_miami_pays_printed_value! }.not_to(change { miami_stop.revenue })
+      end
+    end
+
     describe 'Key West token availability' do
       let(:round) { Struct.new(:routes).new([]) }
       let(:token_step) { Game::G1832::Step::Token.new(game, round) }

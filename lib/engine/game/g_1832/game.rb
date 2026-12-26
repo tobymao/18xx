@@ -127,6 +127,7 @@ module Engine
         end
 
         def operating_round(round_num)
+          refresh_miami_revenue_display
           G1832::Round::Operating.new(self, [
             G1832::Step::Bankrupt,
             G1832::Step::Exchange,
@@ -173,6 +174,8 @@ module Engine
           @tile_142 ||= @all_tiles.find { |t| t.name == '142' }
           @tile_143 ||= @all_tiles.find { |t| t.name == '143' }
           @tile_144 ||= @all_tiles.find { |t| t.name == '144' }
+
+          refresh_miami_revenue_display
         end
 
         def option_diesels?
@@ -408,7 +411,17 @@ module Engine
                   'from the next operating round it pays its printed value --'
         end
 
+        def refresh_miami_revenue_display
+          tile = miami_hex.tile
+          if miami_scores_zero?
+            tile.revenue_to_render = [tile.offboards.first.revenue_to_render.transform_values { 0 }]
+          else
+            tile.revenue_changed
+          end
+        end
+
         def event_miami_pays_printed_value!
+          refresh_miami_revenue_display
           return if miami_has_been_run?
 
           @log << '-- Event: Miami is no longer worth $0 on its first run and pays its printed value --'
