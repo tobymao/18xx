@@ -107,6 +107,28 @@ describe 'G18OE Lille ferry passage (§11.2.2)' do
       expect(game.graph.connected_nodes(corp)).to include(london)
     end
 
+    it 'offers a sea-landing token through London and the open ferry with the sea fee (§11.2.2)' do
+      fr = game.corporation_by_id('BEL')
+      le_havre = game.hex_by_id('O28').tile.cities.first
+      token!(west, fr)
+      fund!(game, fr, 100)
+      round = station_token_round!(game, fr)
+      step = round.active_step
+      game.graph.clear
+
+      expect(step.available_hex(fr, le_havre.hex)).to be_truthy
+      expect(game.graph.tokenable_cities(fr)).to include(le_havre)
+      expect(game.cross_water_token_fee(fr, le_havre)).to eq(40)
+
+      cash = fr.cash
+      action = Engine::Action::PlaceToken.new(fr, city: le_havre, slot: 0)
+      act!(round, action)
+
+      expect(action.cost).to eq(60)
+      expect(fr.cash).to eq(cash - 60)
+      expect(le_havre.tokens.compact.map(&:corporation)).to include(fr)
+    end
+
     it 'passes from London through Lille onto every land side' do
       token!(london, corp)
       game.graph.clear

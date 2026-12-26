@@ -119,7 +119,8 @@ module Engine
 
         def landing_anchors
           @anchors.keys.select do |hex_id, exit|
-            @anchors[[hex_id, exit]][:port] && usable?(hex_id, exit) && @base_costs.key?([hex_id, exit])
+            @anchors[[hex_id, exit]][:port] && usable?(hex_id, exit) &&
+              (@base_costs.key?([hex_id, exit]) || @costs[[hex_id, exit]].to_i.positive?)
           end
         end
 
