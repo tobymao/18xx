@@ -830,7 +830,7 @@ describe 'G18OE saved route skips' do
     tile.rotate!((0..5).find { |rotation| tile.rotate!(rotation).exits.include?(0) })
     scenario.hex_by_id('Z27').lay(tile)
     scenario.clear_graph
-    expect(scenario.can_run_route?(regional)).to be_falsey
+    expect(scenario.graph.route_info(regional)&.dig(:route_available)).to be_falsey
 
     give_train!(scenario, regional)
 
