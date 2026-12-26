@@ -25,7 +25,7 @@ module Engine
 
       { tile: 'C15', title: '1846' },
 
-      # open: https://github.com/tobymao/18xx/issues/5167
+      # closed: https://github.com/tobymao/18xx/issues/5167
       { tile: 'N11', title: '1856', fixture: 'hotseat005', action: 113 },
 
       { tile: 'L0', title: '1868 Wyoming' },

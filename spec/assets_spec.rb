@@ -333,6 +333,30 @@ describe 'Assets' do
       expect(render(titles: ['18OE'], app_route: '/tiles/18OE/all')).to include('18OE Tile Manifest')
     end
 
+    it 'keeps the 1856 CPR destination marker clear of Toronto revenue' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_1856'
+
+        %w[original 120 122 124].map do |name|
+          game = Engine::Game::G1856::Game.new(Array.new(4) { |i| "P\#{i}" }, id: 1, seed: 1)
+          hex = game.hex_by_id('N11')
+          unless name == 'original'
+            tile = game.tiles.find { |t| t.name == name }
+            tile.rotate!(1)
+            hex.lay(tile)
+          end
+          View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+        end
+      RUBY
+      original, green, brown, gray = subject.context(['1856']).eval(Opal.compile(script))
+      icon_position = %r{translate\(-16 -16\)"><g transform="translate\(([^)]+)\)"><image href="/icons/\.\./logos/1856/CPR\.svg"}
+
+      expect(original[icon_position, 1]).to eq('-35 -60.62')
+      expect(green[icon_position, 1]).to eq('35 60.62')
+      expect(brown[icon_position, 1]).to eq('-35 -60.62')
+      expect(gray[icon_position, 1]).to eq('-35 -60.62')
+    end
+
     it 'renders the 18OE map and market with a supported player count' do
       expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
