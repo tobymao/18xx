@@ -102,8 +102,11 @@ describe 'G18OE Concession RR Phase (§8, §8.1)' do
 
     help = round.active_step.help
 
-    expect(help).to start_with('Executing the 1st Concession: float a minor you own or a regional you can afford')
-    expect(help).to include('Available track rights zones:')
+    expect(help.first).to eq('Executing the 1st Concession: float a minor you own or a regional you can afford')
+    expect(help).to include('Available track rights zones',
+                            'United Kingdom (UK): 2 chits left',
+                            'Prussia, Holland, Switzerland (PHS): 2 chits left')
+    expect(help).not_to include('Home station placement')
   end
 
   it 'tells a holder who can float neither a minor nor a regional to par only (§8.1)' do

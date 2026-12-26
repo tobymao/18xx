@@ -573,20 +573,47 @@ module Engine
           end
 
           def help
-            if @converted && !@converted.president?(current_entity)
-              return "#{current_entity.name} must purchase one share of #{@converted.name} to become president."
+            conversion_message = conversion_help_message
+            return conversion_message if conversion_message
+
+            data = track_rights_help_data
+            return super unless data
+
+            lines = []
+            lines << data[:intro] if data[:intro]
+            lines << 'Available track rights zones'
+            if data[:zones].empty?
+              lines << 'No track rights zones left.'
+            else
+              data[:zones].each do |zone|
+                lines << "#{zone[:name]} (#{zone[:code]}): #{zone[:chits]} #{zone[:chits] == 1 ? 'chit' : 'chits'} left"
+              end
             end
+            lines << "Removed regionals: #{data[:removed_regionals].join(', ')}." unless data[:removed_regionals].empty?
+            lines
+          end
 
-            can_float_minor = can_float_minor?(current_entity)
-            first_stock_round = @game.turn == 1 && @round.instance_of?(Engine::Round::Stock)
-            return super if !first_stock_round && !can_float_minor
+          def help_view
+            'G18OE::ZoneHelp' if track_rights_help_data
+          end
 
-            zones = "Available track rights zones: #{zones_display}."
-            zones += ' Home station placement determines which zone the minor receives.' if can_float_minor
-            return zones unless first_stock_round
+          def track_rights_help_data
+            return if conversion_help_message
 
-            regionals = @game.removed_regionals.map(&:full_name)
-            [zones, "Removed regionals: #{regionals.empty? ? 'None' : regionals.join(', ')}."]
+            show_track_rights = can_float_minor?(current_entity) || first_stock_round?
+            return unless show_track_rights
+
+            {
+              intro: help_intro,
+              zones: @game.minor_available_regions.select { |_, chits| chits.positive? }.map do |zone, chits|
+                { code: zone, name: @game.track_rights_zone_name(zone), chits: chits }
+              end,
+              removed_regionals: first_stock_round? ? @game.removed_regionals.map(&:full_name) : [],
+            }
+          end
+
+          def help_intro
+            nil
           end
 
           def float_minor(action)
@@ -745,10 +772,15 @@ module Engine
             corporation.ipo_shares.any? { |share| can_buy?(entity, share.to_bundle) }
           end
 
-          def zones_display
-            return 'None' if @game.minor_available_regions.empty?
+          def conversion_help_message
+            return unless @converted
+            return if @converted.president?(current_entity)
 
-            @game.minor_available_regions.map { |zone, count| "#{zone}(#{count})" }.join(', ')
+            "#{current_entity.name} must purchase one share of #{@converted.name} to become president."
+          end
+
+          def first_stock_round?
+            @game.turn == 1 && @round.instance_of?(Engine::Round::Stock)
           end
 
           def bought_corporation
