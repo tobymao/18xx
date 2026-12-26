@@ -257,15 +257,6 @@ module Engine
           super
         end
 
-        def after_par(corporation)
-          super
-          return unless corporation.id == 'L&N'
-          return unless lnr.owner
-
-          lnr.close!
-          @log << "#{lnr.name} private company closes as par set for #{corporation.name}"
-        end
-
         def stock_round
           Round::Stock.new(self, [
             Engine::Step::BuySellParShares,

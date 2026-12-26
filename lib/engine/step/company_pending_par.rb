@@ -32,10 +32,8 @@ module Engine
         corporation.ipoed = true
         @log << "#{action.entity.name} #{@game.ipo_verb(corporation)} #{corporation.name} at "\
                 "#{@game.format_currency(share_price.price)}"
-        if corporation.par_pending
-          corporation.par_pending = false
-          @game.float_corporation(corporation) if corporation.floatable && corporation.floated?
-        end
+        corporation.par_pending = false
+        @game.float_corporation(corporation) if corporation.floatable && corporation.floated?
         @game.after_par(corporation)
         @round.companies_pending_par.shift
       end

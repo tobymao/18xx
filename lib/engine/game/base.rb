@@ -1181,7 +1181,7 @@ module Engine
         abilities(company, :shares) do |ability|
           ability.shares.each do |share|
             if share.president
-              share.corporation.par_pending = true unless share.corporation.floated?
+              share.corporation.par_pending = true
               @round.companies_pending_par << company
             end
             share_pool.buy_shares(player, share, exchange: :free)

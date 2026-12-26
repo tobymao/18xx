@@ -9,8 +9,6 @@ module Engine
         attr_accessor :building_permits, :fully_funded
 
         def floated?
-          return false if @par_pending
-
           @floated
         end
 

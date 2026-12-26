@@ -264,10 +264,7 @@ module Engine
             corporation.ipoed = true
             price = [share_price.price * 2, player.cash].min
             player.spend(price, @game.bank) if price.positive?
-            if corporation.par_pending
-              corporation.par_pending = false
-              @game.float_corporation(corporation) if corporation.floatable && corporation.floated?
-            end
+            corporation.par_pending = false
             @log << "#{player.name} pars #{corporation.name} at #{@game.format_currency(share_price.price)} "\
                     "(pays #{@game.format_currency(price)})"
           end

@@ -213,10 +213,11 @@ module Engine
     def percent_to_float
       return 0 if @floated
 
-      @ipo_owner.percent_of(self) -
+      percent = @ipo_owner.percent_of(self) -
         (100 - @float_percent -
          (@float_excludes_market ? percent_in_market : 0) +
          (@float_includes_reserved ? percent_in_reserved : 0))
+      percent.positive? ? percent : 0
     end
 
     def percent_in_market

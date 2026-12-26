@@ -127,11 +127,7 @@ module Engine
       end
 
       @game.disable_takeover_programs!(president, corporation) if president != corporation.owner
-      return unless corporation.floatable
-      return if corporation.par_pending
-      return if floated == corporation.floated?
-
-      @game.float_corporation(corporation)
+      @game.float_corporation(corporation) if corporation.floatable && floated != corporation.floated?
     end
 
     def sell_shares(bundle, allow_president_change: true, swap: nil, silent: nil)

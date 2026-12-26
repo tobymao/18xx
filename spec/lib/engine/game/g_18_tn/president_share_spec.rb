@@ -37,7 +37,7 @@ module Engine
       expect(company.closed?).to be(true)
       expect(game.log.map(&:message)).to include('L&N floats')
       expect(game.log.map(&:message)).to include(
-        'Louisville and Nashville Railroad private company closes as par set for L&N'
+        'Louisville and Nashville Railroad closes'
       )
     end
   end
