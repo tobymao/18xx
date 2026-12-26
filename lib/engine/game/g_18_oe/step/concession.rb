@@ -22,9 +22,13 @@ module Engine
             prefix = "Executing the #{@round.current_concession.name}: "
             return "#{prefix}you cannot float a minor or afford a regional, so par a regional for any player to float later" if
               must_par_only?(current_entity)
+            return "#{prefix}float a minor you own or a regional you can afford" unless can_float_minor?(current_entity)
 
-            text = "#{prefix}float a minor you own or a regional you can afford"
-            can_float_minor?(current_entity) ? "#{text}. #{super}" : text
+            super
+          end
+
+          def help_intro
+            "Executing the #{@round.current_concession.name}: float a minor you own or a regional you can afford"
           end
 
           def must_par_only?(player)
