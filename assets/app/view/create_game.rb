@@ -464,7 +464,7 @@ module View
         title = selected_game_or_variant.title
 
         max_players = game_params[:max_players].to_i
-        min_players = game_params[:min_players].to_i
+        min_players = @mode == :hotseat ? max_players : game_params[:min_players].to_i
 
         if min_players < @min_p[title] || max_players > @max_p[title] || min_players > max_players
           min = @min_p[title] == @max_p[title] ? '' : "within #{@min_p[title]}-"

@@ -464,6 +464,25 @@ describe 'Assets' do
       expect(later).to match(/<input[^>]*id="max_players"[^>]*value="7"/)
     end
 
+    it 'creates a hotseat game with fewer players than the hidden minimum' do
+      script = <<~RUBY
+        `globalThis.window = { history: { replaceState() {} }, scroll() {}, requestAnimationFrame() {} }`
+        form = View::CreateGame.new(nil, { mode: :hotseat, title: '1825' })
+        form.html
+        created = nil
+        form.define_singleton_method(:params) do
+          { title: '1825', min_players: '4', max_players: '3', player_1: 'A', player_2: 'B', player_3: 'C' }
+        end
+        form.define_singleton_method(:create_hotseat) { |**opts| created = opts }
+        form.define_singleton_method(:store) { |*| }
+        form.submit
+        created ? [created[:title], created[:min_players], created[:players].size].join('|') : 'refused'
+      RUBY
+      result = subject.context([]).eval(Opal.compile(script))
+
+      expect(result).to eq('1825|3|3')
+    end
+
     it 'shows game variants as cards with the standard game first' do
       script = <<~RUBY
         [
