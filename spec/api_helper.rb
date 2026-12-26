@@ -15,7 +15,9 @@ end
 
 module ApiHelper
   def create_user(name)
-    User.create(name: name, email: "#{name}@example.com", password: 'password', settings: {})
+    user = User.new(name: name, email: "#{name}@example.com", settings: {})
+    user[:password] = 'unused'
+    user.save
   end
 
   def create_game(owner, players: [owner], **params)
@@ -31,6 +33,10 @@ module ApiHelper
     )
     players.each { |player| GameUser.create(game: game, user: player) }
     game
+  end
+
+  def player_ids(game)
+    game.players(reload: true).map(&:id)
   end
 
   def post_as(user, path, **params)
@@ -50,7 +56,7 @@ RSpec.configure do |config|
   config.include ApiHelper, :api
   config.before(:each, :api) { skip 'needs DATABASE_URL' unless API_SPECS }
   config.around(:each, :api) do |example|
-    next example.run unless API_SPECS
+    next example.run if !API_SPECS || example.metadata[:commits]
 
     DB.transaction(rollback: :always, auto_savepoint: true) { example.run }
   end
