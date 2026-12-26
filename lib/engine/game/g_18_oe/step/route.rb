@@ -33,6 +33,11 @@ module Engine
             actions
           end
 
+          def available_hex(entity, hex)
+            graph = @game.graph_for_entity(entity)
+            graph.reachable_hexes(entity)[hex] || graph.usable_port_hexes(entity)[hex]
+          end
+
           def auto_actions(entity)
             return super unless @game.national?(entity)
 
