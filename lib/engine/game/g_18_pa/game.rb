@@ -43,6 +43,8 @@ module Engine
           %w[50 60 70 80 90],
         ].freeze
 
+        STATION_BONUS = { '2' => 0, '3' => 10, '4' => 10, '5' => 20, '3D' => 30 }.freeze
+
         PHASES = [{ name: '2', train_limit: 2, tiles: [:yellow], operating_rounds: 2 },
                   {
                     name: '3',
@@ -202,6 +204,16 @@ module Engine
 
         def cert_limit(_player = nil)
           self.class::CERT_LIMIT.fetch(@players.size).fetch(0)
+        end
+
+        def revenue_for(route, stops)
+          bonus = self.class::STATION_BONUS.fetch(route.phase.name)
+          return super if bonus.zero?
+
+          stations = stops.count do |stop|
+            stop.city? && stop.tokens.any? { |token| token&.corporation == route.corporation && token.status != :flipped }
+          end
+          super + (stations * bonus)
         end
 
         def scranton_marker_available?
