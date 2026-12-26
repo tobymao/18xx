@@ -684,6 +684,7 @@ describe 'Assets' do
     it 'renders Minor E track controls with only the blue-terrain point remaining' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'
+        require_tree 'view/game/titles/g_18_oe'
         game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
         entity = game.corporation_by_id('E')
         entity.owner = game.players.first
@@ -718,7 +719,8 @@ describe 'Assets' do
       RUBY
       html = subject.context(['18OE']).eval(Opal.compile(script))
 
-      expect(html).to include('Lay Track', '0 track points + 1 blue-terrain point (yellow lays only)',
+      expect(html).to include('Lay Track', 'Used 3/3 track points + 1 blue-terrain point (yellow lays only)',
+                              'Yellow 1', 'Upgrade 2', 'Metropolis yellow 2', 'Metropolis upgrade 4',
                               'Skip (Track)', '✔', '✖')
       expect(html).not_to include('cannot be continued')
     end
@@ -726,6 +728,7 @@ describe 'Assets' do
     it 'renders Minor F track controls and independent E/F points on an acquiring major' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'
+        require_tree 'view/game/titles/g_18_oe'
         game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
         entity = game.corporation_by_id('F')
         entity.owner = game.players.first
@@ -769,11 +772,39 @@ describe 'Assets' do
       RUBY
       minor_html, major_html = subject.context(['18OE']).eval(Opal.compile(script))
 
-      expect(minor_html).to include('Lay Track', '0 track points + 1 green-terrain point (yellow lays only)',
+      expect(minor_html).to include('Lay Track', 'Used 3/3 track points + 1 green-terrain point (yellow lays only)',
+                                    'Yellow 1', 'Upgrade 2', 'Metropolis yellow 2', 'Metropolis upgrade 4',
                                     'Skip (Track)', '✔', '✖')
-      expect(major_html).to include('0 track points + 1 blue-terrain point + 1 green-terrain point (yellow lays only)',
+      expect(major_html).to include('Used 6/6 track points + 1 blue-terrain point + 1 green-terrain point (yellow lays only)',
                                     'Skip (Track)')
       expect(minor_html + major_html).not_to include('cannot be continued')
+    end
+
+    it 'shows 18OE track point costs for an ordinary railroad and Minor B\'s owner' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+        require_tree 'view/game/titles/g_18_oe'
+
+        game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+        major = game.corporation_by_id('LNWR')
+        major.type = :major
+        major.owner = game.players.first
+        major.tokens.first.city = game.hex_by_id('J27').tile.cities.first
+        round = Engine::Round::Operating.new(game, [Engine::Game::G18OE::Step::Track], round_num: 1)
+        round.entities = [major]
+        round.instance_variable_set(:@current_operator, major)
+        game.instance_variable_set(:@round, round)
+        ordinary = View::Game::Help.html(game: game)
+        game.add_minor_charter!(game.corporation_by_id('B'), major)
+        with_b = View::Game::Help.html(game: game)
+        [ordinary, with_b]
+      RUBY
+      ordinary, with_b = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(ordinary).to include('Used 0/6 track points', 'Yellow 1', 'Upgrade 2',
+                                  'Metropolis yellow 2', 'Metropolis upgrade 4')
+      expect(ordinary).not_to include('Upgrade without cities')
+      expect(with_b).to include('Used 0/6 track points', 'Upgrade without cities 1')
     end
 
     it 'renders the 18OE Minor D bonus tokens on the map' do

@@ -55,10 +55,10 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
     game.minor_floated_regions['E'] = 'FR'
     cash = entity.cash
 
-    expect(step.help).to include('3 track points')
+    expect(step.help).to include(expected_track_help(0, 3, terrain: [:blue]))
     lay!(step, game.hex_by_id('M30'))
 
-    expect(step.help).to eq('3 track points')
+    expect(step.help).to eq(expected_track_help(0, 3, row: true))
     expect(cash - entity.cash).to eq(30)
     expect(entity.abilities.first.count_this_or).to eq(1)
     lake = game.hex_by_id('M34')
@@ -71,12 +71,12 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
       hex = terrain_hex!(terrain)
 
       expect(step.description).to eq('Lay Track')
-      expect(step.help).to include('3 track points')
+      expect(step.help).to include(expected_track_help(0, 3, terrain: [:blue]))
       log_size = game.log.size
       lay!(step, hex)
 
       expect(hex.tile.color).to eq(:yellow)
-      expect(step.help).to include('3 track points')
+      expect(step.help).to include(expected_track_help(0, 3))
       expect(step.help).not_to include('blue-terrain point')
       expect(entity.abilities.first.count_per_or).to eq(1)
       expect(entity.abilities.first.count_this_or).to eq(1)
@@ -92,7 +92,7 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
     lay!(step, terrain_hex!)
     lay!(step, terrain_hex!(:water))
 
-    expect(step.help).to eq('2 track points')
+    expect(step.help).to eq(expected_track_help(1, 3))
     expect(entity.abilities.first.count_this_or).to eq(1)
   end
 
@@ -108,7 +108,7 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
     tile = game.tiles.find { |candidate| candidate.name == '7' }
     action = Engine::Action::LayTile.new(entity, tile: tile, hex: plain_hex, rotation: 0)
     expect { step.process_lay_tile(action) }.to raise_error(Engine::GameError, 'Cannot lay a yellow now')
-    expect(step.help).to eq('0 track points + 1 blue-terrain point (yellow lays only)')
+    expect(step.help).to eq(expected_track_help(3, 3, terrain: [:blue]))
     lay!(step, hex)
 
     expect(step).to be_passed
@@ -137,7 +137,7 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
     expect(step.tracker_available_hex(entity, hex)).not_to be_nil
     lay!(step, hex)
 
-    expect(step.help).to eq('0 track points')
+    expect(step.help).to eq(expected_track_help(3, 3))
     expect(step).to be_passed
   end
 
@@ -158,7 +158,7 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
       hex = terrain ? terrain_hex!(terrain) : game.hex_by_id('J29')
       lay!(step, hex)
 
-      expect(step.help).to eq('2 track points + 1 blue-terrain point (yellow lays only)')
+      expect(step.help).to eq(expected_track_help(1, 3, terrain: [:blue]))
       expect(entity.abilities.first.count_this_or).to eq(0)
       expect(entity.abilities.first).not_to be_used
     end
@@ -174,7 +174,7 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
     game.graph.clear
     lay!(step, hex)
 
-    expect(step.help).to eq('1 track points + 1 blue-terrain point (yellow lays only)')
+    expect(step.help).to eq(expected_track_help(2, 3, terrain: [:blue]))
     expect(entity.abilities.first.count_this_or).to eq(0)
   end
 
@@ -187,7 +187,7 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
     expect(entity.abilities.first.count_this_or).to eq(0)
     expect(entity.abilities.first).not_to be_used
     lay!(step, hex)
-    expect(step.help).to eq('3 track points')
+    expect(step.help).to eq(expected_track_help(0, 3))
     expect(entity.abilities.first.count_this_or).to eq(1)
   end
 
@@ -198,17 +198,17 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
     expect(ability.count_this_or).to eq(1)
     step.setup
     step.setup
-    expect(step.help).to eq('3 track points')
+    expect(step.help).to eq(expected_track_help(0, 3))
     expect(ability.count_this_or).to eq(1)
     next_operation!
     step = next_operation!
     expect(ability.count_this_or).to eq(0)
     expect(ability).to be_used
-    expect(step.help).to eq('3 track points + 1 blue-terrain point (yellow lays only)')
+    expect(step.help).to eq(expected_track_help(0, 3, terrain: [:blue]))
     lay!(step, terrain_hex!)
     lay!(step, terrain_hex!)
 
-    expect(step.help).to eq('2 track points')
+    expect(step.help).to eq(expected_track_help(1, 3))
     expect(ability.count_this_or).to eq(1)
   end
 
@@ -227,7 +227,7 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
     expect(game.zero_point_tile_lays_available?(major)).to be(true)
     lay!(step, terrain_hex!, major)
 
-    expect(step.help).to eq('6 track points')
+    expect(step.help).to eq(expected_track_help(0, 6))
     expect(ability.count_this_or).to eq(1)
   end
 
@@ -271,7 +271,7 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
     tile = step.upgradeable_tiles(major, hex).first
     step.process_lay_tile(Engine::Action::LayTile.new(major, tile: tile, hex: hex, rotation: tile.legal_rotations.first))
 
-    expect(step.help).to eq('7 track points')
+    expect(step.help).to eq(expected_track_help(1, 8, b: true))
   end
 
   %i[medium_start long_endgame].each do |rule|
@@ -282,7 +282,7 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
         step = prepare_track!
         lay!(step, terrain_hex!)
 
-        expect(step.help).to eq('3 track points')
+        expect(step.help).to eq(expected_track_help(0, 3))
       end
     end
   end

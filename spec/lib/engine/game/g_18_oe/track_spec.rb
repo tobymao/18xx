@@ -58,7 +58,7 @@ describe 'G18OE lay track (§11.1)' do
     start_regional!(game, 'LNWR', player)
     round = operating!
 
-    expect(round.active_step.help).to eq('3 track points')
+    expect(round.active_step.help).to eq(expected_track_help(0, 3))
   end
 
   it 'charges 1 point for a yellow tile' do
@@ -66,7 +66,7 @@ describe 'G18OE lay track (§11.1)' do
     round = operating!
     lay_first_legal!(game, round, 'J29')
 
-    expect(round.active_step.help).to eq('2 track points')
+    expect(round.active_step.help).to eq(expected_track_help(1, 3))
   end
 
   it 'charges 2 points for a yellow metropolis and lets SB choose its home station (§11.1.9)' do
@@ -78,7 +78,7 @@ describe 'G18OE lay track (§11.1)' do
 
     act!(round, Engine::Action::PlaceToken.new(sb, city: game.hex_by_id('R55').tile.cities[1], slot: 0))
 
-    expect(round.active_step.help).to eq('1 track points')
+    expect(round.active_step.help).to eq(expected_track_help(2, 3))
     expect(game.hex_by_id('R55').tile.cities[1].tokened_by?(sb)).to be(true)
   end
 
@@ -88,7 +88,7 @@ describe 'G18OE lay track (§11.1)' do
     round = operating!
     lay_first_legal!(game, round, 'J27')
 
-    expect(round.active_step.help).to eq('1 track points')
+    expect(round.active_step.help).to eq(expected_track_help(2, 3))
   end
 
   it 'refuses a lay that costs more points than remain' do
@@ -106,7 +106,17 @@ describe 'G18OE lay track (§11.1)' do
     start_major!(game, 'LNWR', player)
     round = operating!
 
-    expect(round.active_step.help).to eq('6 track points')
+    expect(round.active_step.help).to eq(expected_track_help(0, 6))
+  end
+
+  it 'shows the cost of each lay' do
+    start_major!(game, 'LNWR', player)
+    round = operating!
+    help = round.active_step.help
+
+    expect(help).to include('Used 0/6 track points', 'Yellow 1', 'Upgrade 2',
+                            'Metropolis yellow 2', 'Metropolis upgrade 4')
+    expect(help).not_to include('Upgrade without cities')
   end
 
   describe 'upgrading to all legally usable sides (§11.1.7)' do
@@ -501,12 +511,20 @@ describe 'G18OE lay track (§11.1)' do
       round.process_action(Engine::Action::LayTile.new(entity, tile: tile, hex: hex, rotation: tile.legal_rotations.first))
     end
 
+    it "shows B's no-city upgrade cost" do
+      major = major_with_b!
+      _round, step, = prepared_step(major, 'J29', nil, 6)
+
+      expect(step.help).to include('Used 0/6 track points', 'Upgrade without cities 1',
+                                   'Metropolis yellow 2', 'Metropolis upgrade 4')
+    end
+
     it 'charges B one point for a plain track upgrade' do
       major = major_with_b!
       round, step, hex = prepared_step(major, 'J29', '7', 3)
       upgrade!(round, major, hex, '80')
 
-      expect(step.help).to eq('2 track points')
+      expect(step.help).to eq(expected_track_help(4, 6, b: true))
     end
 
     it 'charges B one point for a town upgrade' do
@@ -514,7 +532,7 @@ describe 'G18OE lay track (§11.1)' do
       round, step, hex = prepared_step(major, 'J29', '3', 3)
       upgrade!(round, major, hex, '143')
 
-      expect(step.help).to eq('2 track points')
+      expect(step.help).to eq(expected_track_help(4, 6, b: true))
     end
 
     it 'lets B upgrade plain track with one tile point left' do
@@ -554,7 +572,7 @@ describe 'G18OE lay track (§11.1)' do
       expect(step.tracker_available_hex(major, hex)).to be_nil
       step.instance_variable_get(:@round).tile_points_used = 3
       upgrade!(round, major, hex, '80')
-      expect(step.help).to eq('1 track points')
+      expect(step.help).to eq(expected_track_help(5, 6))
     end
 
     it 'keeps the two point cost for B on a city upgrade' do
@@ -564,7 +582,7 @@ describe 'G18OE lay track (§11.1)' do
       expect(step.tracker_available_hex(major, hex)).to be_nil
       step.instance_variable_get(:@round).tile_points_used = 3
       upgrade!(round, major, hex, '205')
-      expect(step.help).to eq('1 track points')
+      expect(step.help).to eq(expected_track_help(5, 6, b: true))
     end
 
     it 'keeps the four point cost for B on a metropolis upgrade' do
@@ -580,7 +598,7 @@ describe 'G18OE lay track (§11.1)' do
       round, step, = prepared_step(major, 'J29', nil, 6)
       lay_first_legal!(game, round, 'J29')
 
-      expect(step.help).to eq('5 track points')
+      expect(step.help).to eq(expected_track_help(1, 6, b: true))
     end
 
     it 'gives the discount only to the major that received B (§10.5)' do
