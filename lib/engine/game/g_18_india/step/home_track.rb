@@ -18,7 +18,7 @@ module Engine
 
           def pending_token
             @round.pending_tokens&.find do |pending|
-              next true unless @game.oo_corporation?(pending[:entity])
+              next true unless oo_pending?(pending)
 
               oo_on_yellow_tile?(pending)
             end || {}
@@ -45,7 +45,7 @@ module Engine
           end
 
           def oo_pending?(pending)
-            @game.oo_corporation?(pending[:entity]) || @game.oo_corporation?(pending[:token]&.corporation)
+            @game.oo_corporation?(pending[:token]&.corporation)
           end
 
           def oo_on_yellow_tile?(pending)
@@ -91,7 +91,7 @@ module Engine
             cities = hex.tile.cities.reject(&:tokened?)
             return unless cities.one?
 
-            [Engine::Action::PlaceToken.new(entity, city: cities.first, token: pending[:token])]
+            [Engine::Action::PlaceToken.new(entity, city: cities.first, tokener: pending[:token].corporation)]
           end
 
           def hex_neighbors(_entity, hex)

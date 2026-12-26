@@ -728,8 +728,10 @@ module Engine
           open_city_hexes + town_to_green_city_hexes
         end
 
-        def oo_corporation?(corporation)
-          %w[G8 P17].include?(corporation.coordinates)
+        OO_HOME_HEXES = %w[G8 P17].freeze
+
+        def oo_corporation?(entity)
+          entity&.corporation? && OO_HOME_HEXES.include?(entity.coordinates)
         end
 
         def place_home_token(corporation)
@@ -756,7 +758,7 @@ module Engine
             @log << "#{corporation.name} places a token on #{hex.name}"
             city.place_token(corporation, corporation.find_token_by_type, free: true)
           else
-            return if @round.pending_tokens.any? { |p| p[:entity] == corporation }
+            return if @round.pending_tokens.any? { |p| p[:token].corporation == corporation }
 
             @log << "#{corporation.name} must choose city for home token"
             @round.pending_tokens << { entity: corporation, hexes: [hex], token: corporation.find_token_by_type }

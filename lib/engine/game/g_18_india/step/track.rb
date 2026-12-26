@@ -113,27 +113,6 @@ module Engine
             @round.next_empty_hexes = calculate_railhead_hexes unless @game.loading
           end
 
-          def update_token!(action, entity, tile, old_tile)
-            cities = tile.cities
-            return super if !old_tile.paths.empty? || tile.paths.empty? || cities.size <= 1
-
-            tokens = cities.flat_map(&:tokens).compact
-            return super if tokens.empty?
-
-            actor = entity.company? ? entity.owner : entity
-            tokens.each do |token|
-              @round.pending_tokens << { entity: actor, hexes: [action.hex], token: token }
-              token.remove!
-            end
-
-            @log << if tokens.one?
-                      "#{actor.name} must choose city for #{tokens.first.corporation.name} token"
-                    else
-                      "Place #{tokens.first.corporation.name} token; " \
-                        "#{tokens.last.corporation.name} token will be placed in the other city"
-                    end
-          end
-
           # Bypass some Step::Tracker tests for Town to City upgrade: maintain exits, and check new exits are valid
           def legal_tile_rotation?(entity, hex, tile)
             return false if tile.name == 'IF2' && tile.rotation == 1
