@@ -799,6 +799,29 @@ describe 'Assets' do
       expect(late_html).not_to include('href="/icons/18_oe/plus_twenty.svg"')
     end
 
+    it 'shows 18OE privates with rare actions after the corporations in a stock round' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+
+        game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+        game.instance_variable_set(:@round, game.stock_round)
+        player = game.round.current_entity
+        company = game.company_by_id('RSC')
+        company.owner = player
+        player.companies << company
+        user = { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } }
+        data = { 'id' => 1, 'title' => '18OE', 'actions' => [], 'loaded' => true,
+                 'status' => 'active', 'user' => user,
+                 'players' => game.players.map { |p| { 'id' => p.id, 'name' => p.name } } }
+        View::GamePage.html(game: game, game_data: data, user: user, app_route: '/game/1')
+      RUBY
+      html = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(html).to include('Robert Stephenson and Company', 'Flip face down', 'Remove from game')
+      expect(html.index('Robert Stephenson and Company')).to be > html.rindex('corp card')
+      expect(html.index('Robert Stephenson and Company')).to be < html.index('class="players"')
+    end
+
     it 'renders the action log after a saved skip from a converted 18OE fixture' do
       fixture = JSON.parse(File.read('public/fixtures/18OEUKSpainScenario/uk_spain_3p.json'))
       action = fixture['actions'].find { |a| (a['auto_actions'] || []).any? { |auto| auto['type'] == 'skip' } }
