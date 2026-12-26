@@ -83,7 +83,7 @@ module Engine
           remove_corporation_orient_express_marker!(major)
           abandon_corporation_merged_minors!(major)
           major.type = :national
-          nationalize_swift_metropolitan_train! if major.trains.include?(@swift_metropolitan_train)
+          remove_swift_metropolitan_marker! if major.trains.include?(@swift_metropolitan_train)
           return_corporation_rusted_trains!(major)
           clear_graph
         end
@@ -94,14 +94,6 @@ module Engine
           train.owner = national
           national.trains << train
           @log << "#{national.name} takes its pre-printed Pullman"
-        end
-
-        def nationalize_swift_metropolitan_train!
-          return unless @swift_metropolitan_train
-
-          remove_swift_metropolitan_marker!
-          company = company_by_id('SML')
-          resolve_private_state!(company) if company
         end
 
         def move_corporation_treasury_shares_to_open_market!(corporation)

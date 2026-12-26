@@ -53,6 +53,18 @@ module Engine
           walk_with_sea_links(node, ports, skip_paths: skip_paths, corporation: corporation, **, &block)
         end
 
+        def sea_route_available?(corporation)
+          sea_connectivity(corporation).token_cities.any? do |city|
+            other_stop = false
+            walk_token(city, skip_paths: @game.graph_skip_paths(corporation), corporation: corporation,
+                             links: true) do |path, _, _|
+              other_stop ||= path.nodes.any? { |node| node != city }
+              :abort if other_stop
+            end
+            other_stop
+          end
+        end
+
         def can_token?(corporation, **opts)
           super || !landing_tokenable_cities(corporation).empty?
         end

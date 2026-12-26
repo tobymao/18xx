@@ -48,6 +48,10 @@ describe 'G18OE Spain-Italy scenario (PB 6.1, 6.1.3)' do
     expect(game.track_rights_cost('BAL')).to eq(10)
   end
 
+  it 'names the Balkan zone in the map legend (PB 6.1.3)' do
+    expect(game.track_rights_legend_rows.last).to include(['Balkan (BAL)', '£10', '2'])
+  end
+
   it 'assigns the hexes cut by the Balkan boundary and the Balkan red zones to the Balkan zone (PB 6.1.3)' do
     expect(%w[S76 T75 V63 R77 AE72 W74].map { |id| game.region_for_hex(game.hex_by_id(id)) }).to all(eq('BAL'))
   end

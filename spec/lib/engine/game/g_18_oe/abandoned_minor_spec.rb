@@ -390,7 +390,7 @@ describe 'G18OE abandoning a minor (§9.5)' do
     end
 
     def accept!(president)
-      act!(round, Engine::Action::Choose.new(president, choice: 'merge_offer'))
+      act!(round, Engine::Action::Choose.new(president, choice: round.active_step.choices.keys.first))
     end
 
     def decline_all!
@@ -405,6 +405,14 @@ describe 'G18OE abandoning a minor (§9.5)' do
       expect(round.active_step.current_entity).to eq(rival)
       act!(round, Engine::Action::Pass.new(rival))
       expect(round.active_step.current_entity).to eq(third)
+    end
+
+    it 'refuses a repeated offer for a major that is no longer being asked' do
+      start_major!(game, 'PLM', rival)
+      offer!
+      accept!(rival)
+      expect { act!(round, Engine::Action::Choose.new(rival, choice: rival_major.id)) }
+        .to raise_error(Engine::GameError, /not being asked/)
     end
 
     it 'abandons after the last decline when the owner cannot merge' do

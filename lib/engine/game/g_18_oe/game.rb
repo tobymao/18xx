@@ -51,7 +51,7 @@ module Engine
         attr_accessor :minor_regional_order, :minor_available_regions, :minor_floated_regions,
                       :consolidation_triggered, :consolidation_complete
         attr_reader :fast_start_minors, :concessions, :merged_minors, :wcf_placeholder, :minor_c_ability, :hochberg_token_hex,
-                    :swift_metropolitan_train, :removed_regionals, :bbbt_private, :brandt_hexes
+                    :removed_regionals, :bbbt_private, :brandt_hexes
 
         PATRONAGE_DRAWS = [{ group: :pink, count: 3 }, { group: :yellow, count: 3 },
                            { group: :white, count: 3 }, { group: :green, count: 8 }].freeze
@@ -516,6 +516,7 @@ module Engine
           'SC' => 'Sweden, Norway, Denmark',
           'RU' => 'Russia',
         }.freeze
+        TRACK_RIGHTS_ZONES = TRACK_RIGHTS_ZONE_NAMES.keys.freeze
 
         MAX_FLOATED_REGIONALS = 18
         MIN_REMAINING_REGIONALS = 18
@@ -814,7 +815,6 @@ module Engine
           @log << "The #{company.name} token on #{hex.name} (#{hex.location_name}) "\
                   'is removed from the game'
           token.destroy!
-          resolve_private_state!(company)
         end
 
         def setup_fast_start!
@@ -1030,8 +1030,6 @@ module Engine
 
         def private_board_items?(company)
           case company.sym
-          when 'SHTC', 'CCTC'
-            !pass_through_tokens_for_company(company).empty?
           when 'BBE'
             !brandt_hexes.empty?
           when 'HMLC'
@@ -1039,8 +1037,6 @@ module Engine
           when 'BBBT'
             share = @custodial_share
             (!!share && share.owner == share.corporation.ipo_owner) || !protected_corporation.nil?
-          when 'SML'
-            !@swift_metropolitan_train.nil?
           when 'WCF'
             !@wcf_placeholder.nil?
           when 'D'
@@ -1052,10 +1048,6 @@ module Engine
 
         def remove_private_board_items!(company)
           case company.sym
-          when 'SHTC', 'CCTC'
-            tokens = pass_through_tokens_for_company(company)
-            tokens.each { |token| remove_token_from_play!(token) }
-            clear_graph unless tokens.empty?
           when 'BBE'
             hexes = brandt_hexes.dup
             hexes.each do |hex|
@@ -1072,12 +1064,6 @@ module Engine
             remove_wcf_placeholder! if wcf_position_occupied?
           when 'D'
             remove_minor_d_token!
-          end
-        end
-
-        def pass_through_tokens_for_company(company)
-          corporations.flat_map(&:tokens).select do |token|
-            token.type == :pass_through && pass_through_company(token) == company
           end
         end
 
@@ -1176,12 +1162,6 @@ module Engine
           self.class::TRACK_RIGHTS_ZONE_NAMES.fetch(region, region)
         end
 
-        def minor_track_rights_zones
-          self.class::TRACK_RIGHTS_ZONE_NAMES.keys.select do |zone|
-            @minor_available_regions.key?(zone) || @minor_floated_regions.value?(zone)
-          end
-        end
-
         def show_map_legend?
           true
         end
@@ -1205,7 +1185,7 @@ module Engine
 
         def track_rights_legend_rows
           header = ['Track Rights Zone', 'Home Token', 'Available']
-          rows = minor_track_rights_zones.map do |zone|
+          rows = self.class::TRACK_RIGHTS_ZONES.map do |zone|
             [
               "#{track_rights_zone_name(zone)} (#{zone})",
               format_currency(track_rights_cost(zone)),
@@ -1621,8 +1601,6 @@ module Engine
         end
 
         def remove_swift_metropolitan_marker!
-          return unless @swift_metropolitan_train
-
           @swift_metropolitan_train.extra = false
           @swift_metropolitan_train.buyable = true
           @swift_metropolitan_train = nil
@@ -2289,7 +2267,6 @@ module Engine
           buyer.spend(fee, seller)
           return_token_to_charter!(seller, old_token)
           clear_graph_for_entity(buyer)
-          clear_graph_for_entity(seller)
           hex = city.hex
           @log << "#{buyer.name} buys #{seller.name}'s token in #{hex.location_name} (#{hex.name}) for "\
                   "#{format_currency(new_token.price)} (bank) + #{format_currency(fee)} (#{seller.name})"
@@ -2421,12 +2398,17 @@ module Engine
         end
 
         def can_run_route?(entity)
-          token_graph_for_entity(entity).route_info(entity)&.dig(:route_available)
+          graph = token_graph_for_entity(entity)
+          graph.route_info(entity)&.dig(:route_available) || graph.sea_route_available?(entity)
         end
 
         def clear_graph
           super
           @token_graph&.clear
+        end
+
+        def clear_graph_for_entity(_entity)
+          clear_graph
         end
 
         def check_other(route)
