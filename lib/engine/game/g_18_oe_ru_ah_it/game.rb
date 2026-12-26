@@ -35,6 +35,7 @@ module Engine
         CORPORATIONS_TRACK_RIGHTS = G18OERUAH::Game::CORPORATIONS_TRACK_RIGHTS.merge('BJV' => 'BRS', 'DSJ' => 'BRS').freeze
         RELOCATED_REGIONALS = G18OERUAH::Game::RELOCATED_REGIONALS.merge('BJV' => 'W74', 'DSJ' => 'W64').freeze
         TRACK_RIGHTS_COST = G18OE::Game::TRACK_RIGHTS_COST.merge('BRS' => 10).freeze
+        TRACK_RIGHTS_ZONE_NAMES = G18OE::Game::TRACK_RIGHTS_ZONE_NAMES.merge('BRS' => 'Bulgaria, Romania, Serbia').freeze
         ZONE_DISCOUNT_ZONES = (G18OE::Game::ZONE_DISCOUNT_ZONES + ['BRS']).freeze
 
         OPENING_PACKET = [%w[RSC], %w[WS], %w[SHTC CCTC], %w[HMLC BBE], %w[D E], %w[F G], %w[K L]].freeze

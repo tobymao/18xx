@@ -667,7 +667,7 @@ module Engine
                 count_per_or: 1,
                 description: 'Terrain discount: 33% off blue (water/coast, river and lake) construction costs. '\
                              'Track-rights zone discount: 20% off construction within Spain/Portugal, Italy, '\
-                             'Sweden/Norway/Denmark or Russia when the RR has track rights there. '\
+                             'Sweden/Norway/Denmark, Russia or the Balkans when the RR has track rights there. '\
                              'When both apply, they combine to give a 50% discount. '\
                              'Round the final construction cost down to whole pounds. '\
                              'Each OR, 1 extra tile point for a yellow lay on blue terrain, '\
@@ -692,7 +692,7 @@ module Engine
                 count_per_or: 1,
                 description: 'Terrain discount: 33% off green (mountain, hill and rough) construction costs. '\
                              'Track-rights zone discount: 20% off construction within Spain/Portugal, Italy, '\
-                             'Sweden/Norway/Denmark or Russia when the RR has track rights there. '\
+                             'Sweden/Norway/Denmark, Russia or the Balkans when the RR has track rights there. '\
                              'When both apply, they combine to give a 50% discount. '\
                              'Round the final construction cost down to whole pounds. '\
                              'Each OR, 1 extra tile point for a yellow lay on green terrain, '\
