@@ -842,7 +842,8 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(Array(step.help).join).not_to include('To cross the sea')
       token!('I50', corp)
       expect(Array(step.help).join).to include(
-        'To cross the sea, run to a public port (or a private one with your token), then click another.',
+        'To cross the sea, run to a city or town at a public port (or a private one with your token), '\
+        'then click a city or town at another port.',
         "Each sea zone uses 1 of the train's city limit; ferries are public track and use their distance.",
         'Each port token on the route saves 1.',
       )

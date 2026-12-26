@@ -12,7 +12,8 @@ module Engine
 
           ORIENT_EXPRESS_HELP = '2+2, 3 and 4 trains may be combined into one train to make an Orient Express run. '\
                                 'A combined train must run an Orient Express route; use Undo to cancel a combination.'
-          SEA_HELP = 'To cross the sea, run to a public port (or a private one with your token), then click another. '\
+          SEA_HELP = 'To cross the sea, run to a city or town at a public port (or a private one with your token), '\
+                     'then click a city or town at another port. '\
                      "Each sea zone uses 1 of the train's city limit; ferries are public track and use their distance. "\
                      'Each port token on the route saves %d.'
           POOL_HELP = ' Port authorities and Minor H save zones for the whole railroad. '\
