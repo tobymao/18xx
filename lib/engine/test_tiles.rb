@@ -35,7 +35,7 @@ module Engine
       { tile: 'J12', title: '1868 Wyoming', fixture: '1868WY_5', action: 835 },
       { tile: 'J12', title: '1868 Wyoming', fixture: '1868WY_5' },
 
-      # open: https://github.com/tobymao/18xx/issues/4992
+      # closed: https://github.com/tobymao/18xx/issues/4992
       { tile: 'I11', title: '1882', fixture: '5236', action: 303 },
 
       # open: https://github.com/tobymao/18xx/issues/6604
