@@ -95,7 +95,6 @@ module View
           children << h(SpecialBuy) if @current_actions.include?('special_buy')
           children.concat(render_failed_merge) if @current_actions.include?('failed_merge')
           children.concat(render_bank_companies) if @bank_first
-          children.concat(render_choice_companies) if @current_actions.include?('choose') && @step.respond_to?(:choice_companies)
           children.concat(render_corporations) unless @hide_corporations
           children.concat(render_mergeable_entities) if @current_actions.include?('merge')
           children.concat(render_player_companies) if @current_actions.include?('sell_company')
@@ -103,6 +102,7 @@ module View
           children.concat(render_bank_companies) unless @bank_first
           children << render_show_hand_button unless @game.hand_companies_for_stock_round.empty?
           children.concat(render_hand_companies) if show_sr_hand?
+          children.concat(render_choice_companies) if @current_actions.include?('choose') && @step.respond_to?(:choice_companies)
           children << h(Players, game: @game)
           if @current_actions.include?('buy_company') && @step.respond_to?(:purchasable_companies)
             companies = @step.purchasable_companies(@current_entity)
