@@ -16,10 +16,13 @@ module Engine
           end
 
           def auto_actions(entity)
-            return super if @merging
-            return [Engine::Action::Pass.new(entity)] unless can_merge?(entity)
-
-            super
+            if @merging && !can_swap?
+              [Engine::Action::Choose.new(entity, choice: 'charter')]
+            elsif !@merging && !can_merge?(entity)
+              [Engine::Action::Pass.new(entity)]
+            else
+              super
+            end
           end
 
           def merge_name(_entity = nil)
@@ -31,7 +34,7 @@ module Engine
           end
 
           def can_merge?(entity)
-            return unless @game.can_acquire_minors
+            return false unless @game.can_acquire_minors
 
             entity.type != :minor &&
             !@game.north_corp?(entity) &&
@@ -90,10 +93,9 @@ module Engine
           end
 
           def can_swap?
-            return merged_token_in_shared_city? unless mz?(@merging.last)
+            return false unless @merging.first.next_token
+            return false if mz?(@merging.last)
 
-            @merging.first.next_token &&
-            !mz?(@merging.last) &&
             merged_token_in_shared_city?
           end
 
@@ -105,12 +107,12 @@ module Engine
             entity.id == 'MZ' && @game.corporations.any? { |c| c.id == 'MZA' }
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 
           def show_other
-            @merging ? @merging.last : nil
+            @merging&.last
           end
 
           def log_skip(_entity); end

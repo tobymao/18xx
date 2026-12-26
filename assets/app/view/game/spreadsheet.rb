@@ -547,7 +547,7 @@ module View
             },
             n_ipo_shares),
           h('td.padded_number', bank_market_props,
-            "#{corporation.receivership? ? '*' : ''}#{n_market_shares}"),
+            "#{'*' if corporation.receivership?}#{n_market_shares}"),
         ]
 
         prices_row_content = [
@@ -710,7 +710,7 @@ module View
       end
 
       def min_width(entity)
-        PLAYER_COL_MAX_WIDTH if entity.companies.size > 1 || @game.format_currency(entity.value).size > 6
+        PLAYER_COL_MAX_WIDTH if entity.companies.size > 1 || @game.format_currency(@game.player_value(entity)).size > 6
       end
     end
   end

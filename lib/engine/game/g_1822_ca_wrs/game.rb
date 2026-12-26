@@ -27,6 +27,7 @@ module Engine
         TRAINS = (G1822CA::Scenario::TRAINS + [
           {
             name: 'G',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -63,7 +64,7 @@ module Engine
 
         # GNWR and minor 18 both live in Thunder Bay (R16), and they might both
         # be there before there are actually 2 token slots available
-        def home_token_can_be_cheater
+        def home_token_can_be_cheater?
           true
         end
 

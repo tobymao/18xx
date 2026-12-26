@@ -45,13 +45,17 @@ module Engine
             false
           end
 
-          def should_buy_train?(entity); end
+          def train_buy_obligation(entity); end
 
           def issuable_shares(_entity)
             []
           end
 
           def president_may_contribute?(_entity, _shell = nil)
+            false
+          end
+
+          def show_president_contributions?(_entity, _shell = nil)
             false
           end
 

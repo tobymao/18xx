@@ -12,12 +12,12 @@ module Engine
             return ['sell_shares'] if must_sell?(entity)
 
             actions = []
-            actions << 'buy_shares' if can_buy_any?(entity) || can_exchange_any?(entity)
+            actions << 'buy_shares' if can_buy_any?(entity)
             actions << 'par' if can_ipo_any?(entity)
             actions << 'split' if can_split_any?(entity)
             actions << 'sell_shares' if can_sell_any?(entity)
 
-            actions << 'pass' unless actions.empty?
+            actions << 'pass' if !actions.empty? || can_exchange_any?(entity)
             actions
           end
 
@@ -28,10 +28,11 @@ module Engine
           end
 
           def can_buy_for(entity)
-            return [] unless entity == @game.company_by_id('UB').owner
-            return [] if @round.bank_bought
+            ub_owner_can_help?(entity) ? [@game.union_bank] : []
+          end
 
-            [@game.union_bank]
+          def ub_owner_can_help?(entity)
+            entity == @game.company_by_id('UB').owner && !@round.bank_bought
           end
 
           # This makes sure we don't auto pass if the player is allowed to
@@ -75,7 +76,7 @@ module Engine
             end
 
             bundle = min_share&.to_bundle
-            return unless bundle
+            return false unless bundle
 
             cash = entity.cash
 
@@ -100,7 +101,7 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle&.buyable
+            return false unless bundle&.buyable
 
             corporation = bundle.corporation
             cash = entity.cash
@@ -117,7 +118,7 @@ module Engine
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
+            return false if !bundle || !entity
             return true if exchange
 
             super
@@ -156,7 +157,7 @@ module Engine
             entity = action.entity
             raise GameError, "#{corporation.name} cannot be parred" unless @game.can_par?(corporation, entity)
 
-            @game.stock_market.set_par(corporation, share_price)
+            @game.par_corporation(corporation, share_price)
             share = @game.share_by_id("#{corporation.name}_0")
             buy_shares(action.purchase_for || entity, share.to_bundle, borrow_from: action.borrow_from)
             @game.after_par(corporation)
@@ -189,14 +190,19 @@ module Engine
           # Ditto
           def can_ipo_any?(entity)
             !bought? && @game.corporations.any? do |c|
-              @game.can_par?(c, entity) && can_buy?(entity, @game.share_by_id("#{c.name}_0")&.to_bundle)
+              bundle = @game.share_by_id("#{c.name}_0")&.to_bundle
+              @game.can_par?(c, entity) &&
+                (can_buy?(entity, bundle) || (ub_owner_can_help?(entity) && can_buy?(@game.union_bank, bundle)))
             end
           end
 
           # handle auto-floating, since we can only buy from market
           def activate_program_buy_shares(entity, program)
             program.from_market = true
-            super
+            corporation = program.corporation
+            return super if corporation.ipoed
+
+            [Action::ProgramDisable.new(entity, reason: "#{corporation.name} has not been started yet")]
           end
         end
       end

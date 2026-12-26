@@ -10,6 +10,7 @@ module View
     module Round
       class Merger < Snabberb::Component
         include Actionable
+
         needs :selected_corporation, default: nil, store: true
         needs :show_other_players, default: nil, store: true
 
@@ -30,7 +31,7 @@ module View
               mergeable_entities = { heading => mergeable_entities }
             end
             player_corps = mergeable_entities.values.flatten.select do |target|
-              target.player == merge_entity.player || @step.show_other_players
+              target.player == merge_entity.player || @step.show_other_players?
             end
             @selected_corporation = player_corps.first if player_corps.one? && !@selected_corporation
           end
@@ -53,9 +54,9 @@ module View
 
           buttons = []
           buttons << render_convert(entity) if actions.include?('convert')
-          buttons << h(Loans, corporation: entity) if (%w[take_loan payoff_loan] & actions).any?
+          buttons << h(Loans, corporation: entity) if %w[take_loan payoff_loan].intersect?(actions)
 
-          corps_actionable = (%w[assign merge] & actions).any?
+          corps_actionable = %w[assign merge].intersect?(actions)
           buttons << render_offer(entity, auctioning_corporation) if actions.include?('assign')
 
           buttons << render_merge(entity) if actions.include?('merge')
@@ -97,7 +98,7 @@ module View
               children << h(:div, props, group_heading) if group_heading
               mergeable_corporations.each do |target|
                 corp = @selected_corporation if corps_actionable
-                if @step.show_other_players || @show_other_players || target.player == merge_entity.player || !target.player
+                if @step.show_other_players? || @show_other_players || target.player == merge_entity.player || !target.player
                   children << h(Corporation, corporation: target, selected_corporation: corp)
                 else
                   hidden_corps = true
@@ -197,7 +198,7 @@ module View
                 end
               end
 
-              if @step.show_other_players ||
+              if @step.show_other_players? ||
                   !merge_corporation.player ||
                   merge_corporation.player == corporation.player
                 do_merge.call
@@ -228,7 +229,7 @@ module View
                ))
               end
 
-              if @step.show_other_players ||
+              if @step.show_other_players? ||
                   !exchange_corporation.player ||
                   exchange_corporation.player == corporation.player
                 do_exchange.call

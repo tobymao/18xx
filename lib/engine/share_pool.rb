@@ -47,6 +47,7 @@ module Engine
       corporation = bundle.corporation
       ipoed = corporation.ipoed
       floated = corporation.floated?
+      president = corporation.owner
       name = entity.name
       name += " (#{entity.owner.name})" if @game.round.is_a?(Engine::Round::Stock) && entity != entity.owner
 
@@ -80,10 +81,10 @@ module Engine
         when Company
           unless silent
             @log << if exchange_price
-                      "#{name} exchanges #{exchange.name} and #{@game.format_currency(price)}"\
-                        " from #{from} for #{share_str}"
+                      "#{name} exchanges #{exchange.name} and #{@game.format_currency(price)} "\
+                        "for #{share_str} from #{from}"
                     else
-                      "#{name} exchanges #{exchange.name} from #{from} for #{share_str}"
+                      "#{name} exchanges #{exchange.name} for #{share_str} from #{from}"
                     end
           end
         end
@@ -125,6 +126,7 @@ module Engine
         )
       end
 
+      @game.disable_takeover_programs!(president, corporation) if president != corporation.owner
       @game.float_corporation(corporation) if corporation.floatable && floated != corporation.floated?
     end
 
@@ -252,9 +254,17 @@ module Engine
 
       majority_share_holders = presidency_check_shares(corporation).select { |_, p| p == max_shares }.keys
 
-      return if majority_share_holders.any? { |player| player == previous_president }
+      president = to_entity if to_entity != previous_president &&
+                                whole_presidents_certificate?(bundle) &&
+                                majority_share_holders.include?(to_entity)
 
-      president = majority_share_holders.find { |player| player == corporation.presidents_share.owner } unless previous_president
+      return if !president && majority_share_holders.any? { |player| player == previous_president }
+
+      unless previous_president
+        president ||= majority_share_holders.find do |player|
+          player == corporation.presidents_share.owner
+        end
+      end
       president ||= majority_share_holders
         .select { |p| p.percent_of(corporation) >= corporation.presidents_percent }
         .min_by do |p|
@@ -310,6 +320,10 @@ module Engine
       return unless bundle.partial?
 
       handle_partial(bundle, transfer_to, owner)
+    end
+
+    def whole_presidents_certificate?(bundle)
+      bundle.presidents_share && !bundle.partial?
     end
 
     def handle_partial(bundle, from, to)

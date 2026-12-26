@@ -9,6 +9,7 @@ module Engine
       module Step
         class MovingBidAuction < Engine::Step::Base
           include Engine::Step::Auctioner
+
           ACTIONS = %w[bid move_bid pass].freeze
 
           attr_reader :companies
@@ -168,7 +169,7 @@ module Engine
             # company is deleted from @companies when they are won, so we can't loop
             # through @companies instead of @bids.
             @bids.each do |company, bids|
-              resolve_bids_for_company(company, bids)
+              resolve_bids_for_company!(company, bids)
             end
 
             # discount the price of remaining companies
@@ -183,7 +184,7 @@ module Engine
             @game.close_corporation(@game.dsng, quiet: true)
           end
 
-          def resolve_bids_for_company(company, bids)
+          def resolve_bids_for_company!(company, bids)
             return if bids.empty?
 
             high_bid = highest_bid(company)

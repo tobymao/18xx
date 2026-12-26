@@ -31,7 +31,7 @@ module Engine
 
           def auto_actions(entity)
             return [] if @merging || !current_entity.minor?
-            return [Engine::Action::Pass.new(entity)] unless @game.check_for_foreign_investor_connection(entity)
+            return [Engine::Action::Pass.new(entity)] unless @game.check_for_foreign_investor_connection?(entity)
 
             [Engine::Action::DestinationConnection.new(entity)]
           end

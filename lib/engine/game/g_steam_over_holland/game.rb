@@ -15,14 +15,6 @@ module Engine
         include Map
         include CompanyPriceUpToFace
 
-        register_colors(red: '#d1232a',
-                        orange: '#f58121',
-                        black: '#110a0c',
-                        blue: '#025aaa',
-                        lightBlue: '#8dd7f6',
-                        yellow: '#ffe600',
-                        green: '#32763f',
-                        brightGreen: '#6ec037')
         TRACK_RESTRICTION = :semi_restrictive
         SELL_BUY_ORDER = :sell_buy
         CURRENCY_FORMAT_STR = 'fl. %s'
@@ -31,7 +23,7 @@ module Engine
         MUST_EMERGENCY_ISSUE_BEFORE_EBUY = true
         BANKRUPTCY_ALLOWED = false
 
-        BANK_CASH = 99_999
+        BANK_CASH = :unlimited
 
         CERT_LIMIT = { 2 => 18, 3 => 16, 4 => 14, 5 => 12 }.freeze
 
@@ -183,6 +175,28 @@ module Engine
           'float_60' => ['60% to Float', 'Players must buy 60% of a corporation to float'],
         ).freeze
 
+        TIMELINE = [
+          [
+            { type: :PRE },
+            { type: :SR },
+            { type: :OR, label: 'OR 1.1' },
+            { type: :OR, label: 'OR 1.2' },
+            { type: :SR },
+            { type: :OR, label: 'OR 2.1' },
+            { type: :OR, label: 'OR 2.2' },
+            { type: :SR },
+            { type: :OR, label: 'OR 3.1' },
+            { type: :OR, label: 'OR 3.2' },
+            { type: :SR },
+            { type: :OR, label: 'OR 4.1' },
+            { type: :OR, label: 'OR 4.2' },
+            { type: :SR },
+            { type: :OR, label: 'OR 5.1' },
+            { type: :OR, label: 'OR 5.2' },
+            { type: :End },
+          ],
+        ].freeze
+
         def setup_preround
           # randomize the private companies, choose an amount equal to player count, sort numerically
           @companies = @companies.sort_by { rand }.take(@players.size).sort_by(&:name)
@@ -206,28 +220,6 @@ module Engine
 
         def show_progress_bar?
           true
-        end
-
-        def progress_information
-          [
-            { type: :PRE },
-            { type: :SR },
-            { type: :OR, name: '1.1' },
-            { type: :OR, name: '1.2' },
-            { type: :SR },
-            { type: :OR, name: '2.1' },
-            { type: :OR, name: '2.2' },
-            { type: :SR },
-            { type: :OR, name: '3.1' },
-            { type: :OR, name: '3.2' },
-            { type: :SR },
-            { type: :OR, name: '4.1' },
-            { type: :OR, name: '4.2' },
-            { type: :SR },
-            { type: :OR, name: '5.1' },
-            { type: :OR, name: '5.2' },
-            { type: :End },
-          ]
         end
 
         def new_auction_round

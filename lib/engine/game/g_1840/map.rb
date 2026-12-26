@@ -374,9 +374,7 @@ module Engine
             %w[G17] => 'path=track:future,a:0,b:4;upgrade=cost:20;' \
                        'frame=color:#ffa500;icon=image:1840/token',
           },
-          yellow: {
-
-          },
+          yellow: {},
 
           red: {
             ['D20'] => 'border=edge:0,type:impassable;border=edge:5,type:impassable;'\

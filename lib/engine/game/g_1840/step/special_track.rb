@@ -55,7 +55,7 @@ module Engine
             return @game.class::RED_TILES.include?(hex.coordinates) if color == :red &&
              hex.tile == hex.original_tile
 
-            return hex.tile.color == color if hex.tile == hex.original_tile
+            hex.tile.color == color if hex.tile == hex.original_tile
           end
 
           def potential_tiles(_entity, hex)
@@ -104,7 +104,7 @@ module Engine
 
             if color == :red
               return tile.exits.all? { |edge| hex.neighbors[edge] } &&
-                    !(tile.exits & hex_neighbors(entity, hex)).empty?
+                    tile.exits.intersect?(hex_neighbors(entity, hex) || [])
             end
 
             super

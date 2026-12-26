@@ -7,6 +7,7 @@ module View
     module Round
       class Bid < Snabberb::Component
         include Actionable
+
         needs :entity
         needs :biddable
 

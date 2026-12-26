@@ -8,26 +8,65 @@ on:
 
 env:
     OPAL_PREFORK_DISABLE: "true"
+    # keep in sync with the Dockerfile's ruby image
+    CI_RUBY_VERSION: '3.4.13'
 
 jobs:
-  build_and_test:
+  rubocop:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-    - uses: actions/checkout@v3
-    - name: Set up Ruby 3.2
+    - uses: actions/checkout@v4
+    - name: Set up Ruby
       uses: ruby/setup-ruby@v1
       with:
-        ruby-version: 3.2
-    - name: Bundler
-      run: |
-        gem install bundler
-        bundle install --jobs 4 --retry 3
+        ruby-version: ${{ env.CI_RUBY_VERSION }}
+        bundler-cache: true
     - name: RuboCop
       run: |
         bundle exec rake rubocop
+  build_and_test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: postgres://root:password@localhost:5432/18xx_test
+    services:
+      # keep in sync with db/Dockerfile
+      postgres:
+        image: postgres:14.1
+        env:
+          POSTGRES_USER: root
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: 18xx_test
+        ports:
+        - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U root -d 18xx_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: ${{ env.CI_RUBY_VERSION }}
+        bundler-cache: true
     - name: Opal
       run: |
         bundle exec rake compile_all
+    # parallel_tests balances spec files across workers using the runtimes
+    # recorded by the previous run; restore them so the fixture shards spread
+    # evenly instead of falling back to file size.
+    - name: Restore spec runtimes
+      uses: actions/cache@v4
+      with:
+        path: tmp/parallel_runtime_rspec.log
+        key: spec-runtime-${{ github.run_id }}
+        restore-keys: spec-runtime-
+    - name: Migrate the database
+      run: |
+        bundle exec rake dev_up
     - name: RSpec
       run: |
         bundle exec rake spec_parallel

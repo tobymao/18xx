@@ -21,15 +21,6 @@ module Engine
         include Trains
         include Phases
 
-        register_colors(red: '#d1232a',
-                        orange: '#f58121',
-                        black: '#110a0c',
-                        blue: '#025aaa',
-                        lightBlue: '#8dd7f6',
-                        yellow: '#ffe600',
-                        green: '#32763f',
-                        brightGreen: '#6ec037')
-
         TRACK_RESTRICTION = :permissive
         SELL_BUY_ORDER = :sell_buy
         TILE_RESERVATION_BLOCKS_OTHERS = :always
@@ -48,7 +39,7 @@ module Engine
 
         BANKRUPTCY_ENDS_GAME_AFTER = :one
 
-        BANK_CASH = 999_000
+        BANK_CASH = :unlimited
 
         CLOSED_CORP_RESERVATIONS_REMOVED = false
 
@@ -310,7 +301,7 @@ module Engine
         end
 
         def routes_revenue(routes)
-          revenue = super(routes)
+          revenue = super
           return 0 if revenue.zero?
           return revenue if routes.empty?
           return revenue unless abilities(routes.first.train.owner, :mail_contract)
@@ -580,7 +571,7 @@ module Engine
 
           h = hovedbanen
           share_price = @stock_market.par_prices.find { |pp| pp.price * 2 <= price }
-          @stock_market.set_par(h, share_price)
+          par_corporation(h, share_price)
           @bank.spend(price, h)
           abilities(company, :shares) do |ability|
             ability.shares.each do |share|
@@ -713,10 +704,10 @@ module Engine
           end
         end
 
-        def check_sale_timing(entity, bundle)
+        def check_sale_timing?(entity, bundle)
           return false if @turn <= 1 && !@round.operating?
 
-          super(entity, bundle)
+          super
         end
 
         def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)

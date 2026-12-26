@@ -49,14 +49,14 @@ module Engine
     end
 
     def take_interest(bank, interest: 0)
-      added_interest = interest_amount(self.debt, interest)
+      added_interest = interest_amount(debt, interest)
       self.debt += added_interest
       bank.debt -= added_interest
       added_interest
     end
 
     def repay_cash_loan(bank, payoff_amount: nil)
-      amount = [payoff_amount || cash, self.debt].min
+      amount = [payoff_amount || cash, debt].min
 
       spend(amount, bank)
       self.debt -= amount

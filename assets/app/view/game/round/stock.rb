@@ -12,7 +12,9 @@ require 'view/game/sell_shares'
 require 'view/game/stock_market'
 require 'view/game/tranches'
 require 'view/game/bid'
+require 'view/game/buy_value_input'
 require 'view/game/ipo_rows'
+require 'view/game/merge_side_payment'
 
 module View
   module Game
@@ -20,6 +22,7 @@ module View
       class Stock < Snabberb::Component
         include Lib::Settings
         include Actionable
+
         needs :selected_corporation, default: nil, store: true
         needs :selected_company, default: nil, store: true
         needs :last_player, default: nil, store: true
@@ -27,6 +30,7 @@ module View
         needs :show_other_players, default: nil, store: true
         needs :flexible_player, default: nil, store: true
         needs :show_sr_hand, default: false, store: true
+        needs :merge_terms, default: nil, store: true
 
         def render
           round = @game.round
@@ -53,6 +57,7 @@ module View
             store(:last_player, @current_entity, skip: true)
             store(:corporation_to_par, nil, skip: true)
             store(:show_sr_hand, false, skip: true)
+            store(:merge_terms, nil, skip: true)
           end
 
           if @current_actions.include?('par') && @step.respond_to?(:companies_pending_par) && !@step.companies_pending_par.empty?
@@ -85,10 +90,12 @@ module View
           end
 
           children.concat(render_buttons)
+          children << render_merge_panel if @current_actions.include?('merge')
           children << render_bid if should_render_bid?
           children << h(SpecialBuy) if @current_actions.include?('special_buy')
           children.concat(render_failed_merge) if @current_actions.include?('failed_merge')
           children.concat(render_bank_companies) if @bank_first
+          children.concat(render_choice_companies) if @current_actions.include?('choose') && @step.respond_to?(:choice_companies)
           children.concat(render_corporations) unless @hide_corporations
           children.concat(render_mergeable_entities) if @current_actions.include?('merge')
           children.concat(render_player_companies) if @current_actions.include?('sell_company')
@@ -97,8 +104,9 @@ module View
           children << render_show_hand_button unless @game.hand_companies_for_stock_round.empty?
           children.concat(render_hand_companies) if show_sr_hand?
           children << h(Players, game: @game)
-          if @step.respond_to?(:purchasable_companies) && !@step.purchasable_companies(@current_entity).empty?
-            children << h(BuyCompanyFromOtherPlayer, game: @game)
+          if @current_actions.include?('buy_company') && @step.respond_to?(:purchasable_companies)
+            companies = @step.purchasable_companies(@current_entity)
+            children << h(BuyCompanyFromOtherPlayer, game: @game, companies: companies) unless companies.empty?
           end
           children << render_bank
           children << h(StockMarket, game: @game, show_bank: true)
@@ -136,25 +144,29 @@ module View
 
         def render_merge_button
           selected_corporation = @selected_corporation
+          actor = @step.respond_to?(:merge_actor) ? @step.merge_actor : @mergeable_entity
 
           merge = lambda do
             if selected_corporation
+              terms = selected_merge_terms(selected_corporation)
+              deal = if @step.respond_to?(:merge_deal_text)
+                       @step.merge_deal_text(@mergeable_entity, selected_corporation, **terms)
+                     end
+              consent = deal ? { deal: deal } : {}
+
               do_merge = lambda do
                 to_merge = if selected_corporation.corporation?
                              { corporation: selected_corporation }
                            else
                              { minor: selected_corporation }
                            end
-                process_action(Engine::Action::Merge.new(
-                  @mergeable_entity,
-                  **to_merge
-                ))
+                process_action(Engine::Action::Merge.new(actor, **to_merge, **terms))
               end
 
               if @mergeable_entity.owner == selected_corporation.owner
                 do_merge.call
               else
-                check_consent(@mergeable_entity, selected_corporation.owner, do_merge)
+                check_consent(actor, merge_consenter(actor, selected_corporation), do_merge, **consent)
               end
             else
               store(:flash_opts, 'Select a corporation to merge with')
@@ -162,6 +174,49 @@ module View
           end
 
           [h(:button, { on: { click: merge } }, @step.merge_action)]
+        end
+
+        def merge_consenter(actor, selected_corporation)
+          return selected_corporation.owner unless actor.player?
+
+          [@mergeable_entity.owner, selected_corporation.owner].find { |player| player != actor }
+        end
+
+        def selected_merge_terms(selected_corporation)
+          target, terms = store[:merge_terms]
+          target == selected_corporation ? terms : {}
+        end
+
+        def render_merge_panel
+          selected = @selected_corporation
+          selected = nil if selected && !@step.mergeable_entities.include?(selected)
+          rows = [h(:div, { style: { fontWeight: 'bold' } }, merge_target_text(selected))]
+          rows << render_side_payment(selected) if @step.respond_to?(:merge_side_payment?) && @step.merge_side_payment?
+          props = {
+            style: {
+              display: 'inline-flex',
+              flexDirection: 'column',
+              gap: '0.4rem',
+              minWidth: '28rem',
+              padding: '0.5rem 0.75rem',
+              margin: '0.3rem 0',
+              border: '1px solid currentColor',
+              borderRadius: '0.3rem',
+            },
+          }
+          h(:div, [h(:div, props, rows)])
+        end
+
+        def render_side_payment(selected)
+          h(MergeSidePayment, game: @game, step: @step, corporation: @mergeable_entity, target: selected)
+        end
+
+        def merge_target_text(selected)
+          return "Select what to merge into #{@mergeable_entity.name}" unless selected
+
+          owner = selected.owner
+          name = owner && owner != @mergeable_entity.owner ? "#{selected.name} (#{owner.name})" : selected.name
+          "Merge #{name} into #{@mergeable_entity.name}"
         end
 
         def render_bankruptcy
@@ -189,7 +244,7 @@ module View
           partial = @current_entity.cash < @current_entity.debt
           amount = [@current_entity.cash, @current_entity.debt].min
           [h(:button, { on: { click: payoffdebt } },
-             "Pay off debt#{partial ? ' (Partial)' : ''} - #{@game.format_currency(amount)}")]
+             "Pay off debt#{' (Partial)' if partial} - #{@game.format_currency(amount)}")]
         end
 
         def render_payoff_player_debt_partial_button
@@ -232,8 +287,8 @@ module View
                                                            corporations: @step.merging_corporations))
           end
 
-          text = 'The merger has failed. The President did not have a share to donate to the system.' \
-                 " Press the 'Merge Failed' button to continue. You will not be able to undo to this point afterwards."
+          text = 'The merger has failed. The President did not have a share to donate to the system. ' \
+                 "Press the 'Merge Failed' button to continue. You will not be able to undo to this point afterwards."
           [h(:div, text),
            h(:button, { on: { click: failed_merge } }, 'Merge Failed')]
         end
@@ -268,17 +323,45 @@ module View
           end.compact
         end
 
+        def render_choice_companies
+          props = {
+            style: {
+              display: 'inline-block',
+              verticalAlign: 'top',
+            },
+          }
+
+          @step.choice_companies(@current_entity).map do |company|
+            h(:div, props, [h(Company, company: company), h(Choose, entity: company)])
+          end
+        end
+
         def render_input(corporation)
-          inputs = [
-            corporation.ipoed ? h(BuySellShares, corporation: corporation) : render_pre_ipo(corporation),
-            render_loan(corporation),
-          ]
-          inputs << h(IssueShares, entity: corporation) unless (@step.actions(corporation) & %w[buy_shares sell_shares]).empty?
+          inputs =
+            if @step.respond_to?(:ipo_type)
+              [
+                corporation.ipoed ? h(BuySellShares, corporation: corporation) : render_pre_ipo(corporation),
+                render_loan(corporation),
+              ]
+            else
+              [render_loan(corporation)]
+            end
+          inputs << h(IssueShares, entity: corporation) if @step.actions(corporation).intersect?(%w[buy_shares sell_shares])
           inputs << h(BuyTrains, corporation: corporation) if @step.actions(corporation).include?('buy_train')
           inputs << h(ScrapTrains, corporation: corporation) if @step.actions(corporation).include?('scrap_train')
           inputs << h(Choose, entity: corporation) if @current_actions.include?('choose') && @step.choice_available?(corporation)
+          inputs << render_buy_corporation_input(corporation)
           inputs = inputs.compact
           h('div.margined_bottom', { style: { width: '20rem' } }, inputs) if inputs.any?
+        end
+
+        def render_buy_corporation_input(corporation)
+          return unless @current_actions.include?('buy_corporation')
+          return if !@step.respond_to?(:can_buy_corporation?) || !@step.can_buy_corporation?(@current_entity, corporation)
+
+          min_price, max_price = @step.price_range(@current_entity, corporation)
+          h(BuyValueInput, value: min_price, min_value: min_price,
+                           max_value: max_price, size: max_price.to_s.size, selected_entity: corporation)
         end
 
         def render_pre_ipo(corporation)
@@ -338,7 +421,7 @@ module View
           children << h(:div, props, @step.mergeable_type(@mergeable_entity))
 
           hidden_corps = false
-          @show_other_players = true if @step.show_other_players
+          @show_other_players = true if @step.show_other_players?
           @step.mergeable_entities.each do |target|
             if @show_other_players || target.owner == @mergeable_entity.owner || !target.owner
               children << h(Corporation, corporation: target, selected_corporation: @selected_corporation)

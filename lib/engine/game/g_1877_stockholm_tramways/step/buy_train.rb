@@ -53,7 +53,7 @@ module Engine
             entity.trains.empty? && buying_power(entity) + buying_power(entity.owner) >= @depot.min_depot_price
           end
 
-          def should_buy_train?(entity)
+          def train_buy_obligation(entity)
             :contribute_all if entity.trains.empty? && buying_power(entity) + buying_power(entity.owner) < @depot.min_depot_price
           end
 
@@ -79,7 +79,7 @@ module Engine
           end
 
           def train_price_min(train)
-            (train.price / 25).ceil * 5
+            (train.price / 25.0).ceil * 5
           end
 
           def president_may_contribute?(entity, _)

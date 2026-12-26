@@ -34,6 +34,7 @@ module View
               process_action(Engine::Action::Choose.new(
                 @game.current_entity,
                 choice: choice,
+                target: @entity,
               ))
             end
 
@@ -60,6 +61,9 @@ module View
         if step.respond_to?(:choice_explanation) && (explanation = step.choice_explanation)
           paragraphs = explanation.map { |text_block| h(:p, text_block) }
           children << h(:div, { style: { marginTop: '0.5rem' } }, paragraphs)
+        end
+        if step.respond_to?(:choice_view) && (view = step.choice_view)
+          children << h(View::Game.const_get(view), game: @game)
         end
         h(:div, children)
       end

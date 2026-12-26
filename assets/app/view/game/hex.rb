@@ -3,6 +3,7 @@
 require 'lib/hex'
 require 'lib/settings'
 require 'lib/tile_selector'
+require 'lib/hex_choice_selector'
 require 'view/game/actionable'
 require 'view/game/runnable'
 require 'view/game/tile'
@@ -47,9 +48,10 @@ module View
         return '' if @hex.empty
 
         @selected = @hex == @tile_selector&.hex || @selected_route&.last_node&.hex == @hex
+        tile_selector = @tile_selector if @tile_selector.is_a?(Lib::TileSelector)
         @tile =
-          if @selected && @actions.include?('lay_tile') && @tile_selector&.tile
-            @tile_selector.tile
+          if @selected && @actions.include?('lay_tile') && tile_selector&.tile
+            tile_selector.tile
           else
             @hex.tile
           end
@@ -107,7 +109,7 @@ module View
           key: @hex.id,
           attrs: {
             transform: transform,
-            fill: color_for(@tile&.color) || (Lib::Hex::COLOR[@tile&.color || 'white']),
+            fill: color_for(@tile&.color) || Lib::Hex::COLOR[@tile&.color || 'white'],
             stroke: 'black',
           },
         }
@@ -172,13 +174,13 @@ module View
       end
 
       def transform
-        "#{translation}#{@hex.layout == :pointy ? ' rotate(30)' : ''}"
+        "#{translation}#{' rotate(30)' if @hex.layout == :pointy}"
       end
 
       def on_hex_click
         return if @actions.empty? && @role != :tile_page
 
-        if !@clickable || (@hex == @tile_selector&.hex && !(@tile_selector.respond_to?(:tile) && @tile_selector.tile))
+        if !@clickable || (@hex == @tile_selector&.hex && !(@tile_selector.is_a?(Lib::TileSelector) && @tile_selector.tile))
           return store(:tile_selector, nil)
         end
 
@@ -193,6 +195,19 @@ module View
         case @role
         when :map
           if @actions.include?('assign')
+            step = @game.round.active_step(@entity)
+            if step.respond_to?(:needs_city_selection?) && @entity && step.needs_city_selection?(@entity, @hex)
+              # First click on Atlanta: dispatch action (logs message, sets pending state).
+              # Re-store selected_company before rAF fires so player can immediately click a city.
+              process_action(Engine::Action::Assign.new(@entity, target: @hex))
+              store(:selected_company, @entity, skip: true)
+              return
+            end
+
+            if step.respond_to?(:pending_city_selection?) && @entity && step.pending_city_selection?(@entity, @hex)
+              return # already pending; city slot clicks handle the city choice
+            end
+
             process_action(Engine::Action::Assign.new(@entity, target: @hex))
             return store(:selected_company, nil, skip: true)
           end
@@ -216,15 +231,21 @@ module View
               token_type: next_token
             ))
           end
-          if @actions.include?('choose') && step.choices.include?(@hex.id)
-            return process_action(Engine::Action::Choose.new(
-                @entity,
-                choice: @hex.id,
-              ))
+          if @actions.include?('choose')
+            if step.respond_to?(:hex_choices) && @entity && (choices = step.hex_choices(@entity, @hex))
+              return store(:tile_selector, Lib::HexChoiceSelector.new(@hex, choices, coordinates, @entity))
+            end
+
+            if step.choices.include?(@hex.id)
+              return process_action(Engine::Action::Choose.new(
+                  @entity,
+                  choice: @hex.id,
+                ))
+            end
           end
           return unless @actions.include?('lay_tile')
 
-          if @selected && (tile = @tile_selector&.tile)
+          if @selected && @tile_selector.is_a?(Lib::TileSelector) && (tile = @tile_selector.tile)
             @tile_selector.rotate! if tile.hex != @hex
           else
             store(:tile_selector, Lib::TileSelector.new(@hex, @tile, coordinates, root, @entity, @role))

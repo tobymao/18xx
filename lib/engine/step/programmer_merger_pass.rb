@@ -6,6 +6,7 @@ module Engine
   module Step
     module ProgrammerMergerPass
       include Programmer
+
       def auto_actions(entity)
         programmed_auto_actions(entity)
       end

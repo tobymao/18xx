@@ -13,6 +13,7 @@ module View
     include GameManager
     include Lib::Settings
     include Lib::WhatsThis::AutoRoute
+    include Lib::WhatsThis::EngineV2
     include Lib::ProfileLink
 
     needs :user
@@ -34,6 +35,10 @@ module View
       ])
     rescue StandardError
       render_broken
+    end
+
+    def profile_links?
+      @gdata['mode'].to_s != 'hotseat'
     end
 
     def new?
@@ -125,13 +130,22 @@ module View
       }
 
       dev_status = game.meta::DEV_STAGE
+      dev_suffix = dev_status != :production ? " (#{dev_status})" : ''
+
+      title_elm =
+        if game.meta::GAME_INFO_URL
+          link_props = {
+            attrs: { href: game.meta::GAME_INFO_URL, target: '_blank' },
+            style: { color: 'inherit', textDecoration: 'none' },
+          }
+          h(:a, link_props, game.display_title)
+        else
+          game.display_title
+        end
 
       h('div.header', div_props, [
         h(:div, text_props, [
-          h(:div, [
-            "Game: #{game.display_title}",
-            (dev_status != :production ? " (#{dev_status})" : ''),
-          ].join),
+          h(:div, ['Game: ', title_elm, dev_suffix]),
           h('div.nowrap', owner_props, "Owner: #{@gdata['user']['name']}"),
         ]),
         h(:div, buttons_props, buttons),
@@ -165,7 +179,7 @@ module View
     end
 
     def render_time_or_date(ts_key)
-      ts = Time.at(@gdata[ts_key]&.to_i || 0)
+      ts = Time.at(@gdata[ts_key].to_i)
       time_or_date = ts > Time.now - 82_800 ? ts.strftime('%T') : ts.strftime('%F')
       h(:span, { attrs: { title: ts.strftime('%F %T') } }, time_or_date)
     end
@@ -224,7 +238,7 @@ module View
         else
           player_props = { attrs: { title: player['name'].to_s } }
           elm = h(:span, [
-            h(acting?(player) ? :em : :span, player_props, [profile_link(player['id'], short_name)]),
+            h(acting?(player) ? :em : :span, player_props, [profile_link(player['id'], short_name, link: profile_links?)]),
             index == (players.size - 1) || (owner? && new?) ? '' : ', ',
           ])
         end
@@ -242,6 +256,7 @@ module View
       if @gdata['status'] == 'new'
         children << h(:div, [h(:i, 'Invite only game')]) if @gdata.dig('settings', 'unlisted')
         children << h(:div, [h(:i, ['Auto Routing', auto_route_whats_this])]) if @gdata.dig('settings', 'auto_routing')
+        children << h(:div, [h(:i, ['Engine V2', engine_v2_whats_this])]) if @gdata.dig('settings', 'use_engine_v2')
       end
       children << h(:div, [h(:strong, 'Description: '), @gdata['description']]) unless @gdata['description'].empty?
 
@@ -257,14 +272,17 @@ module View
           render_time_or_date('created_at'),
         ])
       elsif %w[finished archived].include?(@gdata['status'])
-        r_elm = @gdata['result'].sort_by { |_, v| -v }.map.with_index do |(id, score), index|
-          id = id.to_i
-          player = players.find { |p| p['id'] == id }
+        result_entries = @gdata['result'].sort_by { |_, v| -v }
+        scoring_players = result_entries.filter_map do |id, score|
+          player = players.find { |p| p['id'] == id.to_i }
+          [player, score] if player
+        end
+        r_elm = scoring_players.map.with_index do |(player, score), index|
           player_props = { attrs: { title: player['name'] } }
           h(:span, player_props, [
-            profile_link(player['id'], player['name'].truncate),
+            profile_link(player['id'], player['name'].truncate, link: profile_links?),
             " #{score}",
-            index == players.size - 1 ? '' : ', ',
+            index == scoring_players.size - 1 ? '' : ', ',
           ])
         end
 
@@ -276,7 +294,7 @@ module View
       elsif @gdata['round']
         children << h('div.inline', [
           h(:strong, 'Round: '),
-          "#{@gdata['round']&.split(' ')&.first} #{@gdata['turn']}",
+          "#{@gdata['round']&.split&.first} #{@gdata['turn']}",
         ])
 
         children << h('div.inline', { style: { float: 'right' } }, [
@@ -289,13 +307,15 @@ module View
     end
 
     def render_broken
-      button = h(:div, [if @gdata['mode'] == 'hotseat'
-                          if @confirm_delete != @gdata['id']
-                            render_button('Delete', -> { store(:confirm_delete, @gdata['id']) })
-                          else
-                            render_button('Confirm', -> { delete_game(@gdata) })
-                          end
-                        end])
+      button_inner =
+        if @gdata['mode'] == 'hotseat'
+          if @confirm_delete != @gdata['id']
+            render_button('Delete', -> { store(:confirm_delete, @gdata['id']) })
+          else
+            render_button('Confirm', -> { delete_game(@gdata) })
+          end
+        end
+      button = h(:div, button_inner ? [button_inner] : [])
 
       header_props = {
         style: {

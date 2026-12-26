@@ -12,12 +12,13 @@ module Engine
         class BuySellParShares < Engine::Step::BuySellParShares
           include Engine::Step::PassableAuction
           include ShareBuyingWithShorts
+
           TOKEN_COST = 50
           MIN_BID = 100
           MAX_BID = 400
 
           def actions(entity)
-            return corporate_actions(entity) if !entity.player? && entity.owned_by?(current_entity)
+            return corporate_actions(entity) if !entity.player? && entity.owned_by?(current_entity) && !must_sell?(current_entity)
 
             return [] unless entity.player?
 
@@ -72,8 +73,8 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle
-            return unless bundle.buyable
+            return false unless bundle
+            return false unless bundle.buyable
 
             if entity.corporation?
               entity.cash >= bundle.price && redeemable_shares(entity).include?(bundle)
@@ -226,7 +227,7 @@ module Engine
               @round.current_actions.clear
               @game.place_home_token(action.corporation)
             end
-            super(action)
+            super
 
             resolve_bids
           end
@@ -239,8 +240,8 @@ module Engine
               .select { |o| o + entity.cash >= min_bid(corporation) }
               .map { |o| @game.format_currency(o) }
               .join(', ')
-            raise GameError, "Invalid bid, bids using privates include #{valid_options}"\
-                             " and can be supplemented with cash between $0 and #{@game.format_currency(entity.cash)}"
+            raise GameError, "Invalid bid, bids using privates include #{valid_options} "\
+                             "and can be supplemented with cash between $0 and #{@game.format_currency(entity.cash)}"
           end
 
           def process_buy_shares(action)

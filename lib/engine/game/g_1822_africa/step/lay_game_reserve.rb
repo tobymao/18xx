@@ -10,11 +10,11 @@ module Engine
         class LayGameReserve < Engine::Step::SpecialTrack
           include Engine::Step::TrackLayWhenCompanySold
 
-          def abilities(entity, **kwargs, &block)
+          def abilities(entity, **, &block)
             return unless entity&.company?
 
             if acquired_companies.include?(entity)
-              ability = @game.abilities(entity, :tile_lay, time: 'sold', **kwargs, &block)
+              ability = @game.abilities(entity, :tile_lay, time: 'sold', **, &block)
               return ability if ability
             end
 

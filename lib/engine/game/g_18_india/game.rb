@@ -19,10 +19,6 @@ module Engine
         attr_accessor :draft_deck, :ipo_pool, :unclaimed_commodities, :gauge_change_markers, :jewlery_hex
         attr_reader :ipo_rows
 
-        register_colors(brown: '#a05a2c',
-                        white: '#000000',
-                        purple: '#5a2ca0')
-
         BANKRUPTCY_ALLOWED = false
         BANK_CASH = 9_000
         CURRENCY_FORMAT_STR = '₹%s'
@@ -317,7 +313,7 @@ module Engine
             sym: 'GW',
             name: 'Guaranty Warrant',
             value: 0,
-            desc: "Warrant pays 5\% of share value when company doesn't pay dividend. Closes at start of Phase IV",
+            desc: "Warrant pays 5% of share value when company doesn't pay dividend. Closes at start of Phase IV",
             type: :warrant
           )
           warrant.owner = corporation
@@ -328,7 +324,7 @@ module Engine
         def assign_initial_ipo_price(corporations)
           corporations.each do |corporation|
             ipo_price = @stock_market.par_prices.find { |p| p.price == corporation.min_price }
-            @stock_market.set_par(corporation, ipo_price)
+            par_corporation(corporation, ipo_price)
             corporation.ipoed = true
             # remove marker from Marker Chart, it will be palced on chart when it Floats
             corporation.share_price.corporations.delete(corporation)
@@ -369,7 +365,7 @@ module Engine
 
         # create a placeholder 'company' for shares in IPO or Player Hands
         def convert_share_to_company(share)
-          discription = "Certificate for #{share.percent}\% of #{share.corporation.full_name}."
+          discription = "Certificate for #{share.percent}% of #{share.corporation.full_name}."
           discription += "\nConverts to DIRECTED company and Floats." if share.percent == 20
           discription += "\nHas a Guaranty Warrant." if share.corporation.guaranty_warrant?
           Company.new(
@@ -625,7 +621,8 @@ module Engine
 
           timeline << 'Player Draft History'
           @players.each do |p|
-            timeline << "#{p.name}: #{p.draft_history.join(', ')}"
+            hand_size = "#{p.hand.size} card#{'s' unless p.hand.one?} in hand"
+            timeline << "#{p.name} (#{hand_size}): #{p.draft_history.join(', ')}"
           end
 
           timeline
@@ -676,6 +673,10 @@ module Engine
 
         def show_hidden_hand?
           true
+        end
+
+        def player_card_rows(player)
+          ['Hand size', player.hand.size.to_s]
         end
 
         def hand_companies_for_stock_round
@@ -1000,7 +1001,7 @@ module Engine
           stops.sum { |stop| stop.route_revenue(route.phase, route.train) } +
             variable_city_revenue(route, stops) +
             connection_bonus(route, stops) +
-            commodity_bonus(route, stops)
+            commodity_bonus(route)
         end
 
         def revenue_str(route)
@@ -1008,7 +1009,7 @@ module Engine
           str += ' Gauge:' + border_crossings(route).to_s if border_crossings(route).positive?
           str += ' ?+' + variable_city_revenue(route, route.stops).to_s if variable_city_revenue(route, route.stops).positive?
           str += ' R+' + connection_bonus(route, route.stops).to_s if connection_bonus(route, route.stops).positive?
-          str += ' C+' + commodity_bonus(route, route.stops).to_s if commodity_bonus(route, route.stops).positive?
+          str += ' C+' + commodity_bonus(route).to_s if commodity_bonus(route).positive?
           str
         end
 
@@ -1019,7 +1020,7 @@ module Engine
 
         # calculate addional revenue if non-variable city base value > 20
         def variable_city_revenue(route, stops)
-          non_variable_stops = route.visited_stops.reject { |stop| stop.revenue_to_render.zero? || stop.tile.color == 'red' }
+          non_variable_stops = route.visited_stops.reject { |stop| stop.revenue_to_render.zero? || stop.tile.color == :red }
           return 0 if non_variable_stops.empty?
 
           max_non_variable_value = non_variable_stops.map { |e| e.revenue_to_render - 20 }.max
@@ -1031,8 +1032,8 @@ module Engine
           variable_city_stops.count * [max_non_variable_value, 0].max * train_multiplier
         end
 
-        def connection_bonus(route, _stops)
-          visited_location_names = route.visited_stops.map { |stop| stop.tile.location_name }.compact
+        def connection_bonus(_route, stops)
+          visited_location_names = stops.map { |stop| stop.tile.location_name }.compact
           return 0 if visited_location_names.count < 2
 
           # Delhi, Kochi => 100 [G8, G36]
@@ -1051,6 +1052,11 @@ module Engine
           @unclaimed_commodities + corporation.commodities
         end
 
+        # Corporation currently holding the concession for a commodity, if any
+        def concession_holder(commodity)
+          @corporations.find { |corporation| corporation.commodities.any? { |claimed| claimed.start_with?(commodity) } }
+        end
+
         # Test using Ability to display Claimed Commodities on VIEW for Corporation card
         def claim_concession(corporation, commodity)
           ability = corporation.all_abilities.find { |a| a.type == :commodities }
@@ -1058,10 +1064,10 @@ module Engine
           @log << "#{corporation.name} claims the #{commodity} concession"
           case commodity
           when 'ORE'
-            corporation.commodities.concat(%w[ORE1 ORE2])
+            corporation.commodities.push('ORE1', 'ORE2')
             %w[ORE1 ORE2].each { |c| @unclaimed_commodities.delete(c) }
           when 'TEA'
-            corporation.commodities.concat(%w[TEA1 TEA2])
+            corporation.commodities.push('TEA1', 'TEA2')
             %w[TEA1 TEA2].each { |c| @unclaimed_commodities.delete(c) }
           else
             corporation.commodities << commodity
@@ -1172,7 +1178,7 @@ module Engine
 
         # Modified to include Book Value (assets) of corporations
         def player_value(player)
-          player.shares.sum(player.value) { |s| s.corporation.book_value_per_share * s.num_shares }
+          super + player.shares.sum { |s| s.corporation.book_value_per_share * s.num_shares }
         end
 
         def company_header(company)
@@ -1222,10 +1228,10 @@ module Engine
           %i[commodity_legend connection_legend]
         end
 
-        def connection_legend(_font_color, _yellow, green, _brown, _gray, _red, action_processor: nil)
+        def connection_legend(font_color, _yellow, green, _brown, _gray, _red, action_processor: nil)
           cell_style = {
             border: '1px solid',
-            color: 'black',
+            color: font_color,
             'font-weight': 'bold',
             'text-align': 'center',
             'vertical-align': 'middle',
@@ -1242,7 +1248,10 @@ module Engine
               },
             },
             [
-              { text: 'Connection Bonus', props: { attrs: { colspan: 10 }, style: { **cell_style, backgroundColor: green } } },
+              {
+                text: 'Connection Bonus',
+                props: { attrs: { colspan: 10 }, style: { **cell_style, backgroundColor: green, color: 'black' } },
+              },
             ],
             [
               { text: 'Delhi (G8) ⟷ Kocchi (G36)', props: { style: cell_style } },
@@ -1263,16 +1272,17 @@ module Engine
           ]
         end
 
-        def commodity_legend(_font_color, yellow, green, _brown, _gray, _red, action_processor: nil)
+        def commodity_legend(font_color, yellow, green, _brown, _gray, _red, action_processor: nil)
           cell_style = {
             border: '1px solid',
-            color: 'black',
+            color: font_color,
             'font-weight': 'bold',
             'text-align': 'center',
             'vertical-align': 'middle',
             width: '35px',
             height: '25px',
           }
+          yellow_cell_style = { **cell_style, backgroundColor: yellow, color: 'black' }
 
           [
             # table-wide props
@@ -1281,7 +1291,7 @@ module Engine
                 margin: '0.5rem 0 0.5rem 0',
                 border: '1px solid',
                 borderCollapse: 'collapse',
-                color: 'black',
+                color: font_color,
                 'font-weight': 'bold',
                 'text-align': 'center',
                 'vertical-align': 'middle',
@@ -1291,21 +1301,33 @@ module Engine
             [
               {
                 text: 'Commodity Delivery Bonus',
-                props: { style: { backgroundColor: green }, attrs: { colspan: 11 } },
+                props: { style: { backgroundColor: green, color: 'black' }, attrs: { colspan: 11 } },
               },
             ],
             [
-              { text: 'Destination', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { text: 'Hex', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/cotton.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/gold.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/jewlery.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/oil.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/opium.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/ore.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/rice.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/spices.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/tea.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
+              { text: 'Destination', props: { style: yellow_cell_style } },
+              { text: 'Hex', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/cotton.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/gold.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/jewlery.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/oil.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/opium.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/ore.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/rice.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/spices.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/tea.svg', props: { style: yellow_cell_style } },
+            ],
+            [
+              { text: 'Concession Holder', props: { style: cell_style, attrs: { colspan: 2 } } },
+              *%w[COTTON GOLD JEWELRY OIL OPIUM ORE RICE SPICES TEA].map do |commodity|
+                holder = concession_holder(commodity)
+                if holder
+                  holder_style = { **cell_style, backgroundColor: holder.color, color: holder.text_color }
+                  { text: holder.name, props: { style: holder_style } }
+                else
+                  { text: '-', props: { style: cell_style } }
+                end
+              end,
             ],
             [
               { text: 'Chennai', props: { style: cell_style } },

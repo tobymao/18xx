@@ -18,9 +18,9 @@ module Engine
         CERT_LIMIT = { 2 => 99, 3 => 99, 4 => 99 }.freeze
 
         BIDDING_TOKENS = {
-          '2': 3,
-          '3': 2,
-          '4': 2,
+          '2' => 3,
+          '3' => 2,
+          '4' => 2,
         }.freeze
 
         EXCHANGE_TOKENS = {
@@ -41,7 +41,7 @@ module Engine
 
         CURRENCY_FORMAT_STR = 'A%s'
 
-        BANK_CASH = 99_999
+        BANK_CASH = :unlimited
 
         MARKET = [
           %w[40 50p 60xp 70xp 80xp 95m 115 140 170 205 250 300 350e 400e],
@@ -53,18 +53,20 @@ module Engine
         GAME_END_CHECK = { stock_market: :current_or, bid_boxes: :full_or }.freeze
         GAME_END_LOCK_FIRST_TRIGGER = false
         GAME_END_REASONS_TEXT = Base::GAME_END_REASONS_TEXT.merge(
+          bid_boxes: 'Not enough companies to refill bid boxes'
+        ).freeze
+        GAME_END_DESCRIPTION_REASON_MAP_TEXT = Base::GAME_END_DESCRIPTION_REASON_MAP_TEXT.merge(
           bid_boxes: 'Cannot refill bid boxes'
-        )
+        ).freeze
 
         ASSIGNMENT_TOKENS = {
-          P15: '/icons/1822_africa/coffee.svg',
+          'P15' => '/icons/1822_africa/coffee.svg',
         }.freeze
 
         TOKEN_PRICE = 100
 
         PRIVATES_IN_GAME = 12
 
-        EXTRA_TRAINS = %w[2P P+ LP S].freeze
         EXTRA_TRAIN_PERMANENTS = %w[2P LP].freeze
 
         PRIVATE_TRAINS = %w[P1 P2 P3 P4 P18].freeze
@@ -306,7 +308,7 @@ module Engine
           {
             name: '6/E',
             distance: 6,
-            num: 99,
+            num: 'unlimited',
             price: 400,
             events: [
               {
@@ -319,12 +321,14 @@ module Engine
           },
           {
             name: '2P',
+            extra: true,
             distance: 2,
             num: 2,
             price: 0,
           },
           {
             name: 'LP',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -342,6 +346,7 @@ module Engine
           },
           {
             name: 'P+',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -388,6 +393,7 @@ module Engine
           },
           {
             name: 'S',
+            extra: true,
             distance: 2,
             num: 1,
             price: 0,
@@ -399,6 +405,7 @@ module Engine
         ].freeze
 
         UPGRADE_COST_L_TO_2 = 70
+        UPGRADE_COST_L_TO_2_PHASE_2 = 70
 
         @bidbox_cache = []
         @bidbox_companies_size = false
@@ -461,7 +468,7 @@ module Engine
           # Only reorder if next concession is not the first company
           return companies if index.zero?
 
-          head = companies[0..index - 1]
+          head = companies[0..(index - 1)]
           tail = companies[index..-1]
 
           tail + head
@@ -602,6 +609,15 @@ module Engine
 
         def private?(company)
           company.id[0] == self.class::COMPANY_PRIVATE_PREFIX
+        end
+
+        def game_end_check
+          previous_reason = @game_end_trigger&.first
+          result = super
+          if result&.first == :bid_boxes && previous_reason != :bid_boxes
+            @log << 'Not enough companies to refill bid boxes, end game triggered'
+          end
+          result
         end
 
         def game_end_check_bid_boxes?
@@ -909,7 +925,7 @@ module Engine
         end
 
         def room?(entity)
-          entity.trains.count { |t| !extra_train?(t) } < train_limit(entity)
+          num_corp_trains(entity) < train_limit(entity)
         end
 
         def company_status_game_specific(company)

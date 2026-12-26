@@ -40,7 +40,7 @@ module Engine
           'J12' => 'Charleston',
         }.freeze
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         TILES = {
           '1' => 1,
           '2' => 1,
@@ -311,7 +311,6 @@ module Engine
             'code' => 'city=revenue:70,slots:3;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=C',
           },
         }.freeze
-        # rubocop:enable Layout/LineLength
 
         DIT_UPGRADES = {
           # yellow double-dit to green single-dit or K or X city
@@ -386,7 +385,7 @@ module Engine
         NORTH_COLOR = '#00a651'
         SOUTH_COLOR = '#fdba12'
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         HEXES = {
           white: {
             %w[
@@ -530,7 +529,6 @@ module Engine
             ] => 'path=a:3,b:4,track:narrow',
           },
         }.freeze
-        # rubocop:enable Layout/LineLength
       end
     end
   end

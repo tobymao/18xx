@@ -200,7 +200,7 @@ module Engine
                     else
                       "#{entity.name} auctions #{corporation.name} for #{@game.format_currency(price)}"
                     end
-            super(action)
+            super
 
             passing = @active_bidders.reject do |player|
               player == entity || can_increase_bid?(player)

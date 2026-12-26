@@ -224,7 +224,7 @@ module Engine
           end
 
           def auction_over?
-            @remaining_bidders.size.zero? || (@remaining_bidders.size == 1 && @remaining_bidders[0] == @current_high_bidder)
+            @remaining_bidders.empty? || (@remaining_bidders.size == 1 && @remaining_bidders[0] == @current_high_bidder)
           end
 
           def check_auction_over
@@ -242,7 +242,7 @@ module Engine
             @auction_winner.presidencies.select { |c| !@game.exchange_tokens(c).zero? && c.cash >= @current_high_bid }
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
 

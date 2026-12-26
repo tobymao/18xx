@@ -32,7 +32,7 @@ module Engine
             price = action.price
 
             raise GameError, "Cannot buy #{company.name}" \
-              unless @game.company_sellable(company)
+              unless @game.company_sellable?(company)
             raise GameError, "Price must be #{@game.format_currency(company.value)}" \
               unless price == company.value
 

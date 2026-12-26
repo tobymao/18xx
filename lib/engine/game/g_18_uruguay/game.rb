@@ -45,21 +45,11 @@ module Engine
         EBUY_SELL_MORE_THAN_NEEDED = true
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = false
 
-        register_colors(darkred: '#ff131a',
-                        red: '#d1232a',
-                        orange: '#f58121',
-                        black: '#110a0c',
-                        blue: '#025aaa',
-                        lightBlue: '#8dd7f6',
-                        yellow: '#ffe600',
-                        green: '#32763f',
-                        brightGreen: '#6ec037')
-
         TRACK_RESTRICTION = :permissive
         SELL_BUY_ORDER = :sell_buy
         SELL_AFTER = :p_any_operate
         TILE_RESERVATION_BLOCKS_OTHERS = true
-        CURRENCY_FORMAT_STR = '$U%d'
+        CURRENCY_FORMAT_STR = '$%d'
         HOME_TOKEN_TIMING = :float
 
         MUST_BUY_TRAIN = :always
@@ -231,7 +221,7 @@ module Engine
             count: 0
           ))
 
-          @stock_market.set_par(@rptla, lookup_rptla_price(RPTLA_STARTING_PRICE))
+          par_corporation(@rptla, lookup_rptla_price(RPTLA_STARTING_PRICE))
 
           assign_goods(corn_farm, 'GOODS_CORN')
           assign_goods(sheep_farm, 'GOODS_SHEEP')
@@ -331,8 +321,8 @@ module Engine
               ability_right_time?(ability,
                                   time,
                                   on_phase,
-                                  passive_ok.nil? ? true : passive_ok,
-                                  strict_time.nil? ? true : strict_time) &&
+                                  passive_ok.nil? || passive_ok,
+                                  strict_time.nil? || strict_time) &&
               ability_usable?(ability)
           end
 
@@ -375,10 +365,10 @@ module Engine
         def check_distance(route, visits, train = nil)
           @round.current_routes[route.train] = route
           if route.corporation != @rptla && !nationalized?
-            raise RouteTooLong, 'Need to have goods to run to port' unless check_for_port_if_goods_attached(route,
-                                                                                                            visits)
-            raise RouteTooLong, 'Goods needs to be shipped to port' unless check_for_goods_if_run_to_port(route,
-                                                                                                          visits)
+            raise RouteTooLong, 'Need to have goods to run to port' unless check_for_port_if_goods_attached?(route,
+                                                                                                             visits)
+            raise RouteTooLong, 'Goods needs to be shipped to port' unless check_for_goods_if_run_to_port?(route,
+                                                                                                           visits)
           end
           raise RouteTooLong, '4D trains cannot deliver goods' if route.train.name == '4D' && visits_include_port?(visits)
 
@@ -517,10 +507,10 @@ module Engine
           self.class::SELL_MOVEMENT
         end
 
-        def check_sale_timing(entity, bundle)
+        def check_sale_timing?(entity, bundle)
           return false if @turn <= 1 && !@round.operating?
 
-          super(entity, bundle)
+          super
         end
 
         def can_rptla_go_bankrupt?(player, corporation, train)

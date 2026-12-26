@@ -236,7 +236,7 @@ module Engine
                            F9 F13 F15 F21 F25 G6 G12 G14 G22 G24 H9 H13 H19 H21 I10 I12 I14]
           one_town = %w[A8 A20 C10 C16 D25 E20 F19 G2 G20 H11 I20 I22]
           two_towns = %w[B13 B25 F11 I16]
-          if option_goods_time
+          if option_goods_time?
             # Variant Goods Time transform some plain hexes to town(s) hexes
             added_one_town = %w[B7 C8 C20 C22 H21]
             added_two_towns = %w[F25 G24]

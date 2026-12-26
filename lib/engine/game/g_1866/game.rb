@@ -36,7 +36,7 @@ module Engine
 
         BANKRUPTCY_ALLOWED = false
         CURRENCY_FORMAT_STR = '£%s'
-        BANK_CASH = 99_999
+        BANK_CASH = :unlimited
 
         CAPITALIZATION = :incremental
 
@@ -427,7 +427,7 @@ module Engine
               '5' => 5,
               '6' => 3,
               '8' => 2,
-              '10' => 20,
+              '10' => 'unlimited',
               'INF' => 18,
               'P' => 5,
               'H' => 5,
@@ -473,7 +473,7 @@ module Engine
               '5' => 3,
               '6' => 2,
               '8' => 2,
-              '10' => 20,
+              '10' => 'unlimited',
               'INF' => 10,
               'P' => 3,
               'H' => 3,
@@ -516,7 +516,7 @@ module Engine
               '5' => 3,
               '6' => 2,
               '8' => 2,
-              '10' => 20,
+              '10' => 'unlimited',
               'INF' => 15,
               'P' => 3,
               'H' => 3,
@@ -558,7 +558,7 @@ module Engine
               '5' => 3,
               '6' => 2,
               '8' => 2,
-              '10' => 20,
+              '10' => 'unlimited',
               'INF' => 10,
               'P' => 3,
               'H' => 3,
@@ -840,10 +840,10 @@ module Engine
 
         def check_distance(route, visits)
           entity = route.corporation
-          if national_corporation?(entity) && !visits_within_national_region?(entity, visits)
+          if national_corporation?(entity) && !route_within_national_region?(entity, route)
             raise GameError, 'Nationals can only run within its region'
           end
-          if corporation?(entity) && !visits_operating_rights?(entity, visits)
+          if corporation?(entity) && !route_operating_rights?(entity, route)
             raise GameError, 'The director need operating rights to operate in the selected regions'
           end
 
@@ -942,15 +942,15 @@ module Engine
           return if @finished
 
           @corporations.each do |corporation|
-            next if !corporation?(corporation) || corporation.loans.size.zero?
+            next if !corporation?(corporation) || corporation.loans.empty?
 
             game_end_loan = corporation.loans.size * loan_value * 2
             corporation_cash = corporation.cash - game_end_loan
             loan_str = "#{corporation.name} loans double in value (#{format_currency(game_end_loan)})."
             if corporation_cash.negative?
               player = corporation.owner
-              @log << "#{loan_str} #{corporation.name} pays #{format_currency(corporation.cash)}, and #{player.name}"\
-                      " have to contribute #{format_currency(corporation_cash.abs)}"
+              @log << "#{loan_str} #{corporation.name} pays #{format_currency(corporation.cash)}, and #{player.name} "\
+                      "have to contribute #{format_currency(corporation_cash.abs)}"
               player_spend(player, corporation_cash.abs)
               corporation.spend(corporation.cash, @bank) if corporation.cash.positive?
             else
@@ -1609,8 +1609,8 @@ module Engine
             next if hex_operating_rights?(corporation, token.hex)
 
             next_token = corporation.placed_tokens.last
-            @log << "#{corporation.name} doesn't have operations right to the hex #{token.hex.name}, it's token "\
-                    ' comes back to the charter'
+            @log << "#{corporation.name} doesn't have operations right to the hex #{token.hex.name}, it's token  "\
+                    'comes back to the charter'
             token.remove!
             next if token == next_token
 
@@ -1682,14 +1682,11 @@ module Engine
           return if !corporation || @major_national_formed[corporation.id]
 
           share_price = forced_formation_par_prices(corporation).last
-          @stock_market.set_par(corporation, share_price)
+          par_corporation(corporation, share_price)
           @log << "#{corporation.name} #{ipo_verb(corporation)} at #{format_currency(share_price.price)}"
 
           # Find the share holders to give a share, then close the minor
-          minor_corporations = []
-          minors.each do |m|
-            minor_corporations << corporation_by_id(m)
-          end
+          minor_corporations = minors.map { |m| corporation_by_id(m) }
 
           minor_corporations.group_by(&:owner).each do |player, player_minors|
             player_minors.each do |minor|
@@ -1721,7 +1718,7 @@ module Engine
 
           # Set the correct par price
           share_price = forced_formation_par_prices(corporation).last
-          @stock_market.set_par(corporation, share_price)
+          par_corporation(corporation, share_price)
 
           # Find the president and give player the share, and spend the money. The player can go into debt
           player = corporation.par_via_exchange.owner
@@ -1862,7 +1859,7 @@ module Engine
         end
 
         def local_train?(train)
-          self.class::LOCAL_TRAIN == train.name
+          train.name == self.class::LOCAL_TRAIN
         end
 
         def loans_due_interest(entity)
@@ -1876,8 +1873,8 @@ module Engine
           to_price = entity.share_price.price
           return if from_price == to_price && from_suffix == to_suffix
 
-          from = "#{format_currency(from_price)}#{from_suffix == to_suffix ? '' : from_suffix}"
-          to = "#{format_currency(to_price)}#{from_suffix == to_suffix ? '' : to_suffix}"
+          from = "#{format_currency(from_price)}#{from_suffix unless from_suffix == to_suffix}"
+          to = "#{format_currency(to_price)}#{to_suffix unless from_suffix == to_suffix}"
           @log << "#{entity.name}'s share price changes from #{from} to #{to}"
         end
 
@@ -2035,7 +2032,7 @@ module Engine
           corporation.ipoed = true
           corporation.owner = player
 
-          @stock_market.set_par(corporation, share_price)
+          par_corporation(corporation, share_price)
           share = corporation.ipo_shares.first
           @share_pool.transfer_shares(share.to_bundle, player)
 
@@ -2225,8 +2222,8 @@ module Engine
 
           company.name = name
           company.desc = if @round.operating?
-                           'Buy/Sell a stock turn token. If set to a higher price than the current operating value, it enters'\
-                             ' play as already operated. T = Top row, M = Middle row, and B = Bottom row.'
+                           'Buy/Sell a stock turn token. If set to a higher price than the current operating value, it enters '\
+                             'play as already operated. T = Top row, M = Middle row, and B = Bottom row.'
                          else
                            'Buy a stock turn token. T = Top row, M = Middle row and B = Bottom row.'
                          end
@@ -2280,19 +2277,12 @@ module Engine
           end
         end
 
-        def visits_operating_rights?(entity, visits)
-          nationals = operating_rights(entity)
-
-          count = visits.count do |v|
-            nationals.any? { |national| national_hexes(national).include?(v.hex.name) }
-          end
-
-          count == visits.size
+        def route_operating_rights?(entity, route)
+          route.all_hexes.all? { |hex| hex_operating_rights?(entity, hex) }
         end
 
-        def visits_within_national_region?(entity, visits)
-          hexes = national_hexes(entity.id)
-          visits.count { |v| hexes.include?(v.hex.name) } == visits.size
+        def route_within_national_region?(entity, route)
+          route.all_hexes.all? { |hex| hex_within_national_region?(entity, hex) }
         end
       end
     end

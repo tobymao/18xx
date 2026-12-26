@@ -15,30 +15,9 @@ module Engine
         include G1817::Entities
         include G1817::Map
 
-        register_colors(black: '#16190e',
-                        blue: '#165633',
-                        brightGreen: '#0a884b',
-                        brown: '#984573',
-                        gold: '#904098',
-                        gray: '#984d2d',
-                        green: '#bedb86',
-                        lavender: '#e96f2c',
-                        lightBlue: '#bedef3',
-                        lightBrown: '#bec8cc',
-                        lime: '#00afad',
-                        navy: '#003d84',
-                        natural: '#e31f21',
-                        orange: '#f2a847',
-                        pink: '#ee3e80',
-                        red: '#ef4223',
-                        turquoise: '#0095da',
-                        violet: '#e48329',
-                        white: '#fff36b',
-                        yellow: '#ffdea8')
-
         CURRENCY_FORMAT_STR = '$%s'
 
-        BANK_CASH = 99_999
+        BANK_CASH = :unlimited
 
         CERT_LIMIT = { 3 => 21, 4 => 16, 5 => 13, 6 => 11, 7 => 9, 8 => 8, 9 => 7, 10 => 6, 11 => 6, 12 => 5 }.freeze
 
@@ -163,7 +142,7 @@ module Engine
           },
         ].freeze
 
-        TRAINS = [{ name: '2', distance: 2, price: 100, rusts_on: '4', num: 40 },
+        TRAINS = [{ name: '2', distance: 2, price: 100, rusts_on: '4', num: 'unlimited' },
                   { name: '2+', distance: 2, price: 100, obsolete_on: '4', num: 4 },
                   { name: '3', distance: 3, price: 250, rusts_on: '6', num: 12 },
                   { name: '4', distance: 4, price: 400, rusts_on: '8', num: 8 },
@@ -174,7 +153,7 @@ module Engine
                     name: '8',
                     distance: 8,
                     price: 1100,
-                    num: 40,
+                    num: 'unlimited',
                     events: [{ 'type' => 'signal_end_game' }],
                   }].freeze
 
@@ -211,15 +190,15 @@ module Engine
         LIMIT_TOKENS_AFTER_MERGER = 8
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge('signal_end_game' => ['Signal End Game',
-                                                                    'Game Ends 3 ORs after purchase/export'\
-                                                                    ' of first 8 train']).freeze
+                                                                    'Game Ends 3 ORs after purchase/export '\
+                                                                    'of first 8 train']).freeze
         STATUS_TEXT = Base::STATUS_TEXT.merge(
           'no_new_shorts' => ['Cannot gain new shorts', 'Short selling is not permitted, existing shorts remain'],
         ).freeze
-        MARKET_TEXT = Base::MARKET_TEXT.merge(safe_par: 'Minimum Price for a 2($55), 5($70) and 10($120) share'\
-                                                        ' corporation taking maximum loans to ensure it avoids acquisition',
-                                              acquisition: 'Acquisition (Pay $40 dividend to move right, $80'\
-                                                           ' to double jump)').freeze
+        MARKET_TEXT = Base::MARKET_TEXT.merge(safe_par: 'Minimum Price for a 2($55), 5($70) and 10($120) share '\
+                                                        'corporation taking maximum loans to ensure it avoids acquisition',
+                                              acquisition: 'Acquisition (Pay $40 dividend to move right, $80 '\
+                                                           'to double jump)').freeze
         STOCKMARKET_COLORS = Base::STOCKMARKET_COLORS.merge(par: :gray).freeze
         MARKET_SHARE_LIMIT = 1000 # notionally unlimited shares in market
         CORPORATION_SIZES = { 2 => :small, 5 => :medium, 10 => :large }.freeze
@@ -230,8 +209,23 @@ module Engine
         LOAN_INTEREST_INCREMENTS = 5
 
         include InterestOnLoans
+
         attr_accessor :pittsburgh_private
         attr_reader :owner_when_liquidated, :stock_prices_start_merger
+
+        def price_movement_chart
+          [
+            ['Action', 'Share Price Change'],
+            ['Dividend 0 or withheld', '1 ←'],
+            ['Dividend < share price', 'none'],
+            ['Dividend ≥ share price', '1 →'],
+            ['Dividend ≥ 2x share price', '2 →'],
+            ['5 or 10-share Corporation sold out at end of SR', '1 →'],
+            ['Per share in market at end of SR', '1 ←'],
+            ['Per loan taken', '1 ←'],
+            ['Per loan repaid', '1 →'],
+          ]
+        end
 
         def timeline
           @timeline = [
@@ -343,7 +337,7 @@ module Engine
             taken <= 0
           end || 0
 
-          [[min_loan, interest].max, max_loan].min
+          interest.clamp(min_loan, max_loan)
         end
 
         def interest_rate
@@ -366,7 +360,7 @@ module Engine
           amount_fmt = format_currency(amount)
           interest_sources = []
           if (loans_due = loans_due_interest(entity)).positive?
-            interest_sources << "#{loans_due} loan#{loans_due > 1 ? 's' : ''}"
+            interest_sources << "#{loans_due} loan#{'s' if loans_due > 1}"
           end
           interest_sources << 'Loan Shark' if entity.companies.include?(loan_shark_private)
           @log << "#{entity.name} pays #{amount_fmt} interest for #{interest_sources.join(' and ')}"
@@ -392,7 +386,7 @@ module Engine
             summary << ["Interest if #{loans + 1} more loan#{s} taken", rate + loan_interest_increments]
           end
 
-          (rate + loan_interest_increments..max_loan).step(loan_interest_increments) do |r|
+          ((rate + loan_interest_increments)..max_loan).step(loan_interest_increments) do |r|
             loan_table << [r, loans_per_increment(r)]
           end
           [summary, loan_table]
@@ -745,7 +739,7 @@ module Engine
         end
 
         def unstarted_corporation_summary
-          [(@corporations.count { |c| !c.ipoed }).to_s, []]
+          [@corporations.count { |c| !c.ipoed }.to_s, []]
         end
 
         def liquidate!(corporation)
@@ -871,7 +865,7 @@ module Engine
           end
         end
 
-        def remove_train(train)
+        def remove_train(train, exported: false)
           inventor_payout(train)
           super
         end

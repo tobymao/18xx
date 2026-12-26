@@ -8,6 +8,7 @@ module View
   module Game
     class CorporationPendingPar < Snabberb::Component
       include Actionable
+
       needs :corporation
 
       def render

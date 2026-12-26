@@ -234,6 +234,7 @@ module Engine
                 reachable: true,
                 closed_when_used_up: true,
                 hexes: [],
+                special: true,
                 tiles: %w[7 8 9 80 81 82 83 544 545 546 60 169],
                 combo_entities: %w[P8 P9],
               },
@@ -260,6 +261,7 @@ module Engine
                 reachable: true,
                 closed_when_used_up: true,
                 hexes: [],
+                special: true,
                 tiles: %w[7 8 9 80 81 82 83 544 545 546 60 169],
                 combo_entities: %w[P8 P9],
               },
@@ -371,8 +373,8 @@ module Engine
             value: 100,
             discount: -100,
             revenue: 10,
-            desc: 'Has a face value of $100 and contributes $100 to conversion into the FCM director’s certificate.'\
-                  ' M18 is purchased along with the FCM concession for a minimum bid of $200.',
+            desc: 'Has a face value of $100 and contributes $100 to conversion into the FCM director’s certificate. '\
+                  'M18 is purchased along with the FCM concession for a minimum bid of $200.',
             abilities: [
               {
                 type: 'exchange',

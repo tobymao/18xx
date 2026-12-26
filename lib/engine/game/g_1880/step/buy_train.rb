@@ -7,6 +7,18 @@ module Engine
     module G1880
       module Step
         class BuyTrain < Engine::Step::BuyTrain
+          def actions(entity)
+            actions = super
+            return actions if entity != current_entity
+            return actions | %w[pass] if actions.include?('buy_train') && pass_removes_trains?
+
+            actions
+          end
+
+          def pass_removes_trains?
+            !avoid_discarding_final_trains?(@game.depot.upcoming.first)
+          end
+
           def process_buy_train(action)
             @game.train_marker = action.entity if bought_trains?(action) && !@game.end_game_triggered
             @round.bought_trains = bought_trains?(action)
@@ -14,7 +26,7 @@ module Engine
           end
 
           def bought_trains?(action)
-            @round.bought_trains || (action.train.owner == @game.depot && action.train.name != '2P')
+            @round.bought_trains || (action.train.owner == @game.depot && action.train.name != '2R')
           end
 
           def pass_if_cannot_buy_train?(_entity)
@@ -38,11 +50,13 @@ module Engine
           end
 
           def pass!
-            train_name = @game.depot.upcoming.first.name
-            train_index = @game.depot.upcoming.first.index
-            return super if (train_name == '8E' && train_index == 1) || %w[10 2P].include?(train_name) || !discard_trains?
+            return super unless pass_removes_trains?
 
-            discard_all_trains(train_name)
+            discard_all_trains(@game.depot.upcoming.first.name)
+          end
+
+          def avoid_discarding_final_trains?(train)
+            (train.name == '8E' && train.index == 1) || %w[10 2R].include?(train.name) || !discard_trains?
           end
 
           def discard_trains?
@@ -64,8 +78,8 @@ module Engine
 
           def buyable_trains(entity)
             trains_to_buy = super
-            trains_to_buy.reject! { |t| t.name == '2P' } unless can_buy_restored2?(entity)
-            trains_to_buy.reject! { |t| t.name == '2P' && t.from_depot? } unless can_buy_restored2_from_depot?(entity)
+            trains_to_buy.reject! { |t| t.name == '2R' } unless can_buy_restored2?(entity)
+            trains_to_buy.reject! { |t| t.name == '2R' && t.from_depot? } unless can_buy_restored2_from_depot?(entity)
             # Can't buy trains from other corporations until train 3
             return trains_to_buy if @game.can_cross_buy?
 
@@ -73,7 +87,7 @@ module Engine
           end
 
           def owns_restored2?(entity)
-            entity.trains.find { |t| t.name == '2P' }
+            entity.trains.find { |t| t.name == '2R' }
           end
 
           def can_buy_restored2?(entity)
@@ -87,7 +101,7 @@ module Engine
           end
 
           def restored2_train
-            @depot.depot_trains.find { |t| t.name == '2P' }
+            @depot.depot_trains.find { |t| t.name == '2R' }
           end
         end
       end

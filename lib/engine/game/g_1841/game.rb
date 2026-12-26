@@ -18,27 +18,6 @@ module Engine
 
         attr_reader :corporation_info, :done_this_round, :transform_state
 
-        register_colors(black: '#16190e',
-                        blue: '#0189d1',
-                        brown: '#7b352a',
-                        gray: '#7c7b8c',
-                        green: '#3c7b5c',
-                        olive: '#808000',
-                        lightGreen: '#009a54ff',
-                        lightBlue: '#4cb5d2',
-                        lightishBlue: '#0097df',
-                        teal: '#009595',
-                        orange: '#d75500',
-                        magenta: '#d30869',
-                        purple: '#772282',
-                        red: '#ef4223',
-                        rose: '#b7274c',
-                        coral: '#f3716d',
-                        white: '#fff36b',
-                        navy: '#000080',
-                        cream: '#fffdd0',
-                        yellow: '#ffdea8')
-
         CURRENCY_FORMAT_STR = 'L.%s'
 
         BANK_CASH_NORMAL = 14_400
@@ -208,7 +187,7 @@ module Engine
                       }
                     end
 
-          trains.concat([
+          trains.push(
             {
               name: '5',
               distance: [{ 'nodes' => %w[city offboard pass], 'pay' => 5, 'visit' => 5 },
@@ -239,7 +218,7 @@ module Engine
               price: 1450,
               num: 7,
             },
-          ])
+          )
 
           trains
         end
@@ -275,10 +254,10 @@ module Engine
         # Per railhead/base (needs special code in track step)
         TILE_LAYS = [
           { lay: true, upgrade: true, cost: 0 },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
         ].freeze
 
         REAL_PHASE_TO_REV_PHASE = {
@@ -494,7 +473,7 @@ module Engine
             next if hex_border_edges.empty?
 
             hex.tile.paths.each do |path|
-              b_paths[path] = true unless (path.edges.map(&:num) & hex_border_edges).empty?
+              b_paths[path] = true if path.edges.map(&:num).intersect?(hex_border_edges)
             end
           end
           b_paths
@@ -1015,12 +994,12 @@ module Engine
         end
 
         def operated?(entity)
-          return nil unless entity&.corporation?
+          return false unless entity&.corporation?
 
           @corporation_info[entity][:operated]
         end
 
-        def check_sale_timing(_entity, bundle)
+        def check_sale_timing?(_entity, bundle)
           operated?(bundle.corporation)
         end
 
@@ -1346,7 +1325,7 @@ module Engine
 
         def merger_exchange_start(share_price)
           @merger_share_price = share_price
-          stock_market.set_par(@merger_target, share_price)
+          par_corporation(@merger_target, share_price)
           @log << "#{@merger_target.name} share price will be #{format_currency(share_price.price)}"
 
           # start the target
@@ -1705,16 +1684,16 @@ module Engine
             min_to_remove = map_token_cnt - max_placed
             max_to_remove = map_token_cnt - min_placed
 
-            @log << "#{@merger_target.name} will have #{total_token_cnt} tokens."\
-                    " Up to #{max_unplaced} tokens can be on the charter."
-            @log << "Any token of #{@merger_corpa.name} or #{@merger_corpb.name} left on the map will be"\
-                    " automatically replaced by a token of #{@merger_target.name}"
+            @log << "#{@merger_target.name} will have #{total_token_cnt} tokens. "\
+                    "Up to #{max_unplaced} tokens can be on the charter."
+            @log << "Any token of #{@merger_corpa.name} or #{@merger_corpb.name} left on the map will be "\
+                    "automatically replaced by a token of #{@merger_target.name}"
           end
 
           if max_to_remove.positive?
             @log << if min_to_remove == max_to_remove
-                      "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name}"\
-                        " and/or #{@merger_corpb.name} from map"
+                      "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name} "\
+                        "and/or #{@merger_corpb.name} from map"
                     else
                       "Must remove #{min_to_remove} to #{max_to_remove} tokens of "\
                         "#{@merger_corpa.name} and/or #{@merger_corpb.name} from map"
@@ -1762,7 +1741,7 @@ module Engine
           @round.clear_cache!
           @merger_state = nil
 
-          return tuscan_merge_post_merge if @merger_tuscan
+          tuscan_merge_post_merge if @merger_tuscan
         end
 
         def restart_corporation!(corporation)
@@ -1864,7 +1843,7 @@ module Engine
           corp.tokens.select(&:used).each { |t| swap_token(target, corp, t) }
 
           # open and set share price of target
-          @stock_market.set_par(target, corp.share_price)
+          par_corporation(target, corp.share_price)
           target.ipoed = true
           target.floated = true
 
@@ -1911,7 +1890,7 @@ module Engine
           title = if @secession_state
                     'Ferdinandea Secession: '
                   else
-                    "#{@transform_tuscan ? 'Tuscan Merge - ' : ''}Transforming #{@transform_corp.name}: "
+                    "#{'Tuscan Merge - ' if @transform_tuscan}Transforming #{@transform_corp.name}: "
                   end
 
           @round.pending_options << {
@@ -1993,7 +1972,7 @@ module Engine
           @round.clear_cache!
           @transform_state = nil
 
-          return tuscan_merge_post_transform if @transform_tuscan
+          tuscan_merge_post_transform if @transform_tuscan
         end
 
         def secession_replace_price_tokens(old, newa, newb)
@@ -2021,19 +2000,14 @@ module Engine
           placed, unplaced = old.tokens.partition(&:used)
           # First replace the tokens on the map
           placed.each do |old_token|
-            if VENETO.include?(old_token.city.hex.id)
-              next if version == 1 && newa.tokens.size > 1
-
-              # newa goes in Veneto (Austrian possesions in phase 4)
-              newa.tokens << Token.new(newa, price: 0)
-              swap_token(newa, old, old_token)
-            else
-              next if version == 1 && newb.tokens.size > 1
-
-              # newb goes in the rest
-              newb.tokens << Token.new(newb, price: 0)
-              swap_token(newb, old, old_token)
+            target = VENETO.include?(old_token.city.hex.id) ? newa : newb
+            if version == 1 && target.tokens.size > 1
+              remove_secession_token!(old, old_token)
+              next
             end
+
+            target.tokens << Token.new(target, price: 0)
+            swap_token(target, old, old_token)
           end
 
           # Now the rest
@@ -2045,6 +2019,11 @@ module Engine
           # make sure they both have at least two tokens
           newa.tokens << Token.new(newa, price: 0) if newa.tokens.size < 2
           newb.tokens << Token.new(newb, price: 0) if newb.tokens.size < 2
+        end
+
+        def remove_secession_token!(old, old_token)
+          @log << "Removed #{old.name} token in #{old_token.city.hex.id}"
+          old_token.remove!
         end
 
         def secession_move_trains(old, newa, newb)
@@ -2519,7 +2498,7 @@ module Engine
 
         def tuscan_merge_finish
           @done_this_round[@tuscan_merge_sfli] = !@tuscan_merge_run
-          @log << "#{@tuscan_merge_sfli.name} will #{@tuscan_merge_run ? '' : 'not '} run this OR"
+          @log << "#{@tuscan_merge_sfli.name} will #{'not ' unless @tuscan_merge_run} run this OR"
           if @tuscan_merge_run
             @round.entities << @tuscan_merge_sfli
             @round.recalculate_order
@@ -2714,11 +2693,11 @@ module Engine
         end
 
         def player_value(player)
-          player.value - @loans[player]
+          super - @loans[player]
         end
 
         # Firenze is off limits for tokens until either SFMA starts or phase 4
-        def check_token_hex(entity, hex)
+        def check_token_hex?(entity, hex)
           return true if lite? || version == 1 || @phase.name.to_i >= 4 || sfma.floated? || entity == sfma
 
           hex.id != FIRENZE
@@ -2793,8 +2772,8 @@ module Engine
                              " : Game Ends at conclusion of #{round_end.short_name} #{turn}.#{@phase.operating_rounds}"
                            end
                          when :one_more_full_or_set
-                           " : Game Ends at conclusion of #{round_end.short_name}"\
-                           " #{@final_turn}.#{final_operating_rounds}"
+                           " : Game Ends at conclusion of #{round_end.short_name} "\
+                           "#{@final_turn}.#{final_operating_rounds}"
                          when :current_turn
                            if @round.is_a?(Round::Operating)
                              ' : Game Ends at conclusion of this turn'

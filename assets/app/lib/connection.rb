@@ -11,7 +11,7 @@ module Lib
       start_message_bus
     end
 
-    # rubocop:disable Lint/UnusedMethodArgument
+    # rubocop:disable-next Lint/UnusedMethodArgument
     def subscribe(channel, message_id = -1, &block)
       unsubscribe(channel)
 
@@ -23,7 +23,6 @@ module Lib
         }, message_id)
       }
     end
-    # rubocop:enable Lint/UnusedMethodArgument
 
     def unsubscribe(channel)
       `window.MessageBus.unsubscribe(#{channel})`

@@ -22,9 +22,9 @@ module Engine
         STARTING_CASH = { 3 => 500, 4 => 375, 5 => 300 }.freeze
 
         BIDDING_TOKENS = {
-          '3': 5,
-          '4': 4,
-          '5': 4,
+          '3' => 5,
+          '4' => 4,
+          '5' => 4,
         }.freeze
 
         # Rule 7.1.8: "If another end condition is triggered after the first
@@ -428,7 +428,7 @@ module Engine
           {
             name: '7',
             distance: 7,
-            num: 20,
+            num: 'unlimited',
             price: 750,
             variants: [
               {
@@ -441,12 +441,14 @@ module Engine
           },
           {
             name: '2P',
+            extra: true,
             distance: 2,
             num: 1,
             price: 0,
           },
           {
             name: 'LP',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -470,6 +472,7 @@ module Engine
           },
           {
             name: 'P+',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -486,8 +489,6 @@ module Engine
             price: 0,
           },
         ].freeze
-
-        UPGRADE_COST_L_TO_2_PHASE_2 = 80
 
         def operating_round(round_num)
           Engine::Game::G1822PNW::Round::Operating.new(self, [
@@ -562,20 +563,6 @@ module Engine
           @operating_rounds if [self.class::OPERATING_ROUND_NAME, self.class::MERGER_ROUND_NAME].include?(name)
         end
 
-        def discountable_trains_for(corporation)
-          discount_info = []
-
-          upgrade_cost = if @phase.name.to_i < 2
-                           self.class::UPGRADE_COST_L_TO_2
-                         else
-                           self.class::UPGRADE_COST_L_TO_2_PHASE_2
-                         end
-          corporation.trains.select { |t| t.name == 'L' }.each do |train|
-            discount_info << [train, train, '2', upgrade_cost]
-          end
-          discount_info
-        end
-
         def starting_companies
           self.class::STARTING_COMPANIES
         end
@@ -585,11 +572,6 @@ module Engine
             G1822::Step::DiscardTrain,
             G1822PNW::Step::BuySellParShares,
           ])
-        end
-
-        def must_buy_train?(entity)
-          entity.trains.none? { |t| !extra_train?(t) } &&
-          !depot.depot_trains.empty?
         end
 
         def corporation_from_company(company)
@@ -675,7 +657,7 @@ module Engine
               corp = find_corporation(company)
               corp.reservation_color = :white
 
-              stock_market.set_par(corp, par_price)
+              par_corporation(corp, par_price)
 
               share = corp.shares.first
               bundle = share.to_bundle
@@ -910,7 +892,7 @@ module Engine
         end
 
         def company_made_choice(company, choice, _time)
-          return company_made_choice_p21(company, choice) if company.id == 'P21'
+          company_made_choice_p21(company, choice) if company.id == 'P21'
         end
 
         def company_made_choice_p21(company, choice)
@@ -1014,7 +996,7 @@ module Engine
 
           # If multiple routes gets mill bonus, get the biggest one.
           mill_bonus = routes.map { |r| calculate_mill_bonus(r) }.compact
-          mill_bonus.sort_by { |v| v[:revenue] }.reverse&.first
+          mill_bonus.reverse.max_by { |v| v[:revenue] }
         end
 
         def mill_hex?(hex)
@@ -1035,7 +1017,7 @@ module Engine
 
           # If multiple routes gets lumber baron bonus, get the biggest one.
           lumber_baron_bonus = routes.map { |r| calculate_lumber_baron_bonus(r) }.compact
-          lumber_baron_bonus.sort_by { |v| v[:revenue] }.reverse&.first
+          lumber_baron_bonus.reverse.max_by { |v| v[:revenue] }
         end
 
         def calculate_lumber_baron_bonus(route)
@@ -1083,7 +1065,7 @@ module Engine
           str = super
 
           mill_bonus = mill_bonus(route.routes)
-          if mill_bonus && mill_bonus[:route] == route && (mill_bonus[:revenue]).positive?
+          if mill_bonus && mill_bonus[:route] == route && mill_bonus[:revenue].positive?
             str += " (+#{format_currency(mill_bonus[:revenue])} Mill) "
           end
 
@@ -1098,14 +1080,14 @@ module Engine
           str
         end
 
-        def legal_city_and_town_tile(hex, tile)
+        def legal_city_and_town_tile?(hex, tile)
           @city_and_town_yellow_tiles ||= %w[5 6 57]
           @city_and_town_hex_names ||= %w[H19]
           @city_and_town_hex_names.include?(hex.name) && @city_and_town_yellow_tiles.include?(tile.name)
         end
 
         def upgrades_to?(from, to, special = false, selected_company: nil)
-          return true if legal_city_and_town_tile(from.hex, to) && from.color == :white
+          return true if legal_city_and_town_tile?(from.hex, to) && from.color == :white
           return true if from.color == :blue && to.color == :blue
           if to.name == 'PNW3' || boomtown_company?(selected_company)
             return to.name == 'PNW3' && boomtown_company?(selected_company)
@@ -1121,7 +1103,7 @@ module Engine
           super
         end
 
-        def upgrade_ignore_num_cities(from)
+        def upgrade_ignore_num_cities?(from)
           from.hex.id == 'O14' && from.color == :yellow
         end
 
@@ -1153,7 +1135,7 @@ module Engine
           tile.upgrades.sum { |u| u.terrains.empty? ? 0 : u.cost }
         end
 
-        def can_place_river(tile)
+        def can_place_river?(tile)
           @river_directions ||= { 'M4' => 5, 'N5' => 2, 'H13' => 1 }
           return false unless @river_directions.include?(tile.hex.id)
 
@@ -1251,7 +1233,7 @@ module Engine
           super
         end
 
-        def home_token_can_be_cheater
+        def home_token_can_be_cheater?
           true
         end
 

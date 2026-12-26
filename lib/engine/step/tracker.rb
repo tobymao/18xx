@@ -220,8 +220,8 @@ module Engine
       def pay_all_tile_income(company, ability)
         income = ability.income
         @game.bank.spend(income, company.owner)
-        @log << "#{company.owner.name} earns #{@game.format_currency(income)}"\
-                " for the tile built by #{company.name}"
+        @log << "#{company.owner.name} earns #{@game.format_currency(income)} "\
+                "for the tile built by #{company.name}"
       end
 
       def pay_terrain_tile_income(company, ability, terrain, entity, spender)
@@ -231,8 +231,8 @@ module Engine
         # If multiple borders are connected bonus counts each individually
         income = ability.income * terrain.count { |t| t == ability.terrain }
         @game.bank.spend(income, company.owner)
-        @log << "#{company.owner.name} earns #{@game.format_currency(income)}"\
-                " for the #{ability.terrain} tile built by #{company.name}"
+        @log << "#{company.owner.name} earns #{@game.format_currency(income)} "\
+                "for the #{ability.terrain} tile built by #{company.name}"
       end
 
       def update_tile_lists(tile, old_tile)
@@ -248,11 +248,11 @@ module Engine
         spender.spend(cost, @game.bank) if cost.positive?
 
         @log << "#{spender.name}"\
-                "#{spender == entity || !entity.company? ? '' : " (#{entities.map(&:sym).join('+')})"}"\
-                "#{cost.zero? ? '' : " spends #{@game.format_currency(cost)} and"}"\
-                " lays tile ##{tile.name}"\
-                " with rotation #{rotation} on #{hex.name}"\
-                "#{tile.location_name.to_s.empty? ? '' : " (#{tile.location_name})"}"
+                "#{" (#{entities.map(&:sym).join('+')})" if spender != entity && entity.company?}"\
+                "#{" spends #{@game.format_currency(cost)} and" unless cost.zero?} "\
+                "lays tile ##{tile.name} "\
+                "with rotation #{rotation} on #{hex.name}"\
+                "#{" (#{tile.location_name})" unless tile.location_name.to_s.empty?}"
       end
 
       def update_token!(action, entity, tile, old_tile)
@@ -314,8 +314,8 @@ module Engine
 
           discount = [a.discount, cost].min
           if discount.positive?
-            @log << "#{spender.name} receives a discount of #{@game.format_currency(discount)} from" \
-                    " #{a.owner.name}"
+            @log << "#{spender.name} receives a discount of #{@game.format_currency(discount)} from " \
+                    "#{a.owner.name}"
           end
           return discount
         end
@@ -326,13 +326,14 @@ module Engine
       def check_track_restrictions!(entity, old_tile, new_tile)
         return if @game.loading || !entity.operator?
 
-        graph = @game.graph_for_entity(entity)
-
         raise GameError, 'New track must override old one' if !@game.class::ALLOW_REMOVING_TOWNS &&
             old_tile.city_towns.any? do |old_city|
               new_tile.city_towns.none? { |new_city| (old_city.exits - new_city.exits).empty? }
             end
 
+        return if @game.class::TRACK_RESTRICTION == :permissive # permissive track doesn't need to check everything below
+
+        graph = @game.graph_for_entity(entity)
         old_paths = old_tile.paths
         changed_city = false
         used_new_track = old_paths.empty?
@@ -342,14 +343,12 @@ module Engine
 
           op = old_paths.find { |path| np <= path }
           used_new_track = true unless op
-          old_revenues = op&.nodes && op.nodes.map(&:max_revenue).sort
-          new_revenues = np&.nodes && np.nodes.map(&:max_revenue).sort
+          old_revenues = op.nodes.map(&:max_revenue).sort if op
+          new_revenues = np.nodes.map(&:max_revenue).sort
           changed_city = true unless old_revenues == new_revenues
         end
 
         case @game.class::TRACK_RESTRICTION
-        when :permissive
-          true
         when :city_permissive
           raise GameError, 'Must be city tile or use new track' if new_tile.cities.none? && !used_new_track
         when :restrictive
@@ -423,11 +422,11 @@ module Engine
         added_cities = [0, new_ctedges.size - old_ctedges.size].max
         multi_city_upgrade = tile.cities.size > 1 && hex.tile.cities.size > 1
 
-        all_new_exits_valid = new_exits.all? { |edge| hex.neighbors[edge] }
+        all_new_exits_valid = new_exits.all? { |edge| hex_neighbor_exists?(entity, hex, edge) }
         return false unless all_new_exits_valid
 
         neighbors = hex_neighbors(entity, hex) || []
-        entity_reaches_a_new_exit = !(new_exits & neighbors).empty?
+        entity_reaches_a_new_exit = new_exits.intersect?(neighbors)
         return false unless entity_reaches_a_new_exit
 
         return false unless old_paths_maintained?(hex, tile)
@@ -435,8 +434,8 @@ module Engine
         # Count how many cities on the new tile that aren't included by any of the old tile.
         # Make sure this isn't more than the number of new cities added.
         # 1836jr30 D6 -> 54 adds more cities
-        valid_added_city_count = added_cities >= new_ctedges.count { |newct| old_ctedges.all? { |oldct| (newct & oldct).none? } }
-        return false unless valid_added_city_count
+        new_city_count = new_ctedges.count { |newct| old_ctedges.none? { |oldct| newct.intersect?(oldct) } }
+        return false unless added_cities >= new_city_count
 
         # 1867: Does every old city correspond to exactly one new city?
         old_cities_map_to_new =
@@ -447,6 +446,10 @@ module Engine
         return false unless city_sizes_maintained(hex, tile)
 
         true
+      end
+
+      def hex_neighbor_exists?(_entity, hex, edge)
+        hex.neighbors[edge]
       end
 
       def old_paths_maintained?(hex, tile)

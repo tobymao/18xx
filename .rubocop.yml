@@ -1,4 +1,6 @@
-require: rubocop-performance
+inherit_from: .rubocop_todo.yml
+
+plugins: rubocop-performance
 
 AllCops:
   TargetRubyVersion: 3.2
@@ -38,18 +40,9 @@ Lint/Debugger:
   DebuggerMethods:
     Engine: debug!
 
-Lint/MissingSuper: # TODO enable & check offenses
-  Enabled: false
-
-Lint/UnexpectedBlockArity:
-  Enabled: false
-
 Lint/UnusedMethodArgument:
   Enabled: true
   AllowUnusedKeywordArguments: true
-
-Lint/UselessMethodDefinition: # TODO enable & check offenses
-  Enabled: false
 
 Metrics/AbcSize:
   Enabled: false
@@ -61,6 +54,10 @@ Metrics/BlockNesting:
   Enabled: false
 
 Metrics/ClassLength:
+  Enabled: false
+
+# map.rb and entities.rb hold game data as constants by design
+Metrics/CollectionLiteralLength:
   Enabled: false
 
 Metrics/CyclomaticComplexity:
@@ -88,9 +85,23 @@ Naming/MemoizedInstanceVariableName:
 Naming/MethodParameterName:
   Enabled: false
 
-Naming/VariableNumber: # TODO enable & check offenses, default or snake_case?
+# core versions of these hooks return a truthy value (a hex's edges, companies, corporations) or mirror an attribute,
+# so a title override that returns a boolean doesn't make them predicates; bang methods mutate and may report success
+Naming/PredicateMethod:
+  AllowBangMethods: true
+  AllowedMethods:
+    - available_hex
+    - buyable
+    - call
+    - counts_for_limit
+    - floatable
+    - hex_neighbors
+    - preferred
+    - show_other
+
+# numbered symbols such as 18ZOO's :base_2 are stored in saved games, and bid_box_1 reads better than bid_box1
+Naming/VariableNumber:
   Enabled: false
-  # EnforcedStyle: snake_case
 
 Performance/AncestorsInclude:
   Enabled: false
@@ -124,10 +135,18 @@ Performance/RangeInclude:
 Performance/RedundantEqualityComparisonBlock:
   Enabled: false
 
+# (a & b) == a on arrays would be rewritten to b.allbits?(a), which only Integer has
+Style/BitwisePredicate:
+  Enabled: false
+
 Style/ClassVars:
   Enabled: false
 
 Style/CollectionCompact:
+  Enabled: false
+
+# Ability#count is an Integer, so ability.count.positive? would be rewritten to ability.any?
+Style/CollectionQuerying:
   Enabled: false
 
 # all (6) duplicated loops are used on purpose and for good reason
@@ -138,18 +157,42 @@ Style/CommandLiteral:
   Enabled: true
   EnforcedStyle: mixed
 
+# between? is slower than two comparisons in Opal, and doesn't show that both ends are included
+Style/ComparableBetween:
+  Enabled: false
+
+# clamp raises when low > high, but -a would still rewrite an if/elsif/else that allows it
+Style/ComparableClamp:
+  SafeAutoCorrect: false
+
+# hash.dig(a, b)&.dig(c) is faster in Opal than hash.dig(a, b, c)
+Style/DigChain:
+  Enabled: false
+
 Style/Documentation:
   Enabled: false
 
 Style/DoubleNegation:
   Enabled: false
 
+# models/base.rb needs Class.new: with the class keyword, Sequel gives Base its own dataset, which every model would inherit
+Style/EmptyClassDefinition:
+  Enabled: false
+
 # unsafe, problems with 1860
 Style/HashEachMethods:
   Enabled: false
 
+# if lookup is a hash, reject { |k, _| lookup.include?(k) } would become except(*lookup), which passes pairs instead of keys
+Style/HashExcept:
+  Enabled: false
+
 # code readibility: case trumps hash-lookup
 Style/HashLikeCase:
+  Enabled: false
+
+# slice returns the keys in the order of its arguments, and splatting a hash into it passes pairs instead of keys
+Style/HashSlice:
   Enabled: false
 
 Style/HashSyntax:
@@ -157,14 +200,42 @@ Style/HashSyntax:
   EnforcedStyle: no_mixed_keys
   EnforcedShorthandSyntax: never
 
+# Array#reject in Opal doesn't unpack an item into several block arguments, so select { |a, b| !b } works in the
+# browser but reject { |a, b| b } doesn't
+Style/InverseMethods:
+  InverseBlocks:
+    :select: ~
+    :select!: ~
+
+# [x, low].max allocates an array on every call, and in Opal is over 100 times slower than x < low ? low : x
+Style/MinMaxComparison:
+  Enabled: false
+
+# [a, b].include?(x) allocates an array on every call, which Opal doesn't optimize away
+Style/MultipleComparison:
+  Enabled: false
+
 Style/NegatedIfElseCondition:
   Enabled: false
 
-Style/OptionalBooleanParameter: # TODO enable & check offenses
+# keyword arguments would change Game::Base signatures that titles override and call positionally
+Style/OptionalBooleanParameter:
+  Enabled: false
+
+# any?(Action::SellShares) also matches subclasses such as CorporateSellShares, which instance_of? doesn't
+Style/PredicateWithKind:
+  Enabled: false
+
+# to_h { |x| [key, value] } allocates an array for each item, and is slower in Opal than each_with_object
+Style/ReduceToHash:
   Enabled: false
 
 # conflicts with Style/MutableConstant
 Style/RedundantFreeze:
+  Enabled: false
+
+# grep(Array) is almost 3 times slower in Opal than select { |x| x.is_a?(Array) }
+Style/SelectByKind:
   Enabled: false
 
 # enabling would break compiling deps!
@@ -172,6 +243,14 @@ Style/SlicingWithRange:
   Enabled: false
 
 Style/StringConcatenation:
+  Enabled: false
+
+# map(&:to_i) is up to 4 times slower in Opal than map { |x| x.to_i }
+Style/SymbolProc:
+  Enabled: false
+
+# tally is about 5 times slower in Opal than counting with each_with_object
+Style/TallyMethod:
   Enabled: false
 
 Style/TrailingCommaInArguments:

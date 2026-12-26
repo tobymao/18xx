@@ -15,28 +15,6 @@ module Engine
         include Entities
         include Map
 
-        register_colors(black: '#37383a',
-                        orange: '#f48221',
-                        brightGreen: '#76a042',
-
-                        bbgPink: '#ffd9eb',
-                        caRed: '#f72d2d',
-                        cprPink: '#c474bc',
-                        cvPurple: '#2d0047',
-                        cgrBlack: '#000',
-                        lpsBlue: '#c3deeb',
-                        gtGreen: '#78c292',
-                        gwGray: '#6e6966',
-                        tgbOrange: '#c94d00',
-                        thbYellow: '#ebff45',
-                        wgbBlue: '#494d99',
-                        wrBrown: '#54230e',
-
-                        red: '#d81e3e',
-                        turquoise: '#00a993',
-                        blue: '#0189d1',
-                        brown: '#7b352a')
-
         CURRENCY_FORMAT_STR = '$%s'
 
         BANK_CASH = 12_000
@@ -137,28 +115,12 @@ module Engine
               operating_rounds: 1,
             },
             {
-              name: "2'",
-              on: "2'",
-              train_limit: 4,
-              tiles: [:yellow],
-              status: %w[escrow facing_3],
-              operating_rounds: 1,
-            },
-            {
               name: '3',
               on: '3',
               train_limit: 4,
               tiles: %i[yellow green],
               operating_rounds: 2,
               status: %w[escrow facing_3 can_buy_companies],
-            },
-            {
-              name: "3'",
-              on: "3'",
-              train_limit: 4,
-              tiles: %i[yellow green],
-              operating_rounds: 2,
-              status: %w[escrow facing_4 can_buy_companies],
             },
             {
               name: '4',
@@ -169,27 +131,11 @@ module Engine
               status: %w[escrow facing_4 can_buy_companies],
             },
             {
-              name: "4'",
-              on: "4'",
-              train_limit: 3,
-              tiles: %i[yellow green],
-              operating_rounds: 2,
-              status: %w[incremental facing_5 can_buy_companies],
-            },
-            {
               name: '5',
               on: '5',
               train_limit: 2,
               tiles: %i[yellow green brown],
               status: %w[incremental facing_5],
-              operating_rounds: 3,
-            },
-            {
-              name: "5'",
-              on: "5'",
-              train_limit: 2,
-              tiles: %i[yellow green brown],
-              status: %w[fullcap facing_6],
               operating_rounds: 3,
             },
             {
@@ -217,45 +163,47 @@ module Engine
               operating_rounds: 3,
             },
           ]
-          phase_list.reject! { |p| p[:name] == '8' } unless eight_train_variant?
-          phase_list.reject! { |p| p[:name] == 'D' } if eight_train_variant?
+
+          excluded = eight_train_variant? ? 'D' : '8'
+          phase_list.reject! { |phase| phase[:name] == excluded }
           phase_list
         end
 
         def game_trains
           train_list = [
-            { name: '2', distance: 2, price: 100, rusts_on: '4', num: 5 },
-            { name: "2'", distance: 2, price: 100, rusts_on: '4', num: 1 },
-            { name: '3', distance: 3, price: 225, rusts_on: '6', num: 4 },
-            { name: "3'", distance: 3, price: 225, rusts_on: '6', num: 1 },
+            {
+              name: '2',
+              distance: 2,
+              price: 100,
+              rusts_on: '4',
+              num: 6,
+              events: [{ 'type' => 'change_float', 'when' => 6, 'hidden' => true }],
+            },
+            {
+              name: '3',
+              distance: 3,
+              price: 225,
+              rusts_on: '6',
+              num: 5,
+              events: [{ 'type' => 'change_float', 'when' => 5, 'hidden' => true }],
+            },
             {
               name: '4',
               distance: 4,
               price: 350,
               rusts_on: @optional_rules&.include?(:eight_train_variant) ? '8' : 'D',
-              num: 3,
-            },
-            {
-              name: "4'",
-              distance: 4,
-              price: 350,
-              rusts_on: @optional_rules&.include?(:eight_train_variant) ? '8' : 'D',
-              num: 1,
-              events: [{ 'type' => 'no_more_escrow_corps' }],
+              num: 4,
+              events: [{ 'type' => 'no_more_escrow_corps', 'when' => 4 },
+                       { 'type' => 'change_float', 'when' => 4, 'hidden' => true }],
             },
             {
               name: '5',
               distance: 5,
               price: 550,
-              num: 2,
-              events: [{ 'type' => 'close_companies' }],
-            },
-            {
-              name: "5'",
-              distance: 5,
-              price: 550,
-              num: 1,
-              events: [{ 'type' => 'no_more_incremental_corps' }],
+              num: 3,
+              events: [{ 'type' => 'close_companies' },
+                       { 'type' => 'no_more_incremental_corps', 'when' => 3 },
+                       { 'type' => 'change_float', 'when' => 3, 'hidden' => true }],
             },
             {
               name: '6',
@@ -268,25 +216,25 @@ module Engine
               name: 'D',
               distance: 999,
               price: 1100,
-              num: 22,
+              num: 'unlimited',
               available_on: '6',
-              discount: { '4' => 350, "4'" => 350, '5' => 350, "5'" => 350, '6' => 350 },
+              discount: { '4' => 350, '5' => 350, '6' => 350 },
             },
             {
               name: '8',
               distance: 8,
               price: 1000,
-              num: 22,
+              num: 'unlimited',
               available_on: '6',
-              discount: { '4' => 350, "4'" => 350, '5' => 350, "5'" => 350, '6' => 350 },
+              discount: { '4' => 350, '5' => 350, '6' => 350 },
             },
           ]
-          train_list.reject! { |t| t[:name] == '8' } unless eight_train_variant?
-          train_list.reject! { |t| t[:name] == 'D' } if eight_train_variant?
+          excluded = eight_train_variant? ? 'D' : '8'
+          train_list.reject! { |train| train[:name] == excluded }
           train_list
         end
 
-        attr_reader :post_nationalization, :bankrupted
+        attr_reader :post_nationalization, :bankrupted, :capitalization, :percent_to_operate
         attr_accessor :borrowed_trains, :national_ever_owned_permanent, :false_national_president,
                       :nationalization_train_discard_trigger
 
@@ -353,9 +301,9 @@ module Engine
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
           {
             'nationalization' => ['CGR Formation',
-                                  'Corporations must pay back loans or forcefully be merged into the CGR.' \
-                                  ' Presidents may contribute personal cash but may not sell shares.' \
-                                  ' CGR does not form if all corporations pay back their loans'],
+                                  'Corporations must pay back loans or forcefully be merged into the CGR. ' \
+                                  'Presidents may contribute personal cash but may not sell shares. ' \
+                                  'CGR does not form if all corporations pay back their loans'],
             'remove_tokens' => ['Remove Port Token'],
             'no_more_escrow_corps' => ['New Corporations are Incremental Cap',
                                        'Does not affect corporations which have already been parred'],
@@ -363,6 +311,7 @@ module Engine
                                             'Does not affect corporations which have already been parred'],
           }
         ).freeze
+
         FALSE_PRESIDENCY_ABILITY = Ability::Description.new(
           type: 'description',
           description: '(Temporary) 1-Share presidency'
@@ -570,6 +519,9 @@ module Engine
           national.destinated!
           national.add_ability(self.class::NATIONAL_IMMOBILE_SHARE_PRICE_ABILITY)
           national.add_ability(self.class::NATIONAL_FORCED_WITHHOLD_ABILITY)
+
+          @percent_to_operate = 20
+          @capitalization = :escrow
         end
 
         def unlimited_bonus_tokens?
@@ -586,8 +538,8 @@ module Engine
             dest_arr = Array(dest)
             d_goals = Array(dest_arr.first)
             d_start = dest_arr.size > 1 ? dest_arr.last : corporation_by_id(corp).coordinates
-            @destination_statuses[corp] = "Dest: Connect #{hex_by_id(d_start).tile.location_name} (#{d_start}) to"\
-                                          " #{hex_by_id(d_goals.first).tile.location_name} (#{d_goals})"
+            @destination_statuses[corp] = "Dest: Connect #{hex_by_id(d_start).tile.location_name} (#{d_start}) to "\
+                                          "#{hex_by_id(d_goals.first).tile.location_name} (#{d_goals})"
             dest_arr.each do |d|
               # Array(d).first allows us to treat 'E5' or %[O2 N3] identically
               hex_by_id(Array(d).first).original_tile.icons << Part::Icon.new(icon_path(corp))
@@ -824,10 +776,12 @@ module Engine
         def event_no_more_escrow_corps!
           @log << 'New corporations will be started as incremental cap corporations'
           @corporations.reject(&:capitalization).each { |c| remove_dest_icons(c) }
+          @capitalization = :incremental
         end
 
         def event_no_more_incremental_corps!
           @log << 'New corporations will be started as full cap corporations'
+          @capitalization = :full
         end
 
         def event_close_companies!
@@ -846,34 +800,38 @@ module Engine
         STATUS_TEXT = {
           'escrow' => [
             'Escrow Cap',
-            'New corporations will be capitalized for the first 5 shares sold.'\
-            ' The money for the last 5 shares is held in escrow until'\
-            ' the corporation has destinated',
+            'New corporations will be capitalized for the first 5 shares sold. '\
+            'The money for the last 5 shares is held in escrow until '\
+            'the corporation has destinated',
           ],
           'incremental' => [
             'Incremental Cap',
-            'New corporations will be capitalized for all 10 shares as they are sold'\
-            ' regardless of if a corporation has destinated',
+            'New corporations will be capitalized for all 10 shares as they are sold '\
+            'regardless of if a corporation has destinated',
           ],
           'fullcap' => [
             'Full Cap',
             'New corporations will be capitalized for 10 x par price when 60% of the IPO is sold',
           ],
           'facing_2' => [
-            '20% to start',
-            'An unstarted corporation needs 20% sold from the IPO to start for the first time',
+            '20% to start (30% to start once the last 2-train is purchased)',
+            'An unstarted corporation needs 20% sold from the IPO to start for the first time (30% if the last 2-train
+            has been purchased)',
           ],
           'facing_3' => [
-            '30% to start',
-            'An unstarted corporation needs 30% sold from the IPO to start for the first time',
+            '30% to start (40% to start once the last 3-train is purchased)',
+            'An unstarted corporation needs 30% sold from the IPO to start for the first time (40% if the last 3-train
+            has been purchased)',
           ],
           'facing_4' => [
-            '40% to start',
-            'An unstarted corporation needs 40% sold from the IPO to start for the first time',
+            '40% to start (Incremental Cap and 50% to start once the last 4-train is purchased)',
+            'An unstarted corporation needs 40% sold from the IPO to start for the first time (50% if the last 4-train
+             has been purchased)',
           ],
           'facing_5' => [
-            '50% to start',
-            'An unstarted corporation needs 50% sold from the IPO to start for the first time',
+            '50% to start (Full Cap and 60% to start once the last 5-train is purchased)',
+            'An unstarted corporation needs 50% sold from the IPO to start for the first time (60% if the last 5-train
+            has been purchased)',
           ],
           'facing_6' => [
             '60% to start',
@@ -962,7 +920,7 @@ module Engine
         def player_value(player)
           # At the end of the game share values of corporations are reduced by $10 / share / loan left
           # so we can sum (# loans in corp) across corp holdings for the player
-          player.value - player.shares.sum { |s| s.percent * s.corporation.loans.count }
+          super - player.shares.sum { |s| s.percent * s.corporation.loans.count }
         end
 
         # Nationalization Methods
@@ -1131,16 +1089,12 @@ module Engine
           @stock_market.market[0].find { |p| p.price == market_price }
         end
 
-        # As long as this is only used in core code for display we can re-use it
-        def percent_to_operate
-          return 20 if @phase.status.include?('facing_2')
-          return 30 if @phase.status.include?('facing_3')
-          return 40 if @phase.status.include?('facing_4')
-          return 50 if @phase.status.include?('facing_5')
-          return 60 if @phase.status.include?('facing_6')
+        def event_change_float!
+          raise NotImplementedError if @percent_to_operate == 60 # This shouldn't happen
 
-          # This shouldn't happen
-          raise NotImplementedError
+          @percent_to_operate += 10
+          @log << "-- Event: #{@phase.name.to_i + 1}-trains are available. Unoperated corporations need to have
+                  sold #{percent_to_operate}% from the IPO to operate. --"
         end
 
         def float_str(entity)
@@ -1152,7 +1106,7 @@ module Engine
 
         def float_national
           national.float!
-          @stock_market.set_par(national, calculate_national_price)
+          par_corporation(national, calculate_national_price)
         end
 
         # Handles the share exchange in nationalization
@@ -1161,7 +1115,7 @@ module Engine
           index_for_trigger = @players.index(@nationalization_trigger)
           # This is based off the code in 18MEX; 10 appears to be an arbitrarily large integer
           #  where the exact value doesn't really matter
-          players_in_order = (0..@players.count - 1).to_a.sort_by { |i| i < index_for_trigger ? i + 10 : i }
+          players_in_order = (0..(@players.count - 1)).to_a.sort_by { |i| i < index_for_trigger ? i + 10 : i }
           # Determine the president before exchanging shares for ease of distribution
           shares_left_to_distribute = max_national_shares
           president_shares = 0
@@ -1185,8 +1139,8 @@ module Engine
               @false_national_president = player
               national.add_ability(FALSE_PRESIDENCY_ABILITY)
             elsif @false_national_president
-              @log << "Since #{president.name} is no longer president of the #{national.name} "\
-                      ' and is no longer obligated to buy a second share in the following SR'
+              @log << "Since #{president.name} is no longer president of the #{national.name}  "\
+                      'and is no longer obligated to buy a second share in the following SR'
               @false_national_president = nil
               national.remove_ability(FALSE_PRESIDENCY_ABILITY)
             end

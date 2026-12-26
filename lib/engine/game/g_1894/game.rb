@@ -17,7 +17,7 @@ module Engine
 
         CURRENCY_FORMAT_STR = '%s F'
 
-        BANK_CASH = 99_999
+        BANK_CASH = :unlimited
 
         CERT_LIMIT = { 3 => 18, 4 => 14 }.freeze
 
@@ -146,7 +146,7 @@ module Engine
                     name: 'D',
                     distance: 999,
                     price: 800,
-                    num: 22,
+                    num: 'unlimited',
                     events: [{ 'type' => 'last_or_set_triggered' }],
                     discount: { '5+1' => 200, '6' => 300, '7' => 350 },
                   }].freeze
@@ -364,7 +364,7 @@ module Engine
         end
 
         def next_round!
-          @skip_track_and_token ||= (@last_or_set_triggered && (@round.instance_of? G1894::Round::Stock))
+          @skip_track_and_token ||= @last_or_set_triggered && (@round.instance_of? G1894::Round::Stock)
 
           super
         end
@@ -448,9 +448,9 @@ module Engine
             if action.city.hex.id == LONDON_BONUS_FERRY_SUPPLY_HEX
               action.entity.owner.add_ability(
                 Engine::Ability::Description.new(type: 'description', description: 'London bonus',
-                                                 desc_detail: 'The value of London (A10) is increased,'\
-                                                              ' for this corporation only,'\
-                                                              ' by the largest non-London, non-Luxembourg revenue on the route.')
+                                                 desc_detail: 'The value of London (A10) is increased, '\
+                                                              'for this corporation only, '\
+                                                              'by the largest non-London, non-Luxembourg revenue on the route.')
               )
               return
             end
@@ -586,7 +586,7 @@ module Engine
         attr_reader :saved_tokens_hex
 
         def check_distance(route, _visits)
-          if route.connection_hexes.flatten.include?(LONDON_HEX) && !ferry_marker?(current_entity)
+          if route.connection_hex_ids.include?(LONDON_HEX) && !ferry_marker?(current_entity)
             raise GameError, 'Cannot run to London without a Ferry marker'
           end
 
@@ -638,7 +638,7 @@ module Engine
         end
 
         def get_current_revenue(revenue)
-          phase.tiles.reverse_each { |color| return (revenue[color]) if revenue[color] }
+          phase.tiles.reverse_each { |color| return revenue[color] if revenue[color] }
 
           0
         end

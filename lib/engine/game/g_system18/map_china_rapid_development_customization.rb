@@ -4,7 +4,7 @@ module Engine
   module Game
     module GSystem18
       module MapChinaRapidDevelopmentCustomization
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_china_rapid_development_game_tiles(tiles)
           tiles.delete('12')
           tiles.delete('13')
@@ -60,7 +60,6 @@ module Engine
                          },
                        })
         end
-        # rubocop:enable Layout/LineLength
 
         def map_china_rapid_development_layout
           :flat

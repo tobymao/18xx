@@ -76,7 +76,8 @@ module Engine
           routes,
           action,
           revenue,
-          @round.laid_hexes
+          @round.laid_hexes,
+          trains: operated_trains(entity)
         )
 
         @game.close_companies_on_event!(entity, 'ran_train') unless @round.routes.empty?
@@ -214,10 +215,15 @@ module Engine
           end
         end
         @game.log_share_price(entity, old_price, right_times)
+        @game.share_price_changed(entity, old_price)
       end
 
       def routes
         @round.routes
+      end
+
+      def operated_trains(_entity)
+        routes.map(&:train)
       end
 
       def extra_revenue

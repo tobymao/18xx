@@ -96,7 +96,7 @@ module Engine
           },
         ].freeze
 
-        TRAINS = [{ name: '2', distance: 2, price: 100, obsolete_on: '3', rusts_on: '4', num: 31 },
+        TRAINS = [{ name: '2', distance: 2, price: 100, obsolete_on: '3', rusts_on: '4', num: 'unlimited' },
                   { name: '2+', distance: 2, price: 100, obsolete_on: '4', num: 3 },
                   {
                     name: '3',
@@ -272,7 +272,7 @@ module Engine
           return unless route.stops.any? do |stop|
                           stop.route_revenue(route.phase, route.train).zero? &&
                           !stop.hex.assigned?('GLS') &&
-                          (!stop.hex.assigned?('FC') && !route.corporation.assigned?('FC'))
+                          !stop.hex.assigned?('FC') && !route.corporation.assigned?('FC')
                         end
 
           raise GameError,

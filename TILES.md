@@ -59,6 +59,14 @@ game config/code:
 - **city**
     - **slots** - integer - how many tokens can fit in this city (default: `1`)
 - **town**
+- **double_town** - a container (not a node) that adds two `town` nodes at the tile
+  centre, joined to each other by an internal path with no edges. Every `path` that
+  names the double town by index is created once for each of its towns.
+    - **revenue** - revenue of each of the two towns
+    - **axis** - `loc` units, default `0` - direction of the long axis of the pill
+    - **revenue_loc** - two `loc` units separated by `|`, default `1.5|4.5` - where
+      the revenue of each town is drawn
+    - accepts the `groups`, `hide`, `visit_cost`, `route` and `format` options of **town**
 - **offboard** - this revenue center is not actually rendered, but changes how
   the track to it is rendered; track to offboards are pointed
 - **path**
@@ -85,6 +93,21 @@ game config/code:
       specified, a line matching the tile's color is drawn on top of the edge's
       normal black line so that two adjacent tiles appear joined.
     - **cost** - integer - cost to cross for mountain/water borders
+- **partition** - draws a line across the interior of a hex
+    - **a** - *required* - integer (0–5) - anchor vertex; the line starts here at
+      the full hex corner
+    - **b** - *required* - integer (0–5) - target vertex; the line travels toward
+      this corner
+    - **type** - `mountain`/`water`/`impassable`/`divider`/`province` - visual
+      style and routing restriction. `province` renders as an orange dashed line
+      and always displays (no blocker company required).
+    - **restrict** - `inner`/`outer` - restricts routing to one side of the
+      partition line
+    - **length** - float (default `1.0`) - how far to travel from vertex `a`
+      toward vertex `b`. `length:1` reaches vertex `b` (full line); `length:0.5`
+      stops halfway. When `length` is specified, `a` is always the anchor and
+      the vertices are not reordered. On opposite vertices, `length:0.5` lands
+      at the hex centre. Example: `partition=a:3,b:0,type:province,length:0.5`
 - **junction** - the center point of a Lawson-style tile
 - **icon**
     - **image** - *required* - name of image, will be rendered with file at
@@ -132,6 +155,10 @@ the **path**. The only time **a\_lane** or **b\_lane** need to be given is if th
 connected in an unusual way (for instance going from a double-track edge to a single-track edge).
 
 #### Examples
+
+* 18OE double town tile (green, exits 0, 1, 3 and 4)
+
+`double_town=revenue:10,axis:2,revenue_loc:2|5;path=a:0,b:_0;path=a:1,b:_0;path=a:3,b:_0;path=a:4,b:_0`
 
 * tile #1
 

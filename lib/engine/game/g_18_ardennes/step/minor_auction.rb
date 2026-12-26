@@ -9,6 +9,7 @@ module Engine
       module Step
         class MinorAuction < Engine::Step::Base
           include Engine::Step::PassableAuction
+
           MIN_PRICE = 100
 
           def actions(entity)
@@ -37,7 +38,7 @@ module Engine
             'Select minor company to auction'
           end
 
-          def show_map
+          def show_map?
             true
           end
 
@@ -60,7 +61,7 @@ module Engine
           end
 
           def minor_name(minor)
-            "#{minor.corporation? ? 'Minor ' : ''}#{minor.name}"
+            "#{'Minor ' if minor.corporation?}#{minor.name}"
           end
 
           def get_par_prices(_entity, _corporation)
@@ -94,7 +95,7 @@ module Engine
           end
 
           def add_bid(bid)
-            super(bid)
+            super
 
             @log << "#{bid.entity.name} bids " \
                     "#{@game.format_currency(bid.price)} " \
@@ -181,7 +182,7 @@ module Engine
             @minors.delete(minor)
             if minor.corporation?
               share_price = par_price(price)
-              @game.stock_market.set_par(minor, share_price)
+              @game.par_corporation(minor, share_price)
               @game.bank.spend(share_price.price * 2, minor)
               @game.share_pool.buy_shares(player,
                                           minor.presidents_share.to_bundle,

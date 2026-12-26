@@ -7,6 +7,7 @@ module Engine
     module G18ZOOMapE
       module Entities
         include G18ZOO::Entities
+
         CORPORATIONS = ALL_CORPORATIONS.select do |corporation|
           %w[CR GI PB PE TI BB EL].include?(corporation[:sym])
         end.freeze

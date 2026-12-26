@@ -30,8 +30,8 @@ module Engine
 
               op = old_paths.find { |path| np <= path }
               used_new_track = true unless op
-              old_revenues = op&.nodes && op.nodes.map(&:max_revenue).sort
-              new_revenues = np&.nodes && np.nodes.map(&:max_revenue).sort
+              old_revenues = op.nodes.map(&:max_revenue).sort if op
+              new_revenues = np.nodes.map(&:max_revenue).sort
               changed_city = true unless old_revenues == new_revenues
             end
 
@@ -74,12 +74,12 @@ module Engine
             extra_cities = [0, new_ctedges.size - old_ctedges.size].max
 
             new_exits.all? { |edge| hex.neighbors[edge] } &&
-              !(new_exits & hex_neighbors(entity, hex)).empty? &&
+              new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
               old_paths.all? { |path| new_paths.any? { |p| path <= p } } &&
               # Count how many cities on the new tile that aren't included by any of the old tile.
               # Make sure this isn't more than the number of new cities added.
               # 1836jr30 D6 -> 54 adds more cities
-              extra_cities >= new_ctedges.count { |newct| old_ctedges.all? { |oldct| (newct & oldct).none? } }
+              extra_cities >= new_ctedges.count { |newct| old_ctedges.none? { |oldct| newct.intersect?(oldct) } }
           end
         end
       end

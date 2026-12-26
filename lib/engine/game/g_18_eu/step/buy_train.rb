@@ -41,9 +41,7 @@ module Engine
             @game.min_depot_price(corporation)
           end
 
-          def check_for_cheapest_train(_train)
-            true
-          end
+          def check_for_cheapest_train(_train); end
 
           def needed_cash(_entity)
             cheapest_train_price(current_entity)

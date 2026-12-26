@@ -32,7 +32,7 @@ module Engine
           end
 
           def log_skip(entity)
-            if same_president(entity)
+            if same_president?(entity)
               @log << "#{entity.name} has the same president as #{@auctioning.name} and cannot participate"
               return
             end
@@ -60,14 +60,14 @@ module Engine
             resolve_bids
           end
 
-          def same_president(entity)
+          def same_president?(entity)
             entity.owner == @auctioning.owner
           end
 
           def can_bid_any?(entity)
-            return unless entity.corporation?
-            return if same_president(entity)
-            return if @bids[@auctioning].any? { |b| b.entity == entity }
+            return false unless entity.corporation?
+            return false if same_president?(entity)
+            return false if @bids[@auctioning].any? { |b| b.entity == entity }
 
             min_bid(@auctioning) < max_bid(entity, @auctioning)
           end
@@ -164,8 +164,8 @@ module Engine
 
             corporation = winning_bid.entity
             price = winning_bid.price
-            @log << "#{corporation.name} wins the auction for #{entity.name}"\
-                    " with a bid of #{@game.format_currency(price)}"
+            @log << "#{corporation.name} wins the auction for #{entity.name} "\
+                    "with a bid of #{@game.format_currency(price)}"
 
             corporation.spend(price, @game.bank)
 

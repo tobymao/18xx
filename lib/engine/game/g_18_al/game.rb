@@ -14,6 +14,7 @@ module Engine
         include CitiesPlusTownsRouteDistanceStr
         include Entities
         include Map
+
         include_meta(G18AL::Meta)
 
         CURRENCY_FORMAT_STR = '$%s'
@@ -396,7 +397,7 @@ module Engine
             next unless abilities(routes.first.corporation, type)
 
             possible_bonuses = routes.map { |r| bonus_for_route(r, type) }.compact
-            best_bonus = possible_bonuses.max { |b| b[:revenue] }
+            best_bonus = possible_bonuses.max_by { |b| b[:revenue] }
             next unless best_bonus
 
             best_bonus

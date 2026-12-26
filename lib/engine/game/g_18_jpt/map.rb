@@ -4,7 +4,7 @@ module Engine
   module Game
     module G18JPT
       module Map
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         TILES = {
           '1' => 1,
           '4' => 4,
@@ -117,7 +117,6 @@ module Engine
             'code' => 'city=revenue:50,slots:2;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0;label=M',
           },
         }.freeze
-        # rubocop:enable Layout/LineLength
 
         LOCATION_NAMES = {
           'A77' => 'Kawagoe',
@@ -154,7 +153,7 @@ module Engine
           'F80' => 'Kawaguchi',
           'F82' => 'Itabashi',
           'F84' => 'Ikebukuro',
-          'F86' => 'Shijuku',
+          'F86' => 'Shinjuku',
           'F88' => 'Shibuya',
           'F92' => 'Kamata',
           'F94' => 'Kawasaki',
@@ -182,7 +181,7 @@ module Engine
           'L86' => 'Chiba',
         }.freeze
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         HEXES = {
           red: {
             ['A77'] => 'city=revenue:yellow_30|brown_50|gray_60;path=a:5,b:_0,terminal:1',
@@ -243,7 +242,6 @@ module Engine
             %w[B78 B80 B86 B90 B92 C81 C87 C93 C97 D82 D86 D88 D92 E85 E89 E95 F78 F90 G77 G79 G91 H78 H82 H86 I81 J80 J82 J84 J86 K79 K83 K87] => 'blank',
           },
         }.freeze
-        # rubocop:enable Layout/LineLength
 
         LAYOUT = :flat
       end

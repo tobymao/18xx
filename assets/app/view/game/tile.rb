@@ -7,6 +7,7 @@ require 'view/game/part/cities'
 require 'view/game/part/debug_region_weights'
 require 'view/game/part/label'
 require 'view/game/part/location_name'
+require 'view/game/part/patronage'
 require 'view/game/part/revenue'
 require 'view/game/part/towns'
 require 'view/game/part/track'
@@ -24,8 +25,8 @@ module View
       needs :show_tiles, default: nil
 
       # helper method to pass @tile and @region_use to every part
-      def render_tile_part(part_class, **kwargs)
-        h(part_class, region_use: @region_use, tile: @tile, **kwargs)
+      def render_tile_part(part_class, **)
+        h(part_class, region_use: @region_use, tile: @tile, **)
       end
 
       def render_tile_parts_by_loc(part_class, parts: nil, **kwargs)
@@ -43,6 +44,8 @@ module View
 
       # if false, then the revenue is rendered by Part::Cities or Part::Towns
       def should_render_revenue?
+        return false if @tile.revenue_overridden?
+
         revenue = @tile.revenue_to_render
 
         # special case: city with multi-revenue - no choice but to draw separate revenue
@@ -82,6 +85,7 @@ module View
         children << render_tile_part(Part::Cities, show_revenue: !render_revenue) unless @tile.cities.empty?
 
         children << render_tile_part(Part::Towns, routes: @routes, show_revenue: !render_revenue) unless @tile.towns.empty?
+        children << render_tile_part(Part::Patronage) if @tile.patronage
 
         borders = render_tile_part(Part::Borders) if @tile.borders.any?(&:type)
         # OO tiles have different rules...
@@ -89,7 +93,7 @@ module View
           rendered_loc_name = render_tile_part(Part::LocationName)
         end
         revenue = render_tile_part(Part::Revenue) if render_revenue
-        @tile.labels.each { |l| children << render_tile_part(Part::Label, label: l) }
+        @tile.labels.each { |l| children << render_tile_part(Part::Label, label: l, loc: l.loc) }
 
         render_tile_parts_by_loc(
           Part::Upgrades,
@@ -131,9 +135,9 @@ module View
 
       def bottom_corner(left: false)
         if @tile.hex.layout == :pointy
-          "rotate(-30) translate(#{left ? '-' : ''}62 40.5)"
+          "rotate(-30) translate(#{'-' if left}62 40.5)"
         else
-          "rotate(0) translate(#{left ? '-' : ''}32 70.02)"
+          "rotate(0) translate(#{'-' if left}32 70.02)"
         end
       end
 

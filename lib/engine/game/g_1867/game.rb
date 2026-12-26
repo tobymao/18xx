@@ -20,27 +20,6 @@ module Engine
         include Entities
         include Map
 
-        register_colors(black: '#16190e',
-                        blue: '#0189d1',
-                        brown: '#7b352a',
-                        gray: '#7c7b8c',
-                        green: '#3c7b5c',
-                        olive: '#808000',
-                        lightGreen: '#009a54ff',
-                        lightBlue: '#4cb5d2',
-                        lightishBlue: '#0097df',
-                        teal: '#009595',
-                        orange: '#d75500',
-                        magenta: '#d30869',
-                        purple: '#772282',
-                        red: '#ef4223',
-                        rose: '#b7274c',
-                        coral: '#f3716d',
-                        white: '#fff36b',
-                        navy: '#000080',
-                        cream: '#fffdd0',
-                        yellow: '#ffdea8')
-
         CURRENCY_FORMAT_STR = '$%s'
 
         BANK_CASH = 15_000
@@ -410,9 +389,9 @@ module Engine
         def init_corporations(stock_market)
           major_min_price = stock_market.par_prices.map(&:price).min
           minor_min_price = MINIMUM_MINOR_PRICE
-          self.class::CORPORATIONS.map do |corporation|
+          game_corporations.map do |corporation|
             Corporation.new(
-              min_price: corporation[:type] == :major ? major_min_price : minor_min_price,
+              min_price: corporation[:type] == 'major' ? major_min_price : minor_min_price,
               capitalization: self.class::CAPITALIZATION,
               **corporation.merge(corporation_opts),
             )
@@ -586,10 +565,18 @@ module Engine
           corporation.set_cash(0, @bank)
         end
 
+        def nationalize_verb
+          'nationalize'
+        end
+
+        def trainless?(corporation)
+          corporation.trains.empty?
+        end
+
         def nationalize!(corporation)
           return if !corporation.floated? || !@corporations.include?(corporation)
 
-          @log << "#{corporation.name} is nationalized"
+          @log << "#{corporation.name} is #{nationalize_verb}d"
 
           repay_loan(corporation, corporation.loans.first) while corporation.cash >= @loan_value && !corporation.loans.empty?
 
@@ -756,17 +743,17 @@ module Engine
 
           revenue ||= 0
 
-          return stops if revenue.positive?
+          stops if revenue.positive?
         end
 
         def post_train_buy
           postevent_trainless_nationalization! if @trainless_nationalization
         end
 
-        def player_value(player)
+        def player_shares_value(player)
           share_prices = {}
 
-          player.cash + player.companies.sum(&:value) + player.shares.sum do |cert|
+          player.shares.sum do |cert|
             corp = cert.corporation
             next 0 unless corp.ipoed
 
@@ -990,7 +977,10 @@ module Engine
           @national_reservations = self.class::NATIONAL_RESERVATIONS.dup
           @corporations.delete(@national)
           add_neutral_tokens
+          setup_future_corporations!
+        end
 
+        def setup_future_corporations!
           # Move green and majors out of the normal list
           @corporations, @future_corporations = @corporations.partition do |corporation|
             corporation.type == :minor && !self.class::GREEN_CORPORATIONS.include?(corporation.id)
@@ -1038,7 +1028,7 @@ module Engine
           corporations, removed = @corporations.partition do |corporation|
             corporation.type != :minor
           end
-          @log << 'Minors nationalized' if removed.any?
+          @log << "Minors #{nationalize_verb}d" if removed.any?
           removed.sort.each { |c| nationalize!(c) }
           @corporations = corporations
         end
@@ -1049,7 +1039,7 @@ module Engine
         end
 
         def postevent_trainless_nationalization!
-          trainless = @corporations.select { |c| c.operated? && c.trains.none? }.sort
+          trainless = @corporations.select { |c| c.operated? && trainless?(c) }.sort
 
           @trainless_major = []
           trainless.each do |c|

@@ -27,7 +27,7 @@ module Engine
           end
 
           def change_share_price(entity, payout)
-            return super unless entity == @game.boe
+            super unless entity == @game.boe
           end
 
           def process_dividend(action)

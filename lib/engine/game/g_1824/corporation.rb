@@ -21,7 +21,7 @@ module Engine
           # the president's share need to be first to get corrected par (20%)
           opts[:shares] = @reserved_ipo_shares + ipo_shares if !ipo_shares.empty? || !@reserved_ipo_shares.empty?
 
-          super(sym: sym, name: name, **opts)
+          super
 
           @percent_total_ipo_shares = 100 - @reserved_ipo_shares.sum
           @reserved_ipo_shares.each do |share_percent|
@@ -43,7 +43,7 @@ module Engine
         def floated?
           return false unless @floatable
 
-          @floated ||= (percent_to_float <= 0 && !@par_price.nil? && @presidents_share&.owned_by_player?)
+          @floated ||= percent_to_float <= 0 && !@par_price.nil? && @presidents_share&.owned_by_player?
         end
 
         def float!

@@ -9,6 +9,7 @@ module Engine
       module Step
         class CashCrisis < Engine::Step::Base
           include Engine::Step::EmergencyMoney
+
           # 1856 Has several situations outside of buying trains where
           #  a president is forced to contribute funds (and may even go bankrupt)
           #  so reusing the 1817 CashCrisis makes sense
@@ -17,8 +18,8 @@ module Engine
 
             unless @active_entity
               @active_entity = entity
-              @game.log << "#{@active_entity.name} enters Emergency Fundraising and owes"\
-                           " the bank #{@game.format_currency(needed_cash(@active_entity))}"
+              @game.log << "#{@active_entity.name} enters Emergency Fundraising and owes "\
+                           "the bank #{@game.format_currency(needed_cash(@active_entity))}"
             end
 
             ['sell_shares']

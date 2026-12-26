@@ -19,6 +19,6 @@ end
 
 FIXTURES_DIR = File.join(File.dirname(__FILE__), '..', 'public', 'fixtures')
 
-def fixture_at_action(*args, **kwargs)
-  FixtureCache.instance.fixture_at_action(*args, **kwargs)
+def fixture_at_action(*, **)
+  FixtureCache.instance.fixture_at_action(*, **)
 end

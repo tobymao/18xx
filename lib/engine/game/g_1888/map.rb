@@ -4,7 +4,7 @@ module Engine
   module Game
     module G1888
       module Map
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         TILES = {
           '1' => 1,
           '2' => 1,
@@ -113,7 +113,6 @@ module Engine
             'city=revenue:70,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=B',
           },
         }.freeze
-        # rubocop:enable Layout/LineLength
 
         NORTH_VARIANT_TILES = {
           '4' => 4,

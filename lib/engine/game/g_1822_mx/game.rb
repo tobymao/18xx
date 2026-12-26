@@ -19,10 +19,10 @@ module Engine
         CERT_LIMIT_INCREASED = { 3 => 18, 4 => 14, 5 => 11 }.freeze
 
         BIDDING_TOKENS = {
-          '2': 7,
-          '3': 6,
-          '4': 5,
-          '5': 4,
+          '2' => 7,
+          '3' => 6,
+          '4' => 5,
+          '5' => 4,
         }.freeze
 
         EXCHANGE_TOKENS = {
@@ -53,7 +53,6 @@ module Engine
 
         MUST_SELL_IN_BLOCKS = true
         PRIVATE_TRAINS = %w[P1 P2 P3 P4 P5 P6].freeze
-        EXTRA_TRAINS = %w[2P P+ LP 3/2P].freeze
         EXTRA_TRAIN_PERMANENTS = %w[2P LP 3/2P].freeze
         PRIVATE_MAIL_CONTRACTS = %w[P14 P15].freeze
         PRIVATE_PHASE_REVENUE = %w[].freeze # Stub for 1822 specific code
@@ -221,7 +220,7 @@ module Engine
           {
             name: '7',
             distance: 7,
-            num: 20,
+            num: 'unlimited',
             price: 750,
             variants: [
               {
@@ -239,12 +238,14 @@ module Engine
           },
           {
             name: '2P',
+            extra: true,
             distance: 2,
             num: 1,
             price: 0,
           },
           {
             name: 'LP',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -268,6 +269,7 @@ module Engine
           },
           {
             name: 'P+',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -285,6 +287,7 @@ module Engine
           },
           {
             name: '3/2P',
+            extra: true,
             distance: 3,
             num: 1,
             price: 0,
@@ -301,8 +304,6 @@ module Engine
             ['NdeM privatization', 'NdeM privatized, runs one last time, auctions token'],
         }.freeze
 
-        UPGRADE_COST_L_TO_2_PHASE_2 = 80
-
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
             G1822::Step::DiscardTrain,
@@ -317,7 +318,7 @@ module Engine
             G1822MX::Step::Token,
             G1822MX::Step::Route,
             G1822MX::Step::Dividend,
-            G1822::Step::BuyTrain,
+            G1822MX::Step::BuyTrain,
             G1822MX::Step::MinorAcquisition,
             G1822::Step::PendingToken,
             G1822MX::Step::IssueShares,
@@ -328,20 +329,6 @@ module Engine
 
         def choose_step
           [G1822MX::Step::Choose]
-        end
-
-        def discountable_trains_for(corporation)
-          discount_info = []
-
-          upgrade_cost = if @phase.name.to_i < 2
-                           self.class::UPGRADE_COST_L_TO_2
-                         else
-                           self.class::UPGRADE_COST_L_TO_2_PHASE_2
-                         end
-          corporation.trains.select { |t| t.name == 'L' }.each do |train|
-            discount_info << [train, train, '2', upgrade_cost]
-          end
-          discount_info
         end
 
         def starting_companies
@@ -416,7 +403,7 @@ module Engine
           # bidboxes need to be re-setup if this minor was in the top 4
           setup_bidboxes
 
-          stock_market.set_par(ndem, stock_market.par_prices.find { |pp| pp.price == 100 })
+          par_corporation(ndem, stock_market.par_prices.find { |pp| pp.price == 100 })
           ndem.ipoed = true
           ndem.owner = @share_pool # Not clear this is needed
           after_par(ndem) # Not clear this is needed
@@ -661,7 +648,16 @@ module Engine
 
         def revenue_for(route, stops)
           revenue = super
-          route.train.name.start_with?('3/2P') ? (revenue / 2).round(-1) : revenue
+          half_pay_train?(route.train) ? (revenue / 2).round(-1) : revenue
+        end
+
+        def destination_bonus(routes)
+          half_pay_routes, full_pay_routes = routes.partition { |route| half_pay_train?(route.train) }
+          super(full_pay_routes) || super(half_pay_routes)
+        end
+
+        def half_pay_train?(train)
+          train.name.start_with?('3/2P')
         end
 
         def upgrades_to?(from, to, special = false, selected_company: nil)

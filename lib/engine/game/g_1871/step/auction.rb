@@ -9,6 +9,7 @@ module Engine
       module Step
         class Auction < Engine::Step::Base
           include Engine::Step::Auctioner
+
           BID_ACTIONS = %w[bid pass].freeze
           OFFER_ACTIONS = %w[offer].freeze
 
@@ -58,11 +59,11 @@ module Engine
             yield company, bids unless bids.empty?
           end
 
-          def show_map
+          def show_map?
             true
           end
 
-          def show_companies
+          def show_companies?
             true
           end
 
@@ -163,7 +164,7 @@ module Engine
           private
 
           def add_bid(bid)
-            super(bid)
+            super
             company = bid.company
             entity = bid.entity
             price = bid.price

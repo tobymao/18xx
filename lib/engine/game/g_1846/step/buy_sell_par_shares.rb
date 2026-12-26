@@ -8,7 +8,7 @@ module Engine
       module Step
         class BuySellParShares < Engine::Step::BuySellParShares
           def can_buy?(entity, bundle)
-            return unless bundle
+            return false unless bundle
 
             bundle = bundle.to_bundle
             corporation = bundle.corporation
@@ -19,7 +19,7 @@ module Engine
               bundle = ShareBundle.new(bundle.shares, 10)
             end
 
-            super(entity, bundle)
+            super
           end
 
           def process_buy_shares(action)
@@ -32,7 +32,7 @@ module Engine
                                              percent: 10)
             end
 
-            super(action)
+            super
           end
         end
       end

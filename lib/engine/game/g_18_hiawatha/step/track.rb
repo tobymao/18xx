@@ -13,7 +13,7 @@ module Engine
             super
 
             mb = @game.muntzenberger_brewery
-            return if action.hex.name != @game.abilities(mb, 'tile_lay')&.hexes&.first || mb.owned_by_player?
+            return if action.hex.name != @game.abilities(mb, :tile_lay)&.hexes&.first || mb.owned_by_player?
 
             # MB loses its ability if something else goes on Kenosha
             @game.log << "#{mb.name} closes as it can no longer be used"

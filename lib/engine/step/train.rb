@@ -43,7 +43,11 @@ module Engine
         must_buy_train?(entity)
       end
 
-      def should_buy_train?(entity); end
+      def show_president_contributions?(entity, shell = nil)
+        (must_buy_train?(entity) && ebuy_president_can_contribute?(entity)) || president_may_contribute?(entity, shell)
+      end
+
+      def train_buy_obligation(entity); end
 
       def discountable_trains_allowed?(_entity)
         true
@@ -86,8 +90,10 @@ module Engine
           if borrow_from && player.cash < remaining
             current_cash = player.cash
             extra_needed = remaining - current_cash
-            player.spend(current_cash, entity)
-            @log << "#{player.name} contributes #{@game.format_currency(current_cash)}"
+            if current_cash.positive? # guard for games where owned entities can own corps themselves
+              player.spend(current_cash, entity)
+              @log << "#{player.name} contributes #{@game.format_currency(current_cash)}"
+            end
             borrow_from.spend(extra_needed, entity)
             @log << "#{borrow_from.name} contributes #{@game.format_currency(extra_needed)}"
           else
@@ -158,7 +164,11 @@ module Engine
         other_trains = @game.can_buy_train_from_others? ? other_trains(entity) : []
 
         if entity.cash < @depot.min_depot_price
-          depot_trains = [@depot.min_depot_train] if ebuy_offer_only_cheapest_depot_train?
+          if ebuy_offer_only_cheapest_depot_train?
+            extra_trains = depot_trains.select { |t| @game.extra_train?(t) }
+            extra_trains = [] if !extra_trains.empty? && must_buy_train?(entity)
+            depot_trains = [@depot.min_depot_train].compact.concat(extra_trains)
+          end
 
           if @game.class::EBUY_SELL_MORE_THAN_NEEDED_SETS_PURCHASE_MIN
             # Don't alter the depot train list
@@ -235,7 +245,7 @@ module Engine
       end
 
       def must_pay_face_value?(train, entity, price)
-        return if train.from_depot? || !must_buy_at_face_value?(train, entity)
+        return false if train.from_depot? || !must_buy_at_face_value?(train, entity)
 
         train.price != price
       end

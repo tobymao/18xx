@@ -11,7 +11,7 @@ module Engine
       class Game < Game::Base
         CURRENCY_FORMAT_STR = '%s$N'
 
-        BANK_CASH = 99_999
+        BANK_CASH = :unlimited
 
         CERT_LIMIT = {
           2 => { '5' => 10, '7' => 12 },
@@ -24,6 +24,26 @@ module Engine
 
         MUST_SELL_IN_BLOCKS = true
 
+        STOCKMARKET_THRESHOLD = [
+          [100, 150, 150, 200, 200, 250, 250, 300, 350, 400, 450, 0],
+          [100, 100, 150, 150, 200, 200, 250, 250, 300],
+          [80, 100, 100, 150, 150, 200, 200],
+          [50, 80, 100, 100, 150],
+          [40, 50, 80],
+          [30, 40],
+        ].freeze
+
+        STOCKMARKET_GAIN = [
+          [1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 5, 6],
+          [1, 1, 2, 2, 2, 2, 3, 3, 3],
+          [1, 1, 2, 2, 2, 2, 2],
+          [1, 1, 1, 2, 2],
+          [0, 1, 1],
+          [0, 0],
+        ].freeze
+
+        STOCKMARKET_OWNER_GAIN = [0, 0, 0, 1, 2, 2, 2, 2, 3].freeze
+
         MARKET = [
           %w[7 8 9 10s 11s 12s 13s 14s 15s 16 20 24e],
           %w[6 7x 8 9z 10 11 12w 13 14],
@@ -31,7 +51,18 @@ module Engine
           %w[4 5x 6 7 8],
           %w[3 4 5],
           %w[2 3],
-        ].freeze
+        ].map.with_index do |row, row_index|
+          row.map.with_index do |code, column_index|
+            match = code.match(/(\d*)([a-zA-Z]*)/)
+            threshold = STOCKMARKET_THRESHOLD[row_index][column_index]
+
+            {
+              price: match[1].to_i,
+              types: match[2].chars.map { |char| Engine::SharePrice::TYPE_MAP[char] },
+              info: "#{threshold.zero? ? 'END' : threshold}, #{STOCKMARKET_GAIN[row_index][column_index]}",
+            }
+          end
+        end.freeze
 
         PHASES = [
           {
@@ -126,7 +157,7 @@ module Engine
             distance: 4,
             multiplier: 2,
             price: 47,
-            num: 99,
+            num: 'unlimited',
             events: [{ 'type' => 'new_train' }, { 'type' => 'rust_own_3s_4s' }],
             variants: [
               {
@@ -134,7 +165,7 @@ module Engine
                 distance: 2,
                 multiplier: 2,
                 price: 37,
-                num: 99,
+                num: 'unlimited',
               },
             ],
           },
@@ -175,26 +206,6 @@ module Engine
           safe_par: :blue,
         }.freeze
 
-        STOCKMARKET_THRESHOLD = [
-          [100, 150, 150, 200, 200, 250, 250, 300, 350, 400, 450, 0],
-          [100, 100, 150, 150, 200, 200, 250, 250, 300],
-          [80, 100, 100, 150, 150, 200, 200],
-          [50, 80, 100, 100, 150],
-          [40, 50, 80],
-          [30, 40],
-        ].freeze
-
-        STOCKMARKET_GAIN = [
-          [1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 5, 6],
-          [1, 1, 2, 2, 2, 2, 3, 3, 3],
-          [1, 1, 2, 2, 2, 2, 2],
-          [1, 1, 1, 2, 2],
-          [0, 1, 1],
-          [0, 0],
-        ].freeze
-
-        STOCKMARKET_OWNER_GAIN = [0, 0, 0, 1, 2, 2, 2, 2, 3].freeze
-
         SELL_AFTER = :any_time
 
         SELL_BUY_ORDER = :sell_buy
@@ -233,11 +244,11 @@ module Engine
 
         STATUS_TEXT = Base::STATUS_TEXT.merge(
           'ipo_9' => ['IPO 9 (bonus)',
-                      'Corporation gets 5$N bonus in the treasury; must place a yellow or a green'\
-                      ' track in the Home and up to 2 yellow tracks'],
+                      'Corporation gets 5$N bonus in the treasury; must place a yellow or a green '\
+                      'track in the Home and up to 2 yellow tracks'],
           'ipo_12' => ['IPO 12 (bonus)',
-                       'Corporation gets 10$N bonus in the treasury; must place a yellow or a green'\
-                       ' or a brown track in the Home and up to 4 yellow tracks'],
+                       'Corporation gets 10$N bonus in the treasury; must place a yellow or a green '\
+                       'or a brown track in the Home and up to 4 yellow tracks'],
           'grey_homes' => ['Grey Homes',
                            '3 Grey tracks available; upgrade HOME of GIRAFFES, TIGERS and BROWN BEARS'],
         ).freeze
@@ -256,6 +267,38 @@ module Engine
           4 => { 0 => 20 },
         }.freeze
 
+        TIMELINE = [
+          [
+            { type: :PRE },
+            { type: :SR, label: 'SR 1', value: '4' },
+            { type: :OR, label: 'OR 1.1', value: '5' },
+            { type: :OR, label: 'OR 1.2', value: '6' },
+            { type: :SR, label: 'SR 2', value: '7' },
+            { type: :OR, label: 'OR 2.1', value: '8' },
+            { type: :OR, label: 'OR 2.2', value: '9' },
+            { type: :SR, label: 'SR 3', value: '10' },
+            { type: :OR, label: 'OR 3.1', value: '12' },
+            { type: :OR, label: 'OR 3.2', value: '15' },
+            { type: :OR, label: 'OR 3.3', value: '18' },
+            { type: :END, value: '20' },
+          ],
+        ].freeze
+
+        RABBITS_UPGRADES = {
+          'X7' => %w[X26 X27 X28 X29 X30 X31],
+          'X8' => %w[X16 X19 X23 X24 X25 X28 X29 X30 X31],
+          'X9' => %w[X19 X20 X23 X24 X26 X27],
+        }.freeze
+
+        MOLES_UPGRADES = {
+          '7' => %w[80 82 83],
+          'X7' => %w[X80 X82 X83],
+          '8' => %w[80 81 82 83],
+          'X8' => %w[X80 X81 X82 X83],
+          '9' => %w[82 83],
+          'X9' => %w[X82 X83],
+        }.freeze
+
         attr_accessor :first_train_of_new_phase
         attr_reader :available_companies, :future_companies, :train_with_bandage
 
@@ -270,9 +313,9 @@ module Engine
 
           draw_size = @players.size == 5 ? 6 : 4
           @companies_for_isr = @companies.first(draw_size)
-          @companies_for_monday = @companies[draw_size..draw_size + 3]
-          @companies_for_tuesday = @companies[draw_size + 4..draw_size + 7]
-          @companies_for_wednesday = @companies[draw_size + 8..draw_size + 11]
+          @companies_for_monday = @companies[draw_size..(draw_size + 3)]
+          @companies_for_tuesday = @companies[(draw_size + 4)..(draw_size + 7)]
+          @companies_for_wednesday = @companies[(draw_size + 8)..(draw_size + 11)]
 
           @available_companies.concat(@companies_for_isr)
           @available_companies.each { |c| c.owner = @bank unless c.owner }
@@ -410,10 +453,8 @@ module Engine
           companies_for_corporation
         end
 
-        def player_value(player)
-          player.cash + player.shares.select { |s| s.corporation.ipoed }.sum(&:price) +
-            player.companies.select { |company| company.name.start_with?('ZOOTicket') }.sum(&:value) -
-            player.penalty
+        def player_companies_value(player)
+          player.companies.select { |company| company.name.start_with?('ZOOTicket') }.sum(&:value)
         end
 
         def end_game!(game_end_reason)
@@ -488,8 +529,8 @@ module Engine
                                                      .find { |c| !c.ipoed }
             @near_families_purchasable = [{ direction: 'next', id: next_corporation.id },
                                           { direction: 'reverse', id: previous_corporation.id }]
-            @log << "Near family rule: next choice is either #{previous_corporation.full_name} or"\
-                    " #{next_corporation.full_name} (choosing one excludes the other one)"
+            @log << "Near family rule: next choice is either #{previous_corporation.full_name} or "\
+                    "#{next_corporation.full_name} (choosing one excludes the other one)"
           else
             if @corporations.count(&:ipoed) == 2
               @near_families_direction = @near_families_purchasable.find { |c| c[:id] == corporation.id }[:direction]
@@ -505,7 +546,7 @@ module Engine
           end
         end
 
-        def choices_for_bandage?(entity)
+        def choices_for_bandage(entity)
           return {} if @round.respond_to?(:entity_with_bandage) && @round.entity_with_bandage
 
           corporations = entity.player? ? @corporations.filter { |c| c.owner == entity } : [entity]
@@ -719,6 +760,17 @@ module Engine
           entity.player? && entity.companies.any? { |c| zoo_ticket?(c) }
         end
 
+        def company_by_id(id)
+          super || zoo_ticket_by_player_name(id)
+        end
+
+        def zoo_ticket_by_player_name(id)
+          return unless (match = id.to_s.match(/^ZOOTicket (\d+) - (.+)$/))
+          return unless (player = @players.find { |p| p.name == match[2] })
+
+          @_companies["ZOOTicket #{match[1]} - #{player.id}"]
+        end
+
         def check_distance(route, visits)
           name = route.train.name
           check_town = %w[4J 2J].include?(name)
@@ -744,8 +796,8 @@ module Engine
           # Route cannot use Hole as off-board and as pass-through, or used twice
           count_holes = holes_in_route.size
           if count_holes > 2
-            raise GameError, 'Hole cannot be used as a terminal and as a tunnel at the same time; neither can be used'\
-                             ' multiple times as tunnel with the same squirrel (train)'
+            raise GameError, 'Hole cannot be used as a terminal and as a tunnel at the same time; neither can be used '\
+                             'multiple times as tunnel with the same squirrel (train)'
           end
 
           # Route cannot go in and out from the same hex
@@ -821,10 +873,10 @@ module Engine
           if holes_assignment
             c1 = @holes.first.coordinates
             c2 = @holes.last.coordinates
-            help << "Off-boards #{c1}, #{c2} are special: they can be used at the beginning or end of a route, and"\
-                    ' may also be passed through. Click on it to use it as a beginning or end of a route. Click on'\
-                    " the first stop out of the off-board #{c1} and the first stop out of the off-board #{c2} to run"\
-                    ' a route through.'
+            help << "Off-boards #{c1}, #{c2} are special: they can be used at the beginning or end of a route, and "\
+                    'may also be passed through. Click on it to use it as a beginning or end of a route. Click on '\
+                    "the first stop out of the off-board #{c1} and the first stop out of the off-board #{c2} to run "\
+                    'a route through.'
           end
           if corn_assignment
             help << 'Any train running in a city which has a "Wheat" token increase route value by '\
@@ -944,23 +996,6 @@ module Engine
           true
         end
 
-        def progress_information
-          [
-            { type: :PRE },
-            { type: :SR, value: '4', name: '1' },
-            { type: :OR, value: '5', name: '1.1' },
-            { type: :OR, value: '6', name: '1.2' },
-            { type: :SR, value: '7', name: '2' },
-            { type: :OR, value: '8', name: '2.1' },
-            { type: :OR, value: '9', name: '2.2' },
-            { type: :SR, value: '10', name: '3' },
-            { type: :OR, value: '12', name: '3.1' },
-            { type: :OR, value: '15', name: '3.2' },
-            { type: :OR, value: '18', name: '3.3' },
-            { type: :END, value: '20' },
-          ]
-        end
-
         def timeline
           near_family_text = case @players.size
                              when 5
@@ -976,9 +1011,8 @@ module Engine
                                                                       .reject(&:ipoed)
                                                                       .map(&:full_name)
                                                                       .join(', ')
-                                 return if following_corporations.empty?
 
-                                 "open company in strict order: #{following_corporations}"
+                                 "open company in strict order: #{following_corporations}" unless following_corporations.empty?
                                when 2
                                  next_family = corporation_by_id(@near_families_purchasable[0][:id])
                                  prev_family = corporation_by_id(@near_families_purchasable[1][:id])
@@ -989,15 +1023,15 @@ module Engine
                              end
 
           @timeline = [
-            "ZOOTicket: the current value is #{format_currency(@ticket_zoo_current_value)}."\
-            ' Numbers 4,5,6…20 on the timeline are the value of a single ZOOTicket during each round'\
-            ' (i.e. a ZOOTicket is worth 9$N in the OR 2.2). At the end of game each non-sold ZOOTicket is worth'\
-            ' 20$N.',
+            "ZOOTicket: the current value is #{format_currency(@ticket_zoo_current_value)}. "\
+            'Numbers 4,5,6…20 on the timeline are the value of a single ZOOTicket during each round '\
+            '(i.e. a ZOOTicket is worth 9$N in the OR 2.2). At the end of game each non-sold ZOOTicket is worth '\
+            '20$N.',
           ]
           @timeline << "NEARBY FAMILY: #{near_family_text}" if near_family_text
           @timeline << 'SR 3: at the start of SR 3 the reserved R shares are available to buy.'
-          @timeline << 'END: if during a forced train purchase the player doesn\'t have enough money, the bank covers'\
-                       ' the expense; the player gets a penalty equal to twice what the bank paid'
+          @timeline << 'END: if during a forced train purchase the player doesn\'t have enough money, the bank covers '\
+                       'the expense; the player gets a penalty equal to twice what the bank paid'
         end
 
         def rust?(train, purchased_train)
@@ -1060,14 +1094,14 @@ module Engine
           corporation.companies << patch
         end
 
-        def process_choose_bandage?(action)
+        def process_choose_bandage(action)
           train = train_by_id(action.choice['train_id'])
           assign_bandage(train)
 
           @log << "#{train.name} gets a patch, becomes a 1S"
         end
 
-        def process_remove_bandage?(action)
+        def process_remove_bandage(action)
           corporation = corporation_by_id(action.choice['corporation'])
           train = @train_with_bandage
           train.buyable = true
@@ -1102,7 +1136,7 @@ module Engine
           bonus_share = bonus_payout_for_share(share_price)
           bonus_president = bonus_payout_for_president(share_price)
           "#{format_currency(bonus_share)}"\
-            "#{bonus_president.positive? ? '+' + format_currency(bonus_president) : ''}"
+            "#{'+' + format_currency(bonus_president) if bonus_president.positive?}"
         end
 
         def threshold_help
@@ -1142,7 +1176,7 @@ module Engine
           num_ticket_zoo = players.size == 5 ? 2 : 3
           players.each do |player|
             (1..num_ticket_zoo).each do |i|
-              ticket = Company.new(sym: "ZOOTicket #{i} - #{player.name}",
+              ticket = Company.new(sym: "ZOOTicket #{i} - #{player.id}",
                                    name: "ZOOTicket #{i}",
                                    value: 4,
                                    desc: 'Exchange it for money')
@@ -1338,27 +1372,12 @@ module Engine
             .reject { |t| %w[80 X80 81 X81 82 X82 83 X83].include?(t.name) }
         end
 
-        RABBITS_UPGRADES = {
-          'X7' => %w[X26 X27 X28 X29 X30 X31],
-          'X8' => %w[X16 X19 X23 X24 X25 X28 X29 X30 X31],
-          'X9' => %w[X19 X20 X23 X24 X26 X27],
-        }.freeze
-
         def all_potential_upgrades_for_rabbits(tile, _tile_manifest, company)
           @all_tiles
             .uniq(&:name)
             .select { |t| (RABBITS_UPGRADES[tile.name] || []).include?(t.name) }
             .select { |t| upgrades_to?(tile, t, true, selected_company: company) }
         end
-
-        MOLES_UPGRADES = {
-          '7' => %w[80 82 83],
-          'X7' => %w[X80 X82 X83],
-          '8' => %w[80 81 82 83],
-          'X8' => %w[X80 X81 X82 X83],
-          '9' => %w[82 83],
-          'X9' => %w[X82 X83],
-        }.freeze
 
         def all_potential_upgrades_for_moles(tile, _tile_manifest, company)
           @all_tiles
@@ -1370,7 +1389,7 @@ module Engine
         def pass_through_hole?(route)
           !@holes.empty? &&
             (@holes & route.all_hexes).size == 2 &&
-            (@holes & route.stops.map { |stop| stop.tile.hex }).size.zero?
+            !@holes.intersect?(route.stops.map { |stop| stop.tile.hex })
         end
 
         def cities_visited(route, visits, check_town)

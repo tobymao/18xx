@@ -71,7 +71,7 @@ module Engine
             return unless action.entity.type == :local
 
             new_distance = train_distance(action.train)
-            replaced = @trains_to_replace.select { |t| train_distance(t) < new_distance }.max { |t| train_distance(t) }
+            replaced = @trains_to_replace.select { |t| train_distance(t) < new_distance }.max_by { |t| train_distance(t) }
             @trains_to_replace.delete(replaced)
           end
 

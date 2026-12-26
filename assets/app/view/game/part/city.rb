@@ -417,7 +417,7 @@ module View
 
         def render_pass
           if @city.slots == 1
-            radius = (PASS_RADIUS[@city.size] || 40)
+            radius = PASS_RADIUS[@city.size] || 40
             yoffset = 0
           else
             radius =  (PASS_RADIUS[@city.size] || 40) * MULTI_SLOT_PASS_FACTOR

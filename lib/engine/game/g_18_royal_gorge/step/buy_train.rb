@@ -13,8 +13,9 @@ module Engine
             return true if room
 
             return false unless (upcoming_train = @game.depot.upcoming[0])
+
             # even when train tight, there's room for a self-rust
-            return true if entity.trains.any? { |t| t.rusts_on == upcoming_train.name }
+            true if entity.trains.any? { |t| t.rusts_on == upcoming_train.name }
           end
 
           def check_connected!(buyer, train)
