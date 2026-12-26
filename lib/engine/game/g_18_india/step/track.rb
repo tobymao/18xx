@@ -170,11 +170,11 @@ module Engine
             abilities = special_tile_lay_abilities(entity)
             return false if abilities.empty?
 
-            connected = @game.graph.connected_hexes(entity).keys
+            reachable = @game.graph.reachable_hexes(entity).keys
             yellow_ok = abilities.any? { |a| a.lay_count&.positive? } &&
-                        connected.any? { |h| h.tile.color == :white }
+                        reachable.any? { |h| h.tile.color == :white }
             upgrade_ok = abilities.any? { |a| a.upgrade_count&.positive? } &&
-                         connected.any? { |h| %i[yellow green brown].include?(h.tile.color) }
+                         reachable.any? { |h| %i[yellow green brown].include?(h.tile.color) }
             return false if !yellow_ok && !upgrade_ok
 
             token_step = @round.steps.find { |s| s.is_a?(Engine::Step::Token) && s.active? }
@@ -185,10 +185,8 @@ module Engine
 
           # P2/P3 may be corporation-owned or still player-owned.
           def special_tile_lay_abilities(entity)
-            player = entity.owner
-            companies = entity.companies
-            companies += player.companies if player.respond_to?(:companies)
-            companies.filter_map { |c| @game.abilities(c, :tile_lay) }
+            companies = entity.companies + entity.owner.companies
+            companies.flat_map { |c| Array(@game.abilities(c, :tile_lay)) }
           end
         end
       end
