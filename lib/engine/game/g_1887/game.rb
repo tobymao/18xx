@@ -223,7 +223,12 @@ module Engine
 
         def company_tax_haven_payout(entity, per_share); end
 
-        def num_certs_modification(_entity) = 0
+        # Privates don't count towards the certificate limit
+        def num_certs_modification(entity)
+          return 0 unless entity.player?
+
+          -entity.companies.count { |c| c.id[0] == self.class::COMPANY_PRIVATE_PREFIX }
+        end
 
         def set_private_revenues; end
 
@@ -267,7 +272,7 @@ module Engine
             G1822::Step::DiscardTrain,
             G1822::Step::PendingToken,
             G1887::Step::FirstTurnHousekeeping,
-            G1822::Step::AcquireCompany,
+            Engine::Step::AcquireCompany,
             G1822::Step::SpecialChoose,
             G1822::Step::SpecialTrack,
             G1822::Step::SpecialToken,
