@@ -50,7 +50,7 @@ describe 'G18OE Star Harbor and Central Circle pass-through tokens (§14.5, §14
         expect(special_token(round).actions(shtc)).to eq(['place_token'])
       end
 
-      it 'places the SHTC token in any port city for free in an extra slot without using the private (§14.5)' do
+      it 'places the SHTC token in any port city for free in an extra slot and removes the private (§6.1, §14.5)' do
         operator = start_major!(game, 'LNWR', owner)
         shtc
         round = token_step_round!(game, operator)
@@ -61,10 +61,8 @@ describe 'G18OE Star Harbor and Central Circle pass-through tokens (§14.5, §14
         expect(port_city.tokens).to eq(slots)
         expect(port_city.extra_tokens.map(&:corporation)).to eq([operator])
         expect(port_city.extra_tokens.map(&:type)).to eq([:pass_through])
-        expect(shtc.owner).to eq(owner)
-        expect(shtc).not_to be_closed
-        expect(game.face_down_private?(shtc)).to be(false)
-        expect(shtc.revenue).to eq(15)
+        expect(shtc).to be_closed
+        expect(shtc.owner).to be_nil
         expect(special_token(round).actions(shtc)).to eq([])
       end
 
