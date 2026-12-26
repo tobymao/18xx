@@ -8,12 +8,46 @@ module Engine
     module G18OE
       module Step
         class BuyTrain < Engine::Step::BuyTrain
-          include SkipAbbreviatedRound
+          prepend SkipAbbreviatedRound
 
           def actions(entity)
-            actions = super - ['sell_shares']
-            actions += ['choose'] if entity == current_entity && (forced_national?(entity) || insolvency?(entity))
+            actions = super
+            return actions if entity != current_entity
+
+            actions -= ['sell_shares']
+            actions += ['choose'] if forced_national?(entity) || insolvency?(entity)
+            unless scrappable_trains(entity).empty?
+              actions += ['pass'] if actions.empty?
+              actions += ['scrap_train']
+            end
             actions
+          end
+
+          def setup
+            super
+            @train_bought = false
+          end
+
+          def scrappable_trains(entity)
+            return [] if @train_bought || @game.national?(entity)
+
+            entity.trains.select { |train| @game.pullman?(train) && !@game.minor_m_pullman?(train) }
+          end
+
+          def scrap_header_text
+            'Pullman to Discard'
+          end
+
+          def scrap_button_text(_train)
+            'Discard'
+          end
+
+          def process_scrap_train(action)
+            entity = action.entity
+            train = action.train
+            raise GameError, "#{entity.name} cannot discard #{train.name}" unless scrappable_trains(entity).include?(train)
+
+            @game.discard_pullman!(entity, train)
           end
 
           def can_sell?(_entity, _bundle)
@@ -176,6 +210,7 @@ module Engine
 
             reserved = train.name == @game.reserved_train_name && train.from_depot?
             royalty = @game.pullman?(train) && train.from_depot? && !@depot.discarded.include?(train)
+            @train_bought = true
             super
             @game.pay_pullman_royalty! if royalty
             @game.fulfill_train_obligation!(action.entity) if reserved
