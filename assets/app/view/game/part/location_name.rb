@@ -81,7 +81,11 @@ module View
             # if pointy map, or no exits and no cities, avoid very top or bottom
             return [center, l_up40, l_down40] if layout == :pointy || (@tile.exits.empty? && @tile.cities.empty?)
 
-            return [center, l_up40, l_down40, l_bottom, l_top]
+            stop_edges = @tile.preferred_city_town_edges.values
+            locations = [center]
+            locations << l_up40 unless stop_edges.include?(3)
+            locations << l_down40 unless stop_edges.include?(0)
+            return locations + [l_bottom, l_top]
           end
 
           # if there are any parts not a path or border, or if there is a blocker: don't center

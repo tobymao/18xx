@@ -28,6 +28,40 @@ module View
             end
           end
         end
+
+        describe '#preferred_render_locations' do
+          let(:name) { "Melville & Fort Qu'Appelle" }
+
+          def location_name_for(code, rotation: 0)
+            tile = Engine::Tile.from_code('2', :yellow, code, location_name: name)
+            Engine::Hex.new('I11', layout: :flat, location_name: name, tile: tile)
+            tile.rotate!(rotation)
+            component = described_class.new(nil, tile: tile, region_use: {})
+            component.load_from_tile
+            component
+          end
+
+          let(:two_towns) do
+            'town=revenue:10;town=revenue:10;path=a:0,b:_0;path=a:_0,b:3;path=a:1,b:_1;path=a:_1,b:2'
+          end
+
+          it 'does not place the name above center over a top-edge stop' do
+            component = location_name_for(two_towns)
+            expect(component.preferred_render_locations).not_to include(component.send(:l_up40))
+          end
+
+          it 'does not place the name below center over a bottom-edge stop' do
+            code = 'town=revenue:10;town=revenue:10;path=a:0,b:_0;path=a:_0,b:3;path=a:2,b:_1;path=a:_1,b:4'
+            component = location_name_for(code)
+            expect(component.preferred_render_locations).not_to include(component.send(:l_down40))
+          end
+
+          it 'keeps the locations above and below center when no stop is on those edges' do
+            component = location_name_for(two_towns, rotation: 2)
+            locations = component.preferred_render_locations
+            expect(locations).to include(component.send(:l_up40), component.send(:l_down40))
+          end
+        end
       end
     end
   end
