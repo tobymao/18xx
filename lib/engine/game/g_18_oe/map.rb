@@ -1100,7 +1100,7 @@ module Engine
                        'path=a:0,b:_0;path=a:_0,b:3;path=a:1,b:_0;label=Y;border=edge:5,type:province',
             # Lisboa (2 station slots; RCP home)
             ['Z1'] => 'city=revenue:yellow_40|green_50|brown_60|gray_80,slots:2;path=a:_0,b:4;' \
-                      'path=a:_0,b:3;label=Y;icon=image:18_oe/offshore_docks,sticky:1,loc:1.5',
+                      'path=a:_0,b:3;label=Y;icon=image:18_oe/offshore_docks,sticky:1,loc:0.5',
             ['AB87'] => 'offboard=revenue:yellow_30|green_50|brown_80|gray_120;path=a:1,b:_0;path=a:2,b:_0', # Levant
             ['AD1'] => 'offboard=revenue:green_40|brown_80|gray_120;path=a:4,b:_0', # North Africa & The Americas
             ['AF5'] => 'offboard=revenue:yellow_30|green_40|brown_60|gray_80;path=a:3,b:_0', # Casablanca
