@@ -125,11 +125,9 @@ module Engine
               raise GameError, "#{company.name} cannot place its token on #{hex.name}"
             end
 
-            special_ability = ability(company)
-            raise GameError, "#{company.name} cannot place its token" unless special_ability
-
             @game.place_pass_through_token!(company, @game.token_owner(company), city)
-            special_ability.use!
+            @game.company_closing_after_using_ability(company)
+            @game.remove_private!(company)
           end
 
           def connected_ability?(entity)

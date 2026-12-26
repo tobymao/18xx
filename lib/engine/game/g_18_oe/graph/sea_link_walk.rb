@@ -7,13 +7,16 @@ module Engine
         private
 
         def walk_with_sea_links(node, ports, corporation:, skip_paths:, **opts, &block)
+          network = sea_connectivity(corporation)
+          reduction = @game.sea_reduction(@game.phase) || 0
           context = {
             corporation: corporation,
             skip_paths: skip_paths,
             opts: opts,
             block: block,
-            network: sea_connectivity(corporation),
+            network: network,
             level: @game.largest_city_limit(corporation) + @game.sea_pool_total(corporation, @game.phase),
+            port_token_reductions: network.port_token_hex_ids.to_h { |hex_id| [hex_id, reduction] },
             ports: ports,
             usable: ports.to_h { |anchor| [anchor, true] },
             walkers: {},
@@ -64,13 +67,16 @@ module Engine
         end
 
         def depart(context, node, anchor, visited_paths, landing_hex, path = nil)
-          level = context[:level]
+          reductions = context[:port_token_reductions]
+          level = context[:level] + (reductions[node.hex.id] || 0)
           if node.hex != landing_hex && context[:usable][anchor]
             context[:ports].each do |target|
               next if target[0] == node.hex.id
 
               distance = @game.port_distance(anchor, target)
-              jump(context, :crossing, node, anchor, target, visited_paths, landing_hex, path) if distance && distance <= level
+              next if !distance || distance > level + (reductions[target[0]] || 0)
+
+              jump(context, :crossing, node, anchor, target, visited_paths, landing_hex, path)
             end
           end
           partner = @game.offshore_ferry_end(anchor)

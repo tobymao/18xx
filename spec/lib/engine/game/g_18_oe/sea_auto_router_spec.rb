@@ -51,6 +51,20 @@ describe 'G18OE auto-router over sea (§11.3.4, §11.3.8)' do
     end
   end
 
+  it 'finds a crossing that fits the train only with the port token reductions (§11.3.4)' do
+    corporation = game.corporation_by_id('LNWR')
+    game.phase.next! until game.phase.name == '7'
+    lay_code!('Z27', 'city=revenue:40,slots:3;path=a:0,b:_0')
+    lay_code!('M28', 'city=revenue:60,slots:2;path=a:2,b:_0')
+    token!('Z27', corporation)
+    token!('M28', corporation)
+    train = game.trains.find { |t| t.variants.key?('4D') && !t.owner.is_a?(Engine::Corporation) }
+    train.variant = '4D'
+    game.buy_train(corporation, train, :free)
+
+    expect(routes_for(train, corporation).map(&:visited_stops)).to include(contain_exactly(city('M28'), city('Z27')))
+  end
+
   it 'turns a yielded link into a pathless chain and keeps the route (core link assembly)' do
     token!('I50', corp)
     token!('I52', corp)

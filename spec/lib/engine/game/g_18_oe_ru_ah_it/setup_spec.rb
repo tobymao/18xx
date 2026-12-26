@@ -43,6 +43,10 @@ describe 'G18OE Russia-Austria-Hungary-Italy scenario (PB 6.2, 6.2.4)' do
     expect(game.track_rights_cost('BRS')).to eq(10)
   end
 
+  it 'names the Bulgaria/Romania/Serbia zone in the map legend with no minor chits (PB 6.2.4)' do
+    expect(game.track_rights_legend_rows.last).to include(['Bulgaria, Romania, Serbia (BRS)', '£10', '0'])
+  end
+
   it 'gives a Bulgaria/Romania/Serbia regional the 20% terrain discount on its hexes (PB 6.2.4)' do
     hex = game.hex_by_id('U80')
     tile = game.tiles.first
