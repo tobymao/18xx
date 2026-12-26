@@ -1158,6 +1158,10 @@ module Engine
           self.class::TRACK_RIGHTS_COST[region] || 0
         end
 
+        def minor_track_rights_zones
+          self.class::TRACK_RIGHTS_ZONES & self.class::MINOR_TRACK_RIGHTS_CHITS.keys
+        end
+
         def track_rights_zone_name(region)
           self.class::TRACK_RIGHTS_ZONE_NAMES.fetch(region, region)
         end
