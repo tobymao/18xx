@@ -231,13 +231,30 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       expect(discard_step.active?).to be(false)
     end
 
-    it 'makes it an ordinary train of a national' do
+    it 'keeps it an extra train of a national, not offered for discard (§14.10)' do
       game.form_national!(major)
       train = use_sml!(minor)
+      stock = merge!(major)
+      discard_step = stock.steps.find { |s| s.is_a?(Engine::Game::G18OE::Step::MergeDiscardTrain) }
+
+      expect(train.owner).to eq(major)
+      expect(train.extra).to be(true)
+      expect(game.swift_metropolitan_train).to eq(train)
+      expect(discard_step.trains(major)).not_to include(train)
+      expect(discard_step.active?).to be(false)
+    end
+
+    it "keeps a national's protected train when a minor merges in" do
+      game.form_national!(major)
+      use_sml!(major)
+      train = game.swift_metropolitan_train
       merge!(major)
 
       expect(train.owner).to eq(major)
-      expect(train.extra).to be(false)
+      expect(train.extra).to be(true)
+      expect(train.buyable).to be(false)
+      expect(game.swift_metropolitan_train).to eq(train)
+      expect(game.num_corp_trains(major)).to eq(0)
     end
   end
 
