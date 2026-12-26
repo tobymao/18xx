@@ -422,6 +422,31 @@ describe 'G18OE Pullman cars (§11.6.2)' do
         .to raise_error(Engine::GameError, /cannot discard/)
     end
 
+    it 'is offered with a pass at the train limit' do
+      give!(major, card('4')) while game.num_corp_trains(major) < game.train_limit(major)
+
+      expect(step.actions(major)).to contain_exactly('scrap_train', 'pass')
+    end
+
+    it 'is not offered to a railroad that is not acting' do
+      other = start_major!(game, 'GWR', player)
+      give!(other, card('P'))
+
+      expect(step.actions(other)).to be_empty
+    end
+
+    it 'is not offered to a national' do
+      allow(game).to receive(:national?).with(major).and_return(true)
+
+      expect(step.actions(major)).to be_empty
+    end
+
+    it 'is not offered in the abbreviated final operating round' do
+      allow(game).to receive(:abbreviated_operating_round?).and_return(true)
+
+      expect(step.actions(major)).to be_empty
+    end
+
     it 'refuses to discard any other train' do
       train = major.trains.find { |t| t.name == '4' }
 

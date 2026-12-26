@@ -8,12 +8,18 @@ module Engine
     module G18OE
       module Step
         class BuyTrain < Engine::Step::BuyTrain
-          include SkipAbbreviatedRound
+          prepend SkipAbbreviatedRound
 
           def actions(entity)
-            actions = super - ['sell_shares']
-            actions += ['choose'] if entity == current_entity && (forced_national?(entity) || insolvency?(entity))
-            actions += ['scrap_train'] if actions.include?('buy_train') && !scrappable_trains(entity).empty?
+            actions = super
+            return actions if entity != current_entity
+
+            actions -= ['sell_shares']
+            actions += ['choose'] if forced_national?(entity) || insolvency?(entity)
+            unless scrappable_trains(entity).empty?
+              actions += ['pass'] if actions.empty?
+              actions += ['scrap_train']
+            end
             actions
           end
 
@@ -23,7 +29,7 @@ module Engine
           end
 
           def scrappable_trains(entity)
-            return [] if @train_bought
+            return [] if @train_bought || @game.national?(entity)
 
             entity.trains.select { |train| @game.pullman?(train) && !@game.minor_m_pullman?(train) }
           end
