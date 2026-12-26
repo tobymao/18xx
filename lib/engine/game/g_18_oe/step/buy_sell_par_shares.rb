@@ -581,14 +581,8 @@ module Engine
 
             lines = []
             lines << data[:intro] if data[:intro]
-            lines << 'Available track rights zones'
-            if data[:zones].empty?
-              lines << 'No track rights zones left.'
-            else
-              data[:zones].each do |zone|
-                lines << "#{zone[:name]} (#{zone[:code]}): #{zone[:chits]} #{zone[:chits] == 1 ? 'chit' : 'chits'} left"
-              end
-            end
+            lines << 'Track rights zones'
+            data[:zones].each { |zone| lines << "#{zone[:name]} (#{zone[:code]}): #{zone[:available]} left" }
             lines << "Removed regionals: #{data[:removed_regionals].join(', ')}." unless data[:removed_regionals].empty?
             lines
           end
@@ -605,8 +599,12 @@ module Engine
 
             {
               intro: help_intro,
-              zones: @game.minor_available_regions.select { |_, chits| chits.positive? }.map do |zone, chits|
-                { code: zone, name: @game.track_rights_zone_name(zone), chits: chits }
+              zones: @game.minor_track_rights_zones.map do |zone|
+                {
+                  code: zone,
+                  name: @game.track_rights_zone_name(zone),
+                  available: @game.minor_available_regions[zone].to_i,
+                }
               end,
               removed_regionals: first_stock_round? ? @game.removed_regionals.map(&:full_name) : [],
             }

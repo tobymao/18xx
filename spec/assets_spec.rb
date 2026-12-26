@@ -544,7 +544,7 @@ describe 'Assets' do
       expect(render(app_route: '/game/1#auto', **needs)).to include('Auto Actions')
     end
 
-    it 'shows remaining track rights chits and removed regionals in the first 18OE stock round' do
+    it 'shows remaining track rights and removed regionals in the first 18OE stock round' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'
         require_tree 'engine/game/g_18_oe_uk_fr'
@@ -577,23 +577,24 @@ describe 'Assets' do
       initial, after_claim, after_withdrawal, short_initial, short_after_removal, second_round =
         subject.context(['18OE', '18OE UK-France Scenario']).eval(Opal.compile(script))
 
-      expect(initial).to include('Available track rights zones', 'United Kingdom (UK)', '2 chits left',
+      expect(initial).to include('Track rights zones', 'United Kingdom (UK)', '2 left',
                                  'Prussia, Holland, Switzerland (PHS)', 'France, Belgium (FR)',
                                  'Austria-Hungary (AH)', 'Italy (IT)', 'Spain, Portugal (SP)',
                                  'Sweden, Norway, Denmark (SC)', 'Russia (RU)')
       expect(initial).not_to include('Home station placement', 'Removed regionals')
-      expect(after_claim).to include('United Kingdom (UK)', '1 chit left',
-                                     'Prussia, Holland, Switzerland (PHS)', '2 chits left')
-      expect(after_withdrawal).not_to include('United Kingdom (UK)', 'Prussia, Holland, Switzerland (PHS)',
-                                              'France, Belgium (FR)')
-      expect(after_withdrawal).to include('Austria-Hungary (AH)', 'Italy (IT)', 'Spain, Portugal (SP)',
+      expect(after_claim).to include('United Kingdom (UK)', '1 left',
+                                     'Prussia, Holland, Switzerland (PHS)', '2 left')
+      expect(after_withdrawal.scan('0 left').size).to eq(3)
+      expect(after_withdrawal).to include('United Kingdom (UK)', 'Prussia, Holland, Switzerland (PHS)',
+                                          'France, Belgium (FR)', 'Austria-Hungary (AH)', 'Italy (IT)', 'Spain, Portugal (SP)',
                                           'Sweden, Norway, Denmark (SC)', 'Russia (RU)')
-      expect(short_initial).to include('United Kingdom (UK)', 'France, Belgium (FR)', '2 chits left')
+      expect(short_initial).to include('United Kingdom (UK)', 'France, Belgium (FR)', '2 left')
       expect(short_initial).not_to include('Austria-Hungary (AH)', 'Prussia, Holland, Switzerland (PHS)')
-      expect(short_after_removal).to include('No track rights zones left.',
+      expect(short_after_removal.scan('0 left').size).to eq(2)
+      expect(short_after_removal).to include('United Kingdom (UK)', 'France, Belgium (FR)',
                                              'Removed regionals: London and North Western Railway.')
       expect(short_after_removal).not_to include('Removed regionals: None.')
-      expect(second_round).not_to include('Available track rights zones', 'Removed regionals')
+      expect(second_round).not_to include('Track rights zones', 'Removed regionals')
     end
 
     it 'renders the track-rights information table below the 18OE map' do

@@ -16,12 +16,8 @@ module View
 
           children = []
           children << h(:div, { style: { marginBottom: '0.25rem' } }, data[:intro]) if data[:intro]
-          children << h(:div, { style: { fontWeight: 'bold', marginBottom: '0.15rem' } }, 'Available track rights zones')
-          children << if data[:zones].empty?
-                        h(:div, 'No track rights zones left.')
-                      else
-                        h(:div, { style: zone_grid_style }, data[:zones].map { |zone| render_zone(zone) })
-                      end
+          children << h(:div, { style: { fontWeight: 'bold', marginBottom: '0.15rem' } }, 'Track rights zones')
+          children << h(:div, { style: zone_grid_style }, data[:zones].map { |zone| render_zone(zone) })
           unless data[:removed_regionals].empty?
             children << h(:div, { style: { marginTop: '0.25rem' } },
                           "Removed regionals: #{data[:removed_regionals].join(', ')}.")
@@ -57,7 +53,7 @@ module View
             }, [
               h(:span, "#{zone[:name]} (#{zone[:code]})"),
               h(:span, { style: { whiteSpace: 'nowrap', fontWeight: 'bold' } },
-                "#{zone[:chits]} #{zone[:chits] == 1 ? 'chit' : 'chits'} left"),
+                "#{zone[:available]} left"),
             ])
         end
       end
