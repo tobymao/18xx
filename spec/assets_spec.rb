@@ -684,7 +684,6 @@ describe 'Assets' do
     it 'renders Minor E track controls with only the blue-terrain point remaining' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'
-        require_tree 'view/game/titles/g_18_oe'
         game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
         entity = game.corporation_by_id('E')
         entity.owner = game.players.first
@@ -728,7 +727,6 @@ describe 'Assets' do
     it 'renders Minor F track controls and independent E/F points on an acquiring major' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'
-        require_tree 'view/game/titles/g_18_oe'
         game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
         entity = game.corporation_by_id('F')
         entity.owner = game.players.first
@@ -783,7 +781,6 @@ describe 'Assets' do
     it 'shows 18OE track point costs for an ordinary railroad and Minor B\'s owner' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'
-        require_tree 'view/game/titles/g_18_oe'
 
         game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
         major = game.corporation_by_id('LNWR')

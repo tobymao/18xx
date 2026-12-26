@@ -194,7 +194,7 @@ describe 'G18OE Minor F green-terrain tile point (§15.6)' do
 
     expect(green_ability.count_this_or).to eq(0)
     expect(blue_ability.count_this_or).to eq(0)
-    expect(round.steps.last.help).to include('1 blue-terrain point + 1 green-terrain point')
+    expect(round.steps.last.help.join).to include('1 blue-terrain point + 1 green-terrain point')
   end
 
   it 'does not transfer the green point to a national' do

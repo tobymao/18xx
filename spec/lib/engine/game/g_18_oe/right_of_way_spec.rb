@@ -269,7 +269,7 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
       blocked_home!
       step = track_step!(points_left: nil)
       game.phase.next!
-      expect(step.help).not_to include('Right-of-Way')
+      expect(step.help.join).not_to include('Right-of-Way')
 
       lay_green!(step, green_81, 1)
 

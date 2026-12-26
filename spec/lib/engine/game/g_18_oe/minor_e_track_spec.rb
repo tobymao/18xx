@@ -55,7 +55,7 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
     game.minor_floated_regions['E'] = 'FR'
     cash = entity.cash
 
-    expect(step.help).to include(expected_track_help(0, 3, terrain: [:blue]))
+    expect(step.help).to eq(expected_track_help(0, 3, terrain: [:blue], row: true))
     lay!(step, game.hex_by_id('M30'))
 
     expect(step.help).to eq(expected_track_help(0, 3, row: true))
@@ -71,13 +71,13 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
       hex = terrain_hex!(terrain)
 
       expect(step.description).to eq('Lay Track')
-      expect(step.help).to include(expected_track_help(0, 3, terrain: [:blue]))
+      expect(step.help).to eq(expected_track_help(0, 3, terrain: [:blue]))
       log_size = game.log.size
       lay!(step, hex)
 
       expect(hex.tile.color).to eq(:yellow)
-      expect(step.help).to include(expected_track_help(0, 3))
-      expect(step.help).not_to include('blue-terrain point')
+      expect(step.help).to eq(expected_track_help(0, 3))
+      expect(step.help.join).not_to include('blue-terrain point')
       expect(entity.abilities.first.count_per_or).to eq(1)
       expect(entity.abilities.first.count_this_or).to eq(1)
       expect(entity.abilities.first).to be_used
@@ -149,7 +149,7 @@ describe 'G18OE Minor E blue-terrain tile point (§15.5)' do
 
     expect { step.process_lay_tile(Engine::Action::LayTile.new(entity, tile: tile, hex: hex, rotation: 0)) }
       .to raise_error(Engine::GameError, 'Cannot lay a yellow now')
-    expect(step.help).to include('1 blue-terrain point')
+    expect(step.help.join).to include('1 blue-terrain point')
   end
 
   [nil, :hill, :mountain].each do |terrain|

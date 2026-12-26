@@ -122,8 +122,9 @@ module G18OESpecHelpers
     entries << 'Upgrade without cities 1' if b
     entries << 'Metropolis yellow 2'
     entries << 'Metropolis upgrade 4'
-    text = "#{text}. #{entries.join('; ')}."
-    text = "#{text} Right-of-Way green lay: all remaining points." if row
-    red_zones ? [text, "Red zones: #{red_zones}"] : text
+    lines = [text, entries.join('; ')]
+    lines << 'Right-of-Way green lay: all remaining points' if row
+    lines << "Red zones: #{red_zones}" if red_zones
+    lines
   end
 end

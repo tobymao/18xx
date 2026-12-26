@@ -56,10 +56,10 @@ describe 'G18OE National Track' do
         .to contain_exactly('Lisboa', 'North Africa & The Americas', 'Casablanca', 'Melilla')
     end
 
-    it 'keeps a major help a plain string' do
+    it 'omits the red zones line for a major' do
       major = start_major!(game, 'GWR', player)
       fund!(game, major, 100)
-      expect(track_step_for(major).help).to be_a(String)
+      expect(track_step_for(major).help).to eq(expected_track_help(0, 6))
     end
   end
 

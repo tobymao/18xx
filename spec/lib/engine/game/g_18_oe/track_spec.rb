@@ -112,7 +112,7 @@ describe 'G18OE lay track (§11.1)' do
   it 'shows the cost of each lay' do
     start_major!(game, 'LNWR', player)
     round = operating!
-    help = round.active_step.help
+    help = round.active_step.help.join("\n")
 
     expect(help).to include('Used 0/6 track points', 'Yellow 1', 'Upgrade 2',
                             'Metropolis yellow 2', 'Metropolis upgrade 4')
@@ -515,8 +515,8 @@ describe 'G18OE lay track (§11.1)' do
       major = major_with_b!
       _round, step, = prepared_step(major, 'J29', nil, 6)
 
-      expect(step.help).to include('Used 0/6 track points', 'Upgrade without cities 1',
-                                   'Metropolis yellow 2', 'Metropolis upgrade 4')
+      expect(step.help.join).to include('Used 0/6 track points', 'Upgrade without cities 1',
+                                        'Metropolis yellow 2', 'Metropolis upgrade 4')
     end
 
     it 'charges B one point for a plain track upgrade' do
