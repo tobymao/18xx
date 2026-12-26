@@ -332,26 +332,19 @@ module View
       end
 
       def discounted_train(train, price)
-        entity = @corporation
+        entity = company_discounts?(train) ? @selected_company : @corporation
 
-        if @selected_company && [@corporation, corp_owner(@corporation)].include?(@selected_company.owner) \
-          && @step.respond_to?(:ability_timing)
-          @game.abilities(@selected_company, :train_discount, time: @step.ability_timing) do |ability|
-            if ability.trains.empty? || ability.trains.include?(train.name)
-              price = ability.discounted_price(train, price)
-              entity = @selected_company
-            end
-          end
-        elsif @step.respond_to?(:ability_timing)
-          # Handle a corporation having train discount ability
-          @game.abilities(@corporation, :train_discount, time: @step.ability_timing) do |ability|
-            next if ability.count
+        [@step.depot_train_price(entity, train, price), entity]
+      end
 
-            price = ability.discounted_price(train, price) if ability.trains.empty? || ability.trains.include?(train.name)
-          end
+      def company_discounts?(train)
+        return false unless @selected_company
+        return false unless [@corporation, corp_owner(@corporation)].include?(@selected_company.owner)
+        return false unless @step.respond_to?(:ability_timing)
+
+        Array(@game.abilities(@selected_company, :train_discount, time: @step.ability_timing)).any? do |ability|
+          ability.applies_to?(train)
         end
-
-        [@game.discard_discount(train, price), entity]
       end
 
       def from_depot(depot_trains, corporation)
