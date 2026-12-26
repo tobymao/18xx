@@ -34,7 +34,8 @@ module Engine
             revenue: 10,
             desc: 'During any RR\'s Place Token step, the owner may place one station token from any '\
                   'controlled RR on the map for free (sea-zone crossing costs still apply). '\
-                  'If also owning the White Cliffs Ferry, this private may pay for that token\'s placement cost.',
+                  'If also owning the White Cliffs Ferry, this private may pay for that token\'s placement cost. '\
+                  'The private is removed from the game when it is used.',
             abilities: [
               {
                 type: 'token',
@@ -141,7 +142,8 @@ module Engine
             desc: 'From Train Phase 5, during the Place Token step of a RR they control, the owner may place one of that '\
                   'RR\'s station tokens in an extra token position in Lille, paid from the RR\'s treasury '\
                   '(Wien Südbahnhof may pay for it) and with no connection to Lille needed. This uses the RR\'s '\
-                  'Place Token step and closes the private. Until then the ferry through Lille stays open to every RR '\
+                  'Place Token step, and the private is removed from the game. '\
+                  'Until then the ferry through Lille stays open to every RR '\
                   'even when Lille is full; afterwards only RRs with a token in Lille (or the Central Circle '\
                   'token) may take the ferry to London or pass through Lille from London. If a national\'s '\
                   'formation removes the token, the ferry through Lille is open to every RR again. See §11.2.2 and '\
@@ -228,7 +230,8 @@ module Engine
                   'a preserved 2+2 train taken from the rusted pool. The marker is placed on that train. '\
                   'This train does not count against the train limit, cannot run on track already used by '\
                   'the RR\'s other trains in the same OR, and can never be sold. '\
-                  'If held by a minor, the train transfers to the major when the minor merges.',
+                  'If held by a minor, the train transfers to the major when the minor merges. '\
+                  'The private is removed from the game when it is used.',
             abilities: [
               {
                 type: 'choose_ability',
