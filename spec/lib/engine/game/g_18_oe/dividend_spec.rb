@@ -126,12 +126,6 @@ describe 'G18OE dividends (§11.4, §4.4)' do
       game.stock_market.move(national, cell(game, price).coordinates)
     end
 
-    it 'takes the national revenue as the dividend revenue' do
-      give_two_plus_two!
-
-      expect(national_step.total_revenue).to eq(80)
-    end
-
     it 'repeats the last revenue in an abbreviated final OR instead of recomputing' do
       give_two_plus_two!
       game.instance_variable_set(:@turn, 3)
@@ -151,6 +145,7 @@ describe 'G18OE dividends (§11.4, §4.4)' do
       game.instance_variable_set(:@turn, 3)
       game.instance_variable_set(:@final_turn, 3)
       game.instance_variable_set(:@operating_rounds, 2)
+      national_round.extra_revenue = 80
       national_step.skip!
       train = game.depot.upcoming.find { |t| t.name == '3' }
       train.rusted = true
@@ -160,30 +155,18 @@ describe 'G18OE dividends (§11.4, §4.4)' do
       final_round.entities = [national]
       final_round.instance_variable_set(:@current_operator, national)
       enter_round!(game, final_round)
-      final_step = round_step(final_round, Engine::Game::G18OE::Step::Dividend)
+      route_step = round_step(final_round, Engine::Game::G18OE::Step::Route)
+      action = route_step.auto_actions(national).first
 
       expect(game.repeat_last_revenue?(national)).to be(false)
-      expect(final_step.total_revenue).to eq(game.national_revenue(national).total)
-      expect(final_step.total_revenue).to be > 80
-    end
-
-    it 'logs the revenue breakdown before paying out' do
-      give_two_plus_two!
-      national_at(100)
-      national_step.skip!
-      lines = game.log.map(&:message)
-      breakdown = 'LNWR runs as a national (capacity 2 cities, 0 doubled, 2 towns): cities £60 (2 linked, 0 unlinked, '\
-                  '0 at £60), towns £0 (0 linked, 2 unlinked, 0 at £10), Pullman £20'
-      index = lines.index(breakdown)
-
-      expect(index).not_to be_nil
-      expect(lines[index + 1]).to include('LNWR')
-      expect(lines[index + 1]).to include('£80')
+      expect(route_step.actions(national)).to eq(%w[run_routes])
+      expect(action.extra_revenue).to include('city_revenue' => 100, 'pullman_revenue' => 30)
     end
 
     it 'pays out the national revenue' do
       give_two_plus_two!
       national_at(100)
+      national_round.extra_revenue = 80
       before = national.owner.cash
       national_step.skip!
 
@@ -196,6 +179,7 @@ describe 'G18OE dividends (§11.4, §4.4)' do
     it 'does not move a national that pays less than its share value' do
       give_two_plus_two!
       national_at(100)
+      national_round.extra_revenue = 80
       national_step.skip!
 
       expect(national.share_price.price).to eq(100)
@@ -204,6 +188,7 @@ describe 'G18OE dividends (§11.4, §4.4)' do
     it 'moves a national RIGHT when it pays at least its share value' do
       give_two_plus_two!
       national_at(75)
+      national_round.extra_revenue = 80
       national_step.skip!
 
       expect(national.share_price.price).to be > 75

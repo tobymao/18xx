@@ -20,8 +20,9 @@ module Engine
           ADD_ON_CHOICE_SEPARATOR = ':'
 
           def actions(entity)
-            return [] if @game.repeat_last_revenue?(entity) || @game.national?(entity)
+            return [] if @game.repeat_last_revenue?(entity)
             return [] unless entity == current_entity
+            return %w[run_routes] if @game.national?(entity)
             return [] if !entity.operator? || @game.route_trains(entity).empty?
             return %w[skip] if !@game.loading && !@game.can_run_route?(entity)
 
@@ -30,6 +31,12 @@ module Engine
             actions += %w[choose] if @game.train_add_ons(entity).any? { |type| !add_on_choices(entity, type).empty? }
             actions += %w[skip] if @game.loading
             actions
+          end
+
+          def auto_actions(entity)
+            return super unless @game.national?(entity)
+
+            [Engine::Action::RunRoutes.new(entity, routes: [], extra_revenue: @game.national_revenue(entity).parts)]
           end
 
           def combining_offered?(entity)
@@ -71,9 +78,26 @@ module Engine
           end
 
           def log_skip(entity)
-            return if @game.repeat_last_revenue?(entity) || @game.national?(entity)
+            return if @game.repeat_last_revenue?(entity)
 
             super
+          end
+
+          def log_extra_revenue(entity, parts)
+            return super unless @game.national?(entity)
+
+            revenue = @game.national_revenue(entity)
+            filler_cities = revenue.city_capacity - parts['linked_cities'] - parts['unlinked_cities']
+            filler_towns = revenue.town_capacity - parts['linked_towns'] - parts['unlinked_towns']
+            @log << "#{entity.name} runs as a national (capacity #{revenue.city_capacity} cities, "\
+                    "#{revenue.doubled_capacity} doubled, #{revenue.town_capacity} towns): "\
+                    "cities #{@game.format_currency(parts['city_revenue'])} (#{parts['linked_cities']} linked, "\
+                    "#{parts['unlinked_cities']} unlinked, #{filler_cities} at "\
+                    "#{@game.format_currency(@game.national_filler_city_revenue)}), "\
+                    "towns #{@game.format_currency(parts['town_revenue'])} (#{parts['linked_towns']} linked, "\
+                    "#{parts['unlinked_towns']} unlinked, #{filler_towns} at "\
+                    "#{@game.format_currency(@game.national_filler_town_revenue)}), "\
+                    "Pullman #{@game.format_currency(parts['pullman_revenue'])}"
           end
 
           def help
@@ -115,6 +139,9 @@ module Engine
           def process_run_routes(action)
             @game.check_sea_pool_coverage!(action.routes)
             super
+            if @game.national?(action.entity)
+              @round.extra_revenue = action.extra_revenue.values_at('city_revenue', 'town_revenue', 'pullman_revenue').sum
+            end
             @round.orient_express_revenue = @game.orient_express_train_revenue(@round.routes)
             detach_add_ons!
             @round.add_on_trains = {}

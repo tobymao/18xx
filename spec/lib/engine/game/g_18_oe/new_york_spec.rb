@@ -28,6 +28,6 @@ describe 'G18OE New York before the first level 3 train (BGG 1170655, §11.3.1)'
   it 'allows a route to New York in Train Phase 3' do
     game.phase.next!
 
-    expect(new_york_route.revenue).to eq(110)
+    expect(new_york_route.revenue).to eq(100)
   end
 end

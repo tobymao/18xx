@@ -28,6 +28,22 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
     game.clear_graph
   end
 
+  it 'offers a run on a route another railroad completes' do
+    lay_code!('J79', 'city=revenue:20;path=a:4,b:_0')
+    lay_code!('K80', 'city=revenue:30')
+    lay_code!('J83', 'city=revenue:40;path=a:1,b:_0')
+    station!(c1, corp)
+    station!(c3, other)
+    pass_through!(cctc, corp, c2)
+    expect(game.can_run_route?(corp)).to be_falsey
+
+    round = station_token_round!(game, fund!(game, other), step_class: Engine::Game::G18OE::Step::Track)
+    tile = game.tiles.find { |t| t.name == '9' }
+    act!(round, Engine::Action::LayTile.new(other, tile: tile, hex: game.hex_by_id('J81'), rotation: 1))
+
+    expect(game.can_run_route?(corp)).to be(true)
+  end
+
   context 'on a line J79 - K80 - J81 - J83' do
     before do
       lay_line!

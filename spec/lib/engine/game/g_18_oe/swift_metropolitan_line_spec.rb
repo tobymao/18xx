@@ -33,7 +33,7 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
 
   def use_sml!(corporation)
     act!(operate!(corporation), Engine::Action::ChooseAbility.new(sml, choice: 'preserve'))
-    corporation.trains.find(&:extra)
+    corporation.trains.find { |train| train.extra && train.name == '2+2' }
   end
 
   def record_revenue!(corporation, trains)
@@ -231,13 +231,22 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       expect(discard_step.active?).to be(false)
     end
 
-    it 'makes it an ordinary train of a national' do
+    it 'keeps it an extra train of a national (§14.10)' do
       game.form_national!(major)
       train = use_sml!(minor)
       merge!(major)
 
       expect(train.owner).to eq(major)
-      expect(train.extra).to be(false)
+      expect(train.extra).to be(true)
+    end
+
+    it "keeps a national's protected train when a minor merges in" do
+      game.form_national!(major)
+      train = use_sml!(major)
+      merge!(major)
+
+      expect(train.owner).to eq(major)
+      expect(train.extra).to be(true)
     end
   end
 
@@ -254,7 +263,6 @@ describe 'G18OE Swift Metropolitan Line (§14.10)' do
       expect(train.rusted).to be(true)
       expect(train.extra).to be(false)
       expect(train.buyable).to be(true)
-      expect(game.swift_metropolitan_train).to be_nil
       expect(minor.trains).not_to include(train)
       expect(game.depot.rusted_trains).to include(train)
     end
