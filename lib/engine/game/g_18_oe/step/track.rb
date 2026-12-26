@@ -89,19 +89,29 @@ module Engine
             'Lay Track'
           end
 
-          def help
-            entity = current_entity
-            tile_lay = remaining_tile_points(entity)
-            text = "#{tile_lay} track points"
-            abilities = @game.terrain_point_abilities(entity)
-            unless abilities.empty?
-              points = abilities.keys.map { |color| "1 #{color}-terrain point" }.join(' + ')
-              text = "#{text} + #{points} (yellow lays only)"
-            end
-            return text unless @game.national?(entity)
+          def help_view
+            'G18OE::TrackHelp'
+          end
 
-            red_zones = @game.national_red_zones(entity)
-            red_zones.empty? ? text : [text, "Red zones: #{red_zones.join(', ')}"]
+          def track_help_data
+            entity = current_entity
+            {
+              used: @round.tile_points_used,
+              total: get_tile_lay(entity),
+              terrain_points: @game.terrain_point_abilities(entity).keys,
+              costs: @game.tile_point_costs(entity),
+              right_of_way: right_of_way_available?(entity),
+              red_zones: @game.national?(entity) ? @game.national_red_zones(entity) : [],
+            }
+          end
+
+          def help
+            data = track_help_data
+            text = "#{used_track_points_text(data)}. #{track_point_costs_text(data)}"
+            text = "#{text} Right-of-Way green lay: all remaining points." if data[:right_of_way]
+            return text if data[:red_zones].empty?
+
+            [text, "Red zones: #{data[:red_zones].join(', ')}"]
           end
 
           def tile_points_cost(operator, action)
@@ -109,6 +119,28 @@ module Engine
             raise GameError, 'Right-of-Way is not available' unless right_of_way?(operator, action.hex)
 
             remaining_tile_points(operator)
+          end
+
+          private
+
+          def used_track_points_text(data)
+            text = "Used #{data[:used]}/#{data[:total]} track points"
+            return text if data[:terrain_points].empty?
+
+            points = data[:terrain_points].map { |color| "1 #{color}-terrain point" }.join(' + ')
+            "#{text} + #{points} (yellow lays only)"
+          end
+
+          def track_point_costs_text(data)
+            costs = data[:costs]
+            entries = [
+              "Yellow #{costs[:yellow]}",
+              "Upgrade #{costs[:upgrade]}",
+            ]
+            entries << "Upgrade without cities #{costs[:upgrade_without_cities]}" if costs[:upgrade_without_cities]
+            entries << "Metropolis yellow #{costs[:metropolis_yellow]}"
+            entries << "Metropolis upgrade #{costs[:metropolis_upgrade]}"
+            "#{entries.join('; ')}."
           end
         end
       end

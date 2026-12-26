@@ -232,6 +232,7 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
       hex = game.hex_by_id('B47')
 
       expect(step.potential_tile_colors(entity, hex)).to include(:green)
+      expect(step.help).to include('Right-of-Way green lay: all remaining points')
       tiles = step.upgradeable_tiles(entity, hex)
       expect(tiles.find { |tile| tile.name == '81' }.legal_rotations).to eq([1, 3, 5])
       expect(tiles.map(&:name)).not_to include('82')
@@ -244,7 +245,7 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
       lay_green!(step, green_81, 1)
 
       expect(game.hex_by_id('B47').tile.color).to eq(:green)
-      expect(step.help).to eq('0 track points')
+      expect(step.help).to eq(expected_track_help(3, 3))
     end
 
     it 'can be laid with a single remaining tile point' do
@@ -268,10 +269,11 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
       blocked_home!
       step = track_step!(points_left: nil)
       game.phase.next!
+      expect(step.help).not_to include('Right-of-Way')
 
       lay_green!(step, green_81, 1)
 
-      expect(step.help).to eq('1 track points')
+      expect(step.help).to eq(expected_track_help(2, 3))
     end
 
     it 'is not available without a remaining tile point' do
@@ -411,7 +413,7 @@ describe 'G18OE Right-of-Way (§11.1.9)' do
         expect(step.potential_tile_colors(entity, hex)).to include(:green)
         lay_green!(step, green_81, 1)
         expect(hex.tile.color).to eq(:green)
-        expect(step.help).to eq('1 track points')
+        expect(step.help).to eq(expected_track_help(2, 3))
       end
     end
   end
