@@ -165,6 +165,19 @@ class Game < Base
     finished_at&.to_i
   end
 
+  def acting_users(engine, users = ordered_players)
+    active_player_ids = engine.active_players_id
+    users.select { |u| active_player_ids.include?(u.id) }
+  end
+
+  def update_state_from_engine(engine, users = ordered_players)
+    acting = acting_users(engine, users)
+    self.round = engine.round.name
+    self.turn = engine.turn
+    self.acting = acting.map(&:id)
+    acting
+  end
+
   def archive!
     Action.where(game: self).delete
     settings.delete('pin')
