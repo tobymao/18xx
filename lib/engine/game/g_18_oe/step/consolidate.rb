@@ -14,10 +14,6 @@ module Engine
             'Consolidate minors and regionals'
           end
 
-          def help_view
-            @converting || @converted ? super : nil
-          end
-
           def help
             return super if @converting || @converted
 
