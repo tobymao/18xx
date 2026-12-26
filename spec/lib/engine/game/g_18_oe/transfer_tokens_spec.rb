@@ -36,6 +36,12 @@ describe 'G18OE transfer tokens (§11.5)' do
     expect(game.token_transfer_fee(paris)).to eq(60)
   end
 
+  { 'Finland' => 'A64', 'Kharkov' => 'N87', 'Sevastopol' => 'T87', 'Lisboa' => 'Z1' }.each do |name, hex_id|
+    it "charges 40 in the Y red zone #{name}" do
+      expect(game.token_transfer_fee(game.hex_by_id(hex_id).tile.cities.first)).to eq(40)
+    end
+  end
+
   describe 'transferable_token?' do
     it 'accepts a same-president major token that is not the home token' do
       token = place!(seller, christiania, price: 60)

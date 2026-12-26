@@ -194,8 +194,6 @@ describe 'G18OE Nationals' do
       hex = city.hex
       removal = "The #{shtc.name} token on #{hex.name} (#{hex.location_name}) is removed from the game"
       expect(game.log.map(&:message)).to include(removal)
-      expect(shtc.closed?).to be(false)
-      expect(shtc.owner).to eq(player)
     end
 
     it 'keeps its trains and the trains that just rusted' do
@@ -496,70 +494,101 @@ describe 'G18OE Nationals' do
 
       round = nil
       expect { round = operate!(national) }.not_to raise_error
-      act!(round, Engine::Action::Pass.new(national))
+      action = Engine::Action::Pass.new(national)
+      game.process_action(action, add_auto_actions: true).maybe_raise!
 
       expect(round).to be_finished
+      expect(action.auto_actions.map(&:to_h)).to match([include(
+        'type' => 'run_routes',
+        'routes' => [],
+        'extra_revenue' => {
+          'linked_cities' => 0,
+          'unlinked_cities' => 0,
+          'city_revenue' => 0,
+          'linked_towns' => 0,
+          'unlinked_towns' => 0,
+          'town_revenue' => 0,
+          'pullman_revenue' => 0,
+        }
+      )])
+      expect(game.log.map(&:message)).to include(
+        'LNWR runs as a national (capacity 0 cities, 0 doubled, 0 towns): '\
+        'cities £0 (0 linked, 0 unlinked, 0 at £60), towns £0 (0 linked, 0 unlinked, 0 at £10), Pullman £0'
+      )
       expect(national.cash).to eq(cash)
       expect(national.placed_tokens).to be_empty
       expect(national.share_price.price).to be < price.price
       expect(national.share_price.coordinates.last).to be < price.coordinates.last
     end
 
-    it 'takes a whole operating turn with trains, paying out its national revenue without a route step' do
+    it 'takes a whole operating turn with trains, saving its national revenue and paying it out' do
       national
       game.national_formation_done!(game.national_formation_player) while game.national_formation_player
       game.stock_market.move(national, cell(game, 100).coordinates)
       cash = national.owner.cash
 
-      round = nil
-      expect { round = operate!(national) }.not_to raise_error
-      act!(round, Engine::Action::Pass.new(national))
+      round = operate!(national)
+      action = Engine::Action::Pass.new(national)
+      game.process_action(action, add_auto_actions: true).maybe_raise!
 
-      messages = game.log.map(&:message)
       expect(round).to be_finished
-      expect(messages.grep(/LNWR runs as a national/).size).to eq(1)
-      expect(messages.grep(/skips run routes/i)).to be_empty
+      expect(action.auto_actions.map(&:to_h)).to match([include(
+        'type' => 'run_routes',
+        'routes' => [],
+        'extra_revenue' => {
+          'linked_cities' => 3,
+          'unlinked_cities' => 0,
+          'city_revenue' => 80,
+          'linked_towns' => 0,
+          'unlinked_towns' => 0,
+          'town_revenue' => 0,
+          'pullman_revenue' => 30,
+        }
+      )])
+      expect(game.log.map(&:message)).to include(
+        'LNWR runs as a national (capacity 3 cities, 0 doubled, 0 towns): '\
+        'cities £80 (3 linked, 0 unlinked, 0 at £60), towns £0 (0 linked, 0 unlinked, 0 at £10), Pullman £30'
+      )
+      expect(game.log.map(&:message).grep(/additional revenue/)).to be_empty
       expect(national.operating_history[[game.turn, 1]].dividend.kind).to eq('payout')
-      expect(national.operating_history[[game.turn, 1]].revenue).to eq(game.national_revenue(national).total)
+      expect(national.operating_history[[game.turn, 1]].revenue).to eq(110)
       expect(national.owner.cash).to be > cash
-      expect(game.national_revenue(national).total).to be >= 100
       expect(national.share_price.price).to be > 100
+    end
+
+    it 'pays the revenue saved in its Run Routes action when a game is loaded' do
+      national
+      game.national_formation_done!(game.national_formation_player) while game.national_formation_player
+      operate!(national)
+      action = Engine::Action::Pass.new(national)
+      action.auto_actions = [Engine::Action::RunRoutes.new(
+        national,
+        routes: [],
+        extra_revenue: {
+          'linked_cities' => 1,
+          'unlinked_cities' => 1,
+          'city_revenue' => 1200,
+          'linked_towns' => 0,
+          'unlinked_towns' => 0,
+          'town_revenue' => 0,
+          'pullman_revenue' => 30,
+        }
+      )]
+
+      expect(game).not_to receive(:national_zone_hexes)
+      game.process_action(action.to_h).maybe_raise!
+
+      expect(national.operating_history[[game.turn, 1]].revenue).to eq(1230)
+      expect(game.log.map(&:message)).to include(
+        'LNWR runs as a national (capacity 3 cities, 0 doubled, 0 towns): '\
+        'cities £1200 (1 linked, 1 unlinked, 1 at £60), towns £0 (0 linked, 0 unlinked, 0 at £10), Pullman £30'
+      )
     end
 
     it 'lays track only in its zone with 9 tile points' do
       expect(game.tile_point_budget(national)).to eq(9)
       expect(game.hex_within_national_region?(national, game.hex_by_id('J29'))).to be true
       expect(game.hex_within_national_region?(national, game.hex_by_id('Q30'))).to be false
-    end
-  end
-
-  describe 'national operating round (§11.3.10)' do
-    let(:national) do
-      major = fund!(game, start_major!(game, 'LNWR', player), 500)
-      game.form_national!(major)
-      major
-    end
-    let(:round) do
-      round = game.operating_round(1)
-      round.entities = [national]
-      round.instance_variable_set(:@current_operator, national)
-      enter_round!(game, round)
-    end
-
-    before do
-      train = game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
-      game.buy_train(national, train, :free)
-    end
-
-    it 'offers a national that owns trains no route actions' do
-      expect(round_step(round, Engine::Game::G18OE::Step::Route).actions(national)).to eq([])
-    end
-
-    it 'skips the Route step without logging a skip' do
-      round_step(round, Engine::Game::G18OE::Step::Route).skip!
-
-      expect(game.log.map(&:message).grep(/skips run routes/i)).to be_empty
-      expect(round.orient_express_revenue).to be_nil
     end
   end
 

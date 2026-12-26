@@ -179,6 +179,26 @@ module Engine
 
         expect(token_step.can_place_miami_token?(other)).to be(false)
       end
+
+      describe 'placing it' do
+        let(:choose) { Action::Choose.new(fecr, choice: 'keywest') }
+
+        before { fund(fecr, cost) }
+
+        it 'takes the cost from the FECR and assigns the token to Miami' do
+          expect { token_step.process_choose(choose) }.to change(fecr, :cash).by(-cost)
+
+          expect(game.miami_token_placed?).to be(true)
+          expect(token_step.can_place_miami_token?(fecr)).to be(false)
+        end
+
+        it 'logs the hex the token was placed on' do
+          token_step.process_choose(choose)
+
+          expect(game.log.map(&:message))
+            .to include("#{fecr.name} places the Key West token on #{game.miami_hex.name} for #{game.format_currency(cost)}")
+        end
+      end
     end
   end
 end
