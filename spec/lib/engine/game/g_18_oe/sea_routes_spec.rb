@@ -839,17 +839,31 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
     before { allow(step).to receive(:current_entity).and_return(corp) }
 
     it 'explains sea crossings only when the corporation can reach the sea' do
-      expect(Array(step.help).join).not_to include('across the sea')
+      expect(Array(step.help).join).not_to include('To cross the sea')
       token!('I50', corp)
-      expect(Array(step.help).join).to include('Click a city or town across the sea to add a crossing')
+      expect(Array(step.help).join).to include(
+        'To cross the sea, run to a public port (or a private one with your token), then click another.',
+        "Each sea zone uses 1 of the train's city limit; ferries are public track and use their distance.",
+        'Each port token on the route saves 1.',
+      )
+      expect(Array(step.help).join).not_to include('saves 2.')
+    end
+
+    it 'shows the port token saving for the current phase' do
+      token!('I50', corp)
+      allow(game).to receive(:phase).and_return(double('phase', name: '7'))
+
+      expect(Array(step.help).join).to include('Each port token on the route saves 2.')
     end
 
     it 'explains the shared pool only for a railroad with a port authority or Minor H' do
       token!('I50', corp)
-      expect(Array(step.help).join).not_to include('shared by its trains')
+      expect(Array(step.help).join).not_to include('Its trains share them')
       fund!(game, corp, 125)
       game.buy_port_authority!(corp, :north_sea)
-      expect(Array(step.help).join).to include('shared by its trains; the trains earning most use it first.')
+      expect(Array(step.help).join).to include(
+        'Port authorities and Minor H save zones for the whole railroad. Its trains share them, highest earners first.',
+      )
     end
   end
 
