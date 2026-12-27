@@ -110,10 +110,8 @@ module Engine
           def help
             base_help = super
             extra = []
-            if current_entity.type == :major &&
-               (combining_offered?(current_entity) || !@round.combined_trains.empty?)
-              extra << ORIENT_EXPRESS_HELP
-            end
+            combined = @round.respond_to?(:combined_trains) && !@round.combined_trains.empty?
+            extra << ORIENT_EXPRESS_HELP if combining_offered?(current_entity) || combined
             extra << sea_help if @game.sea_connectivityable?(current_entity)
             return base_help if extra.empty?
 
