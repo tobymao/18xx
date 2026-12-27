@@ -355,7 +355,7 @@ module Engine
           'P19' => 'Brest',
           'P29' => 'Rouen',
           'P33' => 'Reims',
-          'P37' => 'Luxembourg',
+          'P37' => 'Luxemburg',
           'Q26' => 'Le Mans',
           'Q30' => 'Paris',
           'Q38' => 'Nancy',
@@ -407,7 +407,7 @@ module Engine
           'AD13' => 'Almería',
           'AD15' => 'Lorca',
           'AD17' => 'Cartagena',
-          'U6' => 'A Coruña',
+          'U6' => 'A Coruña and Santiago',
           'AC6' => 'Jerez de la Frontera and Cádiz',
           # Scandinavia
           'C48' => 'Christiania',
@@ -568,7 +568,7 @@ module Engine
           'AA62' => 'Shkodër',
           'AA84' => 'Scutari',
           'AB69' => 'Salonica',
-          'AC64' => 'Ioannina',
+          'AC64' => 'Ioánnina',
           'AC68' => 'Larissa',
           # Turkey / Greece
           'AB83' => 'Bursa',
@@ -1097,7 +1097,7 @@ module Engine
                        'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:2;label=Y',
             # Sevastopol
             ['T87'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;' \
-                       'path=a:0,b:_0;path=a:_0,b:3;path=a:1,b:_0;label=Y;border=edge:5,type:province',
+                       'path=a:_0,b:3;path=a:1,b:_0;label=Y;border=edge:5,type:province',
             # Lisboa (2 station slots; RCP home)
             ['Z1'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;path=a:_0,b:4;' \
                       'path=a:_0,b:3;label=Y;icon=image:18_oe/offshore_docks,sticky:1,loc:0.5',
