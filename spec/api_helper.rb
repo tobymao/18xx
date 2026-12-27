@@ -14,9 +14,13 @@ if API_SPECS
 end
 
 module ApiHelper
+  def self.password_hash
+    @password_hash ||= Argon2::Password.create('password')
+  end
+
   def create_user(name)
     user = User.new(name: name, email: "#{name}@example.com", settings: {})
-    user[:password] = 'unused'
+    user[:password] = ApiHelper.password_hash
     user.save
   end
 

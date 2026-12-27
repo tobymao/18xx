@@ -6,14 +6,12 @@ class Action < Base
   many_to_one :game
   many_to_one :user
 
+  UNSTORED_KEYS = %w[id user created_at meta _client_id].freeze
+
   unrestrict_primary_key
 
   def before_create
-    action.delete('id')
-    action.delete('user')
-    action.delete('created_at')
-    action.delete('meta')
-    action.delete('_client_id')
+    self.action = action.except(*UNSTORED_KEYS)
     super
   end
 
