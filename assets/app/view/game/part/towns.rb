@@ -42,12 +42,20 @@ module View
 
         def value_for(towns, prop)
           towns = [towns].flatten
-          @routes_paths = @routes.map { |route| route.paths_for(@tile.paths) }
+          stops = towns.flat_map(&:stops)
+          @routes_paths ||= @routes.map { |route| route.paths_for(@tile.paths) }
 
-          index = @routes_paths.find_index do |route_paths|
-            route_paths.any? do |p|
-              towns.include?(p.town)
+          index = nil
+          route_index = 0
+          while route_index < @routes.size
+            route = @routes[route_index]
+            if @routes_paths[route_index].any? { |p| towns.include?(p.town) } ||
+               (route.connection_data.any? { |c| c[:left] != c[:right] } &&
+                route.visited_stops.any? { |stop| stops.include?(stop) })
+              index = route_index
+              break
             end
+            route_index += 1
           end
           index ? route_prop(index, prop) : Track::TRACK[prop]
         end
