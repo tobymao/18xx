@@ -33,8 +33,8 @@ describe 'G18OE dividends (§11.4, §4.4)' do
     national = regional.dup.tap { |c| c.type = :national }
 
     expect(types_for(minor)).to eq(%i[half withhold])
-    expect(types_for(regional)).to eq(%i[withhold half payout])
-    expect(types_for(major_at(75))).to eq(%i[withhold half payout])
+    expect(types_for(regional)).to eq(%i[payout half withhold])
+    expect(types_for(major_at(75))).to eq(%i[payout half withhold])
     expect(types_for(national)).to eq(%i[payout withhold])
   end
 

@@ -7,7 +7,7 @@ module Engine
     class Base
       include Helper::Type
 
-      attr_accessor :index, :tile, :loc
+      attr_accessor :index, :tile, :loc, :hidden
 
       def id
         @id ||= "#{tile.id}-#{index}"

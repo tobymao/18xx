@@ -43,14 +43,18 @@ module View
           )
         end
 
-        def radius_for_revenue(_revenue)
-          if @revenue > 99
+        def self.radius_for_revenue(revenue)
+          if revenue > 99
             17
-          elsif @revenue.negative?
+          elsif revenue.negative?
             18
           else
             15
           end
+        end
+
+        def radius_for_revenue(revenue)
+          self.class.radius_for_revenue(revenue)
         end
       end
     end

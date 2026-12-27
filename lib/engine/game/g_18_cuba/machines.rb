@@ -47,6 +47,19 @@ module Engine
                   "(+#{format_currency(machine_bonus(generation))}) for #{format_currency(price)}"
         end
 
+        def extra_revenue(entity, routes)
+          return 0 if routes.empty?
+
+          machines(entity).sum { |generation| machine_bonus(generation) }
+        end
+
+        def submit_revenue_str(routes, _show_subsidy)
+          bonus = extra_revenue(current_entity, routes)
+          return super if bonus.zero?
+
+          "#{super} + #{format_revenue_currency(bonus)} (machines)"
+        end
+
         def status_str(corporation)
           return if machines(corporation).empty?
 
