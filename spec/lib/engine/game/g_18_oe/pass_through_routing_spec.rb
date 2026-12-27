@@ -62,7 +62,7 @@ describe 'G18OE pass-through token routing (§14.5, §11.3.1, §11.3.4, §11.2.2
       route = route_through(buy_train!('2+2'), c1, c2, j81, c3)
 
       expect(route.revenue).to eq(70)
-      expect(game.route_distance_str(route)).to eq('2')
+      expect(game.route_distance_str(route)).to eq('2+1')
     end
 
     it 'counts the city toward the city limit for a RR without the token' do
