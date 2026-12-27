@@ -45,6 +45,7 @@ module Engine
       @revenue = nil
       @revenue_str = nil
       @check_distance = nil
+      @stops = nil
 
       return if !all && only_routes
 
@@ -54,7 +55,6 @@ module Engine
       @distance = nil
       @hexes = nil
       @paths = nil
-      @stops = nil
       @subsidy = nil
       @visited_stops = nil
       @check_connected = nil
