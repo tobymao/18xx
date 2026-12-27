@@ -190,6 +190,8 @@ module Engine
           end
 
           def can_merge_any?(player)
+            return false unless @game.corporations.any? { |c| @game.merge_minor?(c) }
+
             @game.corporations.any? { |corporation| can_merge?(player, corporation) }
           end
 
