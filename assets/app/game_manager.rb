@@ -69,6 +69,20 @@ module GameManager
     end
   end
 
+  def subscribe_to_game(user)
+    return unless @connection
+
+    game_id = @game_data['id']
+    message_id = user_in_game?(user, @game_data) ? -2 : -1
+    @connection.subscribe(url(@game_data), message_id) do |action|
+      game = store['game']
+      next if !game || game.id != game_id
+      next if action['id'] && action['id'] <= game.current_action_id
+
+      yield game, action
+    end
+  end
+
   def create_game(params)
     @connection.safe_post('/game', params) do |data|
       store(:games, [data] + @games)

@@ -146,11 +146,7 @@ module View
       @connection = nil if @game_data[:mode] == :hotseat || cursor
 
       unless @connected
-        @connection&.subscribe(game_path) do |data|
-          # make sure we're using the newest stored vars
-          # since connection is only created on the initial view
-          # and views are ephemeral
-          game = store['game']
+        subscribe_to_game(@user) do |game, data|
           game_data = store['game_data']
           n_id = data['id']
           o_id = game.current_action_id
