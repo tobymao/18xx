@@ -357,6 +357,21 @@ describe 'Assets' do
       expect(gray[icon_position, 1]).to eq('-35 -60.62')
     end
 
+    it 'renders both C9 terrain costs separately on the 1868 Wyoming map' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_1868_wy'
+        game = Engine::Game::G1868WY::Game.new(%w[Alice Bob Carl Dana], id: 1, seed: 1)
+        View::Game::Hex.html(hex: game.hex_by_id('C9'), game: game, role: :tile_page)
+      RUBY
+      html = subject.context(['1868 Wyoming']).eval(Opal.compile(script))
+
+      expect(html.scan('class="number"').size).to eq(2)
+      expect(html).to include('translate(55 0)', 'translate(27.5 -47.63)')
+      expect(html.scan('/icons/cow_skull.svg').size).to eq(1)
+      expect(html.scan('class="tile__water"').size).to eq(1)
+      expect(html).to include('>C</text>', 'Cody')
+    end
+
     it 'renders the 18OE map and market with a supported player count' do
       expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
