@@ -63,23 +63,48 @@ module Engine
             @round.current_actions.count { |x| x.is_a?(Action::BuyShares) && x.bundle.corporation == corporation }
           end
 
-          def should_stop_applying_program(entity, program, share_to_buy)
-            # The automatic program should stop if the 20% share is acquireable
-            if !share_to_buy || !share_to_buy.last_cert
-              @game.corporations.each do |corporation|
-                share = corporation.ipo_shares.find(&:last_cert)
-                if share && @game.last_cert_last?(share.to_bundle) &&
-                  corporation.holding_ok?(entity, share.percent) &&
-                  !@round.players_sold[entity][corporation]
-                  return "20% double cert for #{corporation.name} is currently available from the treasury"
-                end
+          def can_buy_after_selling?(entity, share)
+            corporation = share.corporation
+            return false unless share.buyable
+            return false if did_sell?(corporation, entity)
+            return false unless corporation.holding_ok?(entity, share.percent)
 
-                share ||= @game.share_pool.shares_by_corporation[corporation].find(&:last_cert)
-                if share && @game.last_cert_last?(share.to_bundle) &&
-                  corporation.holding_ok?(entity, share.percent)
-                  return "20% double cert for #{corporation.name} is currently available from the bank pool"
-                end
+            sales = @game.corporations.filter_map do |other|
+              next if other == corporation
+
+              @game.sellable_bundles(entity, other).max_by(&:price)
+            end
+            return false if sales.empty?
+            return false if sales.all?(&:partial?) && @game.num_certs(entity) >= @game.cert_limit(entity)
+
+            available_cash(entity) + sales.sum(&:price) >= share.price
+          end
+
+          def should_stop_applying_program(entity, program, share_to_buy)
+            return super if share_to_buy&.last_cert
+
+            @game.corporations.each do |corporation|
+              next unless corporation.ipoed
+
+              share = corporation.ipo_shares.find(&:last_cert) ||
+                      @game.share_pool.shares_of(corporation).find(&:last_cert)
+              next unless share
+              next unless @game.last_cert_last?(share)
+
+              source = share.owner == @game.share_pool ? 'bank pool' : 'treasury'
+              if can_buy?(entity, share.to_bundle)
+                return "20% double cert for #{corporation.name} is currently available from the #{source}"
               end
+
+              if can_buy_after_selling?(entity, share)
+                return "You can sell shares to buy the 20% double cert for #{corporation.name} from the #{source}"
+              end
+
+              # Selling into the pool prevents the next player from buying its last certificate.
+              next unless share.owner == @game.share_pool
+              next unless can_sell_any_bundles(entity, corporation)
+
+              return "You can sell #{corporation.name} to block the 20% double cert in the bank pool"
             end
             super
           end
