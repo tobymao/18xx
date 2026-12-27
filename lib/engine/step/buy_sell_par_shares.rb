@@ -104,8 +104,7 @@ module Engine
       end
 
       def must_sell?(entity)
-        return false unless can_sell_any?(entity)
-        return true if @game.num_certs(entity) > @game.cert_limit(entity)
+        return can_sell_any?(entity) if @game.num_certs(entity) > @game.cert_limit(entity)
 
         !@game.can_hold_above_corp_limit?(entity) && !must_sell_corporations(entity).empty?
       end
@@ -259,7 +258,7 @@ module Engine
       end
 
       def can_buy_any_from_market?(entity)
-        @game.share_pool.shares.group_by(&:corporation).each do |_, shares|
+        @game.share_pool.shares_by_corporation.each_value do |shares|
           return true if can_buy_shares?(entity, shares)
         end
 
@@ -476,14 +475,16 @@ module Engine
       def activate_program_buy_shares(entity, program)
         corporation = program.corporation
         # check if end condition met
-        finished_reason = if program.until_condition == 'float'
-                            "#{corporation.name} is floated" if corporation.floated? || corporation.percent_to_float.zero?
-                          elsif entity.num_shares_of(corporation, ceil: false) >= program.until_condition
-                            "#{program.until_condition} share(s) bought in #{corporation.name}, end condition met"
+        finished_reason = if program.goal_met?(entity)
+                            if program.until_condition == 'float'
+                              "#{corporation.name} is floated"
+                            else
+                              "#{program.until_condition} share(s) bought in #{corporation.name}, end condition met"
+                            end
                           end
         if finished_reason
           actions = [Action::ProgramDisable.new(entity, reason: finished_reason)]
-          actions << Action::ProgramSharePass.new(entity) if program.auto_pass_after
+          actions << Action::ProgramSharePass.new(entity) if program.auto_pass_after && !program.goal_met_at_set
           return actions
         end
 

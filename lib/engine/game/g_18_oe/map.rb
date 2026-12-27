@@ -355,7 +355,7 @@ module Engine
           'P19' => 'Brest',
           'P29' => 'Rouen',
           'P33' => 'Reims',
-          'P37' => 'Luxembourg',
+          'P37' => 'Luxemburg',
           'Q26' => 'Le Mans',
           'Q30' => 'Paris',
           'Q38' => 'Nancy',
@@ -407,7 +407,7 @@ module Engine
           'AD13' => 'Almería',
           'AD15' => 'Lorca',
           'AD17' => 'Cartagena',
-          'U6' => 'A Coruña',
+          'U6' => 'A Coruña and Santiago',
           'AC6' => 'Jerez de la Frontera and Cádiz',
           # Scandinavia
           'C48' => 'Christiania',
@@ -568,7 +568,7 @@ module Engine
           'AA62' => 'Shkodër',
           'AA84' => 'Scutari',
           'AB69' => 'Salonica',
-          'AC64' => 'Ioannina',
+          'AC64' => 'Ioánnina',
           'AC68' => 'Larissa',
           # Turkey / Greece
           'AB83' => 'Bursa',
@@ -601,7 +601,7 @@ module Engine
         }.freeze
 
         BALKAN_REGION_HEXES = {
-          'BRS' => %w[S76 T75 T77 U74 U76 U78 U80 V69 V71 V73 V75 V77 V79 W62 W64 W66 W68 W70 W72 W74 W76 W78
+          'BRS' => %w[R75 S74 S76 T75 T77 U74 U76 U78 U80 V69 V71 V73 V75 V77 V79 W62 W64 W66 W68 W70 W72 W74 W76 W78
                       X63 X65 X67 X69 X71 X73 X75 X77 Y64 Y66 Y68 Y70 Y72 Y74 Y76 Y78 Z65 Z67 Z69 Z71 Z73 Z75],
           'OTT' => %w[Z63 Z65 Z67 Z73 Z75 Z77 Z79 AA62 AA64 AA66 AA68 AA70 AA72 AA74 AA76 AA78 AA80 AA82 AA84 AA86
                       AB63 AB65 AB67 AB69 AB71 AB77 AB83 AB85 AC64 AC66 AC68 AC76 AC78 AC80 AC82 AC84 AC86
@@ -759,6 +759,8 @@ module Engine
             ['V67'] => 'upgrade=cost:60,terrain:mountain;border=edge:0,type:province',
             ['W64'] => 'city=revenue:0;border=edge:2,type:province;border=edge:3,type:province',
             ['W66'] => 'upgrade=cost:60,terrain:mountain;border=edge:2,type:province;border=edge:3,type:province',
+            ['W68'] => 'upgrade=cost:45,terrain:hill;partition=a:2,b:5,type:province,length:0.5;' \
+                       'partition=a:3,b:0,type:province,length:0.5',
             ['W60'] => 'border=edge:4,type:province',
             ['W62'] => 'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province;' \
                        'border=edge:3,type:province',
@@ -1058,7 +1060,7 @@ module Engine
             %w[
               A48 A50 A52 N45 O42 O44 Q60 Q62 Q64 Q68 R61
               R69 T67 T71 T73 U30 U66 V9 V13
-              V29 V35 W36 W42 W44 W68 X7 X15 X47 X57
+              V29 V35 W36 W42 W44 X7 X15 X47 X57
               X67 Y6 Y48 Y68 Z21 Z49
               AA10 AA12 AA50 AA64 AB7 AB9 AB19 AB65 AB67 AC14
               AC54 AD55 AD81 AD83 AE80 AF83
@@ -1095,25 +1097,25 @@ module Engine
             ['D25'] => 'offboard=revenue:yellow_20|green_40|brown_50|gray_50;path=a:0,b:_0;path=a:5,b:_0', # Scottish Highlands
             # North Sweden
             ['A56'] => 'city=revenue:yellow_30|green_50|brown_80|gray_100,slots:2;' \
-                       'path=a:1,b:_0;path=a:_0,b:0;path=a:_0,b:4;path=a:_0,b:5',
+                       'path=a:1,b:_0;path=a:_0,b:0;path=a:_0,b:4;path=a:_0,b:5;label=M',
             # Finland
             ['A64'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;' \
                        'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:4;label=Y',
             # Bergen
             ['B41'] => 'city=revenue:yellow_30|green_60|brown_80|gray_120,slots:2;' \
-                       'path=a:1,b:_0;path=a:_0,b:3;path=a:_0,b:4',
+                       'path=a:1,b:_0;path=a:_0,b:3;path=a:_0,b:4;label=M',
             ['B83'] => 'offboard=revenue:yellow_30|green_50|brown_60|gray_60;path=a:1,b:_0;' \
                        'path=a:0,b:_0', # Arkhangelsk
             # Moskva
             ['F87'] => 'city=revenue:yellow_30|green_50|brown_80|gray_100,slots:3;' \
-                       'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:2;path=a:_0,b:5',
+                       'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:2;path=a:_0,b:5;label=label:M,loc:3.5',
             ['N1'] => 'offboard=revenue:green_60|brown_100|gray_160;path=a:5,b:_0', # New York
             # Kharkov
             ['N87'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;' \
                        'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:2;label=Y',
             # Sevastopol
             ['T87'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;' \
-                       'path=a:0,b:_0;path=a:_0,b:3;path=a:1,b:_0;label=Y;border=edge:5,type:province',
+                       'path=a:_0,b:3;path=a:1,b:_0;label=Y;border=edge:5,type:province',
             # Lisboa (2 station slots; RCP home)
             ['Z1'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;path=a:_0,b:4;' \
                       'path=a:_0,b:3;label=Y;icon=image:18_oe/offshore_docks,sticky:1,loc:0.5',
@@ -1679,6 +1681,7 @@ module Engine
           'Q38' => 'FR',
           'O52' => 'PHS',
           'S76' => 'BRS',
+          'U78' => 'BRS',
           'R51' => 'AH',
           'S46' => 'AH',
           'T37' => 'PHS',
