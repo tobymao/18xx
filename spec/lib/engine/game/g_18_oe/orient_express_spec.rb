@@ -450,16 +450,43 @@ describe 'G18OE Orient Express (§12)' do
       expect(again.owner).to eq(major)
     end
 
-    it 'explains combining to a major while non-permanent trains remain' do
+    it 'explains combining when the step offers it' do
+      allow(game).to receive(:orient_express_reachable?).with(major).and_return(true)
       first_two
       three
       second_two
 
+      expect(step.actions(major)).to include('double_head_trains')
+      expect(step.help).to eq([help_text])
+    end
+
+    it 'adds no combining help when the step does not offer combining' do
+      allow(game).to receive(:orient_express_reachable?).with(major).and_return(false)
+      first_two
+      three
+      second_two
+
+      expect(step.actions(major)).not_to include('double_head_trains')
+      expect(step.help).to eq('')
+    end
+
+    it 'keeps the combining help after the major has combined' do
+      allow(game).to receive(:orient_express_reachable?).with(major).and_return(true)
+      first_two
+      three
+      second_two
+      combine!(first_two, three, second_two)
+
+      expect(step.actions(major)).not_to include('double_head_trains')
       expect(step.help).to eq([help_text])
     end
 
     it 'puts the receivership help before the combining help' do
       allow(major).to receive(:receivership?).and_return(true)
+      allow(game).to receive(:orient_express_reachable?).with(major).and_return(true)
+      first_two
+      three
+      second_two
 
       expect(step.help).to eq([step_receivership_help, help_text])
     end

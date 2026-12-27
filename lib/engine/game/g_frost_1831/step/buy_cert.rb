@@ -127,6 +127,10 @@ module Engine
             affordable.empty? ? [prices.min_by(&:price)] : affordable
           end
 
+          def available_par_cash(entity, _corporation, share_price: nil)
+            entity.cash - (share_price ? share_price.price * 2 : 0)
+          end
+
           def min_increment
             MIN_BID_RAISE
           end
