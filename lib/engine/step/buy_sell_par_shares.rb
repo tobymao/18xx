@@ -490,20 +490,36 @@ module Engine
         available_actions = actions(entity)
         if available_actions.include?('buy_shares')
           sources = program_sources(program)
-          source = nil
-          shares_by_percent = nil
+          share = nil
+          mixed_source = nil
           sources.each do |candidate|
             grouped = source_shares(corporation, candidate)
                       .select { |share| can_buy?(entity, share.to_bundle) }
                       .group_by(&:percent)
             next if grouped.empty?
 
-            source = candidate
-            shares_by_percent = grouped
+            if grouped.size != 1
+              if program.sources
+                mixed_source ||= candidate
+                next
+              end
+
+              return [Action::ProgramDisable.new(entity,
+                                                 reason: 'Shares of different sizes exist, cannot auto buy '\
+                                                         "#{corporation.name} from #{source_name(corporation, candidate)}")]
+            end
+
+            share = grouped.values.first.first
             break
           end
 
-          unless shares_by_percent
+          unless share
+            if mixed_source
+              return [Action::ProgramDisable.new(entity,
+                                                 reason: 'Shares of different sizes exist, cannot auto buy '\
+                                                         "#{corporation.name} from #{source_name(corporation, mixed_source)}")]
+            end
+
             labels = sources.map { |candidate| source_name(corporation, candidate) }
             reason = if labels.empty?
                        "Cannot buy #{corporation.name}: no source selected"
@@ -512,14 +528,6 @@ module Engine
                      end
             return [Action::ProgramDisable.new(entity, reason: reason)]
           end
-
-          if shares_by_percent.size != 1
-            return [Action::ProgramDisable.new(entity,
-                                               reason: 'Shares of different sizes exist, cannot auto buy '\
-                                                       "#{corporation.name} from #{source_name(corporation, source)}")]
-          end
-
-          share = shares_by_percent.values.first.first
 
           reason = should_stop_applying_program(entity, program, share)
           return [Action::ProgramDisable.new(entity, reason: reason)] if reason
@@ -540,9 +548,10 @@ module Engine
       end
 
       def program_sources(program)
+        return [:market] if from_market?(program)
         return program.sources.map(&:to_sym) if program.sources
 
-        [from_market?(program) ? :market : :ipo]
+        [:ipo]
       end
 
       def source_shares(corporation, source)
@@ -551,8 +560,10 @@ module Engine
           @game.share_pool.shares_by_corporation[corporation]
         when :treasury
           @game.buyable_treasury_shares(corporation)
-        else
+        when :ipo
           corporation.ipo_shares
+        else
+          raise GameError, "Unknown share source: #{source}"
         end
       end
 
@@ -562,8 +573,10 @@ module Engine
           'market'
         when :treasury
           'Treasury'
-        else
+        when :ipo
           @game.ipo_name(corporation)
+        else
+          raise GameError, "Unknown share source: #{source}"
         end
       end
 

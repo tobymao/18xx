@@ -75,4 +75,28 @@ describe Engine::Game::G1871::Step::BuySellParSplitShares do
     expect(action).to be_a(Engine::Action::BuyShares)
     expect(action.bundle.owner).to eq(game.share_pool)
   end
+
+  describe '1871_game_end_final_phase' do
+    it 'buys a new program for A from the market despite reserved IPO shares' do
+      data = JSON.parse(File.read('public/fixtures/1871/1871_game_end_final_phase.json'))
+      game = Engine::Game.load(data, at_action: 90, strict: true).maybe_raise!
+      corporation = game.corporation_by_id('A')
+      player = game.current_entity
+      until_condition = player.num_shares_of(corporation, ceil: false) + 1
+      program = Engine::Action::ProgramBuyShares.new(
+        player,
+        corporation: corporation,
+        until_condition: until_condition,
+        sources: [:ipo]
+      )
+
+      action = game.round.active_step.activate_program_buy_shares(player, program).first
+
+      expect(corporation.ipo_shares).not_to be_empty
+      expect(corporation.ipo_shares.none?(&:buyable)).to be(true)
+      expect(program.from_market).to be(true)
+      expect(action).to be_a(Engine::Action::BuyShares)
+      expect(action.bundle.owner).to eq(game.share_pool)
+    end
+  end
 end

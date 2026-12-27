@@ -59,6 +59,35 @@ describe Engine::Game::G1862::Game do
       expect(treasury_first.bundle.price).to eq(44)
     end
 
+    it 'moves to the next source when the first has mixed share sizes' do
+      game = fixture_at_action(387, clear_cache: true)
+      corporation = game.corporation_by_id('N&S')
+      player = game.current_entity
+      market_percents = game.share_pool.shares_by_corporation[corporation]
+                        .select { |share| game.round.active_step.can_buy?(player, share.to_bundle) }
+                        .map(&:percent).uniq.sort
+
+      action = activate(game, corporation, sources: %i[market treasury])
+
+      expect(market_percents).to eq([10, 30])
+      expect(action).to be_a(Engine::Action::BuyShares)
+      expect(action.bundle.owner).to eq(corporation)
+      expect(action.bundle.percent).to eq(10)
+    end
+
+    it 'keeps stopping an old program when its source has mixed share sizes' do
+      game = fixture_at_action(387)
+      corporation = game.corporation_by_id('N&S')
+      player = game.current_entity
+      until_condition = player.num_shares_of(corporation, ceil: false) + 1
+      program = program_for(game, corporation, until_condition: until_condition, from_market: true)
+
+      result = game.round.active_step.activate_program_buy_shares(player, program).first
+
+      expect(result).to be_a(Engine::Action::ProgramDisable)
+      expect(result.reason).to eq('Shares of different sizes exist, cannot auto buy N&S from market')
+    end
+
     it 'uses the next selected source when the first is empty' do
       game = fixture_at_action(533)
       corporation = game.corporation_by_id('N&S')

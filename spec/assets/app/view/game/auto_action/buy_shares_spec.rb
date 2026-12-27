@@ -91,6 +91,40 @@ describe View::Game::AutoAction::BuyShares do
     expect(selected_value(rendered, 'source_1')).to eq('treasury')
   end
 
+  it 'labels a single available source as Buy from' do
+    game = fixture_game('public/fixtures/1870/1870_game_end_bank.json', 185)
+    rendered = render_component(game, game.corporation_by_id('MKT'))
+
+    expect(labels(rendered)).to include('Buy from')
+    expect(labels(rendered)).not_to include('First source')
+  end
+
+  it 'does not offer reserved IPO shares in 1893 AGV' do
+    game = fixture_game('public/fixtures/1893/1893_game_end_bank.json', 57)
+    corporation = game.corporation_by_id('AGV')
+
+    rendered = render_component(game, corporation)
+
+    expect(corporation.ipo_shares).not_to be_empty
+    expect(corporation.ipo_shares.none?(&:buyable)).to be(true)
+    expect(option_values(rendered, 'source_1')).to eq(%w[market])
+    expect(selected_value(rendered, 'source_1')).to eq('market')
+    expect(input(rendered, 'source_1')[:label]).to eq('Buy from')
+  end
+
+  it 'does not offer reserved IPO shares in 1871 A' do
+    game = fixture_game('public/fixtures/1871/1871_game_end_final_phase.json', 90)
+    corporation = game.corporation_by_id('A')
+
+    rendered = render_component(game, corporation)
+
+    expect(corporation.ipo_shares).not_to be_empty
+    expect(corporation.ipo_shares.none?(&:buyable)).to be(true)
+    expect(option_values(rendered, 'source_1')).to eq(%w[market])
+    expect(selected_value(rendered, 'source_1')).to eq('market')
+    expect(input(rendered, 'source_1')[:label]).to eq('Buy from')
+  end
+
   it 'offers IPO, market, and treasury sources in preference slots' do
     game = fixture_game('public/fixtures/18NewEngland/73885.json', 340)
     rendered = render_component(game, game.corporation_by_id('D&H'))
@@ -100,6 +134,18 @@ describe View::Game::AutoAction::BuyShares do
     expect(option_values(rendered, 'source_3')).to eq(['', 'ipo', 'market', 'treasury'])
     expect(selected_value(rendered, 'source_1')).to eq('ipo')
     expect(selected_value(rendered, 'source_2')).to be_nil
+    expect(labels(rendered)).to include('First source', 'Second source', 'Third source')
+  end
+
+  it 'keys source selects by corporation so a corporation change resets them' do
+    game = fixture_game('public/fixtures/18NewEngland/73885.json', 340)
+    dh = render_component(game, game.corporation_by_id('D&H'))
+    cvt = render_component(game, game.corporation_by_id('CVT'))
+
+    expect(input(dh, 'source_2')[:key]).to eq('D&H_source_2')
+    expect(input(dh, 'source_3')[:key]).to eq('D&H_source_3')
+    expect(input(cvt, 'source_2')[:key]).to eq('CVT_source_2')
+    expect(input(cvt, 'source_3')[:key]).to eq('CVT_source_3')
   end
 
   it 'shows a saved multi-source order' do
@@ -153,10 +199,11 @@ describe View::Game::AutoAction::BuyShares do
   end
 
   it 'does not offer treasury in 1870 during an operating round' do
-    game = fixture_game('public/fixtures/1870/1870_game_end_bank.json', 237)
-    corporation = game.corporation_by_id('MP')
+    game = fixture_game('public/fixtures/1870/1870_game_end_bank.json', 130)
+    corporation = game.corporation_by_id('SLSF')
 
     expect(game.round.stock?).to be(false)
+    expect(corporation.ipo_shares.any?(&:buyable)).to be(true)
     expect(corporation.treasury_shares).not_to be_empty
 
     rendered = render_component(game, corporation)

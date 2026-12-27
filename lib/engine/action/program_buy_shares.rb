@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../game_error'
 require_relative 'base'
 require_relative 'program_enable'
 
@@ -10,6 +11,7 @@ module Engine
       attr_reader :corporation, :until_condition, :sources, :auto_pass_after
 
       REQUIRED_ARGS = %i[corporation until_condition].freeze
+      SOURCES = %i[ipo market treasury].freeze
 
       def initialize(entity, corporation:, until_condition:, from_market: false, sources: nil,
                      auto_pass_after: false)
@@ -18,7 +20,12 @@ module Engine
         # Either float, or number of shares the player should have to exit the condition.
         @until_condition = until_condition
         @from_market = from_market
-        @sources = sources&.map(&:to_sym)
+        @sources = sources&.map do |source|
+          source = source.to_sym
+          raise ActionError, "Unknown share source: #{source}" unless SOURCES.include?(source)
+
+          source
+        end
         @auto_pass_after = auto_pass_after
       end
 
@@ -62,8 +69,10 @@ module Engine
           'market'
         when :treasury
           'Treasury'
-        else
+        when :ipo
           'IPO'
+        else
+          raise ActionError, "Unknown share source: #{source}"
         end
       end
 

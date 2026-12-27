@@ -43,7 +43,8 @@ module View
         def render_sources(form)
           options = source_options
           order = source_order
-          SOURCE_LABELS.first(options.size).each_with_index.map do |label, index|
+          labels = options.size == 1 ? ['Buy from'] : SOURCE_LABELS
+          labels.first(options.size).each_with_index.map do |label, index|
             render_source_select(form, label, index, options, order[index])
           end
         end
@@ -59,6 +60,7 @@ module View
 
           render_input(label,
                        id: "source_#{index + 1}",
+                       key: "#{selected.id}_source_#{index + 1}",
                        el: 'select',
                        children: values,
                        inputs: form)
@@ -71,7 +73,6 @@ module View
           shares_value = float_checked ? owned + 1 : condition.to_i
           available = source_options.sum { |source| source_share_count(source[:key]) }
           max_shares = [owned + available, shares_value].max
-          max_shares = owned if max_shares < owned
 
           shares_input = render_input(
             'Until at',
@@ -176,7 +177,7 @@ module View
         def source_options
           configured = configured_sources || []
           options = []
-          if !selected.ipo_shares.empty? || configured.include?(:ipo)
+          if selected.ipo_shares.any?(&:buyable) || configured.include?(:ipo)
             options << { key: :ipo, id: 'ipo', name: @game.ipo_name(selected) }
           end
           if !@game.share_pool.shares_by_corporation[selected].empty? || configured.include?(:market)
