@@ -229,10 +229,20 @@ svg {
   filter: drop-shadow(1px 0px 2px #555);
 }
 
+:root {
+  --bg: #ffffff;
+  --font: #000000;
+}
+
+body, #app {
+  background-color: var(--bg);
+  color: var(--font);
+}
+
 @media (prefers-color-scheme: dark) {
-  body {
-    background-color: black;
-    color: gainsboro;
+  :root {
+    --bg: #000000;
+    --font: #ffffff;
   }
 
   button, .button_link, input, select, textarea {

@@ -256,7 +256,7 @@ class Api < Roda
 
     <<~HTML
       <!DOCTYPE html>
-      <html>
+      <html#{HtmlSafe.theme_style_attr(needs[:user])}>
         <head>
            <meta charset="utf-8">
            <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, minimum-scale=1.0, user-scalable=0">
@@ -274,6 +274,19 @@ class Api < Roda
            <meta id="theme_ms" rel="msapplication-navbutton-color" name="msapplication-navbutton-color" content="#ffffff">
            <meta id="theme_apple" rel="apple-mobile-web-app-status-bar-style" name="apple-mobile-web-app-status-bar-style" content="#ffffff">
            <link rel="stylesheet" href="/assets/main.css">
+           <script>
+             (function() {
+               var root = document.documentElement;
+               var colors = { bg: '--bg', font: '--font' };
+               for (var key in colors) {
+                 if (root.style.getPropertyValue(colors[key])) continue;
+                 try {
+                   var value = JSON.parse(localStorage.getItem(key));
+                   if (value) root.style.setProperty(colors[key], value);
+                 } catch (e) {}
+               }
+             })();
+           </script>
            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
         </head>
         <body>

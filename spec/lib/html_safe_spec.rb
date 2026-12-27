@@ -52,6 +52,39 @@ describe HtmlSafe do
     end
   end
 
+  describe '.safe_color' do
+    it 'accepts hex, named, and functional CSS colors' do
+      ['#fff', '#fff8e7', '#fff8e7cc', 'red', 'rgb(255, 248, 231)', 'hsl(60 50% 90% / 50%)'].each do |color|
+        expect(described_class.safe_color(color)).to eq(color)
+      end
+    end
+
+    it 'rejects values that could break out of a style attribute or inject CSS' do
+      ['#fff" onload="x', 'red; background:url(//evil)', 'red!</style>', "red\nblue", nil].each do |color|
+        expect(described_class.safe_color(color)).to be_nil
+      end
+    end
+  end
+
+  describe '.theme_style_attr' do
+    it 'renders no style for a logged out visitor or empty settings' do
+      expect(described_class.theme_style_attr(nil)).to eq('')
+      expect(described_class.theme_style_attr(settings: {})).to eq('')
+    end
+
+    it 'renders only the theme colors present in the user settings' do
+      expect(described_class.theme_style_attr(settings: { 'bg' => '#101820' }))
+        .to eq(' style="--bg: #101820"')
+      expect(described_class.theme_style_attr(settings: { bg: '#fff8e7', font: '#1a2b3c' }))
+        .to eq(' style="--bg: #fff8e7; --font: #1a2b3c"')
+    end
+
+    it 'ignores unsafe color values' do
+      user = { settings: { 'bg' => '#fff" onload="alert(1)', 'font' => 'red; background:url(//evil)' } }
+      expect(described_class.theme_style_attr(user)).to eq('')
+    end
+  end
+
   describe '.safe_pin' do
     it 'accepts a real hex pin' do
       expect(described_class.safe_pin('01fc40d00')).to eq('01fc40d00')
