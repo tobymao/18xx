@@ -40,12 +40,9 @@ module View
         if event['key'] == 'Enter'
           message = event['target']['value']
           if message.strip != ''
-            line = { user: @user, created_at: Time.now.to_i, message: message }
-            add_line(line)
+            add_line(user: @user, created_at: Time.now.to_i, message: message)
             event['target']['value'] = ''
-            @connection.post('/chat', message: message) do |data|
-              apply_server_time(line, data['created_at']) if data['created_at']
-            end
+            @connection.post('/chat', message: message)
           end
         end
       end
@@ -115,11 +112,6 @@ module View
     def add_line(data)
       data[:message] = parse_message(data[:message])
       store(:log, @log << data)
-    end
-
-    def apply_server_time(line, created_at)
-      line[:created_at] = created_at
-      store(:log, @log)
     end
   end
 end
