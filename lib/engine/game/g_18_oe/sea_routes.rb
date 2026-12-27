@@ -101,18 +101,8 @@ module Engine
         end
 
         def port_hex_nodes(hex, corporation)
-          return [] unless corporation
-
-          nodes = []
-          ports.each_key do |hex_id|
-            place = hex_by_id(hex_id)
-            next unless place
-
-            place.tile.nodes.each do |node|
-              nodes << node if port_marker_hexes(node, corporation).include?(hex)
-            end
-          end
-          nodes
+          ports.keys.filter_map { |id| hex_by_id(id) }.flat_map { |place| place.tile.nodes }
+            .select { |node| port_marker_hexes(node, corporation).include?(hex) }
         end
 
         def offshore_ferry_end(anchor)

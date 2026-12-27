@@ -855,6 +855,24 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(port_route.connection_hexes).to eq(city_route.connection_hexes)
       expect(port_route.revenue).to eq(city_route.revenue)
     end
+
+    it 'cycles Y34 between its two fitting ports' do
+      fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))
+      game = Engine::Game.load(fixture, at_action: 399, strict: false)
+      corp = game.corporation_by_id('PLM')
+      train = game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
+      game.buy_train(corp, train, :free)
+      route = Engine::Route.new(game, game.phase, train, routes: []).tap { |r| r.routes = [r] }
+      route.touch_node(game.hex_by_id('O28').tile.cities.first)
+      click = lambda do
+        route.disambiguate_node(game.port_hex_nodes(game.hex_by_id('Y34'), corp))
+        route.connection_data.first&.dig(:left)&.hex&.id
+      end
+
+      expect(click.call).to eq('X33')
+      expect(click.call).to be_nil
+      expect(click.call).to eq('X35')
+    end
   end
 
   describe 'route step help' do
