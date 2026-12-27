@@ -111,4 +111,20 @@ module G18OESpecHelpers
   def round_step(round, klass)
     round.steps.find { |s| s.is_a?(klass) }
   end
+
+  def expected_track_help(used, total, terrain: [], b: false, row: false, red_zones: nil)
+    text = "Used #{used}/#{total} track points"
+    unless terrain.empty?
+      points = terrain.map { |color| "1 #{color}-terrain point" }.join(' + ')
+      text = "#{text} + #{points} (yellow lays only)"
+    end
+    entries = ['Yellow 1', 'Upgrade 2']
+    entries << 'Upgrade without cities 1' if b
+    entries << 'Metropolis yellow 2'
+    entries << 'Metropolis upgrade 4'
+    lines = [text, entries.join('; ')]
+    lines << 'Right-of-Way green lay: all remaining points' if row
+    lines << "Red zones: #{red_zones}" if red_zones
+    lines
+  end
 end

@@ -63,7 +63,7 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
       expect(hex.tile.color).to eq(:yellow)
       expect(hex.assigned?('BBE')).to be(true)
       expect(lnwr.cash).to eq(cash)
-      expect(track_step(@round).help).to eq('5 track points')
+      expect(track_step(@round).help).to eq(expected_track_help(1, 6))
     end
 
     it 'computes potential tile colors for the private in phase 2 without raising' do
@@ -227,7 +227,7 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
       brandt_lay!(hex)
 
       expect(hex.assigned?('BBE')).to be(true)
-      expect(track_step(@round).help).to eq('3 track points')
+      expect(track_step(@round).help).to eq(expected_track_help(0, 3))
       expect(minor_f.abilities.first.count_this_or).to eq(1)
     end
   end
@@ -397,7 +397,7 @@ describe 'G18OE Brandt & Brandau, Engineers (§14.9)' do
       expect(token_hex.assigned?('BBE')).to be(false)
       expect(cash - lnwr.cash).to eq(45)
       expect(game.bank.cash - bank_cash).to eq(45)
-      expect(removal_step.help).to eq('4 track points')
+      expect(removal_step.help).to eq(expected_track_help(2, 6))
       expect(game.brandt_blocked?(lnwr, token_hex)).to be(false)
       expect(removal_step.tracker_available_hex(lnwr, token_hex)).not_to be_nil
     end

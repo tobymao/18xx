@@ -99,9 +99,15 @@ module Engine
         end
 
         def right_of_way?(entity, hex)
+          return false unless hex.tile.color == :yellow
+          return false unless hex.tile.cities.empty?
+
+          right_of_way_available?(entity)
+        end
+
+        def right_of_way_available?(entity)
           @game.right_of_way_open?(entity, remaining_tile_points(entity)) &&
-            hex.tile.color == :yellow &&
-            hex.tile.cities.empty? &&
+            entity.tokens.first&.city &&
             (@game.loading || (!@round.home_connectable_at_start && !home_connectable?(entity)))
         end
 

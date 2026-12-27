@@ -1158,6 +1158,10 @@ module Engine
           self.class::TRACK_RIGHTS_COST[region] || 0
         end
 
+        def minor_track_rights_zones
+          self.class::TRACK_RIGHTS_ZONES & self.class::MINOR_TRACK_RIGHTS_CHITS.keys
+        end
+
         def track_rights_zone_name(region)
           self.class::TRACK_RIGHTS_ZONE_NAMES.fetch(region, region)
         end
@@ -1326,14 +1330,33 @@ module Engine
         end
 
         def tile_point_cost(entity, old_tile:)
-          upgrade = old_tile.color != :white
-          return 1 if upgrade && old_tile.cities.empty? && entity.abilities.include?(@minor_b_ability)
+          tile_point_cost_for(
+            entity,
+            upgrade: old_tile.color != :white,
+            cities: !old_tile.cities.empty?,
+            metropolis: metropolis_hex?(old_tile.hex),
+            terrain_point: !terrain_point_ability(entity, old_tile).nil?
+          )
+        end
 
-          base_cost = upgrade ? 2 : 1
-          base_cost *= 2 if metropolis_hex?(old_tile.hex)
-          return base_cost unless terrain_point_ability(entity, old_tile)
+        def tile_point_cost_for(entity, upgrade:, cities: true, metropolis: false, terrain_point: false)
+          return 1 if upgrade && !cities && entity.abilities.include?(@minor_b_ability)
 
-          base_cost - 1
+          cost = upgrade ? 2 : 1
+          cost *= 2 if metropolis
+          terrain_point ? cost - 1 : cost
+        end
+
+        def tile_point_costs(entity)
+          costs = {
+            yellow: tile_point_cost_for(entity, upgrade: false),
+            upgrade: tile_point_cost_for(entity, upgrade: true),
+            metropolis_yellow: tile_point_cost_for(entity, upgrade: false, metropolis: true),
+            metropolis_upgrade: tile_point_cost_for(entity, upgrade: true, metropolis: true),
+          }
+          upgrade_without_cities = tile_point_cost_for(entity, upgrade: true, cities: false)
+          costs[:upgrade_without_cities] = upgrade_without_cities if upgrade_without_cities != costs[:upgrade]
+          costs
         end
 
         def zero_point_tile_lays_available?(entity)
