@@ -39,6 +39,7 @@ class App < Snabberb::Component
 
   def render
     setup_logger
+    update_root_colors
 
     props = {
       props: { id: 'app' },
@@ -47,7 +48,6 @@ class App < Snabberb::Component
         color: color_for(:font) || 'currentColor',
         minHeight: '98vh',
         padding: '0 2vmin 2vmin 2vmin',
-        transition: 'background-color 1s ease',
       },
     }
 
@@ -57,6 +57,16 @@ class App < Snabberb::Component
       h(View::Confirm),
       render_content,
     ])
+  end
+
+  def update_root_colors
+    %x{
+      var root = document.documentElement;
+      if (root && root.style) {
+        root.style.setProperty('--bg', #{color_for(:bg)});
+        root.style.setProperty('--font', #{color_for(:font)});
+      }
+    }
   end
 
   def render_content
