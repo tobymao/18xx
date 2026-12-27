@@ -45,6 +45,7 @@ module Engine
       @revenue = nil
       @revenue_str = nil
       @check_distance = nil
+      @stops = nil
 
       return if !all && only_routes
 
@@ -54,7 +55,6 @@ module Engine
       @distance = nil
       @hexes = nil
       @paths = nil
-      @stops = nil
       @subsidy = nil
       @visited_stops = nil
       @check_connected = nil
@@ -203,20 +203,18 @@ module Engine
       @routes.each { |r| r.clear_cache!(all: true) }
     end
 
-    # hex with multiple offboards was clicked - determine which one to
+    # multiple nodes on a hex were clicked - determine which one to
     # connect to the route
     #
     # we pick the one next to the first/last node in connected_data
     # If both nodes could connect, cycle through them
     def disambiguate_node(nodes)
-      onodes = nodes.select(&:offboard?)
-
       # find first and last nodes in current route
       list = connection_data.empty? ? [@last_node].compact : [head[:left], tail[:right]]
       return if list.empty?
 
       # if those match either of the nodes in the tile, use it and remember it
-      if (match = onodes.find { |n| list.include?(n) })
+      if (match = nodes.find { |n| list.include?(n) })
         touch_node(match)
         @last_offboard = [match]
         return
@@ -224,7 +222,7 @@ module Engine
 
       # otherwise use a node on the tile that connects to the current route
       # if multiple, ignore the most recently used one
-      candidates = onodes.select { |node| list.any? { |last| select(last, node)[0] } }
+      candidates = nodes.select { |node| list.any? { |last| select(last, node)[0] } }
       if candidates.size > 1
         touch_node((candidates - @last_offboard)[0])
         @last_offboard = []

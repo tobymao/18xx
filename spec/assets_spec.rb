@@ -1232,6 +1232,24 @@ describe 'Assets' do
       end
     end
 
+    it 'colors an 18OE double town a route reaches only across the sea' do
+      fixture = JSON.parse(File.read('public/fixtures/18OE/full_game_7p.json'))
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+        game = Engine::Game.load(JSON.parse(#{fixture.to_json.inspect}), at_action: 971)
+        train = game.route_trains(game.corporation_by_id('RCP')).first
+        route = Engine::Route.new(game, game.phase, train, routes: [])
+        route.routes = [route]
+        route.touch_node(game.hex_by_id('Z1').tile.cities.first)
+        route.touch_node(game.hex_by_id('AC6').tile.double_towns.first)
+        [route.revenue, View::Game::Hex.html(hex: game.hex_by_id('AC6'), routes: [route], game: game)]
+      RUBY
+      revenue, html = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(revenue).to eq(50)
+      expect(html.scan('fill="#A40122"').size).to eq(2)
+    end
+
     it 'highlights the 18OE port hexes GWR can use in the run routes step' do
       fixture = JSON.parse(File.read('public/fixtures/18OE/full_game_7p.json'))
       data = fixture.merge('actions' => fixture['actions'].take_while { |a| a['id'] <= 948 })
