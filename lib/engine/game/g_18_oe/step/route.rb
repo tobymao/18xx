@@ -37,7 +37,19 @@ module Engine
 
           def available_hex(entity, hex)
             graph = @game.graph_for_entity(entity)
-            graph.reachable_hexes(entity)[hex] || graph.usable_port_hexes(entity)[hex]
+            reachable = graph.reachable_hexes(entity)[hex]
+            port_marker = graph.usable_port_hexes(entity)[hex]
+            return false if !reachable && !port_marker
+
+            network = graph.sea_connectivity(entity)
+            city_limit = route_city_limit(entity)
+            savings = sea_reductions(entity, network)
+            return port_marker_available?(entity, network, hex, city_limit, savings) if port_marker
+
+            cost = network.tile_cost(hex, hex.tile)
+            return true unless cost
+
+            within_route_range?(cost, city_limit, minimum_city_stops(entity, hex), savings)
           end
 
           def auto_actions(entity)
@@ -196,6 +208,50 @@ module Engine
           end
 
           private
+
+          def route_city_limit(entity)
+            limit = @game.largest_city_limit(entity)
+            return limit if !entity.respond_to?(:corporation?) || !entity.corporation?
+            return limit unless combining_offered?(entity)
+
+            combined = @game.double_head_candidates(entity).sum { |train| @game.distance(train).first }
+            combined > limit ? combined : limit
+          end
+
+          def sea_reductions(entity, network)
+            reduction = @game.sea_reduction(@game.phase) || 0
+            savings = network.port_token_hex_ids.size * reduction
+            savings += reduction if entity.respond_to?(:abilities) && @game.minor_h_reduction?(entity)
+            savings
+          end
+
+          def port_marker_available?(entity, network, hex, city_limit, savings)
+            @game.ports.each do |hex_id, exits|
+              port_hex = @game.hex_by_id(hex_id)
+              next unless port_hex
+
+              exits.each do |exit, entry|
+                next if entry[:dead_end] || !entry[:port]
+                next unless @game.port_marker_hex(hex_id, exit) == hex
+
+                cost = network.anchor_costs(port_hex)[exit]
+                next unless cost
+                return true if within_route_range?(cost, city_limit, minimum_city_stops(entity, port_hex), savings)
+              end
+            end
+            false
+          end
+
+          def minimum_city_stops(entity, hex)
+            return 1 if @game.pass_through_cities(entity).any? { |city| city.hex == hex }
+
+            nodes = hex.tile.nodes
+            nodes.empty? || nodes.any?(&:town?) ? 1 : 2
+          end
+
+          def within_route_range?(cost, city_limit, min_cities, savings)
+            cost.zero? || cost <= 2 * (city_limit - min_cities + savings)
+          end
 
           def attach_add_on!(train, type)
             save_original_train!(train)

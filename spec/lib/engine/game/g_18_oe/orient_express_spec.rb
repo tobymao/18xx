@@ -477,6 +477,90 @@ describe 'G18OE Orient Express (§12)' do
     end
   end
 
+  describe 'port range highlight for Orient Express (§11.3.4, §12.1)' do
+    let(:round) do
+      major
+      enter_round!(game, game.operating_round(1))
+    end
+    let(:step) { round_step(round, Engine::Game::G18OE::Step::Route) }
+    let(:two) { train_for(major, '2+2') }
+    let(:three) { train_for(major, '3') }
+    let(:four) { train_for(major, '4') }
+    let(:constantinople) { game.hex_by_id('AA82') }
+    let(:constantinople_port) { game.hex_by_id('AB73') }
+
+    before do
+      allow(game).to receive(:can_run_route?).and_return(true)
+      allow(step).to receive(:current_entity).and_return(major)
+    end
+
+    def put_token!(hex_id, corporation = major)
+      city_at(hex_id).place_token(corporation, corporation.next_token, free: true, check_tokenable: false)
+      game.clear_graph
+    end
+
+    def combine!(*trains)
+      step.process_double_head_trains(Engine::Action::DoubleHeadTrains.new(major, trains: trains))
+      major.trains.find { |train| game.combined_train?(train) }
+    end
+
+    it 'lights Constantinople, its port and the starting city before and after combining without changing the offer' do
+      put_token!('M28')
+      two
+      three
+      four
+
+      expect(step.actions(major)).to include('run_routes', 'double_head_trains')
+      expect(game.orient_express_reachable?(major)).to be(true)
+      expect(step.available_hex(major, constantinople)).to be(true)
+      expect(step.available_hex(major, constantinople_port)).to be(true)
+      expect(step.available_hex(major, game.hex_by_id('M28'))).to be(true)
+
+      combined = combine!(two, three, four)
+
+      expect(game.route_trains(major)).to eq([combined])
+      expect(step.combining_offered?(major)).to be(false)
+      expect(step.available_hex(major, constantinople)).to be(true)
+      expect(step.available_hex(major, constantinople_port)).to be(true)
+      expect(step.available_hex(major, game.hex_by_id('M28'))).to be(true)
+    end
+
+    it 'uses only a single train limit when a major has one train left' do
+      put_token!('M28')
+      two
+
+      expect(step.combining_offered?(major)).to be(false)
+      expect(step.available_hex(major, constantinople)).to be(false)
+    end
+
+    it 'uses only a single train limit when a major has only permanent trains' do
+      put_token!('M28')
+      train_for(major, '5')
+      train_for(major, '6')
+
+      expect(step.combining_offered?(major)).to be(false)
+      expect(step.available_hex(major, constantinople)).to be(false)
+    end
+
+    it 'uses only a single train limit when a major has already run its trains' do
+      put_token!('M28')
+      [two, three, four].each { |train| train.operated = true }
+
+      expect(step.combining_offered?(major)).to be(false)
+      expect(step.available_hex(major, constantinople)).to be(false)
+    end
+
+    it 'uses only a single train limit for a regional' do
+      put_token!('M28', regional)
+      two
+      three
+      four
+
+      expect(step.combining_offered?(regional)).to be(false)
+      expect(step.available_hex(regional, constantinople)).to be(false)
+    end
+  end
+
   describe 'first-time bonus (§12.2)' do
     let(:round) do
       major

@@ -1146,6 +1146,36 @@ describe 'Assets' do
 
       expect(opacity.call('L21')).to eq('1')
       expect(opacity.call('Z29')).to eq('0.5')
+      expect(opacity.call('AH85')).to eq('0.5')
+      expect(opacity.call('AB73')).to eq('0.5')
+      expect(opacity.call('AC4')).to eq('0.5')
+    end
+
+    it 'highlights the 18OE port hexes RCP can use and dims ports out of its range' do
+      fixture = JSON.parse(File.read('public/fixtures/18OE/full_game_7p.json'))
+      data = fixture.merge('actions' => fixture['actions'].take_while { |a| a['id'] <= 971 })
+      html = render(titles: ['18OE'], app_route: '/game/1', game_data: data,
+                    user: { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } })
+      game = Engine::Game.load(fixture, at_action: 971, strict: true)
+      hexes = game.hexes.reject(&:ignore_for_axes)
+      start_x = hexes.map(&:x).min + 1
+      start_y = hexes.map(&:y).min + 1
+      opacity = lambda do |hex_id|
+        hex = game.hex_by_id(hex_id)
+        x = (((100 * Math.sqrt(3) / 2) * (hex.x - start_x + 1)) + 100).round(2)
+        y = ((150 * (hex.y - start_y + 1)) + 100).round(2)
+        tag = html[/<g transform="translate\(#{Regexp.escape(x.to_s)}, #{Regexp.escape(y.to_s)}\)[^>]*>/]
+        tag&.match(/opacity="([^"]+)"/)&.[](1)
+      end
+
+      expect(opacity.call('AC4')).to eq('1')
+      expect(opacity.call('X1')).to eq('1')
+      expect(opacity.call('AC6')).to eq('1')
+      expect(opacity.call('Z1')).to eq('1')
+      expect(opacity.call('Z3')).to eq('1')
+      expect(opacity.call('AH85')).to eq('0.5')
+      expect(opacity.call('AB73')).to eq('0.5')
+      expect(opacity.call('AA26')).to eq('0.5')
     end
 
     it 'renders tutorial to the end' do
