@@ -111,12 +111,11 @@ module Engine
 
         step = @steps.find do |s|
           next unless s.active?
+          next true if s.actions(action.entity).include?(type)
 
-          process = s.actions(action.entity).include?(type)
-          blocking = s.blocking?
-          raise GameError, "Blocking step #{s.description} cannot process action #{type} at #{action.id}" if blocking && !process
+          raise GameError, "Blocking step #{s.description} cannot process action #{type} at #{action.id}" if s.blocking?
 
-          blocking || process
+          next false
         end
         raise GameError, "No step found for action #{type} at #{action.id}: #{action.to_h}" unless step
 

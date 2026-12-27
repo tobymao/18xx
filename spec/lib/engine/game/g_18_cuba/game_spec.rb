@@ -285,6 +285,18 @@ module Engine
           end
         end
 
+        describe '#clear_graph_for_entity' do
+          it 'recomputes the graphs of majors and minors, whichever of them acts' do
+            [[minor, major], [major, minor]].each do |acting, other|
+              graph = game.graph_for_entity(other)
+              hexes = graph.connected_hexes(other)
+              game.clear_graph_for_entity(acting)
+
+              expect(graph.connected_hexes(other)).not_to be(hexes)
+            end
+          end
+        end
+
         describe 'FEC' do
           let(:fec) { game.corporation_by_id('FEC') }
           let(:ms) { game.corporation_by_id('MS') }

@@ -42,10 +42,10 @@ prod_up_b : prod_link data_dir ensure_prod_env
 prod_up_b_d : prod_link data_dir ensure_prod_env
 	$(CONTAINER_COMPOSE) up --build --detach
 prod_rack_up_b_d : prod_link data_dir ensure_prod_env
-	$(CONTAINER_COMPOSE) up --build --no-deps --detach rack && \
-		$(CONTAINER_COMPOSE) up --build --no-deps --detach queue && \
+	$(CONTAINER_COMPOSE) up --build --force-recreate --no-deps --detach rack && \
+		$(CONTAINER_COMPOSE) up --build --force-recreate --no-deps --detach queue && \
 		sleep 20 && \
-		$(CONTAINER_COMPOSE) up --build --no-deps --detach rack_backup
+		$(CONTAINER_COMPOSE) up --build --force-recreate --no-deps --detach rack_backup
 
 # remotely deploy latest master in prod
 prod_deploy : clean

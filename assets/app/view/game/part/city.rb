@@ -391,6 +391,7 @@ module View
           region_weights.each do |r, w|
             increment_weight_for_regions(r, w)
           end
+          record_revenue_circle(revenue, displacement, rotation) if @revenue_circles
 
           revert_angle = render_location[:angle] + rotation
           h(:g, { attrs: { transform: "rotate(#{rotation})" } }, [
@@ -401,6 +402,16 @@ module View
                 force: @city.pass?),
             ]),
           ])
+        end
+
+        def record_revenue_circle(revenue, displacement, rotation)
+          distance = displacement || 0
+          angle = (render_location[:angle] + rotation) * Math::PI / 180
+          @revenue_circles << {
+            x: render_location[:x] + (distance * Math.cos(angle)),
+            y: render_location[:y] + (distance * Math.sin(angle)),
+            r: SingleRevenue.radius_for_revenue(revenue),
+          }
         end
 
         def render_box(slots)
