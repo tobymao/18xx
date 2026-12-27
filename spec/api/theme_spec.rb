@@ -3,6 +3,10 @@
 require 'api_helper'
 
 describe 'Page theme colors', :api do
+  before do
+    allow(Bus).to receive(:cache) { |_key, **_opts, &block| block.call }
+  end
+
   let(:user) do
     user = create_user('theme_spec_user')
     user.settings['consent'] = true
