@@ -82,6 +82,12 @@ describe 'POST /api/game/<game_id>/action', :api do
       action.except('id', 'user', 'created_at', 'original_id')
     end
 
+    def without_auto_action_times(action)
+      return action unless action['auto_actions']
+
+      action.merge('auto_actions' => action['auto_actions'].map { |auto_action| auto_action.except('created_at') })
+    end
+
     def save_actions(game, actions)
       now = Time.now
       rows = actions.map do |action|
@@ -122,7 +128,7 @@ describe 'POST /api/game/<game_id>/action', :api do
           saved = game.actions_dataset.last
           expect(saved.action_id).to eq(action_id)
           expect(saved.user_id).to eq(player(expected[:by]).id)
-          expect(saved.action.to_h).to eq(stored(action))
+          expect(without_auto_action_times(saved.action.to_h)).to eq(without_auto_action_times(stored(action)))
           expect(game.reload.values)
             .to include(status: 'active', **expected.slice(:round, :turn), acting: [player(expected[:acting]).id])
         end
@@ -217,6 +223,40 @@ describe 'POST /api/game/<game_id>/action', :api do
       end
     end
 
+    context 'when the client sends timestamps' do
+      let(:fixture) { '1846/222264' }
+      let(:action_id) { 28 }
+
+      it 'uses the server time for the action, its auto actions, and the response' do
+        submitted = action.merge('created_at' => 5)
+        submitted['auto_actions'] = action['auto_actions'].map { |auto_action| auto_action.merge('created_at' => 6) }
+        old_times = game.actions(reload: true).map(&:created_at_ts)
+
+        sent = {}
+        allow(MessageBus).to receive(:publish) { |channel, data| sent[channel] = data }
+        status, body = post_action(submitted, user: player(1))
+
+        expect(status).to eq(200)
+        saved = game.actions_dataset.last
+        now = Time.now.to_i
+        expect(saved.created_at_ts).to be_within(5).of(now)
+        expect(saved.action.to_h).not_to have_key('created_at')
+        saved_auto_times = saved.action['auto_actions'].map { |auto_action| auto_action['created_at'] }
+        expect(saved_auto_times).to all(be_within(5).of(now))
+        expect(saved_auto_times).not_to include(6)
+
+        broadcasted = sent["/game/#{game.id}"]
+        expect(broadcasted['created_at']).to eq(saved.created_at_ts)
+        expect(broadcasted['auto_actions'].map { |auto_action| auto_action['created_at'] }).to eq(saved_auto_times)
+        expect(body['action']['created_at']).to eq(saved.created_at_ts)
+        expect(body['action']['auto_actions'].map { |auto_action| auto_action['created_at'] }).to eq(saved_auto_times)
+
+        new_times = game.reload.actions.map(&:created_at_ts)
+        expect(new_times.first(old_times.size)).to eq(old_times)
+        expect(new_times.last).to eq(saved.created_at_ts)
+      end
+    end
+
     context 'when the action is a message' do
       it 'saves one from the sender without changing whose turn it is' do
         state = { round: 'Auction Round', turn: 1, acting: [player(1).id] }
@@ -245,6 +285,17 @@ describe 'POST /api/game/<game_id>/action', :api do
 
       it 'lets the owner send one as another player' do
         expect_success(message(player(3)), user: owner)
+      end
+
+      it 'uses the server time instead of the sender timestamp' do
+        sent = {}
+        allow(MessageBus).to receive(:publish) { |channel, data| sent[channel] = data }
+        status, body = post_action(message(player(2)).merge('created_at' => 5), user: player(2))
+
+        expect(status).to eq(200)
+        saved = game.actions_dataset.last
+        expect(sent["/game/#{game.id}"]['created_at']).to eq(saved.created_at_ts)
+        expect(body['action']['created_at']).to eq(saved.created_at_ts)
       end
     end
   end
@@ -308,6 +359,14 @@ describe 'POST /api/game/<game_id>/action', :api do
       expected = message(owner).merge('user' => owner.id, 'created_at' => saved.created_at_ts, :_client_id => nil)
       expect(sent).to eq("/game/#{game.id}" => expected)
       expect(saved.action_id).to eq(1)
+    end
+
+    it 'returns the saved action with its server time' do
+      status, body = post_action(action.merge('created_at' => 5), user: owner)
+
+      expect(status).to eq(200)
+      saved = game.actions_dataset.first
+      expect(body['action']).to include('id' => 1, 'created_at' => saved.created_at_ts)
     end
 
     it 'refuses an action without metadata' do

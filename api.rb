@@ -112,13 +112,15 @@ class Api < Roda
       hr.is 'chat', method: 'post' do
         not_authorized! unless user
 
+        created_at = Time.now.to_i
         publish(
           '/chat',
           100,
           user: user.to_h,
           message: hr.params['message'],
-          created_at: Time.now.to_i,
+          created_at: created_at,
         )
+        { created_at: created_at }
       end
     end
   end

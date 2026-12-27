@@ -145,6 +145,9 @@ module View
             if (error = data['error'])
               store(:flash_opts, "The server did not accept this action due to: #{error}... refreshing.")
               `setTimeout(function() { location.reload() }, 5000)`
+            elsif (saved = data['action'])
+              apply_server_action_timestamps(action, game, saved)
+              store(:game, game)
             end
           end
         else
@@ -162,6 +165,41 @@ module View
         clear_ui_state
         store(:flash_opts, e.message)
         `setTimeout(function() { self['$store']('game', Opal.nil) }, 10)`
+      end
+
+      def apply_server_action_timestamps(action, game, saved)
+        created_at = saved['created_at']
+        return unless created_at
+
+        saved_auto_actions = saved['auto_actions'] || []
+        action.created_at = created_at
+        saved_auto_actions.each_with_index do |saved_auto, index|
+          next unless (auto_action = action.auto_actions[index])
+
+          auto_action.created_at = saved_auto['created_at'] if saved_auto['created_at']
+        end
+        action.clear_cache
+
+        [@game_data[:actions], @game_data['actions']].each do |actions|
+          next unless actions
+
+          data_action = actions.reverse.find { |a| a['id'] == action.id }
+          update_action_hash_timestamps(data_action, created_at, saved_auto_actions) if data_action
+        end
+
+        raw_action = game.raw_actions.reverse.find { |a| a['id'] == action.id }
+        update_action_hash_timestamps(raw_action, created_at, saved_auto_actions) if raw_action
+      end
+
+      def update_action_hash_timestamps(action, created_at, saved_auto_actions)
+        action['created_at'] = created_at
+        auto_actions = action['auto_actions'] || []
+        saved_auto_actions.each_with_index do |saved_auto, index|
+          auto_action = auto_actions[index]
+          next unless auto_action
+
+          auto_action['created_at'] = saved_auto['created_at'] if saved_auto['created_at']
+        end
       end
 
       def clear_ui_state
