@@ -65,4 +65,14 @@ describe Engine::Game::G1871::Step::BuySellParSplitShares do
 
     expect(auto_buy(mainline, until_condition: shares_owned).first).to be_a(Engine::Action::ProgramDisable)
   end
+
+  it 'keeps forcing legacy programs to buy from the market' do
+    program = Engine::Action::ProgramBuyShares.new(player, corporation: mainline, until_condition: 5)
+    action = step.activate_program_buy_shares(player, program).first
+
+    expect(program.sources).to be_nil
+    expect(program.from_market).to be(true)
+    expect(action).to be_a(Engine::Action::BuyShares)
+    expect(action.bundle.owner).to eq(game.share_pool)
+  end
 end

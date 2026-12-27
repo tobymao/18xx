@@ -7,18 +7,18 @@ module Engine
   module Action
     class ProgramBuyShares < ProgramEnable
       attr_accessor :from_market
-      attr_reader :corporation, :until_condition, :from_treasury, :auto_pass_after
+      attr_reader :corporation, :until_condition, :sources, :auto_pass_after
 
       REQUIRED_ARGS = %i[corporation until_condition].freeze
 
-      def initialize(entity, corporation:, until_condition:, from_market: false, from_treasury: false,
+      def initialize(entity, corporation:, until_condition:, from_market: false, sources: nil,
                      auto_pass_after: false)
         super(entity)
         @corporation = corporation
         # Either float, or number of shares the player should have to exit the condition.
         @until_condition = until_condition
         @from_market = from_market
-        @from_treasury = from_treasury
+        @sources = sources&.map(&:to_sym)
         @auto_pass_after = auto_pass_after
       end
 
@@ -27,24 +27,25 @@ module Engine
           corporation: game.corporation_by_id(h['corporation']),
           until_condition: h['until_condition'],
           from_market: h['from_market'],
-          from_treasury: h['from_treasury'] || false,
+          sources: h['sources']&.map(&:to_sym),
           auto_pass_after: h['auto_pass_after'],
         }
       end
 
       def args_to_h
-        {
+        args = {
           'corporation' => @corporation.id,
           'until_condition' => @until_condition,
           'from_market' => @from_market,
-          'from_treasury' => @from_treasury,
-          'auto_pass_after' => @auto_pass_after,
         }
+        args['sources'] = @sources.map(&:to_s) if @sources
+        args['auto_pass_after'] = @auto_pass_after
+        args
       end
 
       def to_s
-        source = if @from_treasury
-                   'Treasury'
+        source = if @sources
+                   @sources.map { |s| source_name(s) }.join(' then ')
                  elsif @from_market
                    'market'
                  else
@@ -53,6 +54,17 @@ module Engine
         condition = @until_condition == 'float' ? 'floated' : "#{@until_condition} shares"
         suffix = @auto_pass_after ? ', then auto pass' : ''
         "Buy #{corporation.name} from #{source} until #{condition}#{suffix}"
+      end
+
+      def source_name(source)
+        case source
+        when :market
+          'market'
+        when :treasury
+          'Treasury'
+        else
+          'IPO'
+        end
       end
 
       def disable?(game)

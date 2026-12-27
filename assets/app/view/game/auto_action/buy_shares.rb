@@ -8,6 +8,8 @@ module View
       class BuyShares < Base
         needs :buy_corporation, store: true, default: nil
 
+        SOURCE_LABELS = ['First source', 'Second source', 'Third source'].freeze
+
         def name
           "Auto Buy Shares#{' (Enabled)' if @settings}"
         end
@@ -27,83 +29,83 @@ module View
 
           children << h(:div, render_corporation_selector(form))
           children << h(Corporation, corporation: selected)
-
-          first_radio = !checked?
-
-          # Because the program does not deactivate it could be there
-          # is nothing left in the ipo/market/float. Show it anyway
-          # if it is activated
-
-          float = render_until_float(form, first_radio)
-          children << float if float
-
-          first_radio = false if float
-          ipo = render_ipo(form, first_radio)
-          children << ipo if ipo
-
-          first_radio = false if ipo || float
-          market = render_market(form, first_radio)
-          children << market if market
-
-          first_radio = false if market
-          treasury = render_treasury(form, first_radio)
-          children << treasury if treasury
-
+          children.concat(render_sources(form))
+          children.concat(render_target(form))
           children << render_auto_pass(form, @settings)
 
           subchildren = [render_button(@settings ? 'Update' : 'Enable') { enable(form) }]
-          subchildren << render_disable(@settings) if @settings
+          subchildren << render_disable if @settings
           children << h(:div, subchildren)
 
           children
         end
 
-        def render_until_float(form, first_radio)
-          return if selected.floated? && checked? != :float
-
-          # There is a settings and it's floated, otherwise true if not selected already
-          h(:div, [render_input('Until float',
-                                id: 'float',
-                                type: 'radio',
-                                name: 'mode',
-                                inputs: form,
-                                attrs: {
-                                  name: 'mode_options',
-                                  checked: first_radio || checked? == :float,
-                                })])
+        def render_sources(form)
+          options = source_options
+          order = source_order
+          SOURCE_LABELS.first(options.size).each_with_index.map do |label, index|
+            render_source_select(form, label, index, options, order[index])
+          end
         end
 
-        def render_ipo(form, first_radio)
-          return if selected.ipo_shares.empty? && checked? != :from_ipo
+        def render_source_select(form, label, index, options, selected_key)
+          values = []
+          values << h(:option, { attrs: { value: '' } }, '(none)') if index.positive?
+          options.each do |source|
+            attrs = { value: source[:id] }
+            attrs[:selected] = true if source[:key] == selected_key
+            values << h(:option, { attrs: attrs }, source[:name])
+          end
 
-          render_share_choice(form,
-                              selected.ipo_shares,
-                              'ipo',
-                              @game.ipo_name(selected),
-                              first_radio || checked? == :from_ipo)
+          render_input(label,
+                       id: "source_#{index + 1}",
+                       el: 'select',
+                       children: values,
+                       inputs: form)
         end
 
-        def render_market(form, checked)
-          return if @game.share_pool.shares_by_corporation[selected].empty? && checked? != :from_market
+        def render_target(form)
+          owned = @sender.num_shares_of(selected, ceil: false)
+          condition = target_condition
+          float_checked = condition == 'float'
+          shares_value = float_checked ? owned + 1 : condition.to_i
+          available = source_options.sum { |source| source_share_count(source[:key]) }
+          max_shares = [owned + available, shares_value].max
+          max_shares = owned if max_shares < owned
 
-          checked = corp_settings&.until_condition != 'float' && corp_settings&.from_market if corp_settings
-
-          render_share_choice(form,
-                              @game.share_pool.shares_by_corporation[selected],
-                              'market',
-                              'Market',
-                              checked)
-        end
-
-        def render_treasury(form, first_radio)
-          shares = treasury_shares(selected)
-          return if shares.empty? && checked? != :from_treasury
-
-          render_share_choice(form,
-                              shares,
-                              'treasury',
-                              'Treasury',
-                              first_radio || checked? == :from_treasury)
+          shares_input = render_input(
+            'Until at',
+            id: 'until_shares',
+            type: :number,
+            inputs: form,
+            attrs: {
+              min: owned,
+              max: max_shares,
+              value: shares_value,
+              required: true,
+            },
+            input_style: { width: '5rem' },
+            container_style: { margin: '0' },
+          )
+          float_input = render_input('Until float',
+                                     id: 'float',
+                                     type: 'radio',
+                                     name: 'mode',
+                                     inputs: form,
+                                     attrs: {
+                                       name: 'target_options',
+                                       checked: float_checked,
+                                     })
+          shares_input_radio = render_input([shares_input, ' share(s)'],
+                                            id: 'shares',
+                                            type: 'radio',
+                                            name: 'mode',
+                                            inputs: form,
+                                            attrs: {
+                                              name: 'target_options',
+                                              checked: !float_checked,
+                                            })
+          [float_input, shares_input_radio]
         end
 
         def render_auto_pass(form, _settings)
@@ -131,81 +133,91 @@ module View
                         children: values, inputs: form)]
         end
 
-        def render_share_choice(form, shares, name, print_name, checked)
-          owned = @sender.num_shares_of(selected, ceil: false)
-          default_value = owned + 1
-          default_value = @settings&.until_condition if checked && @settings && @settings&.until_condition != 'float'
-
-          input = render_buy_from_input(print_name, name, form, owned, owned + shares.size, default_value)
-
-          h(:div, render_shares_input(input, name, form, checked))
-        end
-
-        def render_buy_from_input(print_name, name, form, min, max, val)
-          render_input(
-            "Buy from #{print_name} until at ",
-            id: "buy_#{name}",
-            type: :number,
-            inputs: form,
-            attrs: {
-              min: min,
-              max: max,
-              value: val,
-              required: true,
-            },
-            input_style: { width: '5rem' },
-            container_style: { margin: '0' },
-          )
-        end
-
-        def render_shares_input(input, name, form, checked)
-          [render_input([input, 'share(s)'],
-                        id: name,
-                        type: 'radio',
-                        name: 'mode',
-                        inputs: form,
-                        attrs: {
-                          name: 'mode_options',
-                          checked: checked,
-                        })]
-        end
-
         def enable(form)
           @settings = params(form)
 
           corporation = @game.corporation_by_id(@settings['corporation'])
           auto_pass_after = @settings['auto_pass_after']
+          until_condition = @settings['float'] ? 'float' : @settings['until_shares'].to_i
 
-          until_condition, from_market, from_treasury = conditions
+          sources = []
+          source_options.each_index do |index|
+            value = @settings["source_#{index + 1}"]
+            next if !value || value.empty?
+
+            source = value.to_sym
+            sources << source unless sources.include?(source)
+          end
+          if sources.empty?
+            first_source = source_options.first
+            default_source = source_order.first || (first_source ? first_source[:key] : nil)
+            sources << default_source if default_source
+          end
 
           process_action(
             Engine::Action::ProgramBuyShares.new(
               @sender,
               corporation: corporation,
               until_condition: until_condition,
-              from_market: from_market,
-              from_treasury: from_treasury,
+              from_market: false,
+              sources: sources,
               auto_pass_after: auto_pass_after,
             )
           )
         end
 
-        def conditions
-          return ['float', false, false] if @settings['float']
-          return [@settings['buy_ipo'].to_i, false, false] if @settings['ipo']
-          return [@settings['buy_market'].to_i, true, false] if @settings['market']
-          return [@settings['buy_treasury'].to_i, false, true] if @settings['treasury']
+        def target_condition
+          return corp_settings.until_condition if corp_settings
+          return 'float' unless selected.floated?
 
-          [0, true, false]
+          @sender.num_shares_of(selected, ceil: false) + 1
         end
 
-        def checked?
-          return :float if corp_settings&.until_condition == 'float'
-          return :from_treasury if corp_settings&.from_treasury
-          return :from_market if corp_settings&.from_market
-          return :from_ipo if corp_settings
+        def source_options
+          configured = configured_sources || []
+          options = []
+          if !selected.ipo_shares.empty? || configured.include?(:ipo)
+            options << { key: :ipo, id: 'ipo', name: @game.ipo_name(selected) }
+          end
+          if !@game.share_pool.shares_by_corporation[selected].empty? || configured.include?(:market)
+            options << { key: :market, id: 'market', name: 'Market' }
+          end
+          if !@game.buyable_treasury_shares(selected).empty? || (configured.include?(:treasury) && treasury_allowed?)
+            options << { key: :treasury, id: 'treasury', name: 'Treasury' }
+          end
+          options
+        end
 
-          false
+        def source_order
+          configured = configured_sources
+          return configured if configured
+
+          options = source_options
+          options.empty? ? [] : [options.first[:key]]
+        end
+
+        def configured_sources
+          return unless corp_settings
+
+          sources = corp_settings.sources
+          return sources.map(&:to_sym) if sources
+
+          [corp_settings.from_market ? :market : :ipo]
+        end
+
+        def treasury_allowed?
+          !selected.ipo_is_treasury? && @game.can_buy_treasury_shares?
+        end
+
+        def source_share_count(source)
+          case source
+          when :market
+            @game.share_pool.shares_by_corporation[selected].size
+          when :treasury
+            @game.buyable_treasury_shares(selected).size
+          else
+            selected.ipo_shares.size
+          end
         end
 
         def selected
@@ -222,14 +234,8 @@ module View
           @game.corporations.select do |corp|
             corp.ipoed && (!corp.ipo_shares.empty? ||
                            !@game.share_pool.shares_by_corporation[corp].empty? ||
-                           !treasury_shares(corp).empty?)
+                           !@game.buyable_treasury_shares(corp).empty?)
           end
-        end
-
-        def treasury_shares(corporation)
-          return [] if corporation.ipo_is_treasury?
-
-          corporation.treasury_shares.select(&:buyable)
         end
       end
     end
