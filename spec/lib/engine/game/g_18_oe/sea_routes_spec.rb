@@ -845,6 +845,51 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
     end
   end
 
+  describe 'clicking port hexes' do
+    include_context 'with 18OE route helpers'
+
+    let(:corp) { game.corporation_by_id('DSJ') }
+    let(:four) { buy_train!('4') }
+
+    before do
+      baltic!
+      token!('I50', corp)
+      token!('I52', corp)
+    end
+
+    it 'draws the same crossing and revenue by clicking two port hexes as by clicking the two cities' do
+      port_route = Engine::Route.new(game, game.phase, four, routes: [])
+      port_route.routes = [port_route]
+      [['I50', :offshore], ['I52', 0]].each do |hex_id, exit|
+        nodes = game.port_hex_nodes(game.port_marker_hex(hex_id, exit), corp)
+        expect(nodes.one?).to be(true)
+        port_route.touch_node(nodes.first)
+      end
+      city_route = route_through(four, city('I50'), city('I52'))
+
+      expect(port_route.connection_hexes).to eq(city_route.connection_hexes)
+      expect(port_route.revenue).to eq(city_route.revenue)
+    end
+
+    it 'cycles Y34 between its two fitting ports' do
+      fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))
+      game = Engine::Game.load(fixture, at_action: 399, strict: false)
+      corp = game.corporation_by_id('PLM')
+      train = game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
+      game.buy_train(corp, train, :free)
+      route = Engine::Route.new(game, game.phase, train, routes: []).tap { |r| r.routes = [r] }
+      route.touch_node(game.hex_by_id('O28').tile.cities.first)
+      click = lambda do
+        route.disambiguate_node(game.port_hex_nodes(game.hex_by_id('Y34'), corp))
+        route.connection_data.first&.dig(:left)&.hex&.id
+      end
+
+      expect(click.call).to eq('X33')
+      expect(click.call).to be_nil
+      expect(click.call).to eq('X35')
+    end
+  end
+
   describe 'route step help' do
     include_context 'with 18OE route helpers'
 
@@ -858,7 +903,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       token!('I50', corp)
       expect(Array(step.help).join).to include(
         'To cross the sea, run to a city or town at a public port (or a private one with your token), '\
-        'then click a city or town at another port.',
+        'then click a city or town at another port (or its lit port hex).',
         "Each sea zone uses 1 of the train's city limit; ferries are public track and use their distance.",
         'Each port token on the route saves 1.',
       )

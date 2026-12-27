@@ -681,7 +681,7 @@ module Engine
           white: {
             %w[
               A66 A68 A70 B47 B49 B55 B57 B63 B65 B69 B79 C46 C54 C56 C78
-              C80 D45 D55 D71 D73 D79 D85 E42 E48 E58 E66 E68 E74 E76 E80
+              C80 D45 D55 D71 D73 D79 D85 E42 E58 E66 E68 E74 E76 E80
               E84 E86 F51 F55 F69 F71 F75 F81 F83 F85 G50 G52 G54 G56 G70
               G72 G76 G78 G80 G82 G86 H19 H27 H43 H45 H53 H65 H67 H69 H75
               H77 H79 H81 I18 I28 I68 I74 I78 I82 J75 J79 J81 J83 J85 J87
@@ -906,6 +906,7 @@ module Engine
             ['K50'] => 'border=edge:2,type:impassable',
             # North Sea — Danish coast
             ['D47'] => 'town=revenue:0;border=edge:4,type:impassable;border=edge:5,type:impassable',
+            ['E48'] => 'border=edge:2,type:impassable',
             ['D49'] => 'border=edge:1,type:impassable',
             ['D51'] => 'town=revenue:0;border=edge:5,type:impassable;upgrade=cost:30,terrain:water',
             ['D53'] => 'town=revenue:0;border=edge:0,type:impassable;upgrade=cost:30,terrain:water',
