@@ -99,6 +99,15 @@ module Engine
           exits.map { |exit| [hex_id, exit] }
         end
 
+        def port_marker_hexes(node, corporation)
+          usable_ports(node, corporation).filter_map { |anchor| port_marker_hex(*anchor) }
+        end
+
+        def port_hex_nodes(hex, corporation)
+          ports.keys.filter_map { |id| hex_by_id(id) }.flat_map { |place| place.tile.nodes }
+            .select { |node| port_marker_hexes(node, corporation).include?(hex) }
+        end
+
         def offshore_ferry_end(anchor)
           links = ferry_links(*anchor)
           if anchor[1] == :offshore

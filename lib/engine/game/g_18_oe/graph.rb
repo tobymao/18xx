@@ -29,20 +29,13 @@ module Engine
           @usable_port_hexes[corporation] ||= begin
             reachable = reachable_hexes(corporation)
             hexes = {}
-            @game.ports.each do |hex_id, exits|
+            @game.ports.each_key do |hex_id|
               hex = @game.hex_by_id(hex_id)
               next unless hex
               next unless reachable[hex]
 
-              anchors = {}
               hex.tile.nodes.each do |node|
-                @game.usable_ports(node, corporation).each { |anchor| anchors[anchor] = true }
-              end
-              exits.each do |exit, entry|
-                next if entry[:dead_end] || !entry[:port] || !anchors[[hex_id, exit]]
-
-                marker = @game.port_marker_hex(hex_id, exit)
-                hexes[marker] = true if marker
+                @game.port_marker_hexes(node, corporation).each { |marker| hexes[marker] = true }
               end
             end
             hexes
