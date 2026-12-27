@@ -1079,18 +1079,18 @@ module Engine
             ['D25'] => 'offboard=revenue:yellow_20|green_40|brown_50|gray_50;path=a:0,b:_0;path=a:5,b:_0', # Scottish Highlands
             # North Sweden
             ['A56'] => 'city=revenue:yellow_30|green_50|brown_80|gray_100,slots:2;' \
-                       'path=a:1,b:_0;path=a:_0,b:0;path=a:_0,b:4;path=a:_0,b:5',
+                       'path=a:1,b:_0;path=a:_0,b:0;path=a:_0,b:4;path=a:_0,b:5;label=M',
             # Finland
             ['A64'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;' \
                        'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:4;label=Y',
             # Bergen
             ['B41'] => 'city=revenue:yellow_30|green_60|brown_80|gray_120,slots:2;' \
-                       'path=a:1,b:_0;path=a:_0,b:3;path=a:_0,b:4',
+                       'path=a:1,b:_0;path=a:_0,b:3;path=a:_0,b:4;label=M',
             ['B83'] => 'offboard=revenue:yellow_30|green_50|brown_60|gray_60;path=a:1,b:_0;' \
                        'path=a:0,b:_0', # Arkhangelsk
             # Moskva
             ['F87'] => 'city=revenue:yellow_30|green_50|brown_80|gray_100,slots:3;' \
-                       'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:2;path=a:_0,b:5',
+                       'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:2;path=a:_0,b:5;label=label:M,loc:3.5',
             ['N1'] => 'offboard=revenue:green_60|brown_100|gray_160;path=a:5,b:_0', # New York
             # Kharkov
             ['N87'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;' \
