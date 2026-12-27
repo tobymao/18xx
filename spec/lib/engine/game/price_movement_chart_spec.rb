@@ -50,19 +50,8 @@ module Engine
       [bundle, movement(corporation) { game.sell_shares_and_change_price(bundle) }]
     end
 
-    def sale_steps(bundle, president)
-      shares = bundle.num_shares
-      tens = bundle.percent / 10
-      {
-        'Each share sold' => shares,
-        'Each 10% sold' => tens,
-        'One or more shares sold' => 1,
-        'Each share sold by the president' => president ? shares : 0,
-        'Each 10% sold by the president' => president ? tens : 0,
-        'One or more shares sold by the president' => president ? 1 : 0,
-        'One or more shares sold by another player' => president ? 0 : 1,
-        'Shares sold' => 0,
-      }
+    def sale_steps(bundle)
+      { 'Each share sold' => bundle.num_shares, 'One or more shares sold' => 1 }
     end
 
     def expect_sales_to_match_chart(game)
@@ -74,7 +63,7 @@ module Engine
         game.stock_market.move(corporation, start, force: true)
         rows = game.share_sale_price_movements
         bundle, moved = sell(game, corporation, seller, count)
-        steps = sale_steps(bundle, seller == president)
+        steps = sale_steps(bundle)
         charted = rows.map { |label, change| charted_movement(change, steps.fetch(label)) }
 
         expect(moved).to eq(charted.reduce({}, :merge))
@@ -116,6 +105,10 @@ module Engine
           expect(game_class::SOLD_OUT_TOP_ROW_MOVEMENT).to eq(:none)
         end
 
+        it 'only has rules the chart covers' do
+          expect { game.price_movement_chart }.not_to raise_error
+        end
+
         it 'charts share sales as they move the price' do
           expect_sales_to_match_chart(game)
         end
@@ -131,10 +124,7 @@ module Engine
     end
 
     { '1889' => 'a 2D market', '18FL' => 'a linear market' }.each do |title, market|
-      %i[
-        down_share down_per_10 down_block down_block_pres left_share left_share_pres left_block left_block_pres
-        left_per_10_if_pres_else_left_one none
-      ].each do |sell_movement|
+      %i[down_share left_block].each do |sell_movement|
         it "charts #{sell_movement} sales on #{market}" do
           game = new_game(Engine.game_by_title(title))
           allow(game).to receive(:sell_movement).and_return(sell_movement)
@@ -142,20 +132,20 @@ module Engine
           expect_sales_to_match_chart(game)
         end
       end
+    end
 
-      { down_share: 2, down_block: 1, left_block: 1 }.each do |pool_share_drop, times|
-        it "charts a #{pool_share_drop} drop for shares in the market on #{market}" do
-          game_class = Engine.game_by_title(title)
-          stub_const("#{game_class}::POOL_SHARE_DROP", pool_share_drop)
-          game = new_game(game_class)
-          corporation = start_corporation(game)
-          bundle = ShareBundle.new(game.players.first.shares_of(corporation).reject(&:president))
-          game.share_pool.sell_shares(bundle)
-          moved = movement(corporation) { game.send(:stock_round).send(:finish_round) }
+    it 'raises for a share sale rule it does not chart' do
+      game = new_game(Engine.game_by_title('1889'))
+      allow(game).to receive(:sell_movement).and_return(:down_block)
 
-          expect(moved).to eq(charted_movement(game.pool_share_price_movements.first.last, times))
-        end
-      end
+      expect { game.price_movement_chart }.to raise_error(NotImplementedError)
+    end
+
+    it 'raises for a price drop for shares in the market' do
+      game_class = Engine.game_by_title('1889')
+      stub_const("#{game_class}::POOL_SHARE_DROP", :down_block)
+
+      expect { new_game(game_class).price_movement_chart }.to raise_error(NotImplementedError)
     end
 
     it 'charts the row ends of a 2D market' do
