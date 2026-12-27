@@ -64,7 +64,7 @@ describe View::Game::RouteSelector do
 
     context 'when Auto has been clicked' do
       let(:running) { false }
-      let(:found_routes) { [double('route', paths: [])] }
+      let(:found_routes) { [double('route', paths: [], revenue: 0)] }
 
       def click_auto
         callback = nil
@@ -190,11 +190,78 @@ describe View::Game::RouteSelector do
       router.running = false
       captured.last[:callback].call(route_list)
 
-      expect(component.store[:autofilled_routes]).to be_empty
-      expect(component.store[:routes]).to eq(route_list)
+      expect(component.store[:routes]).to equal(route_list)
+      expect(component.autofilled_route?(route_list.first)).to be(false)
 
       _next_router, next_opts = click_auto
       expect(next_opts[:routes]).to eq(route_list)
+    end
+
+    it 'keeps the previous routes and marks while Auto finds less revenue' do
+      component.generate_last_routes!
+      previous_routes = component.store[:routes].dup
+      low_route = last_run_route_for(trains.first)
+      router, opts = click_auto
+      router.running = false
+
+      expect(component.auto_revenue([low_route])).to be < component.auto_revenue(previous_routes)
+
+      opts[:callback].call([low_route])
+      expect(component.store[:routes]).to eq(previous_routes)
+      expect(component.store[:autofilled_routes]).to eq(previous_routes)
+      expect(component.store[:selected_route]).to equal(previous_routes.first)
+
+      opts[:callback].call([])
+      expect(component.store[:routes]).to eq(previous_routes)
+      expect(component.store[:autofilled_routes]).to eq(previous_routes)
+    end
+
+    it 'lets a later, better Auto result replace kept routes' do
+      component.generate_last_routes!
+      previous_routes = component.store[:routes].dup
+      low_route = last_run_route_for(trains.first)
+      better_route = last_run_route_for(trains.first)
+      allow(better_route).to receive(:revenue).and_return(component.auto_revenue(previous_routes) + 1)
+      router, opts = click_auto
+      router.running = false
+
+      opts[:callback].call([low_route])
+      expect(component.store[:routes]).to eq(previous_routes)
+
+      opts[:callback].call([better_route])
+      expect(component.store[:routes]).to eq([better_route])
+      expect(component.store[:selected_route]).to equal(better_route)
+      expect(component.autofilled_route?(better_route)).to be(false)
+    end
+
+    it 'does not let an invalid previous route block the Auto result' do
+      component.generate_last_routes!
+      previous_routes = component.store[:routes].dup
+      allow(previous_routes.last).to receive(:revenue).and_raise(Engine::GameError, 'invalid')
+      result = [last_run_route_for(trains.first)]
+      router, opts = click_auto
+      router.running = false
+
+      expect(component.auto_revenue(previous_routes)).to eq(-1)
+
+      opts[:callback].call(result)
+      expect(component.store[:routes]).to eq(result)
+      expect(component.store[:selected_route]).to equal(result.first)
+    end
+
+    it 'keeps a user-drawn route when a last-run route is invalid' do
+      component.generate_last_routes!
+      user_route, autofilled_route = component.store[:routes]
+      component.unmark_autofilled_route(user_route)
+      allow(autofilled_route).to receive(:revenue).and_raise(Engine::GameError, 'invalid')
+      router, opts = click_auto
+      router.running = false
+
+      expect(opts[:routes]).to eq([user_route])
+
+      opts[:callback].call(opts[:routes])
+      expect(component.store[:routes]).to eq([user_route])
+      expect(component.store[:selected_route]).to equal(user_route)
     end
 
     it 'keeps the previous routes and marking when the path walk fails' do
@@ -211,24 +278,35 @@ describe View::Game::RouteSelector do
       expect(component.store[:autofilled_routes]).to eq([autofilled_route])
     end
 
-    it 'clears the marking on Clear Train, Clear All, Reset and cleanup' do
+    it 'replaces the marks when autofilling again after Reset' do
       component.generate_last_routes!
-      first, second = component.store[:routes]
-      component.store(:selected_route, first, skip: true)
-      buttons.fetch('Clear Train').call
-      expect(component.store[:autofilled_routes]).to eq([second])
-
+      old_routes = component.store[:routes].dup
+      component.store(:selected_route, old_routes.first, skip: true)
       buttons.fetch('Clear All').call
-      expect(component.store[:autofilled_routes]).to be_empty
+      expect(component.store[:routes]).to eq(old_routes)
 
-      component.generate_last_routes!
       buttons.fetch('Reset').call
       expect(component.store[:routes]).to be_empty
-      expect(component.store[:autofilled_routes]).to be_empty
 
+      new_routes = component.generate_last_routes!
+
+      expect(component.store[:autofilled_routes]).to eq(new_routes)
+      expect(component.store[:autofilled_routes]).not_to include(*old_routes)
+    end
+
+    it 'unmarks an autofilled route after changing its size' do
+      game.define_singleton_method(:adjustable_train_sizes?) { |_entity| true }
+      game.define_singleton_method(:increase_route_train) { |_entity, _route| nil }
+      game.define_singleton_method(:decrease_route_train) { |_entity, _route| nil }
       component.generate_last_routes!
-      component.cleanup
-      expect(component.store[:autofilled_routes]).to be_empty
+      route = component.store[:routes].first
+      component.store(:selected_route, route, skip: true)
+
+      ['+Size', '-Size'].each do |label|
+        component.store(:autofilled_routes, component.store[:routes], skip: true)
+        buttons.fetch(label).call
+        expect(component.store[:autofilled_routes]).not_to include(route)
+      end
     end
 
     it 'clears stale marking when rendering after the corporation changes' do

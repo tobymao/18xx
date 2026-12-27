@@ -36,7 +36,7 @@ module View
 
         halts = operating[operating.keys.max]&.halts
         nodes = operating[operating.keys.max]&.nodes
-        last_run.map do |train, connection_hexes|
+        routes = last_run.map do |train, connection_hexes|
           next unless trains.include?(train)
 
           # A future enhancement to this could be to find trains and move the routes over
@@ -50,9 +50,10 @@ module View
             nodes: nodes[train],
           )
           @routes << route
-          mark_autofilled_route(route)
           route
         end.compact
+        store(:autofilled_routes, routes, skip: true)
+        routes
       end
 
       def render
@@ -232,7 +233,6 @@ module View
       def cleanup
         store(:selected_route, nil, skip: true)
         store(:routes, [], skip: true)
-        clear_autofilled_routes
         stop_autorouter
       end
 
@@ -253,13 +253,11 @@ module View
         clear = lambda do
           stop_autorouter
           @selected_route&.reset!
-          unmark_autofilled_route(@selected_route) if @selected_route
           store(:selected_route, @selected_route)
         end
 
         reset_all = lambda do
           stop_autorouter
-          clear_autofilled_routes
           @game.reset_adjustable_trains!(current_entity, @routes)
           @selected_route = nil
           store(:selected_route, @selected_route)
@@ -270,7 +268,6 @@ module View
         clear_all = lambda do
           stop_autorouter
           @routes.each(&:reset!)
-          clear_autofilled_routes
           store(:routes, @routes)
         end
 
@@ -292,12 +289,11 @@ module View
             callback: lambda do |routes|
               next unless current_autorouter?(router)
 
-              if routes.equal?(searched_routes)
-                @routes = previous_routes
-              else
-                @routes = routes
-                clear_autofilled_routes
-              end
+              @routes = if auto_revenue(routes) < auto_revenue(previous_routes)
+                          previous_routes
+                        else
+                          routes
+                        end
               @selected_route = @routes.first
               store(:autorouter_running, router.running, skip: true)
               store(:selected_route, @selected_route, skip: true)
@@ -325,7 +321,6 @@ module View
         delete_train = lambda do
           if @game.delete_route_train!(current_entity, @selected_route)
             stop_autorouter
-            unmark_autofilled_route(@selected_route)
             @routes.delete(@selected_route)
             @selected_route = @routes[0]
             store(:selected_route, @selected_route, skip: true)
@@ -383,6 +378,12 @@ module View
           h(:div, buttons),
           h(:button, { style: submit_style, attrs: { id: 'submit' }, on: { click: submit } }, 'Submit ' + revenue_str),
         ])
+      end
+
+      def auto_revenue(routes)
+        @game.routes_revenue(routes)
+      rescue Engine::GameError
+        -1
       end
 
       def dividend_chart

@@ -10,21 +10,13 @@ module View
       end
 
       def autofilled_route?(route)
-        @autofilled_routes.any? { |r| r.equal?(route) }
-      end
-
-      def mark_autofilled_route(route)
-        store(:autofilled_routes, @autofilled_routes + [route], skip: true) unless autofilled_route?(route)
+        @autofilled_routes.include?(route)
       end
 
       def unmark_autofilled_route(route)
         return unless autofilled_route?(route)
 
-        store(:autofilled_routes, @autofilled_routes.reject { |r| r.equal?(route) }, skip: true)
-      end
-
-      def clear_autofilled_routes
-        store(:autofilled_routes, [], skip: true)
+        store(:autofilled_routes, @autofilled_routes - [route], skip: true)
       end
 
       def stop_autorouter

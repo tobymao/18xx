@@ -56,7 +56,7 @@ describe View::Game::Runnable do
 
   it 'unmarks an autofilled route when a node is touched' do
     step_actions(['run_routes'])
-    component.mark_autofilled_route(route)
+    component.store(:autofilled_routes, [route], skip: true)
 
     component.touch_node(:node)
 
@@ -65,7 +65,7 @@ describe View::Game::Runnable do
 
   it 'unmarks an autofilled route when a node is disambiguated' do
     step_actions(['run_routes'])
-    component.mark_autofilled_route(route)
+    component.store(:autofilled_routes, [route], skip: true)
 
     component.disambiguate_node([:node])
 
