@@ -27,6 +27,16 @@ describe View::Game::Par do
     game.after_buy_company(player, company, company.value)
   end
 
+  def frost_pending_par_game(cash)
+    game = Engine::Game::GFrost1831::Game.new(%w[a b c], id: 1)
+    player = game.players.first
+    player.spend(player.cash - cash, game.bank)
+    game.players.size.times { game.process_action(Engine::Action::Pass.new(game.current_entity)) }
+    company = game.company_by_id('PGJ')
+    game.process_action(Engine::Action::Bid.new(player, company: company, price: company.value))
+    [game, game.corporation_by_id('GJ')]
+  end
+
   it 'keeps the counts when the player holds no shares of the corporation' do
     game = Engine::Game::G1830::Game.new(%w[a b c], seed: 42)
     player = game.players.first
@@ -157,5 +167,37 @@ describe View::Game::Par do
     corporation = game.corporations.find { |c| !c.ipoed }
 
     expect(render_buttons(game, corporation)).to eq(['$28', '$31', '$34', '$37', '$41', '$45'])
+  end
+
+  it 'does not count the Frost Grand Junction president share twice at 100' do
+    game, corporation = frost_pending_par_game(300)
+
+    expect(render_buttons(game, corporation)).to eq(
+      ['£60 (5)', '£70 (4)', '£80 (3)', '£90 (3)', '£100 (3)']
+    )
+  end
+
+  it 'does not count the Frost Grand Junction president share twice at 60' do
+    game, corporation = frost_pending_par_game(130)
+
+    expect(render_buttons(game, corporation)).to eq(['£60 (2)'])
+  end
+
+  it 'never shows fewer shares than held when Gotland available par cash is negative' do
+    game = Engine::Game::GSystem18::Game.new(['a'], optional_rules: [:map_Gotland], seed: 1)
+    game.assign_difficulty_level('hard')
+    player = game.players.first
+    corporation = game.corporations.find do |c|
+      c.all_abilities.any? do |a|
+        a.is_a?(Engine::Game::GSystem18::Gotland::FloatCost) && a.float_cost == 120
+      end
+    end
+    game.share_pool.transfer_shares(corporation.shares[1].to_bundle, player, price: 0)
+    player.set_cash(110, game.bank)
+    stock_round!(game)
+
+    expect(player.num_shares_of(corporation)).to eq(1)
+    expect(game.round.active_step.available_par_cash(player, corporation, share_price: 50)).to eq(-10)
+    expect(render_buttons(game, corporation)).to eq(['50 SEK (1)', '55 SEK (1)'])
   end
 end

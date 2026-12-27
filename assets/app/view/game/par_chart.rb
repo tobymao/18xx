@@ -3,7 +3,7 @@
 # attrs frozen_string_literal: true
 
 require 'view/game/actionable'
-require 'view/game/par_shares'
+require 'view/share_calculation'
 require 'lib/settings'
 
 module View
@@ -11,7 +11,7 @@ module View
     class ParChart < Snabberb::Component
       include Actionable
       include Lib::Settings
-      include ParShares
+      include View::ShareCalculation
 
       needs :corporation_to_par, default: nil
 

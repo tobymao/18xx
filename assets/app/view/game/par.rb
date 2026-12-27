@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 require 'view/game/actionable'
-require 'view/game/par_shares'
+require 'view/share_calculation'
 
 module View
   module Game
     class Par < Snabberb::Component
       include Actionable
-      include ParShares
+      include View::ShareCalculation
 
       needs :corporation
       needs :corporation_to_par, default: nil, store: true
