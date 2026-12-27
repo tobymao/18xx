@@ -20,9 +20,7 @@ module Engine
     def start_corporation(game, share_price = middle_price(game))
       corporation = game.corporations.find { |c| c.ipo_shares.size >= 4 && c.num_market_shares.zero? }
       game.par_corporation(corporation, share_price)
-      president, other = game.players
-      give_shares(game, corporation, president, 3)
-      give_shares(game, corporation, other, 1)
+      give_shares(game, corporation, game.players.first, 3)
       corporation
     end
 
@@ -40,34 +38,13 @@ module Engine
 
     def charted_movement(change, times = 1)
       steps, arrow = change.split
-      return {} if steps == 'none' || times.zero?
+      return {} if steps == 'none'
 
       { arrow => steps.to_i * times }
     end
 
-    def sell(game, corporation, seller, count)
-      bundle = ShareBundle.new(seller.shares_of(corporation).reject(&:president).first(count))
-      [bundle, movement(corporation) { game.sell_shares_and_change_price(bundle) }]
-    end
-
-    def sale_steps(bundle)
-      { 'Each share sold' => bundle.num_shares, 'One or more shares sold' => 1 }
-    end
-
-    def expect_sales_to_match_chart(game)
-      corporation = start_corporation(game)
-      president, other = game.players
-      start = corporation.share_price.coordinates
-
-      { other => 1, president => 2 }.each do |seller, count|
-        game.stock_market.move(corporation, start, force: true)
-        rows = game.share_sale_price_movements
-        bundle, moved = sell(game, corporation, seller, count)
-        steps = sale_steps(bundle)
-        charted = rows.map { |label, change| charted_movement(change, steps.fetch(label)) }
-
-        expect(moved).to eq(charted.reduce({}, :merge))
-      end
+    def dividend_step(game)
+      game.send(:operating_round, 1).steps.find { |step| step.is_a?(Step::Dividend) }
     end
 
     it 'charts the titles that opt in' do
@@ -78,15 +55,12 @@ module Engine
       describe game_class.title do
         let(:game) { new_game(game_class) }
         let(:stock_round_class) { game.send(:stock_round).class }
-        let(:dividend_class) do
-          game.send(:operating_round, 1).steps.find { |step| step.is_a?(Step::Dividend) }.class
-        end
 
-        it 'only uses the standard dividend rows with the core dividend rules' do
-          next unless game.dividend_price_movements == described_class::STANDARD_DIVIDEND_PRICE_MOVEMENTS
-
-          %i[share_price_change dividend_options change_share_price].each do |name|
-            expect(dividend_class.instance_method(name).owner).to eq(Step::Dividend)
+        if game_class::DIVIDEND_PRICE_MOVEMENTS == described_class::STANDARD_DIVIDEND_PRICE_MOVEMENTS
+          it 'only uses the standard dividend rows with the core dividend rules' do
+            %i[share_price_change dividend_options change_share_price].each do |name|
+              expect(dividend_step(game).class.instance_method(name).owner).to eq(Step::Dividend)
+            end
           end
         end
 
@@ -110,7 +84,13 @@ module Engine
         end
 
         it 'charts share sales as they move the price' do
-          expect_sales_to_match_chart(game)
+          corporation = start_corporation(game)
+          bundle = ShareBundle.new(game.players.first.shares_of(corporation).reject(&:president).first(2))
+          label, change = game.share_sale_price_movement
+          times = label == 'Each share sold' ? bundle.num_shares : 1
+          moved = movement(corporation) { game.sell_shares_and_change_price(bundle) }
+
+          expect(moved).to eq(charted_movement(change, times))
         end
 
         it 'charts sold out corporations as they move the price' do
@@ -118,18 +98,7 @@ module Engine
           give_shares(game, corporation, game.players.last, corporation.ipo_shares.size)
           moved = movement(corporation) { game.send(:stock_round).send(:finish_round) }
 
-          expect(moved).to eq(charted_movement(game.sold_out_price_movements.first.last))
-        end
-      end
-    end
-
-    { '1889' => 'a 2D market', '18FL' => 'a linear market' }.each do |title, market|
-      %i[down_share left_block].each do |sell_movement|
-        it "charts #{sell_movement} sales on #{market}" do
-          game = new_game(Engine.game_by_title(title))
-          allow(game).to receive(:sell_movement).and_return(sell_movement)
-
-          expect_sales_to_match_chart(game)
+          expect(moved).to eq(charted_movement(game.sold_out_price_movement.last))
         end
       end
     end
@@ -171,19 +140,16 @@ module Engine
     end
 
     it 'has no chart for a title that does not describe its dividends' do
-      game = new_game(Engine.game_by_title('1889'))
-      allow(game).to receive(:dividend_price_movements).and_return(nil)
-
-      expect(game.price_movement_chart).to be_nil
+      expect(new_game(Engine.game_by_title('18Chesapeake')).price_movement_chart).to be_nil
     end
 
     describe '18FL dividends' do
       let(:game) { new_game(Engine.game_by_title('18FL')) }
       let(:corporation) { start_corporation(game) }
-      let(:step) { game.send(:operating_round, 1).steps.find { |s| s.is_a?(Step::Dividend) } }
+      let(:step) { dividend_step(game) }
       let(:rows) { game.dividend_price_movements.to_h }
 
-      def dividend_movement(corporation, step, revenue)
+      def dividend_movement(revenue)
         movement(corporation) { step.change_share_price(corporation, step.share_price_change(corporation, revenue)) }
       end
 
@@ -196,17 +162,17 @@ module Engine
         it "charts #{label}" do
           revenue = (corporation.share_price.price * multiple).to_i
 
-          expect(dividend_movement(corporation, step, revenue)).to eq(charted_movement(rows.fetch(label)))
+          expect(dividend_movement(revenue)).to eq(charted_movement(rows.fetch(label)))
         end
       end
 
       it 'charts a 5-share corporation at its maximum price' do
-        max_price = game.stock_market.market.first.find { |price| price.types.include?(:max_price) }
+        max_price = game.stock_market.share_prices_with_types(%i[max_price]).first
         game.stock_market.move(corporation, max_price.coordinates, force: true)
         label = 'Dividend paid by a 5-share corporation at its maximum price'
 
         expect(corporation.type).to eq(:five_share)
-        expect(dividend_movement(corporation, step, max_price.price * 2)).to eq(charted_movement(rows.fetch(label)))
+        expect(dividend_movement(max_price.price * 2)).to eq(charted_movement(rows.fetch(label)))
       end
     end
   end

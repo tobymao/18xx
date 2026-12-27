@@ -17,8 +17,8 @@ module Engine
         [
           ['Action', 'Share Price Change'],
           *dividend_price_movements,
-          *share_sale_price_movements,
-          *sold_out_price_movements,
+          share_sale_price_movement,
+          sold_out_price_movement,
           *market_edge_price_movements,
         ]
       end
@@ -27,19 +27,19 @@ module Engine
         self.class::DIVIDEND_PRICE_MOVEMENTS
       end
 
-      def share_sale_price_movements
+      def share_sale_price_movement
         case sell_movement
         when :down_share
-          [['Each share sold', price_drop]]
+          ['Each share sold', '1 ↓']
         when :left_block
-          [['One or more shares sold', '1 ←']]
+          ['One or more shares sold', '1 ←']
         else
           raise NotImplementedError
         end
       end
 
-      def sold_out_price_movements
-        [['Corporation sold out at end of SR', self.class::SOLD_OUT_INCREASE ? price_rise : 'none']]
+      def sold_out_price_movement
+        ['Corporation sold out at end of SR', self.class::SOLD_OUT_INCREASE ? '1 ↑' : 'none']
       end
 
       def market_edge_price_movements
@@ -49,14 +49,6 @@ module Engine
           ['→ from the right end of a row', '1 ↑ instead'],
           ['← from the left end of a row', '1 ↓ instead'],
         ]
-      end
-
-      def price_rise
-        @stock_market.one_d? ? '1 →' : '1 ↑'
-      end
-
-      def price_drop
-        @stock_market.one_d? ? '1 ←' : '1 ↓'
       end
     end
   end
