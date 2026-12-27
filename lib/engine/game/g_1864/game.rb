@@ -318,6 +318,10 @@ module Engine
           PULLMAN_TOWNS
         end
 
+        def optimize_express_stops?
+          false
+        end
+
         def compute_stops(route)
           stops = super
           town_pay = route.train.distance.sum { |h| h['nodes'] == ['town'] ? h['pay'] : 0 }
