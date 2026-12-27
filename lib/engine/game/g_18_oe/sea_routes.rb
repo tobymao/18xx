@@ -255,9 +255,24 @@ module Engine
         end
 
         def route_distance_str(route)
-          stops = counted_stops(route).count { |stop| !stop.town? }
+          stops = counted_stops(route)
+          towns = stops.count(&:town?)
+          cities = stops.size - towns
+          distance = route_train_distance(route, route.train)
+          unless distance.is_a?(Numeric)
+            town_slots = [towns, distance.find { |row| row['nodes'] == ['town'] }['pay']].min
+            excess = towns - town_slots
+            city_row = distance.find { |row| row['nodes'].include?('city') }
+            if city_row['nodes'].include?('town') && excess.positive?
+              spare = [city_row['pay'] - cities, 0].max
+              cities += excess.clamp(0, spare)
+            end
+            towns = town_slots
+          end
+          text = "#{cities} + #{towns}"
           cost = sea_distance(route)
-          cost.positive? ? "#{stops} + #{cost} sea" : stops.to_s
+          text += " + #{cost} #{cost == 1 ? 'sea zone' : 'sea zones'}" if cost.positive?
+          text.tr(' ', "\u00a0")
         end
 
         def largest_city_limit(corporation)
