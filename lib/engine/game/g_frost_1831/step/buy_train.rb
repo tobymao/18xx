@@ -24,6 +24,10 @@ module Engine
             trains.select(&:from_depot?)
           end
 
+          def help
+            @game.forced_favor_help(current_entity)
+          end
+
           def choice_name
             "#{current_entity.name} cannot buy a train and no Faction can grant a Favor"
           end

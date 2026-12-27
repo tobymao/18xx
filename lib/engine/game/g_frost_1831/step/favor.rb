@@ -21,8 +21,8 @@ module Engine
             @game.favor_choices(entity.owner)
           end
 
-          def ability_view(_entity)
-            'GFrost1831::Favor'
+          def entity_choices_ability(entity)
+            @game.favor_choices_by_faction(entity.owner)
           end
 
           def process_choose_ability(action)

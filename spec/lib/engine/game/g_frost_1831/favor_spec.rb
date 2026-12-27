@@ -75,7 +75,9 @@ module Engine
 
             expect(favor.owner).to eq(cm)
             expect(game.round.actions_for(favor)).to eq(%w[choose_ability])
-            expect(game.round.step_for(favor, 'choose_ability').ability_view(favor)).to eq('GFrost1831::Favor')
+            by_faction = game.round.step_for(favor, 'choose_ability').entity_choices_ability(favor)
+            expect(by_faction.keys.map(&:id)).to eq(%w[TEC LOR GUA EXP])
+            expect(by_faction[game.faction_by_id('LOR')]).to include('LOR:TEC' => 'Spend Technicians Influence (←2)')
             expect(game.favor_choices(cm)).to include(
               'LOR:TEC' => 'Spend Technicians Influence (←2)',
               'LOR:none' => 'Without spending Influence (←4)',
@@ -192,6 +194,7 @@ module Engine
             request_favor('LOR:none')
 
             expect(game.forced_favor?(cm)).to be(true)
+            expect(step.help).to start_with("Forced Favor: #{cm.name} must buy a train (")
             expect(step.buyable_trains(cm)).to include(dl.trains.first)
 
             request_favor('GUA:none')

@@ -961,6 +961,20 @@ module Engine
           end
         end
 
+        def favor_choices_by_faction(corporation)
+          choices = favor_choices(corporation)
+          available_favor_factions.each_with_object({}) do |faction, by_faction|
+            faction_choices = choices.select { |choice, _| choice.start_with?("#{faction.id}:") }
+            by_faction[faction] = faction_choices unless faction_choices.empty?
+          end
+        end
+
+        def forced_favor_help(corporation)
+          return '' unless forced_favor?(corporation)
+
+          "Forced Favor: #{corporation.name} must buy a train (#{format_currency(cheapest_depot_train_price)})"
+        end
+
         def grant_favor!(corporation, choice)
           raise GameError, "#{choice} is not an available Favor" unless favor_choices(corporation).include?(choice)
 
