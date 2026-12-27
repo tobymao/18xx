@@ -235,7 +235,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
 
       expect(route.chains.first[:crossing].units).to eq(2)
       expect(game.sea_distance(route)).to eq(2)
-      expect(route.distance_str).to eq("2\u00a0+\u00a00\u00a0+\u00a02\u00a0sea\u00a0zones")
+      expect(route.distance_str).to eq("2+1\u00a0+\u00a02\u00a0sea\u00a0zones")
       expect(route.revenue).to eq(60)
       expect { explicit_route(two_plus_two, city('I50'), town('K60'), city('J63')).revenue }.to raise_error(Engine::RouteTooLong)
     end
@@ -244,7 +244,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       token!('J63', corp)
       route = explicit_route(two_plus_two, city('J63'), town('K60'))
 
-      expect(route.distance_str).to eq("1\u00a0+\u00a01")
+      expect(route.distance_str).to eq('1+1')
     end
 
     it 'shows one sea zone in the singular' do
@@ -252,7 +252,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       route = explicit_route(two_plus_two, city('I50'), town('K60'))
 
       expect(game.sea_distance(route)).to eq(1)
-      expect(route.distance_str).to eq("1\u00a0+\u00a01\u00a0+\u00a01\u00a0sea\u00a0zone")
+      expect(route.distance_str).to eq("1+1\u00a0+\u00a01\u00a0sea\u00a0zone")
     end
 
     it 'cancels the crossing with the København and Malmö tokens and charges the ferry (PB 4.5, row 3)' do
@@ -261,7 +261,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       route = route_through(four, city('I50'), city('I52'), town('H55'), town('K60'), city('J63'))
 
       expect(game.sea_distance(route)).to eq(1)
-      expect(route.distance_str).to eq("3\u00a0+\u00a00\u00a0+\u00a01\u00a0sea\u00a0zone")
+      expect(route.distance_str).to eq("3+2\u00a0+\u00a01\u00a0sea\u00a0zone")
       expect(route.revenue).to eq(80)
       expect { route_through(three, city('I50'), city('I52'), town('H55'), town('K60'), city('J63')).revenue }
         .to raise_error(Engine::RouteTooLong)
@@ -331,7 +331,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       token!('I50', corp)
       route = explicit_route(buy_train!('5'), city('I50'), offboard('N1'))
 
-      expect(route.distance_str).to eq("2\u00a0+\u00a00\u00a0+\u00a03\u00a0sea\u00a0zones")
+      expect(route.distance_str).to eq("2\u00a0+\u00a03\u00a0sea\u00a0zones")
       expect { route.revenue }.not_to raise_error
     end
 
@@ -352,7 +352,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       route = Engine::Route.new(game, game.phase, train, routes: [])
 
       expect(game.sea_distance(route)).to eq(0)
-      expect(game.route_distance_str(route)).to eq("0\u00a0+\u00a00")
+      expect(game.route_distance_str(route)).to eq('0')
     end
   end
 
@@ -394,7 +394,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       route = crossing_route(two_plus_two)
 
       expect(game.sea_distance(route)).to eq(0)
-      expect(route.distance_str).to eq("2\u00a0+\u00a01")
+      expect(route.distance_str).to eq('2+1')
       expect(route.revenue).to eq(70)
     end
 
@@ -410,7 +410,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       route = ferry_route(two_plus_two)
 
       expect(game.sea_distance(route)).to eq(0)
-      expect(route.distance_str).to eq("2\u00a0+\u00a01")
+      expect(route.distance_str).to eq('2+1')
       expect { game.check_distance(route, route.visited_stops) }.not_to raise_error
     end
 

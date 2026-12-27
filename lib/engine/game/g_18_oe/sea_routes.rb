@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'sea_crossing'
+require_relative '../cities_plus_towns_route_distance_str'
 
 module Engine
   module Game
@@ -9,6 +10,8 @@ module Engine
       RouterConnection = Struct.new(:connection_data, :corporation, :phase)
 
       module SeaRoutes
+        include CitiesPlusTownsRouteDistanceStr
+
         def ferry_track?(path)
           path.color == self.class::FERRY_TRACK_COLOR
         end
@@ -251,28 +254,15 @@ module Engine
         end
 
         def route_distance(route)
-          counted_stops(route).count { |stop| !stop.town? } + sea_distance(route)
+          without_pass_through_cities(visited_stops(route), route.corporation).sum(&:visit_cost)
         end
 
         def route_distance_str(route)
-          stops = counted_stops(route)
-          towns = stops.count(&:town?)
-          cities = stops.size - towns
-          distance = route_train_distance(route, route.train)
-          unless distance.is_a?(Numeric)
-            town_slots = [towns, distance.find { |row| row['nodes'] == ['town'] }['pay']].min
-            excess = towns - town_slots
-            city_row = distance.find { |row| row['nodes'].include?('city') }
-            if city_row['nodes'].include?('town') && excess.positive?
-              spare = [city_row['pay'] - cities, 0].max
-              cities += excess.clamp(0, spare)
-            end
-            towns = town_slots
-          end
-          text = "#{cities} + #{towns}"
+          text = super
           cost = sea_distance(route)
-          text += " + #{cost} #{cost == 1 ? 'sea zone' : 'sea zones'}" if cost.positive?
-          text.tr(' ', "\u00a0")
+          return text unless cost.positive?
+
+          "#{text} + #{cost} #{cost == 1 ? 'sea zone' : 'sea zones'}".tr(' ', "\u00a0")
         end
 
         def largest_city_limit(corporation)
