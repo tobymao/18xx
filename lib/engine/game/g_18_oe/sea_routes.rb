@@ -96,23 +96,20 @@ module Engine
           exits.map { |exit| [hex_id, exit] }
         end
 
+        def port_marker_hexes(node, corporation)
+          usable_ports(node, corporation).filter_map { |anchor| port_marker_hex(*anchor) }
+        end
+
         def port_hex_nodes(hex, corporation)
           return [] unless corporation
 
           nodes = []
-          ports.each do |hex_id, exits|
+          ports.each_key do |hex_id|
             place = hex_by_id(hex_id)
             next unless place
 
-            exits.each do |exit, _entry|
-              next unless port_usable?(hex_id, exit, corporation)
-              next unless port_marker_hex(hex_id, exit) == hex
-
-              place.tile.nodes.each do |node|
-                next unless anchor_attaches?(node, [hex_id, exit])
-
-                nodes << node unless nodes.include?(node)
-              end
+            place.tile.nodes.each do |node|
+              nodes << node if port_marker_hexes(node, corporation).include?(hex)
             end
           end
           nodes

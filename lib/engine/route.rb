@@ -203,20 +203,18 @@ module Engine
       @routes.each { |r| r.clear_cache!(all: true) }
     end
 
-    # hex with multiple offboards was clicked - determine which one to
+    # multiple nodes on a hex were clicked - determine which one to
     # connect to the route
     #
     # we pick the one next to the first/last node in connected_data
     # If both nodes could connect, cycle through them
     def disambiguate_node(nodes)
-      onodes = nodes.select(&:offboard?)
-
       # find first and last nodes in current route
       list = connection_data.empty? ? [@last_node].compact : [head[:left], tail[:right]]
       return if list.empty?
 
       # if those match either of the nodes in the tile, use it and remember it
-      if (match = onodes.find { |n| list.include?(n) })
+      if (match = nodes.find { |n| list.include?(n) })
         touch_node(match)
         @last_offboard = [match]
         return
@@ -224,44 +222,13 @@ module Engine
 
       # otherwise use a node on the tile that connects to the current route
       # if multiple, ignore the most recently used one
-      candidates = onodes.select { |node| list.any? { |last| select(last, node)[0] } }
+      candidates = nodes.select { |node| list.any? { |last| select(last, node)[0] } }
       if candidates.size > 1
         touch_node((candidates - @last_offboard)[0])
         @last_offboard = []
       elsif candidates.one?
         touch_node(candidates[0])
         @last_offboard = []
-      end
-    end
-
-    def touch_nodes(nodes)
-      return if nodes.empty?
-
-      if connection_data.empty?
-        touch_start_nodes(nodes)
-        return
-      end
-
-      endpoint = head[:left]
-      side = :head
-      unless nodes.include?(endpoint)
-        endpoint = tail[:right]
-        side = :tail
-        unless nodes.include?(endpoint)
-          fitting = nodes.find { |node| select(head[:left], node)[0] || select(tail[:right], node)[0] }
-          touch_node(fitting) if fitting
-          return
-        end
-      end
-
-      adjacent = side == :head ? head[:right] : tail[:left]
-      chain = side == :head ? head[:chain] : tail[:chain]
-      fitting = nodes.select { |node| node == endpoint || select(adjacent, node, chain)[0] }
-      if fitting.size > 1
-        replacement = fitting[(fitting.index(endpoint) + 1) % fitting.size]
-        replace_route_end(side, adjacent, replacement, chain)
-      else
-        touch_node(endpoint)
       end
     end
 
@@ -481,38 +448,6 @@ module Engine
     end
 
     private
-
-    def touch_start_nodes(nodes)
-      if @last_node
-        if nodes.include?(@last_node)
-          if nodes.one?
-            touch_node(@last_node)
-          else
-            current = nodes.index(@last_node)
-            touch_node(@last_node)
-            touch_node(nodes[(current + 1) % nodes.size])
-          end
-        else
-          fitting = nodes.find { |node| select(@last_node, node)[0] }
-          touch_node(fitting) if fitting
-        end
-      else
-        touch_node(nodes.first)
-      end
-    end
-
-    def replace_route_end(side, adjacent, replacement, old_chain)
-      chain = select(adjacent, replacement, old_chain)[0]
-      return unless chain
-
-      if side == :head
-        connection_data[0] = segment(chain, right: adjacent)
-      else
-        connection_data[-1] = segment(chain, left: adjacent)
-      end
-      @halts = nil
-      @routes.each { |r| r.clear_cache!(all: true) }
-    end
 
     def chain_id(paths)
       # deal with ambiguous intra-tile path

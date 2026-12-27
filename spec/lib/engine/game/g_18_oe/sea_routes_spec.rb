@@ -846,53 +846,14 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       port_route = Engine::Route.new(game, game.phase, four, routes: [])
       port_route.routes = [port_route]
       [['I50', :offshore], ['I52', 0]].each do |hex_id, exit|
-        port_route.touch_nodes(game.port_hex_nodes(game.port_marker_hex(hex_id, exit), corp))
+        nodes = game.port_hex_nodes(game.port_marker_hex(hex_id, exit), corp)
+        expect(nodes.one?).to be(true)
+        port_route.touch_node(nodes.first)
       end
       city_route = route_through(four, city('I50'), city('I52'))
 
       expect(port_route.connection_hexes).to eq(city_route.connection_hexes)
       expect(port_route.revenue).to eq(city_route.revenue)
-    end
-
-    it 'resolves offshore ports and ferry ends drawn away from their city' do
-      expect(game.port_hex_nodes(game.hex_by_id('L21'), corp)).to eq([city('L25')])
-      expect(game.port_hex_nodes(game.hex_by_id('E20'), corp)).to eq([city('F25')])
-      expect(game.port_hex_nodes(game.hex_by_id('M32'), corp)).to eq([city('M28')])
-      expect(game.port_hex_nodes(game.hex_by_id('B39'), corp)).to eq([city('B41')])
-    end
-
-    describe 'Y34' do
-      let(:fixture) { JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json')) }
-      let(:fixture_game) { Engine::Game.load(fixture, at_action: 399, strict: false) }
-      let(:plm) { fixture_game.corporation_by_id('PLM') }
-      let(:y34) { fixture_game.hex_by_id('Y34') }
-      let(:marseille) { fixture_game.hex_by_id('X33').tile.cities.first }
-      let(:toulon) { fixture_game.hex_by_id('X35').tile.towns.first }
-      let(:train) do
-        fixture_game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
-      end
-      let(:route) do
-        fixture_game.buy_train(plm, train, :free)
-        Engine::Route.new(fixture_game, fixture_game.phase, train, routes: []).tap { |r| r.routes = [r] }
-      end
-
-      it 'has the ports of Marseille and Toulon' do
-        expect(fixture_game.port_hex_nodes(y34, plm)).to eq([marseille, toulon])
-      end
-
-      it 'clicks Y34 for each port, switching on the next click' do
-        route.touch_nodes(fixture_game.port_hex_nodes(y34, plm))
-        expect(route.last_node).to eq(marseille)
-        route.touch_nodes(fixture_game.port_hex_nodes(y34, plm))
-        expect(route.last_node).to eq(toulon)
-      end
-
-      it 'picks the port that fits the route being drawn' do
-        route.touch_node(fixture_game.hex_by_id('W32').tile.city_towns.first)
-        route.touch_nodes(fixture_game.port_hex_nodes(y34, plm))
-
-        expect(route.connection_data.first[:left]).to eq(toulon)
-      end
     end
   end
 

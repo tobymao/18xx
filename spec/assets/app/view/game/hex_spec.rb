@@ -28,7 +28,7 @@ module View
         expect(route.last_node).to eq(christiania.tile.cities.first)
       end
 
-      it 'clicks each port drawn in Y34 in the Route step' do
+      it 'clicks a lit port hex, picks the fitting port on Y34, and ignores a dimmed port hex' do
         fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))
         fixture_game = Engine::Game.load(fixture, at_action: 399, strict: false)
         plm = fixture_game.corporation_by_id('PLM')
@@ -37,32 +37,51 @@ module View
         port_route = Engine::Route.new(fixture_game, fixture_game.phase, train, routes: [])
         port_route.routes = [port_route]
         allow(fixture_game).to receive(:active_step).and_return(double('Step', current_actions: ['run_routes']))
-        port_hex = described_class.new(nil, hex: fixture_game.hex_by_id('Y34'), actions: ['run_routes'],
-                                            clickable: true, game: fixture_game, entity: plm, selected_route: port_route)
-        allow(port_hex).to receive(:store)
-
-        port_hex.on_hex_click
-        expect(port_route.last_node).to eq(fixture_game.hex_by_id('X33').tile.cities.first)
-        port_hex.on_hex_click
-        expect(port_route.last_node).to eq(fixture_game.hex_by_id('X35').tile.towns.first)
-      end
-
-      it 'ignores a dimmed port hex or plain sea hex in the Route step' do
-        fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))
-        fixture_game = Engine::Game.load(fixture, at_action: 399, strict: false)
-        plm = fixture_game.corporation_by_id('PLM')
-        train = fixture_game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
-        fixture_game.buy_train(plm, train, :free)
-        port_route = Engine::Route.new(fixture_game, fixture_game.phase, train, routes: [])
-        port_route.routes = [port_route]
-        allow(fixture_game).to receive(:active_step).and_return(double('Step', current_actions: ['run_routes']))
-        [['Y34', false], ['Y32', true]].each do |hex_id, clickable|
+        click = lambda do |hex_id, clickable = true|
           hex = described_class.new(nil, hex: fixture_game.hex_by_id(hex_id), actions: ['run_routes'],
                                          clickable: clickable, game: fixture_game, entity: plm, selected_route: port_route)
           allow(hex).to receive(:store)
-          expect { hex.on_hex_click }.not_to raise_error
+          hex.on_hex_click
         end
-        expect(port_route.last_node).to be_nil
+
+        click.call('O26')
+        expect(port_route.last_node.hex.id).to eq('O28')
+        port_route.reset!
+        port_route.touch_node(fixture_game.hex_by_id('W32').tile.city_towns.first)
+        click.call('Y34')
+        expect(port_route.connection_data.first[:left].hex.id).to eq('X35')
+        click.call('Z29', false)
+        expect(port_route.connection_data.first[:left].hex.id).to eq('X35')
+      end
+    end
+
+    describe Hex do
+      let(:game) { Engine::Game::G1833NE::Game.new(%w[a b c d], seed: 1) }
+
+      it 'still disambiguates only the two off-boards on a tile in another title' do
+        i14 = game.hex_by_id('I14')
+        h15 = game.hex_by_id('H15')
+        i12 = game.hex_by_id('I12')
+        h15.lay(Engine::Tile.from_code('T', :green, "town=revenue:10;path=a:#{h15.neighbors.key(i14)},b:_0"))
+        i12.lay(Engine::Tile.from_code('T', :green, "town=revenue:10;path=a:#{i12.neighbors.key(i14)},b:_0"))
+        game.clear_graph
+        corp = game.corporations.first
+        train = game.depot.trains.first
+        game.buy_train(corp, train, :free)
+        route = Engine::Route.new(game, game.phase, train, routes: []).tap { |r| r.routes = [r] }
+        component = described_class.new(nil, hex: i14, actions: ['run_routes'], clickable: true, game: game,
+                                             entity: corp, selected_route: route)
+        allow(game).to receive(:active_step).and_return(double('Step', current_actions: ['run_routes']))
+        allow(component).to receive(:store)
+
+        route.touch_node(i12.tile.towns.first)
+        component.on_hex_click
+        expect(route.connection_data).to be_empty
+
+        route.reset!
+        route.touch_node(h15.tile.towns.first)
+        component.on_hex_click
+        expect(route.connection_data.first[:left]).to eq(i14.tile.offboards.first)
       end
     end
 
