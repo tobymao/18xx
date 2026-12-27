@@ -178,19 +178,24 @@ module View
         end
 
         it 'colors the printed ferry line with the route color' do
-          tile = game.hex_by_id('C38').tile
-          track = Part::Track.new(nil, tile: tile, region_use: {}, routes: routes)
-          calls = []
-          allow(track).to receive(:route_prop) { |_index, prop| prop == :color ? '#A40122' : 8 }
-          allow(track).to receive(:h) do |tag, props|
-            calls << [tag, props]
-            [tag, props]
-          end
-          track.render
-          path_props = calls.select { |tag, props| tag == Part::TrackNodePath && props[:pass] == 1 }.map(&:last)
+          {
+            'C38' => game.hex_by_id('C38').tile.paths,
+            'B41' => game.hex_by_id('B41').tile.paths.select { |path| path.exits.include?(1) },
+          }.each do |hex_id, ferry_paths|
+            tile = game.hex_by_id(hex_id).tile
+            track = Part::Track.new(nil, tile: tile, region_use: {}, routes: routes)
+            calls = []
+            allow(track).to receive(:route_prop) { |_index, prop| prop == :color ? '#A40122' : 8 }
+            allow(track).to receive(:h) do |tag, props|
+              calls << [tag, props]
+              [tag, props]
+            end
+            track.render
+            path_props = calls.select { |tag, props| tag == Part::TrackNodePath && props[:pass] == 1 }.map(&:last)
+            colors = path_props.select { |props| ferry_paths.include?(props[:path]) }.map { |props| props[:color] }
 
-          expect(path_props.map { |props| props[:path] }).to eq(tile.paths)
-          expect(path_props.map { |props| props[:color] }).to all(eq('#A40122'))
+            expect(colors).to eq(['#A40122'] * ferry_paths.size)
+          end
         end
       end
 

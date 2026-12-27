@@ -74,6 +74,11 @@ module Engine
               end.first
               previous = current
             end
+            [@from, @to].each do |id, exit|
+              next unless exit.is_a?(Integer)
+
+              paths.concat(@game.hex_by_id(id).paths[exit])
+            end
             paths
           end
         end
