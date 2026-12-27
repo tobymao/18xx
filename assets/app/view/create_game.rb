@@ -471,12 +471,15 @@ module View
           player_s = "player#{'s' unless @max_p[title] == 1}"
           return store(:flash_opts, "Invalid player count. Must be #{min}#{@max_p[title]} #{player_s}.")
         end
+
+        seed = game_params[:seed].to_s.strip
+        return store(:flash_opts, 'Random seed must be an integer.') if !seed.empty? && !seed.match?(/\A[+-]?\d+\z/)
+
+        game_params[:seed] = seed.empty? ? nil : seed.to_i
       end
 
       case @mode
       when :multi
-        game_params[:seed] = game_params[:seed].to_i
-        game_params[:seed] = nil if game_params[:seed].zero?
         return create_game(game_params)
 
       when :hotseat
