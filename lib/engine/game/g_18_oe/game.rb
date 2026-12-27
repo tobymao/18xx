@@ -2474,10 +2474,6 @@ module Engine
           corporation.trains.reject { |train| train.operated || !train.rusts_on || extra_train?(train) }
         end
 
-        def non_permanent_trains?
-          @depot.trains.any? { |train| train.rusts_on && !train.rusted }
-        end
-
         def combined_train?(train)
           @round.respond_to?(:combined_trains) && @round.combined_trains.key?(train)
         end
