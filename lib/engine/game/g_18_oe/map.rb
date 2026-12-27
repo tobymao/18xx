@@ -769,8 +769,7 @@ module Engine
                        'border=edge:5,type:province',
             ['Y64'] => 'town=revenue:0,loc:1;upgrade=cost:45,terrain:hill;partition=a:2,b:5,type:province,length:0.5;' \
                        'partition=a:1,b:4,type:province,length:0.5;border=edge:0,type:province',
-            ['Z61'] => 'upgrade=cost:45,terrain:hill;border=edge:3,type:province;border=edge:4,type:province;' \
-                       'border=edge:5,type:province',
+            ['Z61'] => 'upgrade=cost:45,terrain:hill;border=edge:3,type:province;border=edge:4,type:province',
             ['Z63'] => 'upgrade=cost:30,terrain:hill;border=edge:1,type:province;border=edge:2,type:province;' \
                        'border=edge:3,type:province',
             ['Y60'] => 'upgrade=cost:60,terrain:mountain;partition=a:0,b:3,type:province,length:0.5;' \

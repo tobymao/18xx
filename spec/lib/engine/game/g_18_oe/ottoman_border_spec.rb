@@ -19,7 +19,7 @@ describe 'G18OE Ottoman Empire zone border' do
 
   it 'follows the hex edges from the Adriatic to the Black Sea' do
     expected = {
-      'Z61' => [3, 4, 5],
+      'Z61' => [3, 4],
       'Z63' => [1, 2, 3],
       'Y64' => [0],
       'Z69' => [0, 5],
