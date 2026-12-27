@@ -62,7 +62,8 @@ describe View::Game::AutoAction::BuyShares do
 
     expect(option_values(rendered, 'source_1')).to eq(%w[market treasury])
     expect(option_labels(rendered, 'source_1')).to eq(%w[Market Treasury])
-    expect(input_ids(rendered)).to include('source_1', 'source_2', 'float', 'shares', 'until_shares')
+    expect(input_ids(rendered)).to include('source_1', 'source_2', 'shares', 'until_shares')
+    expect(input_ids(rendered)).not_to include('float')
     expect(selected_value(rendered, 'source_1')).to eq('market')
   end
 
@@ -146,6 +147,50 @@ describe View::Game::AutoAction::BuyShares do
     expect(input(dh, 'source_3')[:key]).to eq('D&H_source_3')
     expect(input(cvt, 'source_2')[:key]).to eq('CVT_source_2')
     expect(input(cvt, 'source_3')[:key]).to eq('CVT_source_3')
+  end
+
+  it 'shows Until float for an unfloated corporation' do
+    game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 533)
+    corporation = game.corporation_by_id('WStI')
+
+    rendered = render_component(game, corporation)
+
+    expect(corporation.floated?).to be(false)
+    expect(input_ids(rendered)).to include('float', 'shares')
+    expect(input(rendered, 'float')[:attrs][:checked]).to be(true)
+    expect(input(rendered, 'shares')[:attrs][:checked]).to be(false)
+  end
+
+  it 'hides Until float for a floated corporation and selects the share target' do
+    game = fixture_game('public/fixtures/18NewEngland/73885.json', 340)
+    corporation = game.corporation_by_id('D&H')
+    owned = game.current_entity.num_shares_of(corporation, ceil: false)
+
+    rendered = render_component(game, corporation)
+
+    expect(corporation.floated?).to be(true)
+    expect(input_ids(rendered)).not_to include('float')
+    expect(input(rendered, 'shares')[:attrs][:checked]).to be(true)
+    expect(input(rendered, 'until_shares')[:attrs][:value]).to eq(owned + 1)
+  end
+
+  it 'shows Until float for a floated corporation whose saved program uses it' do
+    game = fixture_game('public/fixtures/18NewEngland/73885.json', 340)
+    corporation = game.corporation_by_id('D&H')
+    sender = game.current_entity
+    settings = Engine::Action::ProgramBuyShares.new(
+      sender,
+      corporation: corporation,
+      until_condition: 'float',
+      sources: [:ipo]
+    )
+
+    rendered = render_component(game, corporation, settings: settings, sender: sender)
+
+    expect(corporation.floated?).to be(true)
+    expect(input_ids(rendered)).to include('float', 'shares')
+    expect(input(rendered, 'float')[:attrs][:checked]).to be(true)
+    expect(input(rendered, 'shares')[:attrs][:checked]).to be(false)
   end
 
   it 'shows a saved multi-source order' do

@@ -45,7 +45,7 @@ module View
           order = source_order
           labels = options.size == 1 ? ['Buy from'] : SOURCE_LABELS
           labels.first(options.size).each_with_index.map do |label, index|
-            render_source_select(form, label, index, options, order[index])
+            h(:div, [render_source_select(form, label, index, options, order[index])])
           end
         end
 
@@ -69,8 +69,8 @@ module View
         def render_target(form)
           owned = @sender.num_shares_of(selected, ceil: false)
           condition = target_condition
-          float_checked = condition == 'float'
-          shares_value = float_checked ? owned + 1 : condition.to_i
+          float_checked = show_until_float? && condition == 'float'
+          shares_value = condition == 'float' ? owned + 1 : condition.to_i
           available = source_options.sum { |source| source_share_count(source[:key]) }
           max_shares = [owned + available, shares_value].max
 
@@ -88,16 +88,19 @@ module View
             input_style: { width: '5rem' },
             container_style: { margin: '0' },
           )
-          float_input = render_input('Until float',
-                                     id: 'float',
-                                     type: 'radio',
-                                     name: 'mode',
-                                     inputs: form,
-                                     attrs: {
-                                       name: 'target_options',
-                                       checked: float_checked,
-                                     })
-          shares_input_radio = render_input([shares_input, ' share(s)'],
+          children = []
+          if show_until_float?
+            children << h(:div, [render_input('Until float',
+                                              id: 'float',
+                                              type: 'radio',
+                                              name: 'mode',
+                                              inputs: form,
+                                              attrs: {
+                                                name: 'target_options',
+                                                checked: float_checked,
+                                              })])
+          end
+          children << h(:div, [render_input([shares_input, ' share(s)'],
                                             id: 'shares',
                                             type: 'radio',
                                             name: 'mode',
@@ -105,15 +108,19 @@ module View
                                             attrs: {
                                               name: 'target_options',
                                               checked: !float_checked,
-                                            })
-          [float_input, shares_input_radio]
+                                            })])
+          children
+        end
+
+        def show_until_float?
+          !selected.floated? || corp_settings&.until_condition == 'float'
         end
 
         def render_auto_pass(form, _settings)
-          render_checkbox('Switch to auto-pass after successful completion.',
-                          'auto_pass_after',
-                          form,
-                          !!@settings&.auto_pass_after)
+          h(:div, [render_checkbox('Switch to auto-pass after successful completion.',
+                                   'auto_pass_after',
+                                   form,
+                                   !!@settings&.auto_pass_after)])
         end
 
         def render_corporation_selector(form)
