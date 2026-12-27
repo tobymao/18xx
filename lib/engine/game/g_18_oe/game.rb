@@ -1450,23 +1450,33 @@ module Engine
           ([entity_track_rights_zone(corp)] + merged_zones).compact.uniq
         end
 
-        def merge_eligible?(minor, major)
-          return false unless @phase.available?('3')
-          return false if minor.type != :minor || !minor.floated? || !minor.owner&.player?
-          return false if !%i[major national].include?(major.type) || !major.floated?
-          return false if @round.merged_majors.include?(major)
+        def merge_major?(major)
+          @phase.available?('3') && %i[major national].include?(major.type) && major.floated? &&
+            !@round.merged_majors.include?(major)
+        end
 
-          !!(merge_share(major, minor.owner) || @loading || merge_connected?(minor, major))
+        def merge_minor?(minor)
+          minor.type == :minor && minor.floated? && minor.owner&.player?
+        end
+
+        def merge_eligible?(minor, major)
+          return false if !merge_major?(major) || !merge_minor?(minor)
+          return true if @loading
+
+          !!(merge_share(major, minor.owner) || merge_connected?(minor, major))
         end
 
         def merge_minors(player, major)
+          return [] unless merge_major?(major)
+
+          president = major.president?(player)
           @corporations.select do |minor|
-            (major.president?(player) || minor.owner == player) && merge_eligible?(minor, major)
+            (president || minor.owner == player) && merge_eligible?(minor, major)
           end
         end
 
         def merge_targets(player, minor)
-          return [] if minor.owner != player
+          return [] if minor.owner != player || !merge_minor?(minor)
 
           @corporations.select { |major| major.president?(player) && merge_eligible?(minor, major) }
         end
