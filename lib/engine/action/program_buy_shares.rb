@@ -6,7 +6,7 @@ require_relative 'program_enable'
 module Engine
   module Action
     class ProgramBuyShares < ProgramEnable
-      attr_accessor :from_market
+      attr_accessor :from_market, :goal_met_at_set
       attr_reader :corporation, :until_condition, :auto_pass_after
 
       REQUIRED_ARGS = %i[corporation until_condition].freeze
@@ -18,6 +18,15 @@ module Engine
         @until_condition = until_condition
         @from_market = from_market
         @auto_pass_after = auto_pass_after
+        @goal_met_at_set = false
+      end
+
+      def goal_met?(entity)
+        if @until_condition == 'float'
+          @corporation.floated? || @corporation.percent_to_float.zero?
+        else
+          entity.num_shares_of(@corporation, ceil: false) >= @until_condition
+        end
       end
 
       def self.h_to_args(h, game)
