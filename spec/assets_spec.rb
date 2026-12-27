@@ -544,7 +544,7 @@ describe 'Assets' do
       expect(render(app_route: '/game/1#auto', **needs)).to include('Auto Actions')
     end
 
-    it 'shows remaining track rights chits and removed regionals in the first 18OE stock round' do
+    it 'shows remaining track rights and removed regionals in the first 18OE stock round' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'
         require_tree 'engine/game/g_18_oe_uk_fr'
@@ -576,14 +576,19 @@ describe 'Assets' do
       initial, after_claim, after_withdrawal, short_initial, short_after_removal, second_round =
         subject.context(['18OE', '18OE UK-France Scenario']).eval(Opal.compile(script))
 
-      expect(initial).to include('Available track rights zones: UK(2), PHS(2), FR(2), AH(2), IT(2), SP(2), SC(2), RU(2).',
-                                 'Removed regionals: None.')
-      expect(after_claim).to include('Available track rights zones: UK(1), PHS(2), FR(2),')
-      expect(after_withdrawal).to include('Available track rights zones: AH(2), IT(2), SP(2), SC(2), RU(2).')
-      expect(short_initial).to include('Available track rights zones: UK(2), FR(2).')
-      expect(short_after_removal).to include('Available track rights zones: None.',
+      expect(initial).to include('Track rights zones:', 'United Kingdom (UK): 2 left',
+                                 'Prussia, Holland, Switzerland (PHS)', 'France, Belgium (FR)',
+                                 'Austria-Hungary (AH)', 'Italy (IT)', 'Spain, Portugal (SP)',
+                                 'Sweden, Norway, Denmark (SC)', 'Russia (RU)')
+      expect(initial).not_to include('Home station placement', 'Removed regionals')
+      expect(after_claim).to include('United Kingdom (UK): 1 left', 'Prussia, Holland, Switzerland (PHS): 2 left')
+      expect(after_withdrawal).to include('United Kingdom (UK): 0 left', 'Prussia, Holland, Switzerland (PHS): 0 left',
+                                          'France, Belgium (FR): 0 left', 'Austria-Hungary (AH): 2 left')
+      expect(short_initial).to include('United Kingdom (UK): 2 left', 'France, Belgium (FR): 2 left')
+      expect(short_initial).not_to include('Austria-Hungary (AH)', 'Prussia, Holland, Switzerland (PHS)')
+      expect(short_after_removal).to include('United Kingdom (UK): 0 left', 'France, Belgium (FR): 0 left',
                                              'Removed regionals: London and North Western Railway.')
-      expect(second_round).not_to include('Available track rights zones:', 'Removed regionals:')
+      expect(second_round).not_to include('Track rights zones:', 'Removed regionals')
     end
 
     it 'renders the track-rights information table below the 18OE map' do
@@ -718,7 +723,8 @@ describe 'Assets' do
       RUBY
       html = subject.context(['18OE']).eval(Opal.compile(script))
 
-      expect(html).to include('Lay Track', '0 track points + 1 blue-terrain point (yellow lays only)',
+      expect(html).to include('Lay Track', 'Used 3/3 track points + 1 blue-terrain point (yellow lays only)',
+                              'Yellow 1', 'Upgrade 2', 'Metropolis yellow 2', 'Metropolis upgrade 4',
                               'Skip (Track)', '✔', '✖')
       expect(html).not_to include('cannot be continued')
     end
@@ -769,11 +775,38 @@ describe 'Assets' do
       RUBY
       minor_html, major_html = subject.context(['18OE']).eval(Opal.compile(script))
 
-      expect(minor_html).to include('Lay Track', '0 track points + 1 green-terrain point (yellow lays only)',
+      expect(minor_html).to include('Lay Track', 'Used 3/3 track points + 1 green-terrain point (yellow lays only)',
+                                    'Yellow 1', 'Upgrade 2', 'Metropolis yellow 2', 'Metropolis upgrade 4',
                                     'Skip (Track)', '✔', '✖')
-      expect(major_html).to include('0 track points + 1 blue-terrain point + 1 green-terrain point (yellow lays only)',
+      expect(major_html).to include('Used 6/6 track points + 1 blue-terrain point + 1 green-terrain point (yellow lays only)',
                                     'Skip (Track)')
       expect(minor_html + major_html).not_to include('cannot be continued')
+    end
+
+    it 'shows 18OE track point costs for an ordinary railroad and Minor B\'s owner' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+
+        game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+        major = game.corporation_by_id('LNWR')
+        major.type = :major
+        major.owner = game.players.first
+        major.tokens.first.city = game.hex_by_id('J27').tile.cities.first
+        round = Engine::Round::Operating.new(game, [Engine::Game::G18OE::Step::Track], round_num: 1)
+        round.entities = [major]
+        round.instance_variable_set(:@current_operator, major)
+        game.instance_variable_set(:@round, round)
+        ordinary = View::Game::Help.html(game: game)
+        game.add_minor_charter!(game.corporation_by_id('B'), major)
+        with_b = View::Game::Help.html(game: game)
+        [ordinary, with_b]
+      RUBY
+      ordinary, with_b = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(ordinary).to include('Used 0/6 track points', 'Yellow 1', 'Upgrade 2',
+                                  'Metropolis yellow 2', 'Metropolis upgrade 4')
+      expect(ordinary).not_to include('Upgrade without cities')
+      expect(with_b).to include('Used 0/6 track points', 'Upgrade without cities 1')
     end
 
     it 'renders the 18OE Minor D bonus tokens on the map' do
@@ -1092,6 +1125,27 @@ describe 'Assets' do
           end
         end
       end
+    end
+
+    it 'highlights the 18OE port hexes GWR can use in the run routes step' do
+      fixture = JSON.parse(File.read('public/fixtures/18OE/full_game_7p.json'))
+      data = fixture.merge('actions' => fixture['actions'].take_while { |a| a['id'] <= 948 })
+      html = render(titles: ['18OE'], app_route: '/game/1', game_data: data,
+                    user: { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } })
+      game = Engine::Game.load(fixture, at_action: 948, strict: true)
+      hexes = game.hexes.reject(&:ignore_for_axes)
+      start_x = hexes.map(&:x).min + 1
+      start_y = hexes.map(&:y).min + 1
+      opacity = lambda do |hex_id|
+        hex = game.hex_by_id(hex_id)
+        x = (((100 * Math.sqrt(3) / 2) * (hex.x - start_x + 1)) + 100).round(2)
+        y = ((150 * (hex.y - start_y + 1)) + 100).round(2)
+        tag = html[/<g transform="translate\(#{Regexp.escape(x.to_s)}, #{Regexp.escape(y.to_s)}\)[^>]*>/]
+        tag&.match(/opacity="([^"]+)"/)&.[](1)
+      end
+
+      expect(opacity.call('L21')).to eq('1')
+      expect(opacity.call('Z29')).to eq('0.5')
     end
 
     it 'renders tutorial to the end' do
