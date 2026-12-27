@@ -36,5 +36,14 @@ module Engine
 
       expect(game.revenue_for(route, [home])).to eq(20)
     end
+
+    it 'counts every active station on the route but not off-route stations' do
+      game.phase.next!
+      second_station = game.hex_by_id('H19').tile.cities.first
+      second_station.place_token(corporation, corporation.tokens.last, free: true)
+
+      expect(game.revenue_for(route, [home])).to eq(30)
+      expect(game.revenue_for(route, [home, second_station])).to eq(70)
+    end
   end
 end

@@ -210,10 +210,8 @@ module Engine
           bonus = self.class::STATION_BONUS.fetch(route.phase.name)
           return super if bonus.zero?
 
-          stations = stops.count do |stop|
-            stop.city? && stop.tokens.any? { |token| token&.corporation == route.corporation && token.status != :flipped }
-          end
-          super + (stations * bonus)
+          stations = route.corporation.tokens.reject { |token| token.status == :flipped }.map(&:city)
+          super + ((stations & stops).size * bonus)
         end
 
         def scranton_marker_available?
