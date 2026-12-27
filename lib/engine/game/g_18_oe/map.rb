@@ -1123,8 +1123,8 @@ module Engine
             C24 C26 C28 C30 C32 C34 C40 C60 D1
             D3 D5 D7 D9 D11 D13 D15 D17 D23 D27 D29 D31
             D33 D39 D63 E0 E2 E4 E6 E8 E10 E12 E14
-            E16 E22 E32 E34 E64 F1 F3 F5 F7
-            F9 F11 F13 F15 F17 F31 F33 F39 F41 F45 F47
+            E16 E18 E32 E34 E64 F1 F3 F5 F7
+            F9 F11 F13 F15 F17 F19 F31 F33 F39 F41 F45 F47
             F57 F65 G0 G2 G4 G6 G8 G10 G12 G14
             G58 H1 H3 H5 H7 H9 H11 H13
             H31 H33 H59 H61 I0 I2 I4 I6 I8
@@ -1166,7 +1166,7 @@ module Engine
             # Ferry routes (pre-printed track through sea hexes)
             ['N29'] => 'path=a:4,b:2,color:#0047AB;icon=image:18_oe/ferry_0,sticky:1,loc:e3;' \
                        'icon=image:18_oe/channel_passage_210,sticky:1,loc:3.5',
-            ['G22'] => 'path=a:0,b:4,color:#0047AB;border=edge:2,type:province;icon=image:18_oe/ferry_0,sticky:1,loc:e5',
+            ['G22'] => 'path=a:0,b:4,color:#0047AB;icon=image:18_oe/ferry_0,sticky:1,loc:e5',
             ['I22'] => 'path=a:1,b:5,color:#0047AB;path=a:1,b:4,color:#0047AB;' \
                        'icon=image:18_oe/private_port,sticky:1,loc:1.5;icon=image:18_oe/public_port,sticky:1,loc:5.5;' \
                        'icon=image:18_oe/ferry_1,sticky:1,loc:e3',
@@ -1382,27 +1382,26 @@ module Engine
             ['C20'] => 'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province',
             ['C36'] => 'border=edge:3,type:province;border=edge:4,type:province;border=edge:5,type:province',
             ['C38'] => 'path=a:0,b:3,color:#0047AB;border=edge:1,type:province',
-            ['D19'] => 'border=edge:3,type:province;border=edge:4,type:province;border=edge:5,type:province',
-            ['D21'] => 'border=edge:1,type:province',
+            ['D19'] => 'border=edge:3,type:province;border=edge:4,type:province',
+            ['D21'] => 'border=edge:0,type:province;border=edge:1,type:province',
             ['D35'] => 'border=edge:4,type:province',
             ['D37'] => 'path=a:0,b:3,color:#0047AB;' \
                        'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province;' \
                        'icon=image:18_oe/ferry_1,sticky:1,loc:e1',
             ['D59'] => 'path=a:1,b:4,color:#0047AB;border=edge:5,type:province;icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['D61'] => 'path=a:1,b:3,color:#0047AB;border=edge:0,type:province;icon=image:18_oe/ferry_1,sticky:1,loc:e2',
-            ['E18'] => 'border=edge:4,type:province',
-            ['E20'] => 'border=edge:0,type:province;border=edge:1,type:province;' \
-                       'border=edge:2,type:province;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['E20'] => 'border=edge:3,type:province;border=edge:4,type:province;' \
+                       'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
                        'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:0.5',
+            ['E22'] => 'border=edge:0,type:province;border=edge:1,type:province',
             ['E36'] => 'path=a:0,b:3,color:#0047AB;' \
                        'border=edge:3,type:province;border=edge:4,type:province;border=edge:5,type:province',
             ['E38'] => 'border=edge:1,type:province',
             ['E60'] => 'border=edge:2,type:province;border=edge:3,type:province;border=edge:4,type:province;' \
                        'border=edge:5,type:province',
             ['E62'] => 'border=edge:1,type:province',
-            ['F19'] => 'border=edge:3,type:province;border=edge:4,type:province',
-            ['F21'] => 'border=edge:1,type:province;border=edge:5,type:province',
+            ['F21'] => 'border=edge:3,type:province',
             ['F35'] => 'path=a:0,b:3,color:#0047AB;border=edge:4,type:province',
             ['F37'] => 'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province',
             ['F59'] => 'border=edge:4,type:province',
@@ -1499,8 +1498,8 @@ module Engine
               A2 A4 A6 A8 A10 A12 A14 A16 A18 B1 B3 B5
               B7 B9 B11 B13 B15 B17 B19 C2 C4 C6 C8 C10
               C12 C14 C16 C18 D1 D3 D5 D7 D9 D11 D13 D15
-              D17 D19 E2 E4 E6 E8 E10 E12 E14 E16 E18 F1
-              F3 F5 F7 F9 F11 F13 F15 F17 F19 G2 G4 G6
+              D17 D19 E2 E4 E6 E8 E10 E12 E14 E16 E18 E20 F1
+              F3 F5 F7 F9 F11 F13 F15 F17 F19 F21 G2 G4 G6
               G8 G10 G12 G14 G22 H1 H3 H5 H7 H9 H11 H13
               H23 I2 I4 I6 I8 I10 I12 I22 I24 J1 J3 J5
               J7 J9 J11 J21 K4 K6 K8 K10 K12 K14 K16 K18
@@ -1543,8 +1542,8 @@ module Engine
             hexes: %w[
               A20 A22 A24 A26 A28 A30 A32 A34 A36 B21 B23 B25
               B27 B29 B31 B33 B35 C20 C22 C24 C26 C28 C30 C32
-              C34 C36 D21 D23 D27 D29 D31 D33 D35 E20 E22 E30
-              E32 E34 E36 F21 F31 F33 F35 G30 G32 G34 G36 H31
+              C34 C36 D21 D23 D27 D29 D31 D33 D35 E22 E30
+              E32 E34 E36 F31 F33 F35 G30 G32 G34 G36 H31
               H33 H35 I30 I32 I34 J31 J33 K32
             ].freeze,
           },
