@@ -343,6 +343,32 @@ describe 'Assets' do
       expect(render(titles: [title], app_route: '/map/18OE%20Russia-Austria-Hungary-Italy%20Scenario')).to include('München')
     end
 
+    it 'fades out-of-play land and hides out-of-play port and ferry graphics on the 18OE scenario map' do
+      title = '18OE Russia-Austria-Hungary-Italy Scenario'
+      html = render(titles: [title], app_route: '/map/18OE%20Russia-Austria-Hungary-Italy%20Scenario')
+
+      expect(html.scan('fill="#e0e0e0"').size).to eq(367)
+      expect(html.scan('grayscale(1)').size).to eq(367)
+      expect(html).to include('London')
+
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+        game = Engine::Game::G18OERUAHIT::Game.new({ 1 => 'Player 1', 2 => 'Player 2' }, id: 1, seed: 1)
+        game.map_faded_hexes
+        hidden_hex = View::Game::Hex.html(hex: game.hex_by_id('AB21'), game: game, clickable: false)
+        visible_hex = View::Game::Hex.html(hex: game.hex_by_id('AG46'), game: game, clickable: false)
+        faded_hex = game.map_faded_hexes.find { |hex| hex.id == 'M28' }
+        faded = View::Game::Hex.html(hex: faded_hex, faded: true, game: game)
+        [hidden_hex, visible_hex, faded]
+      RUBY
+      hidden_html, visible_html, faded_html = subject.context([title]).eval(Opal.compile(script))
+
+      expect(hidden_html).not_to include('private_port', Engine::Game::G18OE::Map::FERRY_TRACK_COLOR)
+      expect(visible_html).to include('ferry_1', Engine::Game::G18OE::Map::FERRY_TRACK_COLOR)
+      expect(faded_html).to include('fill="#e0e0e0"', 'grayscale(1)', 'London')
+      expect(faded_html).not_to include('offshore_docks')
+    end
+
     it 'renders login' do
       expect(render(app_route: '/login')).to include('Login')
     end

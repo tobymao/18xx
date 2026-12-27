@@ -535,6 +535,10 @@ module Engine
         self.class::HEXES
       end
 
+      def map_faded_hexes
+        []
+      end
+
       def hex_neighbor(hex, edge)
         return hex.neighbors[edge] if hex.neighbors[edge]
 

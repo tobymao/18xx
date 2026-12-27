@@ -29,7 +29,7 @@ module View
         end
 
         def load_from_tile
-          @icons = @tile.icons.select { |i| !i.large && (i.loc == @loc) }
+          @icons = @tile.icons.select { |i| !i.large && (i.loc == @loc) && !i.hidden }
           @num_cities = @tile.cities.size
         end
 
