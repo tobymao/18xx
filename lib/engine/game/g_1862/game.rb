@@ -759,7 +759,7 @@ module Engine
         def can_sell_any_shares?(entity)
           @corporations.any? do |corporation|
             bundles = bundles_for_corporation(entity, corporation)
-            bundles.any? { |bundle| check_sale_timing(entity, bundle) && can_dump_share?(entity, bundle) }
+            bundles.any? { |bundle| check_sale_timing?(entity, bundle) && can_dump_share?(entity, bundle) }
           end
         end
 
