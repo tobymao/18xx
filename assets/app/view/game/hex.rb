@@ -24,6 +24,8 @@ module View
 
       HIGHLIGHT_STROKE_WIDTH = 6
       HIGHLIGHT_POINTS = Lib::Hex.points(scale: 1 - (((HIGHLIGHT_STROKE_WIDTH + 1) / 2) / Lib::Hex::Y_B)).freeze
+      FADED_FILL = '#e0e0e0'
+      FADED_STROKE = '#bdbdbd'
 
       LAYOUT = {
         flat: [SIZE * 3 / 2, SIZE * Math.sqrt(3) / 2],
@@ -43,11 +45,12 @@ module View
       needs :routes, default: []
       needs :start_pos, default: [1, 1]
       needs :highlight, default: false
+      needs :faded, default: false
 
       def render
         return '' if @hex.empty
 
-        @selected = @hex == @tile_selector&.hex || @selected_route&.last_node&.hex == @hex
+        @selected = !@faded && (@hex == @tile_selector&.hex || @selected_route&.last_node&.hex == @hex)
         tile_selector = @tile_selector if @tile_selector.is_a?(Lib::TileSelector)
         @tile =
           if @selected && @actions.include?('lay_tile') && tile_selector&.tile
@@ -93,7 +96,7 @@ module View
         end
 
         if @tile
-          children << h(
+          tile = h(
             Tile,
             tile: @tile,
             show_coords: setting_for(:show_coords, @game) && (@role == :map),
@@ -101,6 +104,11 @@ module View
             routes: @routes,
             game: @game
           )
+          children << if @faded
+                        h(:g, { attrs: { opacity: 0.55 }, style: { filter: 'grayscale(1)' } }, [tile])
+                      else
+                        tile
+                      end
         end
         children << h(TriangularGrid) if Lib::Params['grid']
         children << h(TileUnavailable, unavailable: @unavailable, layout: @hex.layout) if @unavailable
@@ -109,15 +117,15 @@ module View
           key: @hex.id,
           attrs: {
             transform: transform,
-            fill: color_for(@tile&.color) || Lib::Hex::COLOR[@tile&.color || 'white'],
-            stroke: 'black',
+            fill: @faded ? FADED_FILL : (color_for(@tile&.color) || Lib::Hex::COLOR[@tile&.color || 'white']),
+            stroke: @faded ? FADED_STROKE : 'black',
           },
         }
 
-        props[:attrs][:opacity] = @opacity if @opacity
+        props[:attrs][:opacity] = @opacity if @opacity && !@faded
         props[:attrs][:cursor] = 'pointer' if @clickable
 
-        props[:on] = { click: ->(e) { on_hex_click(e) } }
+        props[:on] = { click: ->(e) { on_hex_click(e) } } unless @faded
         props[:attrs]['stroke-width'] = 5 if @selected
 
         h(:g, props, children)

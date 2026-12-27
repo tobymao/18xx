@@ -51,7 +51,7 @@ module Engine
       name = entity.name
       name += " (#{entity.owner.name})" if @game.round.is_a?(Engine::Round::Stock) && entity != entity.owner
 
-      corporation.ipoed = true if bundle.presidents_share || corporation.owner&.player?
+      corporation.ipoed = true if !corporation.par_pending && (bundle.presidents_share || corporation.owner&.player?)
       price = bundle.price
       par_price = corporation.par_price&.price
 
