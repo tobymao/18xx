@@ -44,7 +44,7 @@ describe 'G18OE National Track' do
     it 'lists the French home-zone red zones after the track points' do
       french_national
       expect(game.national_red_zones(french_national)).to eq(['Alger'])
-      expect(track_step_for(french_national).help).to eq(['9 track points', 'Red zones: Alger'])
+      expect(track_step_for(french_national).help).to eq(expected_track_help(0, 9, red_zones: 'Alger'))
     end
 
     it 'lists every red zone of a zone with several, including the sea-only one' do
@@ -56,10 +56,10 @@ describe 'G18OE National Track' do
         .to contain_exactly('Lisboa', 'North Africa & The Americas', 'Casablanca', 'Melilla')
     end
 
-    it 'keeps a major help a plain string' do
+    it 'omits the red zones line for a major' do
       major = start_major!(game, 'GWR', player)
       fund!(game, major, 100)
-      expect(track_step_for(major).help).to be_a(String)
+      expect(track_step_for(major).help).to eq(expected_track_help(0, 6))
     end
   end
 
@@ -133,7 +133,7 @@ describe 'G18OE National Track' do
       step = round.active_step
       expect(step).to be_a(Engine::Game::G18OE::Step::Track)
       expect(step.actions(national)).to include('lay_tile')
-      expect(step.help).to eq(['9 track points', 'Red zones: Scottish Highlands'])
+      expect(step.help).to eq(expected_track_help(0, 9, red_zones: 'Scottish Highlands'))
     end
 
     it 'lays a tile in a zone city' do
