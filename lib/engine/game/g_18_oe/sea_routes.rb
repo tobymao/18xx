@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'sea_crossing'
+require_relative '../cities_plus_towns_route_distance_str'
 
 module Engine
   module Game
@@ -9,6 +10,8 @@ module Engine
       RouterConnection = Struct.new(:connection_data, :corporation, :phase)
 
       module SeaRoutes
+        include CitiesPlusTownsRouteDistanceStr
+
         def ferry_track?(path)
           path.color == self.class::FERRY_TRACK_COLOR
         end
@@ -94,6 +97,15 @@ module Engine
             port_usable?(hex_id, exit, corporation) && anchor_attaches?(node, [hex_id, exit])
           end
           exits.map { |exit| [hex_id, exit] }
+        end
+
+        def port_marker_hexes(node, corporation)
+          usable_ports(node, corporation).filter_map { |anchor| port_marker_hex(*anchor) }
+        end
+
+        def port_hex_nodes(hex, corporation)
+          ports.keys.filter_map { |id| hex_by_id(id) }.flat_map { |place| place.tile.nodes }
+            .select { |node| port_marker_hexes(node, corporation).include?(hex) }
         end
 
         def offshore_ferry_end(anchor)
@@ -251,13 +263,15 @@ module Engine
         end
 
         def route_distance(route)
-          counted_stops(route).count { |stop| !stop.town? } + sea_distance(route)
+          without_pass_through_cities(visited_stops(route), route.corporation).sum(&:visit_cost)
         end
 
         def route_distance_str(route)
-          stops = counted_stops(route).count { |stop| !stop.town? }
+          text = super
           cost = sea_distance(route)
-          cost.positive? ? "#{stops} + #{cost} sea" : stops.to_s
+          return text unless cost.positive?
+
+          "#{text} + #{cost} #{cost == 1 ? 'sea zone' : 'sea zones'}".tr(' ', "\u00a0")
         end
 
         def largest_city_limit(corporation)

@@ -611,4 +611,20 @@ describe 'G18OE lay track (§11.1)' do
       expect(step.tracker_available_hex(other, hex)).to be_nil
     end
   end
+
+  describe 'impassable hex sides (§11.1.3)' do
+    it 'marks both sides of every impassable border' do
+      impassable = game.hexes.flat_map do |hex|
+        hex.tile.borders.select { |border| border.type == :impassable }.map { |border| [hex, border.edge] }
+      end
+
+      expect(impassable).not_to be_empty
+      impassable.each do |hex, edge|
+        neighbor = hex.all_neighbors[edge]
+        expect(neighbor).not_to be_nil
+        expect(neighbor.tile.borders.map { |border| [border.edge, border.type] })
+          .to include([hex.invert(edge), :impassable])
+      end
+    end
+  end
 end
