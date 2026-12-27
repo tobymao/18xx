@@ -9,6 +9,8 @@ module Engine
         attr_accessor :building_permits, :fully_funded
 
         def floated?
+          return false if @par_pending
+
           @floated ||= @ipo_owner.percent_of(self) <= (100 - @float_percent)
         end
 

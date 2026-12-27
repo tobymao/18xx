@@ -535,6 +535,10 @@ module Engine
         self.class::HEXES
       end
 
+      def map_faded_hexes
+        []
+      end
+
       def hex_neighbor(hex, edge)
         return hex.neighbors[edge] if hex.neighbors[edge]
 
@@ -1183,10 +1187,10 @@ module Engine
         abilities(company, :shares) do |ability|
           ability.shares.each do |share|
             if share.president
+              share.corporation.par_pending = true
               @round.companies_pending_par << company
-            else
-              share_pool.buy_shares(player, share, exchange: :free)
             end
+            share_pool.buy_shares(player, share, exchange: :free)
           end
         end
         abilities(company, :acquire_company) do |ability|

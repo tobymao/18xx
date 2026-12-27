@@ -30,6 +30,28 @@ module View
     end
 
     describe Hex do
+      let(:faded_game) { Engine::Game::G18OERUAHIT::Game.new(%w[a b], seed: 1) }
+      let(:faded_hex) { faded_game.map_faded_hexes.find { |hex| hex.id == 'M28' } }
+
+      it 'draws a faded out-of-play hex without a click handler' do
+        component = described_class.new(nil, hex: faded_hex, game: faded_game, faded: true)
+        allow(component).to receive(:setting_for).and_return(false)
+        nodes = []
+        allow(component).to receive(:h) do |tag, props = {}, children = nil|
+          nodes << [tag, props, children]
+          [tag, props, children]
+        end
+
+        component.render
+
+        root = nodes.find { |_, props, _| props.is_a?(Hash) && props.dig(:attrs, :fill) == '#e0e0e0' }
+        expect(root).not_to be_nil
+        expect(root[1][:attrs]).to include(fill: '#e0e0e0', stroke: '#bdbdbd')
+        expect(root[1]).not_to have_key(:on)
+      end
+    end
+
+    describe Hex do
       let(:game) { Engine::Game::GFrost1831::Game.new(%w[a b c], id: 1) }
       let(:hex) { game.hex_by_id('G14') }
       let(:choices) { { 'G14:GUA' => game.corporation_by_id('GUA') } }
