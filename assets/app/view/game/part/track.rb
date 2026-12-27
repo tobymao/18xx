@@ -99,7 +99,7 @@ module View
           # the paths on that route that are also on this tile
           #
           # Array<Array<Path>>
-          @routes_paths = @routes.map { |route| route.paths_for(@tile.paths) }
+          @routes_paths = @routes.map { |route| route_paths(route) }
 
           paths_and_stubs = (@tile.paths + @tile.stubs + @tile.future_paths).reject(&:hidden)
           path_indexes = paths_and_stubs.to_h { |p| [p, indexes_for(p)] }
@@ -156,6 +156,17 @@ module View
         end
 
         private
+
+        def route_paths(route)
+          paths = route.paths_for(@tile.paths)
+          (route.chains || []).each do |chain|
+            crossing = chain[:crossing]
+            next unless crossing.respond_to?(:ferry_paths)
+
+            paths |= crossing.ferry_paths & @tile.paths
+          end
+          paths
+        end
 
         def indexes_for(path)
           indexes = @routes_paths

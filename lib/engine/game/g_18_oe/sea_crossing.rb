@@ -50,6 +50,37 @@ module Engine
           false
         end
 
+        def ferry_paths
+          return [] unless @kind == :ferry
+
+          from_hex, to_hex = @hexes
+          paths = []
+          seen = {}
+          stack = from_hex.tile.paths.select { |path| @game.ferry_track?(path) }
+          until stack.empty?
+            path = stack.pop
+            next if seen[path]
+
+            seen[path] = true
+            paths << path
+            next if path.hex == to_hex
+
+            path.exits.each do |exit|
+              neighbor = path.hex.all_neighbors[exit]
+              next unless neighbor
+
+              other_exit = path.hex.invert(exit)
+              neighbor.tile.paths.each do |other|
+                next unless @game.ferry_track?(other)
+                next unless other.exits.include?(other_exit)
+
+                stack << other
+              end
+            end
+          end
+          paths
+        end
+
         def chain
           { nodes: @nodes, paths: [], hexes: [], id: id, crossing: self }
         end

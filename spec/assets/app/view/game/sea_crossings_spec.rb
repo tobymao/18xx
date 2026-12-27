@@ -4,6 +4,7 @@ require './spec/spec_helper'
 require_relative '../../../../lib/engine/game/g_18_oe/route_helpers'
 require_relative '../../../../lib/engine/game/g_18_oe/helpers'
 require 'view/game/sea_crossings'
+require 'view/game/part/track'
 
 module View
   module Game
@@ -166,6 +167,30 @@ module View
           expect(sides.map(&:abs)).to all(be > 1)
           expect(sides.map { |side| side <=> 0 }.uniq.size).to eq(1)
           expect(first_hexes.last).not_to eq(second_hexes.last)
+        end
+      end
+
+      context 'with the Edinburgh–Bergen ferry' do
+        let(:routes) { [route_through(four, city('B41'), city('G26'))] }
+
+        it 'draws no dashed line for the ferry' do
+          expect(rendered.map(&:first)).to eq([:g])
+        end
+
+        it 'colors the printed ferry line with the route color' do
+          tile = game.hex_by_id('C38').tile
+          track = Part::Track.new(nil, tile: tile, region_use: {}, routes: routes)
+          calls = []
+          allow(track).to receive(:route_prop) { |_index, prop| prop == :color ? '#A40122' : 8 }
+          allow(track).to receive(:h) do |tag, props|
+            calls << [tag, props]
+            [tag, props]
+          end
+          track.render
+          path_props = calls.select { |tag, props| tag == Part::TrackNodePath && props[:pass] == 1 }.map(&:last)
+
+          expect(path_props.map { |props| props[:path] }).to eq(tile.paths)
+          expect(path_props.map { |props| props[:color] }).to all(eq('#A40122'))
         end
       end
 
