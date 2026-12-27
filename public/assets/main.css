@@ -234,7 +234,7 @@ svg {
   --font: #000000;
 }
 
-body, #app {
+body {
   background-color: var(--bg);
   color: var(--font);
 }

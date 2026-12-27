@@ -53,14 +53,15 @@ describe HtmlSafe do
   end
 
   describe '.safe_color' do
-    it 'accepts hex, named, and functional CSS colors' do
-      ['#fff', '#fff8e7', '#fff8e7cc', 'red', 'rgb(255, 248, 231)', 'hsl(60 50% 90% / 50%)'].each do |color|
+    it 'accepts six-digit hex colors' do
+      %w[#fff8e7 #101820 #ABCDEF].each do |color|
         expect(described_class.safe_color(color)).to eq(color)
       end
     end
 
-    it 'rejects values that could break out of a style attribute or inject CSS' do
-      ['#fff" onload="x', 'red; background:url(//evil)', 'red!</style>', "red\nblue", nil].each do |color|
+    it 'rejects non-hex values and injection attempts' do
+      ['#fff', 'red', 'rgb(255, 248, 231)', 'url(//example.com/x.png)', 'var(--bg)',
+       '#fff" onload="x', 'red; background:url(//evil)', 'red!</style>', "red\nblue", nil].each do |color|
         expect(described_class.safe_color(color)).to be_nil
       end
     end
@@ -75,7 +76,7 @@ describe HtmlSafe do
     it 'renders only the theme colors present in the user settings' do
       expect(described_class.theme_style_attr(settings: { 'bg' => '#101820' }))
         .to eq(' style="--bg: #101820"')
-      expect(described_class.theme_style_attr(settings: { bg: '#fff8e7', font: '#1a2b3c' }))
+      expect(described_class.theme_style_attr(settings: { 'bg' => '#fff8e7', 'font' => '#1a2b3c' }))
         .to eq(' style="--bg: #fff8e7; --font: #1a2b3c"')
     end
 

@@ -26,8 +26,7 @@ describe 'Page theme colors', :api do
     body = get_page('/').body
 
     expect(body).to include('<html>')
-    expect(body).to include("var colors = { bg: '--bg', font: '--font' };")
-    expect(body).to include('root.style.setProperty(colors[key], value)')
+    expect(body).not_to include('<html style=')
   end
 
   it 'applies a logged in user theme before client code runs' do
