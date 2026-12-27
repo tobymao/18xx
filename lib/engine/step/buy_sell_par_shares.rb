@@ -104,8 +104,7 @@ module Engine
       end
 
       def must_sell?(entity)
-        return false unless can_sell_any?(entity)
-        return true if @game.num_certs(entity) > @game.cert_limit(entity)
+        return can_sell_any?(entity) if @game.num_certs(entity) > @game.cert_limit(entity)
 
         !@game.can_hold_above_corp_limit?(entity) && !must_sell_corporations(entity).empty?
       end
@@ -259,7 +258,7 @@ module Engine
       end
 
       def can_buy_any_from_market?(entity)
-        @game.share_pool.shares.group_by(&:corporation).each do |_, shares|
+        @game.share_pool.shares_by_corporation.each_value do |shares|
           return true if can_buy_shares?(entity, shares)
         end
 

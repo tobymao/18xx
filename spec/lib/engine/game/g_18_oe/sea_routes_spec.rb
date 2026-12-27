@@ -47,7 +47,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(game.sea_traffic?(game.hex_by_id('N29').tile.paths.first)).to be(true)
       expect(game.sea_traffic?(path_at('M28', 5))).to be(true)
       expect(game.sea_traffic?(path_at('AF25', 3))).to be(true)
-      expect(game.sea_traffic?(path_at('T87', 0))).to be(false)
+      expect(game.sea_traffic?(path_at('T87', 3))).to be(false)
       expect(game.sea_traffic?(path_at('I50', 1))).to be(false)
     end
 

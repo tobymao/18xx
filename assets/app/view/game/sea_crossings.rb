@@ -25,7 +25,7 @@ module View
             next unless crossing
 
             crossing.nodes.each { |node| @route_nodes[node.hex] = node }
-            raw << [index, crossing]
+            raw << [index, crossing] unless crossing.kind == :ferry
           end
         end
         step_routes = step_route_indexes(raw)

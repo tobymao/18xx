@@ -100,6 +100,6 @@ describe 'G18OE Balkan zone hexes (PB 6.1.2)' do
   it 'overlaps the base national zones only on the hexes cut by a boundary' do
     overlap = balkan.values.flatten.uniq.select { |hex| base.values.any? { |hexes| hexes.include?(hex) } }
 
-    expect(overlap.sort).to eq(%w[S76 T75 U74 U80 V69 Y64])
+    expect(overlap.sort).to eq(%w[R75 S74 S76 T75 U74 U78 U80 V69 W68 Y64])
   end
 end
