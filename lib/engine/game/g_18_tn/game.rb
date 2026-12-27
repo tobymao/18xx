@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative 'meta'
-require_relative 'share_pool'
 require_relative '../base'
 require_relative '../company_price_50_to_150_percent'
 require_relative 'entities'
@@ -273,10 +272,6 @@ module Engine
 
           # The train with the lowest revenue loses the income due to the war effort
           total_revenue - routes.map(&:revenue).min
-        end
-
-        def init_share_pool
-          G18TN::SharePool.new(self)
         end
 
         def purchasable_companies(entity = nil)

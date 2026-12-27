@@ -94,7 +94,8 @@ module Engine
                   'the L&N Railroad and must immediately set its par value. The L&N automatically '\
                   'floats once this private company is purchased and is an exception to the normal '\
                   'rule. This private company closes immediately after the par value is set.',
-            abilities: [{ type: 'shares', shares: 'L&N_0' }],
+            abilities: [{ type: 'shares', shares: 'L&N_0' },
+                        { type: 'close', when: 'par', corporation: 'L&N' }],
           },
         ].freeze
 
