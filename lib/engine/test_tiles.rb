@@ -41,7 +41,7 @@ module Engine
       # open: https://github.com/tobymao/18xx/issues/6604
       { tile: 'L41', title: '1888' },
 
-      # open: https://github.com/tobymao/18xx/issues/5153
+      # closed: https://github.com/tobymao/18xx/issues/5153
       { tile: 'IR7', title: '18Ireland' },
       { tile: 'IR8', title: '18Ireland' },
 
