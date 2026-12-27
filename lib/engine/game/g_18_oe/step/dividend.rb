@@ -63,7 +63,7 @@ module Engine
             when :national
               %i[payout withhold]
             else
-              %i[withhold half payout]
+              %i[payout half withhold]
             end
           end
         end
