@@ -158,14 +158,8 @@ module View
         private
 
         def route_paths(route)
-          paths = route.paths_for(@tile.paths)
-          (route.chains || []).each do |chain|
-            crossing = chain[:crossing]
-            next unless crossing.respond_to?(:ferry_paths)
-
-            paths |= crossing.ferry_paths & @tile.paths
-          end
-          paths
+          route.paths_for(@tile.paths) |
+            (route.chains.flat_map { |chain| chain[:crossing]&.ferry_paths || [] } & @tile.paths)
         end
 
         def indexes_for(path)
