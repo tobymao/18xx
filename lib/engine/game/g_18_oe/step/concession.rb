@@ -24,7 +24,7 @@ module Engine
               must_par_only?(current_entity)
 
             text = "#{prefix}float a minor you own or a regional you can afford"
-            can_float_minor?(current_entity) ? "#{text}. #{super}" : text
+            can_float_minor?(current_entity) ? [text] + super : text
           end
 
           def must_par_only?(player)
