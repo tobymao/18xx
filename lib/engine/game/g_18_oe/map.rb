@@ -759,6 +759,8 @@ module Engine
             ['V67'] => 'upgrade=cost:60,terrain:mountain;border=edge:0,type:province',
             ['W64'] => 'city=revenue:0;border=edge:2,type:province;border=edge:3,type:province',
             ['W66'] => 'upgrade=cost:60,terrain:mountain;border=edge:2,type:province;border=edge:3,type:province',
+            ['W68'] => 'upgrade=cost:45,terrain:hill;partition=a:2,b:5,type:province,length:0.5;' \
+                       'partition=a:3,b:0,type:province,length:0.5',
             ['W60'] => 'border=edge:4,type:province',
             ['W62'] => 'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province;' \
                        'border=edge:3,type:province',
@@ -1042,7 +1044,7 @@ module Engine
             %w[
               A48 A50 A52 N45 O42 O44 Q60 Q62 Q64 Q68 R61
               R69 T67 T71 T73 U30 U66 V9 V13
-              V29 V35 W36 W42 W44 W68 X7 X15 X47 X57
+              V29 V35 W36 W42 W44 X7 X15 X47 X57
               X67 Y6 Y48 Y68 Z21 Z49 Z65 Z71
               AA10 AA12 AA50 AA64 AA72 AB7 AB9 AB19 AB65 AB67 AC14
               AC54 AD55 AD81 AD83 AE80 AF83

@@ -20,12 +20,28 @@ describe 'G18OE zone borders' do
     cut = game.hexes.select { |hex| hex.tile.partitions.any? { |partition| partition.type == :province } }
 
     cut.each do |hex|
-      next if zones_by_hex[hex.id].empty? || hex.id == 'Y60'
+      zones = zones_by_hex[hex.id]
+      y60_against_unzoned_montenegro = hex.id == 'Y60' && zones == ['AH'] && zones_by_hex['Z61'].empty?
+      next if zones.empty? || y60_against_unzoned_montenegro
 
-      expect(zones_by_hex[hex.id].size).to be >= 2, "#{hex.id} is listed only in #{zones_by_hex[hex.id]}"
+      expect(zones.size).to be >= 2, "#{hex.id} is listed only in #{zones}"
     end
+  end
 
-    expect(zones_by_hex['W68']).to contain_exactly('AH', 'BRS')
+  it 'puts the nine cut hexes in their exact zones' do
+    expected = {
+      'W68' => %w[AH BRS],
+      'U78' => %w[BRS RU],
+      'T47' => %w[AH IT],
+      'U44' => %w[AH IT],
+      'U46' => %w[AH IT],
+      'P57' => %w[AH PHS],
+      'P59' => %w[AH PHS],
+      'R75' => %w[BRS RU],
+      'S74' => %w[AH BRS],
+    }
+
+    expect(expected.keys.to_h { |hex| [hex, zones_by_hex[hex].sort] }).to eq(expected)
   end
 
   it 'keeps Galatz a Bulgaria/Romania/Serbia town although its hex is also Russian' do
