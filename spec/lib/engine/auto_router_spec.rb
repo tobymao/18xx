@@ -13,6 +13,33 @@ describe Engine::AutoRouter do
     expect { described_class.new(game).compute(corporation) }.to raise_error(NotImplementedError, 'missing title hook')
   end
 
+  it 'starts at the tokened city on Fort Worth & Dallas before continuing to Cisco' do
+    texas = Engine::Game::G18Texas::Game.new(%w[a b c])
+    railroad = texas.corporation_by_id('T&P')
+
+    # Use the printed cities at D9 and E4, with ordinary track tiles between them.
+    [['D7', '9', 1], ['D5', '8', 4], ['E4', '5', 2]].each do |hex_id, tile_name, rotation|
+      tile = texas.tiles.find { |t| t.name == tile_name }
+      texas.hex_by_id(hex_id).lay(tile.rotate!(rotation))
+    end
+
+    middle, start = texas.hex_by_id('D9').tile.cities
+    finish = texas.hex_by_id('E4').tile.cities.first
+    start.place_token(railroad, railroad.tokens.first, free: true)
+    train = texas.trains.find { |t| t.name == '3' }
+    texas.buy_train(railroad, train, :free)
+
+    routes, = described_class.new(texas).path([train], railroad)
+    route = routes.fetch(train).find { |candidate| candidate.visited_stops.include?(finish) }
+
+    expect(route).not_to be_nil
+    expect(route.connection_hexes).to eq([
+      { 'from' => start.signature, 'hexes' => ['D9'], 'to' => middle.signature },
+      { 'from' => middle.signature, 'hexes' => %w[D9 D7 D5 E4], 'to' => finish.signature },
+    ])
+    expect(route.visited_stops).to eq([start, middle, finish])
+  end
+
   describe '#path' do
     it 'finds a legal loop after walking the same track in an order that reuses a city' do
       fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))

@@ -279,7 +279,7 @@ module Engine
         left = nil
         right = nil
         last_left = nil
-        last_right = nil
+        last_right = node
 
         paths.each do |path|
           if path.path?
