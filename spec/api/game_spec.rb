@@ -12,10 +12,6 @@ describe 'POST /api/game/<game_id>', :api do
     post_as(user, "/api/game/#{game.id}/#{route}", **body)
   end
 
-  def player_ids
-    game.players(reload: true).map(&:id)
-  end
-
   context 'when the game is new' do
     it 'lets the owner start it' do
       status, = post_to_game('start')
@@ -29,7 +25,7 @@ describe 'POST /api/game/<game_id>', :api do
       status, = post_to_game('kick', id: player.id)
 
       expect(status).to eq(200)
-      expect(player_ids).to eq([owner.id])
+      expect(player_ids(game)).to eq([owner.id])
     end
 
     it 'lets the owner set the player order' do
@@ -46,6 +42,30 @@ describe 'POST /api/game/<game_id>', :api do
       expect(status).to eq(200)
       expect(body['deleted']).to be(true)
       expect(Game[game.id]).to be_nil
+    end
+
+    {
+      'Game Full' => { min_players: 2, max_players: 3 },
+      'Minimum player count reached' => { min_players: 3, max_players: 4 },
+      nil => { min_players: 2, max_players: 4 },
+    }.each do |type, limits|
+      context "with #{limits}" do
+        let(:params) { limits }
+
+        it "lets a third player join and sends the owner #{type || 'nothing'}" do
+          joiner = create_user('api_spec_joiner')
+          allow(MessageBus).to receive(:publish)
+          status, = post_to_game('join', user: joiner)
+
+          expect(status).to eq(200)
+          expect(player_ids(game)).to contain_exactly(owner.id, player.id, joiner.id)
+          if type
+            expect(MessageBus).to have_received(:publish).once.with('/turn', hash_including(type: type, user_ids: [owner.id]))
+          else
+            expect(MessageBus).not_to have_received(:publish)
+          end
+        end
+      end
     end
 
     it 'refuses a player who does not own it' do
@@ -72,13 +92,13 @@ describe 'POST /api/game/<game_id>', :api do
       }.each do |route, body|
         it "refuses #{route} and leaves the game unchanged" do
           before = game.reload.values.dup
-          ids = player_ids
+          ids = player_ids(game)
           status, response = post_to_game(route, **body.call(ids))
 
           expect(status).to eq(400)
           expect(response['error']).to eq('Game has already started')
           expect(Game[game.id]&.values).to eq(before)
-          expect(player_ids).to eq(ids)
+          expect(player_ids(game)).to eq(ids)
         end
       end
     end

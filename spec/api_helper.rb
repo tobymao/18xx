@@ -39,6 +39,10 @@ module ApiHelper
     game
   end
 
+  def player_ids(game)
+    game.players(reload: true).map(&:id)
+  end
+
   def post_as(user, path, **params)
     token = "#{user.name}-token"
     Session.find_or_create(token: token, user_id: user.id)
@@ -56,7 +60,7 @@ RSpec.configure do |config|
   config.include ApiHelper, :api
   config.before(:each, :api) { skip 'needs DATABASE_URL' unless API_SPECS }
   config.around(:each, :api) do |example|
-    next example.run unless API_SPECS
+    next example.run if !API_SPECS || example.metadata[:commits]
 
     DB.transaction(rollback: :always, auto_savepoint: true) { example.run }
   end

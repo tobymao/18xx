@@ -50,7 +50,7 @@ module Engine
         return unless entity.owned_by?(@round.current_operator)
 
         @game.abilities(entity, :train_discount, time: ability_timing) do |ability|
-          return ability if !train || ability.trains.empty? || ability.trains.include?(train.name)
+          return ability if !train || ability.applies_to?(train)
         end
 
         nil
