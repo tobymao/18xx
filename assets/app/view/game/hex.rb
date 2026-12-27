@@ -27,6 +27,10 @@ module View
       FADED_FILL = '#e0e0e0'
       FADED_STROKE = '#bdbdbd'
 
+      BACKGROUND_COLORS = %i[white blue].freeze
+      BACKGROUND_STROKE_OPACITY = 0.3
+      BACKGROUND_FADED_OPACITY = 0.7
+
       LAYOUT = {
         flat: [SIZE * 3 / 2, SIZE * Math.sqrt(3) / 2],
         pointy: [SIZE * Math.sqrt(3) / 2, SIZE * 3 / 2],
@@ -46,6 +50,7 @@ module View
       needs :start_pos, default: [1, 1]
       needs :highlight, default: false
       needs :faded, default: false
+      needs :background, default: false
 
       def render
         return '' if @hex.empty
@@ -117,7 +122,7 @@ module View
           key: @hex.id,
           attrs: {
             transform: transform,
-            fill: @faded ? FADED_FILL : (color_for(@tile&.color) || Lib::Hex::COLOR[@tile&.color || 'white']),
+            fill: fill_color,
             stroke: @faded ? FADED_STROKE : 'black',
           },
         }
@@ -131,8 +136,21 @@ module View
         h(:g, props, children)
       end
 
+      def fill_color
+        return FADED_FILL if @faded
+        return 'transparent' if shows_background?
+
+        color_for(@tile&.color) || Lib::Hex::COLOR[@tile&.color || 'white']
+      end
+
+      def shows_background?
+        @background && BACKGROUND_COLORS.include?(@tile&.color)
+      end
+
       def hex_outline
         polygon_props = { attrs: { points: Lib::Hex::POINTS } }
+        polygon_props[:attrs]['stroke-opacity'] = BACKGROUND_STROKE_OPACITY if shows_background?
+        polygon_props[:attrs]['fill-opacity'] = BACKGROUND_FADED_OPACITY if @faded && @background
 
         invisible_edges = @tile.borders.select { |b| b.type.nil? }.map(&:edge) if @tile
         if invisible_edges&.any?

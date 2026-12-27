@@ -29,6 +29,7 @@ module View
       needs :historical_laid_hexes, default: nil, store: true
       needs :historical_routes, default: [], store: true
       needs :map_zoom, default: nil, store: true
+      needs :show_background, default: nil, store: true
 
       EDGE_LENGTH = 50
       SIDE_TO_SIDE = 87
@@ -85,6 +86,7 @@ module View
             routes: routes,
             start_pos: @start_pos,
             highlight: laid_hexes.include?(hex),
+            background: background?,
           )
         end
         @hexes.compact!
@@ -93,6 +95,7 @@ module View
             Hex,
             hex: hex,
             faded: true,
+            background: background?,
             opacity: nil,
             clickable: false,
             actions: [],
@@ -184,7 +187,8 @@ module View
           hook: MapGestures.hooks(map_zoom, commit_zoom),
         }
 
-        map_elements = [h(MapZoom, map_zoom: map_zoom), h(:div, props, children), h(MapControls)]
+        zoom = h(MapZoom, map_zoom: map_zoom, show_background: @game.map_background && background?)
+        map_elements = [zoom, h(:div, props, children), h(MapControls)]
         map_elements << h(MapLegend, game: @game) if @game.show_map_legend? && !@game.show_map_legend_on_left?
 
         h(:div, { style: { marginBottom: '1rem' } }, map_elements)
@@ -221,6 +225,7 @@ module View
 
         h(:svg, props, [
           h(:g, { attrs: { transform: "scale(#{@scale})" } }, [
+            *render_background,
             h(:g, { attrs: { id: 'map-hexes', transform: "translate(#{map_x} #{map_y})" } }, @faded_hexes + @hexes),
             h(:g, { attrs: { id: 'map-sea-routes', transform: "translate(#{map_x} #{map_y})" } },
               [h(SeaCrossings, routes: routes, start_pos: @start_pos)]),
@@ -236,6 +241,30 @@ module View
               start_pos: @start_pos),
           ]),
         ])
+      end
+
+      def render_background
+        return [] unless background?
+
+        background = @game.map_background
+        t_x, t_y = Hex::LAYOUT[@layout]
+        left = t_x * (@cols.first - 1 - background[:first_column])
+        top = t_y * (@rows.first - 1 - background[:first_row])
+        width = (t_x * (@cols.size - 1)) + (2 * Hex::SIZE)
+        height = (t_y * (@rows.size - 1)) + (2 * Hex::SIZE)
+        attrs = {
+          x: map_x,
+          y: map_y,
+          width: width.round(2),
+          height: height.round(2),
+          viewBox: [left, top, width, height].map { |value| value.round(2) }.join(' '),
+        }
+        image = h(:image, attrs: { href: background[:href], width: background[:width], height: background[:height] })
+        [h(:svg, { attrs: attrs }, [image])]
+      end
+
+      def background?
+        !!@game.map_background && Lib::Storage['show_background'] != false
       end
 
       def map_zoom

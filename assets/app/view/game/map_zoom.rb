@@ -9,6 +9,7 @@ module View
       include Lib::Settings
 
       needs :map_zoom, default: nil, store: true
+      needs :show_background, default: nil, store: true
 
       def render
         on_click = lambda do |z|
@@ -34,8 +35,26 @@ module View
             render_button('0', 'Reset zoom to 100 % – hotkey: 0', on_click.call(1)),
             render_button('+', "Zoom to #{(@map_zoom * 110).round} % – hotkey: +", on_click.call(@map_zoom * 1.1)),
           ]),
+          *background_button,
           h(:span, { style: { marginLeft: '0.5rem', fontSize: '12px', opacity: '0.55', verticalAlign: 'middle' } }, zoom_hint),
         ])
+      end
+
+      def background_button
+        return [] if @show_background.nil?
+
+        on_click = lambda do
+          Lib::Storage['show_background'] = !@show_background
+          store(:show_background, !@show_background)
+        end
+
+        props = {
+          attrs: { title: "#{@show_background ? 'Hide' : 'Show'} the map background" },
+          style: { height: '1.5rem', margin: '0 0 0 0.5rem' },
+          on: { click: on_click },
+        }
+
+        [h('button#map_background.small', props, "Background #{@show_background ? '✅' : '❌'}")]
       end
 
       def zoom_hint

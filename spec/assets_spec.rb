@@ -362,6 +362,33 @@ describe 'Assets' do
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
     end
 
+    it 'draws the 18OE map background under transparent blank hexes' do
+      rendered = render(titles: ['18OE'], app_route: '/map/18OE')
+      expect(rendered).to include('href="/images/18_oe/map_background.svg"')
+      expect(rendered).to include('fill="transparent"')
+      expect(rendered).to include('id="map_background"')
+      expect(rendered).to include('viewBox="0 0 7821.02 5150"')
+    end
+
+    {
+      '18OE UK-France Scenario' => '0 0 4183.72 5150',
+      '18OE Russia-Austria-Hungary Scenario' => '3810.51 0 4010.51 5150',
+    }.each do |title, view_box|
+      it "draws the part of the 18OE map background that the #{title} covers" do
+        rendered = render(titles: [title], app_route: "/map/#{title.gsub(' ', '%20')}")
+        expect(rendered).to include('href="/images/18_oe/map_background.svg"')
+        expect(rendered).to include(%(viewBox="#{view_box}"))
+        expect(rendered).to include('fill="#e0e0e0"')
+        expect(rendered).to include('fill-opacity="0.7"')
+      end
+    end
+
+    it 'draws no map background for a title without one' do
+      rendered = render(titles: ['1889'], app_route: '/map/1889')
+      expect(rendered).not_to include('map_background')
+      expect(rendered).not_to include('fill="transparent"')
+    end
+
     it 'renders the 18OE Russia-Austria-Hungary-Italy map with the Russia-Austria-Hungary title it builds on' do
       title = '18OE Russia-Austria-Hungary-Italy Scenario'
       expect(render(titles: [title], app_route: '/map/18OE%20Russia-Austria-Hungary-Italy%20Scenario')).to include('München')
