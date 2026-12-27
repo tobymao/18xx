@@ -27,7 +27,7 @@ module Engine
         NATIONAL_REGION_HEXES = {
           'BAL' => (G18OE::Map::BALKAN_REGION_HEXES.values.flatten.uniq + %w[V63 R77 AB87 AH87]).freeze,
         }.merge(G18OE::Game::NATIONAL_REGION_HEXES).freeze
-        CITY_TOWN_NATIONAL_ZONE = G18OE::Game::CITY_TOWN_NATIONAL_ZONE.merge('S76' => 'BAL').freeze
+        CITY_TOWN_NATIONAL_ZONE = G18OE::Game::CITY_TOWN_NATIONAL_ZONE.merge('S76' => 'BAL', 'U78' => 'BAL').freeze
         CORPORATIONS_TRACK_RIGHTS = G18OE::Game::CORPORATIONS_TRACK_RIGHTS.merge('WW' => 'BAL', 'MKV' => 'BAL').freeze
         TRACK_RIGHTS_COST = G18OE::Game::TRACK_RIGHTS_COST.merge('BAL' => 10).freeze
         TRACK_RIGHTS_ZONE_NAMES = G18OE::Game::TRACK_RIGHTS_ZONE_NAMES.merge('BAL' => 'Balkan').freeze
