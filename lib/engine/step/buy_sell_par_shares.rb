@@ -475,14 +475,16 @@ module Engine
       def activate_program_buy_shares(entity, program)
         corporation = program.corporation
         # check if end condition met
-        finished_reason = if program.until_condition == 'float'
-                            "#{corporation.name} is floated" if corporation.floated? || corporation.percent_to_float.zero?
-                          elsif entity.num_shares_of(corporation, ceil: false) >= program.until_condition
-                            "#{program.until_condition} share(s) bought in #{corporation.name}, end condition met"
+        finished_reason = if program.goal_met?(entity)
+                            if program.until_condition == 'float'
+                              "#{corporation.name} is floated"
+                            else
+                              "#{program.until_condition} share(s) bought in #{corporation.name}, end condition met"
+                            end
                           end
         if finished_reason
           actions = [Action::ProgramDisable.new(entity, reason: finished_reason)]
-          actions << Action::ProgramSharePass.new(entity) if program.auto_pass_after
+          actions << Action::ProgramSharePass.new(entity) if program.auto_pass_after && !program.goal_met_at_set
           return actions
         end
 
