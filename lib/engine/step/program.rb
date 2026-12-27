@@ -29,6 +29,7 @@ module Engine
       def process_program_buy_shares(action)
         raise GameError, 'Until condition is unset' if !@game.loading && !action.until_condition
 
+        action.goal_met_at_set = action.goal_met?(action.entity)
         process_program_enable(action)
       end
 

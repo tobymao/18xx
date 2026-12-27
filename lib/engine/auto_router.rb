@@ -37,11 +37,8 @@ module Engine
     end
 
     def real_revenue(routes)
-      routes.each do |route|
-        route.clear_cache!(only_routes: true)
-        route.routes = routes
-        route.revenue
-      end
+      routes.each { |route| route.routes = routes }
+      routes.each { |route| route.clear_cache!(only_routes: true) }
       @game.routes_revenue(routes)
     rescue GameError
       -1
