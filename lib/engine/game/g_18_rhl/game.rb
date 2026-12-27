@@ -441,7 +441,7 @@ module Engine
 
           @rhe_winning_bid = price
           @log << "Move 3 #{rhe.name} 10% shares to market"
-          rhe.shares[1..3].each do |s|
+          rhe.shares.select { |s| (1..3).cover?(s.index) }.each do |s|
             @share_pool.transfer_shares(s.to_bundle, @share_pool, price: 0, allow_president_change: false)
           end
         end

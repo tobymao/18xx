@@ -14,13 +14,7 @@ module View
       def render
         step = @game.round.active_step
 
-        bundles = if step.respond_to?(:sellable_bundles)
-                    step.sellable_bundles(@player, @corporation)
-                  else
-                    @game.sellable_bundles(@player, @corporation)
-                  end
-
-        buttons = bundles.map do |bundle|
+        buttons = @game.bundles_to_sell(@player, @corporation).map do |bundle|
           sell = lambda do
             process_action(@action.new(
               @player,

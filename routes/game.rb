@@ -83,20 +83,17 @@ class Api
             DB.with_advisory_lock(:action_lock, game.id) do
               if game.settings['pin']
                 action_id = r.params['id']
-                action = r.params.clone
-                # Attribute the action to the authenticated submitter, mirroring
-                # the engine branch below.
-                action['user'] = user.id
-                meta = action['meta']
+                meta = r.params['meta']
                 halt(400, 'Game missing metadata') unless meta
                 halt(400, 'Game out of sync') unless actions_h(game).size + 1 == action_id
 
-                Action.create(
+                action = Action.create(
                   game: game,
                   user: user,
                   action_id: action_id,
-                  action: action,
-                )
+                  action: r.params,
+                ).to_h
+                action.delete('id') if action['type'] == 'message'
 
                 active_players = meta['active_players']
                 acting = users.select { |u| active_players.include?(u.id) || active_players.include?(u.name) }
@@ -139,7 +136,7 @@ class Api
                   game: game,
                   user: user,
                   action_id: action['id'],
-                  action: action.dup,
+                  action: action,
                 )
 
                 acting = set_game_state(game, engine, users) - prev
