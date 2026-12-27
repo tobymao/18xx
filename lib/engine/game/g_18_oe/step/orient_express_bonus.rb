@@ -21,6 +21,8 @@ module Engine
             'Orient Express Bonus'
           end
 
+          def log_skip(_entity); end
+
           def choice_name
             'Orient Express first-time bonus'
           end
