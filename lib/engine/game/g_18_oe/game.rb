@@ -1251,15 +1251,16 @@ module Engine
 
         def home_token_candidate_hexes(corporation)
           available_regions = self.class::NATIONAL_REGION_HEXES.select { |key, _| @minor_available_regions.include?(key) }
-          region_hexes = available_regions.values.flatten
+          region_hexes = available_regions.values.flatten.to_h { |coordinate| [coordinate, true] }
+          railroad_homes = railroad_home_hexes.to_h { |coordinate| [coordinate, true] }
 
           @hexes
-            .select { |hex| region_hexes.include?(hex.coordinates) }
+            .select { |hex| region_hexes.key?(hex.coordinates) }
             .reject { |hex| (z = self.class::CITY_TOWN_NATIONAL_ZONE[hex.coordinates]) && !@minor_available_regions.key?(z) }
             .select { |hex| hex.tile.cities.any? { |city| city.tokenable?(corporation, free: true) } }
             .reject { |hex| metropolis_hex?(hex) }
             .reject { |hex| self.class::MINOR_EXCLUDED_HOME_CITIES.include?(hex.coordinates) }
-            .reject { |hex| railroad_home_hexes.include?(hex.coordinates) }
+            .reject { |hex| railroad_homes.key?(hex.coordinates) }
             .reject { |hex| minor_tokened?(hex) }
         end
 
