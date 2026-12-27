@@ -290,6 +290,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :purple,
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
           {
@@ -301,6 +302,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :pink,
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
           {
@@ -312,6 +314,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :darkblue,
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
           {
@@ -323,6 +326,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :'#8B8000',
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
           {
@@ -334,6 +338,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :lightgreen,
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
           {
@@ -345,6 +350,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :brown,
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
         ].freeze

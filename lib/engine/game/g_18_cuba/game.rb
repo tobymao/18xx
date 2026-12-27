@@ -371,7 +371,7 @@ module Engine
             next false if hex.tile.labels.any? { |l| %w[Y H].include?(l.to_s) }
 
             hex.tile.cities.any? do |city|
-              next false unless city.tokenable?(corporation, free: true)
+              next false unless city.tokens.include?(nil)
 
               # no other minor may already be here
               city.tokens.none? { |t| t&.corporation&.type == :minor }
