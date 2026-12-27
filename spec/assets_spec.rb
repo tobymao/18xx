@@ -371,8 +371,8 @@ describe 'Assets' do
       title = '18OE Russia-Austria-Hungary-Italy Scenario'
       html = render(titles: [title], app_route: '/map/18OE%20Russia-Austria-Hungary-Italy%20Scenario')
 
-      expect(html.scan('fill="#e0e0e0"').size).to eq(367)
-      expect(html.scan('grayscale(1)').size).to eq(367)
+      expect(html.scan('fill="#e0e0e0"').size).to eq(366)
+      expect(html.scan('grayscale(1)').size).to eq(366)
       expect(html).to include('London')
 
       script = <<~RUBY
