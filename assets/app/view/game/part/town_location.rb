@@ -269,7 +269,7 @@ module View
             # rubocop:enable Lint/DuplicateBranch
           end
 
-          radians = angles.map { |a| a / 180 * Math::PI }
+          radians = angles.map { |a| a / 180.0 * Math::PI }
 
           xs = positions.zip(radians).map { |p, r| -Math.sin(r) * p }
           ys = positions.zip(radians).map { |p, r| Math.cos(r) * p }

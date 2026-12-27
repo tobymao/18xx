@@ -902,6 +902,11 @@ module Engine
         return clone(@raw_actions) if action.is_a?(Action::Undo) || action.is_a?(Action::Redo)
 
         @actions << action
+        new_action = add_auto_actions || validate_auto_actions
+        if new_action
+          check_train_price!(action)
+          check_share_bundle!(action)
+        end
 
         # Process the main action we came here to do first
         process_single_action(action)
@@ -913,7 +918,7 @@ module Engine
           @last_game_action_id = action.id
         end
 
-        if add_auto_actions || validate_auto_actions
+        if new_action
           auto_actions = []
           until (actions = round.auto_actions || []).empty?
             actions.each { |a| process_single_action(a) }
@@ -1307,6 +1312,90 @@ module Engine
         all_bundles_for_corporation(share_holder, corporation, shares: shares)
       end
 
+      def check_share_bundle!(action)
+        case action
+        when Action::SellShares
+          check_repeated_shares!(action.bundle)
+          check_sale_price!(action)
+        when Action::BuyShares
+          check_repeated_shares!(action.bundle)
+          check_partial_purchase!(action)
+        end
+      end
+
+      def check_repeated_shares!(bundle)
+        return if bundle.shares.uniq.size == bundle.shares.size
+
+        raise GameError, "Cannot trade the same share of #{bundle.corporation.name} more than once"
+      end
+
+      def check_partial_purchase!(action)
+        bundle = action.bundle
+        return unless bundle.partial?
+
+        step = @round.active_step
+        return if step.respond_to?(:flexible_bundles) &&
+                  !matching_bundles(bundle, step.flexible_bundles(action.entity, bundle.owner, bundle.corporation)).empty?
+
+        raise GameError, "Cannot buy #{bundle.percent}% of #{bundle.corporation.name} with those shares"
+      end
+
+      def check_sale_price!(action)
+        bundle = action.bundle
+        return if offered_sale_bundles(action).any? { |offer| offer.price_per_share == bundle.price_per_share }
+
+        raise GameError, "Cannot sell #{bundle.percent}% of #{bundle.corporation.name} "\
+                         "for #{format_currency(bundle.price_per_share)} per share"
+      end
+
+      def offered_sale_bundles(action)
+        entity = action.entity
+        bundle = action.bundle
+        corporation = bundle.corporation
+        return matching_bundles(bundle, bundles_to_swap(entity, corporation, action.swap)) if action.swap
+
+        issue_offers = matching_bundles(bundle, bundles_to_issue(entity, action.type))
+        return issue_offers unless issue_offers.empty?
+
+        matching_bundles(bundle, bundles_to_sell(entity, corporation))
+      end
+
+      def bundles_to_issue(entity, action_type)
+        step = @round.step_for(entity, action_type)
+        return [] if !entity.corporation? || !step.respond_to?(:issuable_shares)
+
+        step.issuable_shares(entity)
+      end
+
+      def bundles_to_sell(entity, corporation)
+        step = @round.active_step
+        return step.sellable_bundles(entity, corporation) if step.respond_to?(:sellable_bundles)
+
+        sellable_bundles(entity, corporation)
+      end
+
+      def bundles_to_swap(entity, corporation, pool_share)
+        step = @round.active_step
+        return [] if !step.respond_to?(:swap_sell) || !@share_pool.shares_of(corporation).include?(pool_share)
+
+        bundles_for_corporation(entity, corporation).select do |bundle|
+          step.swap_sell(entity, corporation, bundle, pool_share)
+        end
+      end
+
+      def matching_bundles(bundle, bundles)
+        bundles.select do |b|
+          b.corporation == bundle.corporation &&
+            b.owner == bundle.owner &&
+            b.percent == bundle.percent &&
+            certificate_kinds(b) == certificate_kinds(bundle)
+        end
+      end
+
+      def certificate_kinds(bundle)
+        bundle.shares.map { |share| [share.percent, share.president ? 1 : 0] }.sort
+      end
+
       # Needed for 18MEX
       def all_bundles_for_corporation(share_holder, corporation, shares: nil)
         return [] unless corporation.ipoed
@@ -1486,6 +1575,17 @@ module Engine
         return price unless @depot.discarded.include?(train)
 
         (price * (100.0 - self.class::DISCARDED_TRAIN_DISCOUNT.to_f) / 100.0).ceil.to_i
+      end
+
+      def check_train_price!(action)
+        return unless action.is_a?(Action::BuyTrain)
+
+        step = @round.step_for(action.entity, 'buy_train')
+        return unless step.respond_to?(:valid_train_price?)
+        return if step.valid_train_price?(action)
+
+        raise GameError, "Cannot buy a #{action.variant || action.train.name} train "\
+                         "for #{format_currency(action.price)}"
       end
 
       def end_game!(game_end_reason)

@@ -3,6 +3,7 @@
 # attrs frozen_string_literal: true
 
 require 'view/game/actionable'
+require 'view/share_calculation'
 require 'lib/settings'
 
 module View
@@ -10,6 +11,7 @@ module View
     class ParChart < Snabberb::Component
       include Actionable
       include Lib::Settings
+      include View::ShareCalculation
 
       needs :corporation_to_par, default: nil
 
@@ -39,7 +41,10 @@ module View
 
         cash = @current_entity.cash
         prices = @step.get_par_prices(@current_entity, @corporation_to_par)
-        prices.map! { |sp| "#{@game.format_currency(sp.price)} (#{[(cash / sp.price.to_f).floor, 10].min} shares)" }
+        prices.map! do |sp|
+          shares = par_share_count(@current_entity, @corporation_to_par, cash, sp)
+          "#{@game.format_currency(sp.price)} (#{shares} shares)"
+        end
         text = "#{@current_entity.name} can par #{@corporation_to_par.name} at #{prices.join(', ')}"
         h(:div, props, text)
       end
