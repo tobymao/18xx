@@ -1476,7 +1476,7 @@ module Engine
         end
 
         def merge_targets(player, minor)
-          return [] if minor.owner != player || !merge_minor?(minor)
+          return [] if minor.owner != player
 
           @corporations.select { |major| major.president?(player) && merge_eligible?(minor, major) }
         end
