@@ -1923,12 +1923,21 @@ module Engine
         end
 
         def voting_help
-          regulations = @regulations.keys.map do |regulation|
-            lock = locked_regulation?(regulation) ? ' 🔒' : ''
-            "#{regulation_title(regulation)}: #{regulation_setting(regulation)} (#{regulation_effect(regulation)})#{lock}"
-          end
           order = faction_voting_order.map { |faction| "#{faction.name} (#{faction_influence(faction.id)}◆)" }
-          [*regulations, "Voting order: #{order.join(', ')}"]
+          [regulation_table, "Voting order: #{order.join(', ')}"]
+        end
+
+        def regulation_table
+          rows = @regulations.keys.map do |regulation|
+            lock = locked_regulation?(regulation) ? ' 🔒' : ''
+            current = regulation_value(regulation)
+            effects = self.class::REGULATION_SETTINGS.each_index.map do |value|
+              effect = regulation_effect(regulation, value)
+              value == current ? { text: effect, highlight: true } : effect
+            end
+            ["#{regulation_title(regulation)}#{lock}", *effects]
+          end
+          { header: ['Criterion', *self.class::REGULATION_SETTINGS], rows: rows }
         end
 
         def regulation_label(regulation_id)

@@ -71,11 +71,17 @@ module Engine
           start_voting_round
 
           expect(step).to be_a(GFrost1831::Step::Proposal)
+          normal = ->(text) { { text: text, highlight: true } }
           expect(step.help).to eq([
-            'R1. Track Laying: Normal (£0 + £20)',
-            'R2. Track Upgrade: Normal (£20 plain / £0 city)',
-            'R3. Corporation Limit: Normal (60%)',
-            'R4. Favor: Normal (-2 / -4)',
+            {
+              header: %w[Criterion Loose Normal Tight],
+              rows: [
+                ['R1. Track Laying', '£0 + £0', normal.call('£0 + £20'), '£20 + £20'],
+                ['R2. Track Upgrade', '£0 any', normal.call('£20 plain / £0 city'), '£20 any'],
+                ['R3. Corporation Limit', '70%', normal.call('60%'), '50%'],
+                ['R4. Favor', '-2 / -3', normal.call('-2 / -4'), '-3 / -4'],
+              ],
+            },
             "Voting order: LOR (#{game.faction_influence('LOR')}◆), TEC (#{game.faction_influence('TEC')}◆)",
           ])
           expect(step.current_entity).to eq(lor)
@@ -119,7 +125,8 @@ module Engine
                                       'P2 (LOR) maintains',
                                       'R1 (Track Laying) is locked at Tight')
           expect(step).to be_a(GFrost1831::Step::Proposal)
-          expect(step.help).to include('R1. Track Laying: Tight (£20 + £20) 🔒')
+          expect(step.help.first[:rows].first).to eq(['R1. Track Laying 🔒', '£0 + £0', '£0 + £20',
+                                                      { text: '£20 + £20', highlight: true }])
           expect(step.current_entity).to eq(tec)
           expect(step.choices.keys).to eq(%w[R2 R3 R4 pass])
         end

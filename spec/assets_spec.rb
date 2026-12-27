@@ -1386,8 +1386,8 @@ describe 'Assets' do
         game = frost_game_until_float
         frost_play_until(game, Engine::Game::GFrost1831::Step::Proposal)
 
-        expect(render_frost(game)).to include('Criterion', 'R1. Track Laying: Normal (£0 + £20)',
-                                              'R4. Favor: Normal (-2 / -4)', 'Voting order: ')
+        expect(render_frost(game)).to include('<th>Criterion</th>', '<td>R1. Track Laying</td>',
+                                              '>£0 + £20</td>', '<td>-3 / -4</td>', 'Voting order: ')
       end
 
       it 'renders the vote on the proposed criterion' do
@@ -1395,7 +1395,7 @@ describe 'Assets' do
         frost_play_until(game, Engine::Game::GFrost1831::Step::Vote)
 
         expect(render_frost(game)).to include('R1. Track Laying Vote', 'Loosen (0◆)', 'Tighten (0◆)',
-                                              'R1. Track Laying: Normal (£0 + £20)', 'Voting order: ')
+                                              '<td>R1. Track Laying</td>', 'Voting order: ')
       end
 
       it 'renders the Favor ability of the operating Corporation' do
