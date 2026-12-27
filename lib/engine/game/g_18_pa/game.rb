@@ -152,7 +152,7 @@ module Engine
             G18PA::Step::Track,
             G18PA::Step::BuyMiningToken,
             Engine::Step::Token,
-            Engine::Step::Route,
+            G18PA::Step::Route,
             G18PA::Step::Dividend,
             Engine::Step::DiscardTrain,
             Engine::Step::BuyTrain,
@@ -252,14 +252,6 @@ module Engine
             route.train.name != '3D' && route.visited_stops.any? { |stop| stop.hex.id == SCRANTON_HEX }
           end
           qualifies ? SCRANTON_MARKER_COST : 0
-        end
-
-        def preprocess_action(action)
-          super
-          return unless action.is_a?(Action::RunRoutes)
-          return if (action.extra_revenue || 0) == extra_revenue(action.entity, action.routes)
-
-          raise GameError, 'Incorrect Scranton mining rights bonus'
         end
 
         def submit_revenue_str(routes, show_subsidy)
