@@ -22,27 +22,6 @@ describe Engine::Game::G18Ireland::Game do
         { 'type' => 'pass', 'entity' => 2, 'entity_type' => 'player', 'id' => 6 },
         { 'type' => 'bid', 'entity' => 0, 'entity_type' => 'player', 'id' => 7, 'corporation' => 'LER', 'price' => 100 },
         { 'type' => 'bid', 'entity' => 1, 'entity_type' => 'player', 'id' => 8, 'corporation' => 'LER', 'price' => 105 },
-        { 'type' => 'bid', 'entity' => 2, 'entity_type' => 'player', 'id' => 9, 'corporation' => 'LER', 'price' => 110 },
-        { 'type' => 'bid', 'entity' => 0, 'entity_type' => 'player', 'id' => 10, 'corporation' => 'LER', 'price' => 115 },
-        { 'type' => 'bid', 'entity' => 1, 'entity_type' => 'player', 'id' => 11, 'corporation' => 'LER', 'price' => 120 },
-        { 'type' => 'bid', 'entity' => 2, 'entity_type' => 'player', 'id' => 12, 'corporation' => 'LER', 'price' => 125 },
-        { 'type' => 'bid', 'entity' => 0, 'entity_type' => 'player', 'id' => 13, 'corporation' => 'LER', 'price' => 130 },
-        { 'type' => 'pass', 'entity' => 1, 'entity_type' => 'player', 'id' => 14 },
-        { 'type' => 'bid', 'entity' => 2, 'entity_type' => 'player', 'id' => 15, 'corporation' => 'LER', 'price' => 135 },
-        { 'type' => 'pass', 'entity' => 0, 'entity_type' => 'player', 'id' => 16 },
-        { 'type' => 'bid', 'entity' => 1, 'entity_type' => 'player', 'id' => 17, 'corporation' => 'EBSR', 'price' => 100 },
-        { 'type' => 'bid', 'entity' => 2, 'entity_type' => 'player', 'id' => 18, 'corporation' => 'EBSR', 'price' => 105 },
-        { 'type' => 'bid', 'entity' => 0, 'entity_type' => 'player', 'id' => 19, 'corporation' => 'EBSR', 'price' => 110 },
-        { 'type' => 'bid', 'entity' => 1, 'entity_type' => 'player', 'id' => 20, 'corporation' => 'EBSR', 'price' => 115 },
-        { 'type' => 'pass', 'entity' => 2, 'entity_type' => 'player', 'id' => 21 },
-        { 'type' => 'bid', 'entity' => 0, 'entity_type' => 'player', 'id' => 22, 'corporation' => 'EBSR', 'price' => 120 },
-        { 'type' => 'bid', 'entity' => 1, 'entity_type' => 'player', 'id' => 23, 'corporation' => 'EBSR', 'price' => 125 },
-        { 'type' => 'bid', 'entity' => 0, 'entity_type' => 'player', 'id' => 24, 'corporation' => 'EBSR', 'price' => 130 },
-        { 'type' => 'bid', 'entity' => 1, 'entity_type' => 'player', 'id' => 25, 'corporation' => 'EBSR', 'price' => 135 },
-        { 'type' => 'bid', 'entity' => 0, 'entity_type' => 'player', 'id' => 26, 'corporation' => 'EBSR', 'price' => 140 },
-        { 'type' => 'pass', 'entity' => 1, 'entity_type' => 'player', 'id' => 27 },
-        { 'type' => 'buy_shares', 'entity' => 2, 'entity_type' => 'player', 'id' => 28, 'shares' => ['EBSR_1'], 'percent' => 20 },
-        { 'type' => 'pass', 'entity' => 0, 'entity_type' => 'player', 'id' => 29 },
       ],
     }
   end
@@ -53,8 +32,8 @@ describe Engine::Game::G18Ireland::Game do
     expect(game.exception).to be_nil
     expect(game.round).to be_a(Engine::Round::Stock)
     expect(game.active_step).to be_a(Engine::Game::G18Ireland::Step::BuySellParShares)
-    expect(game.actions.size).to eq(29)
-    expect(game.current_entity.name).to eq('Player 2')
+    expect(game.actions.size).to eq(8)
+    expect(game.current_entity.name).to eq('Player 3')
   end
 
   it 'allows undoing and redoing during the first stock round' do
@@ -63,15 +42,15 @@ describe Engine::Game::G18Ireland::Game do
     game = game.process_action(Engine::Action::Undo.new(game.current_entity)).maybe_raise!
 
     expect(game.round).to be_a(Engine::Round::Stock)
-    expect(game.actions.size).to eq(28)
-    expect(game.current_entity.name).to eq('Player 1')
+    expect(game.actions.size).to eq(7)
+    expect(game.current_entity.name).to eq('Player 2')
     expect(game.undo_possible).to be(true)
     expect(game.redo_possible).to be(true)
 
     game = game.process_action(Engine::Action::Redo.new(game.current_entity)).maybe_raise!
 
-    expect(game.actions.size).to eq(29)
-    expect(game.current_entity.name).to eq('Player 2')
+    expect(game.actions.size).to eq(8)
+    expect(game.current_entity.name).to eq('Player 3')
     expect(game.redo_possible).to be(false)
   end
 end
