@@ -45,6 +45,10 @@ module View
           market = render_market(form, first_radio)
           children << market if market
 
+          first_radio = false if market
+          treasury = render_treasury(form, first_radio)
+          children << treasury if treasury
+
           children << render_auto_pass(form, @settings)
 
           subchildren = [render_button(@settings ? 'Update' : 'Enable') { enable(form) }]
@@ -89,6 +93,17 @@ module View
                               'market',
                               'Market',
                               checked)
+        end
+
+        def render_treasury(form, first_radio)
+          shares = treasury_shares(selected)
+          return if shares.empty? && checked? != :from_treasury
+
+          render_share_choice(form,
+                              shares,
+                              'treasury',
+                              'Treasury',
+                              first_radio || checked? == :from_treasury)
         end
 
         def render_auto_pass(form, _settings)
@@ -161,7 +176,7 @@ module View
           corporation = @game.corporation_by_id(@settings['corporation'])
           auto_pass_after = @settings['auto_pass_after']
 
-          until_condition, from_market = conditions
+          until_condition, from_market, from_treasury = conditions
 
           process_action(
             Engine::Action::ProgramBuyShares.new(
@@ -169,21 +184,24 @@ module View
               corporation: corporation,
               until_condition: until_condition,
               from_market: from_market,
+              from_treasury: from_treasury,
               auto_pass_after: auto_pass_after,
             )
           )
         end
 
         def conditions
-          return ['float', false] if @settings['float']
-          return [@settings['buy_ipo'].to_i, false] if @settings['ipo']
-          return [@settings['buy_market'].to_i, true] if @settings['market']
+          return ['float', false, false] if @settings['float']
+          return [@settings['buy_ipo'].to_i, false, false] if @settings['ipo']
+          return [@settings['buy_market'].to_i, true, false] if @settings['market']
+          return [@settings['buy_treasury'].to_i, false, true] if @settings['treasury']
 
-          [0, true]
+          [0, true, false]
         end
 
         def checked?
           return :float if corp_settings&.until_condition == 'float'
+          return :from_treasury if corp_settings&.from_treasury
           return :from_market if corp_settings&.from_market
           return :from_ipo if corp_settings
 
@@ -202,8 +220,16 @@ module View
 
         def buyable
           @game.corporations.select do |corp|
-            corp.ipoed && (!corp.ipo_shares.empty? || !@game.share_pool.shares_by_corporation[corp].empty?)
+            corp.ipoed && (!corp.ipo_shares.empty? ||
+                           !@game.share_pool.shares_by_corporation[corp].empty? ||
+                           !treasury_shares(corp).empty?)
           end
+        end
+
+        def treasury_shares(corporation)
+          return [] if corporation.ipo_is_treasury?
+
+          corporation.treasury_shares.select(&:buyable)
         end
       end
     end

@@ -489,7 +489,10 @@ module Engine
 
         available_actions = actions(entity)
         if available_actions.include?('buy_shares')
-          shares_by_percent = if from_market?(program)
+          shares_by_percent = if program.from_treasury
+                                source = 'Treasury'
+                                corporation.treasury_shares
+                              elsif from_market?(program)
                                 source = 'market'
                                 @game.share_pool.shares_by_corporation[corporation]
                               else
