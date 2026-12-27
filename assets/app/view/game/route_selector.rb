@@ -40,7 +40,7 @@ module View
           next unless trains.include?(train)
 
           # A future enhancement to this could be to find trains and move the routes over
-          @routes << Engine::Route.new(
+          route = Engine::Route.new(
             @game,
             @game.phase,
             train,
@@ -49,6 +49,9 @@ module View
             halts: halts[train],
             nodes: nodes[train],
           )
+          @routes << route
+          mark_autofilled_route(route)
+          route
         end.compact
       end
 
@@ -214,6 +217,7 @@ module View
       def halt_actions(route, revenue, subsidy)
         change_halts = lambda do
           route.cycle_halts
+          unmark_autofilled_route(route)
           store(:selected_route, route)
         end
 
@@ -228,6 +232,7 @@ module View
       def cleanup
         store(:selected_route, nil, skip: true)
         store(:routes, [], skip: true)
+        clear_autofilled_routes
         stop_autorouter
       end
 
@@ -248,11 +253,13 @@ module View
         clear = lambda do
           stop_autorouter
           @selected_route&.reset!
+          unmark_autofilled_route(@selected_route) if @selected_route
           store(:selected_route, @selected_route)
         end
 
         reset_all = lambda do
           stop_autorouter
+          clear_autofilled_routes
           @game.reset_adjustable_trains!(current_entity, @routes)
           @selected_route = nil
           store(:selected_route, @selected_route)
@@ -263,6 +270,7 @@ module View
         clear_all = lambda do
           stop_autorouter
           @routes.each(&:reset!)
+          clear_autofilled_routes
           store(:routes, @routes)
         end
 
@@ -274,15 +282,22 @@ module View
           router = Engine::AutoRouter.new(@game, flash)
           store(:autorouter_running, true, skip: true)
           store(:autorouter, router)
+          previous_routes = @routes.reject { |r| r.paths.empty? }
+          searched_routes = previous_routes.reject { |r| autofilled_route?(r) }
           router.compute(
             @game.current_entity,
-            routes: @routes.reject { |r| r.paths.empty? },
+            routes: searched_routes,
             path_timeout: setting_for(:path_timeout).to_i,
             route_timeout: setting_for(:route_timeout).to_i,
             callback: lambda do |routes|
               next unless current_autorouter?(router)
 
-              @routes = routes
+              if routes.equal?(searched_routes)
+                @routes = previous_routes
+              else
+                @routes = routes
+                clear_autofilled_routes
+              end
               @selected_route = @routes.first
               store(:autorouter_running, router.running, skip: true)
               store(:selected_route, @selected_route, skip: true)
@@ -310,6 +325,7 @@ module View
         delete_train = lambda do
           if @game.delete_route_train!(current_entity, @selected_route)
             stop_autorouter
+            unmark_autofilled_route(@selected_route)
             @routes.delete(@selected_route)
             @selected_route = @routes[0]
             store(:selected_route, @selected_route, skip: true)
@@ -320,12 +336,14 @@ module View
         increase_train = lambda do
           stop_autorouter
           @game.increase_route_train(current_entity, @selected_route)
+          unmark_autofilled_route(@selected_route)
           store(:selected_route, @selected_route)
         end
 
         decrease_train = lambda do
           stop_autorouter
           @game.decrease_route_train(current_entity, @selected_route)
+          unmark_autofilled_route(@selected_route)
           store(:selected_route, @selected_route)
         end
 

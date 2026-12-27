@@ -18,6 +18,7 @@ module View
 
         stop_autorouter
         @selected_route.disambiguate_node(nodes)
+        unmark_autofilled_route(@selected_route)
         store(:selected_route, @selected_route)
       end
 
@@ -28,6 +29,7 @@ module View
 
         stop_autorouter
         @selected_route.touch_node(node)
+        unmark_autofilled_route(@selected_route)
         store(:selected_route, @selected_route)
       end
     end

@@ -53,4 +53,22 @@ describe View::Game::Runnable do
     expect(route).not_to have_received(:touch_node)
     expect(router.running).to be(true)
   end
+
+  it 'unmarks an autofilled route when a node is touched' do
+    step_actions(['run_routes'])
+    component.mark_autofilled_route(route)
+
+    component.touch_node(:node)
+
+    expect(component.store[:autofilled_routes]).to be_empty
+  end
+
+  it 'unmarks an autofilled route when a node is disambiguated' do
+    step_actions(['run_routes'])
+    component.mark_autofilled_route(route)
+
+    component.disambiguate_node([:node])
+
+    expect(component.store[:autofilled_routes]).to be_empty
+  end
 end
