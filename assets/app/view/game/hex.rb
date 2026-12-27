@@ -195,6 +195,11 @@ module View
         nodes = @hex.tile.nodes
 
         if @actions.include?('run_routes')
+          if nodes.empty? && @game.respond_to?(:port_hex_nodes)
+            port_nodes = @game.port_hex_nodes(@hex, @entity)
+            touch_nodes(port_nodes) unless port_nodes.empty?
+            return
+          end
           touch_node(nodes[0]) if nodes.one?
           disambiguate_node(nodes) if nodes.count(&:offboard?) > 1
           return

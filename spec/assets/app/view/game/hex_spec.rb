@@ -27,6 +27,43 @@ module View
         component.on_hex_click
         expect(route.last_node).to eq(christiania.tile.cities.first)
       end
+
+      it 'clicks each port drawn in Y34 in the Route step' do
+        fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))
+        fixture_game = Engine::Game.load(fixture, at_action: 399, strict: false)
+        plm = fixture_game.corporation_by_id('PLM')
+        train = fixture_game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
+        fixture_game.buy_train(plm, train, :free)
+        port_route = Engine::Route.new(fixture_game, fixture_game.phase, train, routes: [])
+        port_route.routes = [port_route]
+        allow(fixture_game).to receive(:active_step).and_return(double('Step', current_actions: ['run_routes']))
+        port_hex = described_class.new(nil, hex: fixture_game.hex_by_id('Y34'), actions: ['run_routes'],
+                                            clickable: true, game: fixture_game, entity: plm, selected_route: port_route)
+        allow(port_hex).to receive(:store)
+
+        port_hex.on_hex_click
+        expect(port_route.last_node).to eq(fixture_game.hex_by_id('X33').tile.cities.first)
+        port_hex.on_hex_click
+        expect(port_route.last_node).to eq(fixture_game.hex_by_id('X35').tile.towns.first)
+      end
+
+      it 'ignores a dimmed port hex or plain sea hex in the Route step' do
+        fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))
+        fixture_game = Engine::Game.load(fixture, at_action: 399, strict: false)
+        plm = fixture_game.corporation_by_id('PLM')
+        train = fixture_game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
+        fixture_game.buy_train(plm, train, :free)
+        port_route = Engine::Route.new(fixture_game, fixture_game.phase, train, routes: [])
+        port_route.routes = [port_route]
+        allow(fixture_game).to receive(:active_step).and_return(double('Step', current_actions: ['run_routes']))
+        [['Y34', false], ['Y32', true]].each do |hex_id, clickable|
+          hex = described_class.new(nil, hex: fixture_game.hex_by_id(hex_id), actions: ['run_routes'],
+                                         clickable: clickable, game: fixture_game, entity: plm, selected_route: port_route)
+          allow(hex).to receive(:store)
+          expect { hex.on_hex_click }.not_to raise_error
+        end
+        expect(port_route.last_node).to be_nil
+      end
     end
 
     describe Hex do

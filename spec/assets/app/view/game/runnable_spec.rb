@@ -12,7 +12,7 @@ describe View::Game::Runnable do
   end
   let(:game) { Engine::Game::G1889::Game.new(%w[a b c]) }
   let(:router) { Engine::AutoRouter.new(game) }
-  let(:route) { double('route', touch_node: nil, disambiguate_node: nil) }
+  let(:route) { double('route', touch_node: nil, touch_nodes: nil, disambiguate_node: nil) }
   let(:component) do
     component_class.new(nil, game: game, selected_route: route, autorouter: router, autorouter_running: true)
   end
@@ -32,6 +32,16 @@ describe View::Game::Runnable do
     component.touch_node(:node)
 
     expect(route).to have_received(:touch_node).with(:node)
+    expect(router.running).to be(false)
+    expect(component.store).to include(autorouter: nil, autorouter_running: false)
+  end
+
+  it 'stops a running auto-router when candidate nodes are touched' do
+    step_actions(['run_routes'])
+
+    component.touch_nodes([:node])
+
+    expect(route).to have_received(:touch_nodes).with([:node])
     expect(router.running).to be(false)
     expect(component.store).to include(autorouter: nil, autorouter_running: false)
   end

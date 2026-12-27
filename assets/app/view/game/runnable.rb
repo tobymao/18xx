@@ -30,6 +30,16 @@ module View
         @selected_route.touch_node(node)
         store(:selected_route, @selected_route)
       end
+
+      def touch_nodes(nodes)
+        current_actions = @game.active_step.current_actions
+
+        return if !current_actions.include?('run_routes') || !@selected_route
+
+        stop_autorouter
+        @selected_route.touch_nodes(nodes)
+        store(:selected_route, @selected_route)
+      end
     end
   end
 end
