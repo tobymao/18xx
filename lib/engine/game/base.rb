@@ -3356,10 +3356,10 @@ module Engine
         SharePool.new(self, allow_president_sale: self.class::PRESIDENT_SALES_TO_MARKET)
       end
 
-      def connect_hexes
-        coordinates = @hexes.to_h { |h| [[h.x, h.y], h] }
+      def connect_hexes(hexes = @hexes)
+        coordinates = hexes.to_h { |h| [[h.x, h.y], h] }
 
-        @hexes.each do |hex|
+        hexes.each do |hex|
           Hex::DIRECTIONS[hex.layout].each do |xy, direction|
             x, y = xy
             neighbor = coordinates[[hex.x + x, hex.y + y]]

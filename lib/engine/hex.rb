@@ -211,6 +211,15 @@ module Engine
       @tile.exits.include?(dir)
     end
 
+    def connect_edge(edge, other)
+      entry = invert(edge)
+      raise GameError, "Occupied edge #{id}:#{edge}" if @all_neighbors[edge]
+      raise GameError, "Occupied edge #{other.id}:#{entry}" if other.all_neighbors[entry]
+
+      @neighbors[edge] = @all_neighbors[edge] = other
+      other.neighbors[entry] = other.all_neighbors[entry] = self
+    end
+
     def invert(dir)
       self.class.invert(dir)
     end
