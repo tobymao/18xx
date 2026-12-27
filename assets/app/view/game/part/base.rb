@@ -5,6 +5,7 @@ module View
     module Part
       class Base < Snabberb::Component
         needs :region_use
+        needs :revenue_circles, default: nil
         needs :tile, default: nil
         needs :loc, default: nil
 

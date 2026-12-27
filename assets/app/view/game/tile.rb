@@ -26,7 +26,11 @@ module View
 
       # helper method to pass @tile and @region_use to every part
       def render_tile_part(part_class, **)
-        h(part_class, region_use: @region_use, tile: @tile, **)
+        if part_class <= Part::Base
+          h(part_class, region_use: @region_use, revenue_circles: @revenue_circles, tile: @tile, **)
+        else
+          h(part_class, region_use: @region_use, tile: @tile, **)
+        end
       end
 
       def render_tile_parts_by_loc(part_class, parts: nil, **kwargs)
@@ -70,6 +74,7 @@ module View
         # they've been used; it gets passed to the different tile parts and is
         # modified before being passed on to the next one
         @region_use = Hash.new(0)
+        @revenue_circles = []
 
         # array of parts to render
         # - `render_tile_part` is called in the order they impact the region

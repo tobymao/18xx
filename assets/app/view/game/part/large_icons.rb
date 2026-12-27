@@ -18,7 +18,7 @@ module View
 
         def load_from_tile
           # multiple large icons not supported
-          @icons = @tile.icons.select(&:large)
+          @icons = @tile.icons.select { |i| i.large && !i.hidden }
         end
 
         def render_part

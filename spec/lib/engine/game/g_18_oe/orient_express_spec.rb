@@ -522,6 +522,14 @@ describe 'G18OE Orient Express (§12)' do
       expect(bonus.actions(major)).to eq([])
     end
 
+    it 'does not log a skip when it has nothing to offer' do
+      before_size = game.log.size
+
+      bonus.log_skip(major)
+
+      expect(game.log.size).to eq(before_size)
+    end
+
     it 'pays the Orient Express train revenue from the bank and places the marker' do
       before_cash = major.cash
 
