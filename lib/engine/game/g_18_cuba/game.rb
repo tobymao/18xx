@@ -119,6 +119,7 @@ module Engine
             Engine::Step::SpecialToken,
             G18Cuba::Step::BuyCompany,
             Engine::Step::HomeToken,
+            G18Cuba::Step::IssueShares,
             G18Cuba::Step::Track,
             G18Cuba::Step::Token,
             G18Cuba::Step::Route,
@@ -230,6 +231,22 @@ module Engine
           return super unless bundle.corporation == @fc
 
           @share_pool.sell_shares(bundle, allow_president_change: false, swap: swap)
+        end
+
+        def issuable_shares(entity)
+          return [] unless entity.type == :major
+
+          bundles_for_corporation(entity, entity)
+            .take(1)
+            .select { |bundle| @share_pool.fit_in_bank?(bundle) }
+        end
+
+        def redeemable_shares(entity)
+          return [] if entity.type != :major || trainless?(entity)
+
+          bundles_for_corporation(@share_pool, entity)
+            .take(1)
+            .reject { |bundle| entity.cash < bundle.price }
         end
 
         def can_dump?(entity, bundle)
