@@ -815,6 +815,10 @@ module Engine
 
         def action_processed(_action); end
 
+        def close_corporations_in_close_cell!
+          nil
+        end
+
         def bank_sort(corporations)
           return super unless @round.operating?
 
