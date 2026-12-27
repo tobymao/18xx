@@ -601,7 +601,7 @@ module Engine
         }.freeze
 
         BALKAN_REGION_HEXES = {
-          'BRS' => %w[S76 T75 T77 U74 U76 U78 U80 V69 V71 V73 V75 V77 V79 W62 W64 W66 W68 W70 W72 W74 W76 W78
+          'BRS' => %w[R75 S74 S76 T75 T77 U74 U76 U78 U80 V69 V71 V73 V75 V77 V79 W62 W64 W66 W68 W70 W72 W74 W76 W78
                       X63 X65 X67 X69 X71 X73 X75 X77 Y64 Y66 Y68 Y70 Y72 Y74 Y76 Y78 Z65 Z67 Z69 Z71 Z73 Z75],
           'OTT' => %w[Z63 Z65 Z67 Z73 Z75 Z77 Z79 AA62 AA64 AA66 AA68 AA70 AA72 AA74 AA76 AA78 AA80 AA82 AA84 AA86
                       AB63 AB65 AB67 AB69 AB71 AB77 AB83 AB85 AC64 AC66 AC68 AC76 AC78 AC80 AC82 AC84 AC86
@@ -1663,6 +1663,7 @@ module Engine
           'Q38' => 'FR',
           'O52' => 'PHS',
           'S76' => 'BRS',
+          'U78' => 'BRS',
           'R51' => 'AH',
           'S46' => 'AH',
           'T37' => 'PHS',

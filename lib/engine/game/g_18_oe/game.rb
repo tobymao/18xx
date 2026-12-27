@@ -439,7 +439,7 @@ module Engine
                       M34 M36 M38 M40 M42 M44 M46 M48 M50 M52 M54 M56 M58
                       N37 N39 N41 N43 N45 N47 N49 N51 N53 N55 N57
                       O38 O40 O42 O44 O46 O48 O50 O52 O54 O56 O58
-                      P39 P41 P43 P45 P47 P49 Q38 Q40 Q42 Q44 Q46 Q48 Q50
+                      P39 P41 P43 P45 P47 P49 P57 P59 Q38 Q40 Q42 Q44 Q46 Q48 Q50
                       R39 R41 R43 R45 R47 R49 R51 S38 S40 S42 S44 S46 S48
                       T37 T39 T41 T43 U38 U40 U42],
           # Austria-Hungary
@@ -448,11 +448,11 @@ module Engine
                      R51 R53 R55 R57 R59 R61 R63 R65 R67 R69 R71 R73
                      S44 S46 S48 S50 S52 S54 S56 S58 S60 S62 S64 S66 S68 S70 S72 S74
                      T45 T47 T49 T51 T53 T55 T57 T59 T61 T63 T65 T67 T69 T71 T73 T75
-                     U50 U52 U54 U56 U58 U60 U62 U64 U66 U68 U70 U72 U74
+                     U44 U46 U50 U52 U54 U56 U58 U60 U62 U64 U66 U68 U70 U72 U74
                      V51 V53 V55 V57 V59 V61 V63 V65 V67 V69
-                     W54 W56 W58 W60 X55 X57 X59 X61 Y56 Y58 Y60 Y62 Y64],
+                     W54 W56 W58 W60 W68 X55 X57 X59 X61 Y56 Y58 Y60 Y62 Y64],
           # Italy
-          'IT' => %w[U38 U40 U42 U44 U46 U48 V37 V39 V41 V43 V45 V47
+          'IT' => %w[T47 U38 U40 U42 U44 U46 U48 V37 V39 V41 V43 V45 V47
                      W38 W40 W42 W44 W46 W48 X43 X45 X47 X49 Y44 Y46 Y48 Y50
                      Z45 Z47 Z49 Z51 AA48 AA50 AA52 AA54
                      AB39 AB41 AB51 AB53 AB55 AB57 AC38 AC40 AC54 AC56 AC58
@@ -482,7 +482,7 @@ module Engine
                      N59 N61 N63 N65 N67 N69 N71 N73 N75 N77 N79 N81 N83 N85 N87
                      O58 O60 O62 O64 O66 O68 O70 O72 O74 O76 O78 O80 O82 O84 O86
                      P73 P75 P77 P79 P81 P83 P85 P87 Q74 Q76 Q78 Q80 Q82 Q84 Q86
-                     R75 R77 R79 R81 R83 R85 R87 S76 S78 S80 S82 S84 S86 S88 T79 T81 T87 U80],
+                     R75 R77 R79 R81 R83 R85 R87 S76 S78 S80 S82 S84 S86 S88 T79 T81 T87 U78 U80],
         }.freeze
 
         # Cities excluded from minor home-token placement regardless of zone membership.
