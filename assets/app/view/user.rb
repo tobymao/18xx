@@ -22,6 +22,7 @@ module View
     needs :notifications, store: true, default: nil
     needs :webhook, store: true, default: nil
     needs :test_webhook_notification, store: true, default: false
+    needs :confirm_opts, store: true, default: {}
 
     TILE_COLORS = Lib::Hex::COLOR.freeze
     ROUTE_COLORS = Lib::Settings::ROUTE_COLORS.freeze
@@ -124,7 +125,7 @@ module View
         render_password_change,
         h('div#settings__buttons', { style: { marginTop: '1rem' } }, [
           render_button('Save Changes') { submit },
-          render_button('Reset to Defaults') { reset_settings },
+          render_button('Reset to Defaults') { confirm_reset_settings },
           render_button('Logout', { style: { display: 'block', margin: '1rem 0' } }) { logout },
           render_button('Delete Account and All Data', { style: { margin: '0 0.5rem 0 0' } }) { delete },
           render_input('Type your password to confirm',
@@ -193,6 +194,14 @@ module View
       ]
 
       [render_form(title, inputs)]
+    end
+
+    def confirm_reset_settings
+      opts = {
+        message: 'Are you sure you want to reset all settings to their defaults?',
+        click: -> { reset_settings },
+      }
+      store(:confirm_opts, opts, skip: false)
     end
 
     def reset_settings
