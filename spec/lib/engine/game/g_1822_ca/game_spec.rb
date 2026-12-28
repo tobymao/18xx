@@ -3,6 +3,18 @@
 require 'spec_helper'
 
 describe Engine::Game::G1822CA::Game do
+  describe '#price_movement_chart' do
+    let(:non_director_sale) { ['One or more shares sold (if sold by non-director)', '1 ←'] }
+
+    it 'shows sales by a non-director with three or more players' do
+      expect(described_class.new(%w[a b c]).price_movement_chart).to include(non_director_sale)
+    end
+
+    it 'leaves out sales by a non-director with two players' do
+      expect(described_class.new(%w[a b]).price_movement_chart).not_to include(non_director_sale)
+    end
+  end
+
   describe '1' do
     describe 'Windsor' do
       it "places the destination token in a new slot next to the minor's home" do
