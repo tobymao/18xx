@@ -395,6 +395,10 @@ module Engine
           entity&.capitalization == :incremental ? 'Treasury' : 'IPO'
         end
 
+        def can_buy_treasury_shares?
+          true
+        end
+
         def setup
           # Possibly remove from map icons belonging to closed companies
           @removed_companies.each { |c| close_cleanup(c) }

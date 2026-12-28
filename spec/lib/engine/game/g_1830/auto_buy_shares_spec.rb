@@ -4,12 +4,14 @@ require 'spec_helper'
 
 module Engine
   describe Game::G1830::Game do
-    def enable_program(game, player, corporation, until_condition:, from_market: false, auto_pass_after: true)
+    def enable_program(game, player, corporation, until_condition:, from_market: false, sources: nil,
+                       auto_pass_after: true)
       program = Action::ProgramBuyShares.new(
         player,
         corporation: corporation,
         until_condition: until_condition,
         from_market: from_market,
+        sources: sources,
         auto_pass_after: auto_pass_after
       )
       game.process_action(program, add_auto_actions: true).maybe_raise!
@@ -56,6 +58,36 @@ module Engine
         expect(game.current_entity).to eq(player)
       end
 
+      it 'does not auto-pass when a single selected source goal was already met when the program was set' do
+        game = fixture_at_action(146, clear_cache: true)
+        player = game.current_entity
+        prr = game.corporation_by_id('PRR')
+        expect(prr.floated?).to be(true)
+
+        program = enable_program(game, player, prr, until_condition: 'float', sources: [:ipo])
+
+        expect(program.goal_met_at_set).to be(true)
+        expect(program.auto_actions.map(&:type)).to eq(['program_disable'])
+        expect(program.auto_actions.first.reason).to eq('PRR is floated')
+        expect(game.programmed_actions[player]).to be_empty
+      end
+
+      it 'does not auto-pass when a multi-source goal was already met when the program was set' do
+        game = fixture_at_action(146, clear_cache: true)
+        player = game.current_entity
+        prr = game.corporation_by_id('PRR')
+        expect(prr.floated?).to be(true)
+
+        program = enable_program(game, player, prr, until_condition: 'float', sources: %i[ipo market])
+
+        expect(program.goal_met_at_set).to be(true)
+        expect(program.sources).to eq(%i[ipo market])
+        expect(program.auto_actions.map(&:type)).to eq(['program_disable'])
+        expect(program.auto_actions.first.reason).to eq('PRR is floated')
+        expect(game.programmed_actions[player]).to be_empty
+        expect(game.current_entity).to eq(player)
+      end
+
       it 'auto-passes when the goal is met by the program purchase on an earlier turn (1 share)' do
         game = fixture_at_action(23, clear_cache: true)
         player = game.current_entity
@@ -91,6 +123,91 @@ module Engine
         target_actions = actions_for(trigger.auto_actions, player)
         expect(target_actions.map(&:type)).to eq(%w[program_disable program_share_pass pass])
         expect(target_actions.first.reason).to eq('2 share(s) bought in B&O, end condition met')
+      end
+
+      it 'auto-passes when a multi-source goal is reached later from the second source' do
+        game = fixture_at_action(146, clear_cache: true)
+        player = game.current_entity
+        corp = game.corporation_by_id('PRR')
+        other = game.players.find { |p| p != player }
+        share = corp.ipo_shares.find(&:buyable)
+        game.share_pool.transfer_shares(ShareBundle.new(share), other)
+        ipo_share = corp.ipo_shares.find(&:buyable)
+        market_share_ids = game.share_pool.shares_by_corporation[corp].map(&:id)
+        until_condition = player.num_shares_of(corp, ceil: false) + 2
+
+        program = enable_program(game, player, corp, until_condition: until_condition, sources: %i[ipo market])
+
+        first_buy = program.auto_actions.find { |a| a.is_a?(Action::BuyShares) }
+        expect(program.goal_met_at_set).to be(false)
+        expect(first_buy.bundle.shares).to eq([ipo_share])
+        expect(player.num_shares_of(corp, ceil: false)).to eq(until_condition - 1)
+        expect(game.programmed_actions[player]).to eq([program])
+
+        trigger = pass_until_auto_for(game, player)
+        target_actions = actions_for(trigger.auto_actions, player)
+        second_buy = target_actions.find { |a| a.is_a?(Action::BuyShares) }
+        expect(second_buy).not_to be_nil
+        expect(market_share_ids).to include(second_buy.bundle.shares.first.id)
+        expect(player.num_shares_of(corp, ceil: false)).to eq(until_condition)
+        expect(target_actions.map(&:type)).to eq(%w[buy_shares program_disable program_share_pass pass])
+        disable = target_actions.find { |a| a.type == 'program_disable' }
+        expect(disable.reason).to eq("#{until_condition} share(s) bought in PRR, end condition met")
+      end
+
+      it 'sets goal_met_at_set for an old saved program without sources or goal_met_at_set' do
+        game = fixture_at_action(146, clear_cache: true)
+        player = game.current_entity
+        prr = game.corporation_by_id('PRR')
+        h = {
+          'corporation' => prr.id,
+          'until_condition' => 'float',
+          'from_market' => false,
+          'auto_pass_after' => true,
+        }
+        program = Action::ProgramBuyShares.new(
+          player,
+          **Action::ProgramBuyShares.h_to_args(h, game)
+        )
+        expect(program.sources).to be_nil
+        expect(program.goal_met_at_set).to be(false)
+
+        game.process_action(program, add_auto_actions: true).maybe_raise!
+
+        expect(program.goal_met_at_set).to be(true)
+        expect(program.auto_actions.map(&:type)).to eq(['program_disable'])
+        expect(game.programmed_actions[player]).to be_empty
+      end
+
+      it 'saves and reloads a multi-source program with its goal_met_at_set behavior' do
+        game = fixture_at_action(146, clear_cache: true)
+        player = game.players.find { |p| p.name == 'Player 3' }
+        prr = game.corporation_by_id('PRR')
+        program = Action::ProgramBuyShares.new(
+          player,
+          corporation: prr,
+          until_condition: 'float',
+          sources: %i[ipo market],
+          auto_pass_after: true
+        )
+        game.process_action(program).maybe_raise!
+        expect(program.goal_met_at_set).to be(true)
+        expect(game.programmed_actions[player]).to eq([program])
+
+        data = JSON.parse(File.read('public/fixtures/1830/29133.json'))
+        actions = JSON.parse(JSON.generate(game.raw_actions))
+        reloaded = Engine::Game.load(data.merge('actions' => actions), strict: true).maybe_raise!
+        reloaded_player = reloaded.players.find { |p| p.id == player.id }
+        reloaded_program = reloaded.programmed_actions[reloaded_player].last
+
+        expect(JSON.parse(JSON.generate(actions.last))).to include('sources' => %w[ipo market])
+        expect(reloaded_program.sources).to eq(%i[ipo market])
+        expect(reloaded_program.goal_met_at_set).to be(true)
+
+        trigger = pass_until_auto_for(reloaded, reloaded_player)
+        target_actions = actions_for(trigger.auto_actions, reloaded_player)
+        expect(target_actions.map(&:type)).to eq(['program_disable'])
+        expect(target_actions.first.reason).to eq('PRR is floated')
       end
 
       it 'auto-passes when another player meets the goal after the program was set' do

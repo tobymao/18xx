@@ -2385,6 +2385,16 @@ module Engine
         @_shares.values.select { |share| share.corporation == corporation }
       end
 
+      def can_buy_treasury_shares?
+        false
+      end
+
+      def buyable_treasury_shares(corporation)
+        return [] if corporation.ipo_is_treasury? || !can_buy_treasury_shares?
+
+        corporation.treasury_shares.select(&:buyable)
+      end
+
       def reset_corporation(corporation)
         @_shares.reject! do |_, share|
           next if share.corporation != corporation
