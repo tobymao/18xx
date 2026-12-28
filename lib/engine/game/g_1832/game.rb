@@ -54,6 +54,7 @@ module Engine
         FINISH_ON_400_GAME_END_CHECK = { bankrupt: :immediate, bank: :full_or, stock_market: :immediate }.freeze
 
         IPO_RESERVED_NAME = 'Treasury'
+        SYSTEM_MAX_PAR = 275
 
         BOOMTOWN_HEXES = %w[D8 F14 G9 G11 H6 L14].freeze
         MIAMI_HEX_ID = 'N16'
@@ -913,12 +914,13 @@ module Engine
 
           @log << "#{corp1.name} and #{corp2.name} form #{system.name}"
 
-          # 1. Set par & share price (average of two, rounded to nearest, capped at $275 per §11.6.3)
+          # 1. Set par & share price (average of two, rounded to nearest per §11.6.3)
           # TODO(beta): implement full diagonal-placement algorithm per §11.6.3
           new_sp = merger_determine_merged_share_price(corp1, corp2)
           raise GameError, 'Cannot determine system share price' unless new_sp
 
           par_corporation(system, new_sp)
+          system.par_price = system.original_par_price = merger_determine_merged_par_price(new_sp)
           system.ipoed = true
 
           # corp1 is the initiator. Capture its president before the presidencies are converted;
@@ -1007,10 +1009,16 @@ module Engine
         private
 
         def merger_determine_merged_share_price(corp1, corp2)
-          avg = [(corp1.share_price.price + corp2.share_price.price) / 2.0, 275].min
+          avg = (corp1.share_price.price + corp2.share_price.price) / 2.0
           all_prices = stock_market.market.flatten.compact.map(&:price).sort.uniq
           nearest = all_prices.min_by { |p| [(p - avg).abs, -p] }
           stock_market.market.flatten.compact.find { |sp| sp.price == nearest }
+        end
+
+        def merger_determine_merged_par_price(share_price)
+          return share_price if share_price.price <= self.class::SYSTEM_MAX_PAR
+
+          stock_market.market.flatten.compact.find { |sp| sp.price == self.class::SYSTEM_MAX_PAR }
         end
 
         def merger_convert_presidencies_to_vp_certs(corp1, corp2, system)
