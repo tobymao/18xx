@@ -1314,7 +1314,7 @@ describe 'Assets' do
   end
 
   describe 'AutoRouter#compute' do
-    def run_autorouter_script(body)
+    def run_autorouter_script(body, at_action: 374)
       data = File.read('public/fixtures/1889/962.json')
       script = <<~RUBY
         # backtick_javascript: true
@@ -1349,7 +1349,7 @@ describe 'Assets' do
           walked_nodes
         end
 
-        game = Engine::Game.load(JSON.parse(#{data.inspect}), at_action: 374)
+        game = Engine::Game.load(JSON.parse(#{data.inspect}), at_action: #{at_action})
         corp = game.round.active_step.current_entity
         trains = game.route_trains(corp).sort_by(&:price)
         graph = game.graph_for_entity(corp)
@@ -1389,10 +1389,10 @@ describe 'Assets' do
 
     it 'hands the walked routes to the route phase, which yields between frames and calls back with the best routes' do
       fixture = JSON.parse(File.read('public/fixtures/1889/962.json'))
-      run_routes = fixture['actions'].find { |action| action['id'] == 375 }
+      run_routes = fixture['actions'].find { |action| action['id'] == 379 }
       expected = run_routes['routes'].map { |route| [route['train'], route['connections'].flatten.sort] }
 
-      callback_result = run_autorouter_script(<<~RUBY)
+      callback_result = run_autorouter_script(<<~RUBY, at_action: 378)
         callback_result = `{ routes: null, running: null, running_callbacks: 0, frames: 0, frames_before_route: null }`
         `var fakeNow = 0`
         `globalThis.performance = { now: function() { return fakeNow += 31; } }`
