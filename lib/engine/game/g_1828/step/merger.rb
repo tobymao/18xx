@@ -283,7 +283,7 @@ module Engine
               system_shares = if shares_needed == 2 && (system_pshare = @system.shares_of(@system).find(&:president))
                                 [system_pshare]
                               else
-                                @system.shares_of(@system).take(shares_needed)
+                                @system.shares_of(@system).reject(&:president).take(shares_needed)
                               end
               @log << "#{entity.name} exchanges #{shares_str(exchanged_shares + discarded_shares)} for " \
                       "#{shares_needed} system share#{'s' if shares_needed > 1}"
@@ -321,14 +321,13 @@ module Engine
             total_shares = entity.num_shares_of(@merger) + entity.num_shares_of(@target)
             return unless total_shares.odd?
 
-            merger_share = entity.shares_of(@merger).reject(&:president).first
-            target_share = entity.shares_of(@target).reject(&:president).first
+            retainable_corporations = merging_corporations.select { |c| odd_share_available?(entity, c) }
 
             if @player_selection
-              @odd_share = @player_selection.include?(@merger.name) ? merger_share : target_share
+              @odd_share = odd_share_of(entity, @player_selection.include?(@merger.name) ? @merger : @target)
               @player_selection = nil
-            elsif entity.player? && merger_share && target_share
-              choices = merging_corporations.map do |c|
+            elsif entity.player? && retainable_corporations.size == 2
+              choices = retainable_corporations.map do |c|
                 "#{c.name} (#{@game.format_currency(c.share_price.price)})"
               end
               @log << "#{entity.name} chooses which odd share to retain for trading up"
@@ -337,8 +336,31 @@ module Engine
                                                 choices: choices)
               nil
             else
-              @odd_share = merger_share || target_share
+              @odd_share = odd_share_of(entity, retainable_corporations.first)
             end
+          end
+
+          def odd_share_available?(entity, corporation)
+            shares = entity.shares_of(corporation)
+            return false if shares.empty?
+            return true unless shares.all?(&:president)
+
+            presidents_share_splittable?(corporation)
+          end
+
+          def presidents_share_splittable?(corporation)
+            corporation.shares_of(corporation).count { |share| !share.president } >= 2
+          end
+
+          def odd_share_of(entity, corporation)
+            split_presidents_share(entity, corporation) if entity.shares_of(corporation).all?(&:president)
+            entity.shares_of(corporation).reject(&:president).first
+          end
+
+          def split_presidents_share(entity, corporation)
+            presidents_share = entity.shares_of(corporation).find(&:president)
+            singles = corporation.shares_of(corporation).reject(&:president).take(2)
+            trade_share(entity, [presidents_share], corporation, singles)
           end
 
           def restore_odd_share(entity)
