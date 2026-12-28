@@ -393,6 +393,7 @@ describe View::Game::AutoAction::BuyShares do
     expect(corporation.ipo_shares).not_to be_empty
     expect(corporation.ipo_shares.none?(&:buyable)).to be(true)
     expect(source_button_names(rendered).map { |node| node[1][:attrs][:id] }).to eq(%w[source_market])
+    expect(string_node(rendered, described_class::SINGLE_SOURCE_HELP)).not_to be_nil
     expect(pressed?(rendered, 'source_market')).to be(true)
     expect(pressed?(rendered, 'until_float')).to be(true)
     expect(preview_text(rendered)).to eq('Buys AGV from the Market until it floats.')

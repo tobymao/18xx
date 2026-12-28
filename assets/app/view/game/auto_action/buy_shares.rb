@@ -12,12 +12,10 @@ module View
         needs :buy_corporation, store: true, default: nil
         needs :buy_draft, store: true, default: nil
 
-        SOURCE_HELP = "Choose every source you're willing to buy from, in the order you prefer. "\
-                      "The game tries 1 first, then 2 if it can't buy from 1, and then 3. "\
-                      "It moves on when it can't buy a share from a source — for example the source is empty, "\
-                      'a share costs more than you can pay, or buying there is not allowed. '\
-                      'You can choose a source even if it has no shares now. '\
-                      'Click a source again to remove it and renumber the rest.'.freeze
+        SINGLE_SOURCE_HELP = 'Click a source again to remove it.'
+        SOURCE_HELP = "Click every source you're willing to buy from, in the order you prefer. "\
+                      "If the game can't buy from your first choice, it tries the next one. "\
+                      "#{SINGLE_SOURCE_HELP}".freeze
 
         def name
           "Auto Buy Shares#{' (Enabled)' if @settings}"
@@ -56,7 +54,7 @@ module View
 
           [
             h(:h4, { style: { margin: '0.8rem 0 0.2rem 0' } }, 'Where to buy from'),
-            h(:p, { style: { margin: '0.2rem 0 0.4rem 0' } }, SOURCE_HELP),
+            h(:p, { style: { margin: '0.2rem 0 0.4rem 0' } }, buttons.size == 1 ? SINGLE_SOURCE_HELP : SOURCE_HELP),
             h(:div, { style: choice_row_style }, buttons),
           ]
         end
