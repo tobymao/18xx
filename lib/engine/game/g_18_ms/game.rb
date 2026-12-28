@@ -7,6 +7,7 @@ require_relative 'player_info'
 require_relative '../base'
 require_relative '../company_price_50_to_150_percent'
 require_relative '../cities_plus_towns_route_distance_str'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -16,6 +17,7 @@ module Engine
         include CitiesPlusTownsRouteDistanceStr
         include Entities
         include Map
+        include PriceMovementChart
 
         attr_accessor :chattanooga_reached
 
@@ -30,7 +32,6 @@ module Engine
         CAPITALIZATION = :full
 
         MUST_SELL_IN_BLOCKS = false
-        DIVIDEND_PRICE_MOVEMENTS = STANDARD_DIVIDEND_PRICE_MOVEMENTS
 
         FIRST_OR_TILE_LAYS = [{ lay: true, upgrade: true }, { lay: true, upgrade: :not_if_upgraded }].freeze
 

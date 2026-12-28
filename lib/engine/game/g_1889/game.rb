@@ -5,6 +5,7 @@ require_relative 'map'
 require_relative 'meta'
 require_relative 'step/special_track'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -13,6 +14,7 @@ module Engine
         include_meta(G1889::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '¥%s'
 
@@ -25,7 +27,6 @@ module Engine
         CAPITALIZATION = :full
 
         MUST_SELL_IN_BLOCKS = true
-        DIVIDEND_PRICE_MOVEMENTS = STANDARD_DIVIDEND_PRICE_MOVEMENTS
 
         MARKET = [
           %w[75 80 90 100p 110 125 140 155 175 200 225 255 285 315 350],

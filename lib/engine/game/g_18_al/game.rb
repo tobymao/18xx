@@ -4,6 +4,7 @@ require_relative 'meta'
 require_relative '../base'
 require_relative '../company_price_50_to_150_percent'
 require_relative '../cities_plus_towns_route_distance_str'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -14,6 +15,7 @@ module Engine
         include CitiesPlusTownsRouteDistanceStr
         include Entities
         include Map
+        include PriceMovementChart
 
         include_meta(G18AL::Meta)
 
@@ -28,7 +30,6 @@ module Engine
         CAPITALIZATION = :full
 
         MUST_SELL_IN_BLOCKS = false
-        DIVIDEND_PRICE_MOVEMENTS = STANDARD_DIVIDEND_PRICE_MOVEMENTS
 
         MARKET = [
           %w[60

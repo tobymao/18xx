@@ -11,6 +11,7 @@ require_relative 'phases'
 require_relative '../base'
 require_relative '../company_price_50_to_150_percent'
 require_relative '../cities_plus_towns_route_distance_str'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -25,6 +26,7 @@ module Engine
         include G18GA::Phases
 
         include CitiesPlusTownsRouteDistanceStr
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -37,7 +39,6 @@ module Engine
         CAPITALIZATION = :full
 
         MUST_SELL_IN_BLOCKS = false
-        DIVIDEND_PRICE_MOVEMENTS = STANDARD_DIVIDEND_PRICE_MOVEMENTS
 
         GAME_END_CHECK = { bankrupt: :immediate, stock_market: :current_or, bank: :current_or }.freeze
 

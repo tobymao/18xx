@@ -3,15 +3,12 @@
 module Engine
   module Game
     module PriceMovementChart
-      STANDARD_DIVIDEND_PRICE_MOVEMENTS = [
+      DIVIDEND_PRICE_MOVEMENTS = [
         ['Dividend 0 or withheld', '1 ←'],
         ['Dividend paid', '1 →'],
       ].freeze
 
-      DIVIDEND_PRICE_MOVEMENTS = nil
-
       def price_movement_chart
-        return unless dividend_price_movements
         raise NotImplementedError unless self.class::POOL_SHARE_DROP == :none
 
         [

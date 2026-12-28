@@ -4,6 +4,7 @@ require_relative 'meta'
 require_relative '../base'
 require_relative 'round/operating'
 require_relative '../cities_plus_towns_route_distance_str'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -15,6 +16,7 @@ module Engine
         include CitiesPlusTownsRouteDistanceStr
         include Entities
         include Map
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 

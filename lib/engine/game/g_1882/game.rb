@@ -4,6 +4,7 @@ require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -12,6 +13,7 @@ module Engine
         include_meta(G1882::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         CORPORATIONS_WITHOUT_NEUTRAL = %w[CPR CN].freeze
 
@@ -153,7 +155,6 @@ module Engine
 
         MUST_BID_INCREMENT_MULTIPLE = true
         SELL_BUY_ORDER = :sell_buy_sell
-        DIVIDEND_PRICE_MOVEMENTS = STANDARD_DIVIDEND_PRICE_MOVEMENTS
         TRACK_RESTRICTION = :permissive
         DISCARDED_TRAINS = :remove
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(

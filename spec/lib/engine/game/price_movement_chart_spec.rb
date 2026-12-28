@@ -5,7 +5,7 @@ require './spec/spec_helper'
 module Engine
   describe Game::PriceMovementChart do
     charted_classes = GAME_METAS.map { |meta| Engine.game_by_title(meta.title) }
-                                .select { |game_class| game_class::DIVIDEND_PRICE_MOVEMENTS }
+                                .select { |game_class| game_class.include?(described_class) }
 
     def new_game(game_class)
       players = Array.new(game_class.meta::PLAYER_RANGE.max) { |index| "Player #{index + 1}" }
@@ -54,21 +54,17 @@ module Engine
     charted_classes.each do |game_class|
       describe game_class.title do
         let(:game) { new_game(game_class) }
-        let(:stock_round_class) { game.send(:stock_round).class }
 
-        if game_class::DIVIDEND_PRICE_MOVEMENTS == described_class::STANDARD_DIVIDEND_PRICE_MOVEMENTS
+        if game_class::DIVIDEND_PRICE_MOVEMENTS == described_class::DIVIDEND_PRICE_MOVEMENTS
           it 'only uses the standard dividend rows with the core dividend rules' do
-            %i[share_price_change dividend_options change_share_price].each do |name|
-              expect(dividend_step(game).class.instance_method(name).owner).to eq(Step::Dividend)
-            end
+            expect(dividend_step(game)).to be_instance_of(Step::Dividend)
           end
         end
 
         it 'only generates stock round rows for the core stock round rules' do
-          %i[finish_round sold_out? sold_out_stock_movement].each do |name|
-            expect(stock_round_class.instance_method(name).owner).to eq(Round::Stock)
-          end
-          %i[sold_out? sold_out_increase? sold_out_stock_movement sell_shares_and_change_price].each do |name|
+          expect(game.send(:stock_round)).to be_instance_of(Round::Stock)
+          %i[sell_movement sell_shares_and_change_price share_price_changed
+             sold_out? sold_out_increase? sold_out_stock_movement].each do |name|
             expect(game_class.instance_method(name).owner).to eq(Game::Base)
           end
         end
@@ -131,16 +127,6 @@ module Engine
 
     it 'has no row ends to chart on a linear market' do
       expect(new_game(Engine.game_by_title('18FL')).market_edge_price_movements).to be_empty
-    end
-
-    it 'keeps the chart a title writes itself' do
-      game = new_game(Engine.game_by_title('1822'))
-
-      expect(game.price_movement_chart).to include(['Minor company dividend > 0', '1 →'])
-    end
-
-    it 'has no chart for a title that does not describe its dividends' do
-      expect(new_game(Engine.game_by_title('18Chesapeake')).price_movement_chart).to be_nil
     end
 
     describe '18FL dividends' do

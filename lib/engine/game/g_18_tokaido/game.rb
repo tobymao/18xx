@@ -2,6 +2,7 @@
 
 require_relative '../base'
 require_relative '../company_price_up_to_face'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
@@ -22,6 +23,7 @@ module Engine
         include Tiles
 
         include CompanyPriceUpToFace
+        include PriceMovementChart
 
         attr_reader :drafted_companies
 
@@ -31,7 +33,6 @@ module Engine
         STARTING_CASH = { 2 => 820, 3 => 550, 4 => 480 }.freeze
         CAPITALIZATION = :full
         MUST_SELL_IN_BLOCKS = false
-        DIVIDEND_PRICE_MOVEMENTS = STANDARD_DIVIDEND_PRICE_MOVEMENTS
 
         PHASES = [
           {
