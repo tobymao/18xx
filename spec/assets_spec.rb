@@ -6,7 +6,7 @@ require 'assets'
 TEST_CASES = [
   ['1889',
    314,
-   [[6, 'stock_round', 'Pass (Share)'],
+   [[6, 'stock_round', ['Pass (Share)', 'Share Price Change', 'Each share sold']],
     [13, 'float', 'KO receives ¥700'],
     [21, 'lay_track', '1889: Phase 2 - Operating Round 1.1 (of 1) - Lay/Upgrade Track'],
     [23, 'buy_train',
@@ -1125,11 +1125,11 @@ describe 'Assets' do
         expect(game.round.active_step).to be_an_instance_of(step_class)
       end
 
-      def render_frost(game)
+      def render_frost(game, tab = '')
         player = game.active_players.first
         player = player.owner unless player.player?
         render(
-          app_route: '/game/1',
+          app_route: "/game/1#{tab}",
           game_data: {
             id: 1,
             user: { id: player.id, name: player.name },
@@ -1186,6 +1186,14 @@ describe 'Assets' do
 
         expect(render_frost(game)).to include('Lay Track or Place a Base', 'Skip (Track/Base)',
                                               'Lay yellow tile (plain): 1 Influence', 'Place a base: 5 Influence')
+      end
+
+      it 'renders the price movement chart and the train events' do
+        game = frost_game_until_float
+
+        expect(render_frost(game, '#market')).to include('Main Supporter of the Governing Faction during Turmoil',
+                                                         'Faction Favor, sending Influence')
+        expect(render_frost(game, '#info')).to include('Parliament Opens', 'Turmoil', 'Blizzard')
       end
 
       it 'renders the Proposal of a Voting Round with the regulations in the help' do

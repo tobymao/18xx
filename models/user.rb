@@ -47,6 +47,10 @@ class User < Base
     settings.delete('webhook_url') if settings['webhook'] != 'custom'
   end
 
+  def reset_settings
+    (SETTINGS - %w[consent]).each { |key| settings.delete(key) }
+  end
+
   def self.canonical_email(email)
     EmailCanonical.normalize(email)
   end
