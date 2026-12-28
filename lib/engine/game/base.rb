@@ -1601,6 +1601,7 @@ module Engine
       end
 
       def revenue_for(route, stops)
+        # faster than stops.sum in Opal: about 10% off an 18Neb auto-router path search
         revenue = 0
         index = 0
         while index < stops.size
