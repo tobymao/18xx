@@ -22,8 +22,9 @@ describe View::Game::RouteSelector do
   describe 'buttons' do
     let(:game) { Engine::Game.load(JSON.parse(File.read('public/fixtures/1889/962.json')), at_action: 374) }
     let(:running) { true }
+    let(:game_data) { { 'mode' => :hotseat } }
     let(:component) do
-      described_class.new(nil, game: game, game_data: { 'mode' => :hotseat }, autorouter: running ? router : nil,
+      described_class.new(nil, game: game, game_data: game_data, autorouter: running ? router : nil,
                                autorouter_running: running, routes: [], selected_route: nil)
     end
 
@@ -59,6 +60,25 @@ describe View::Game::RouteSelector do
 
         expect(router.running).to be(false)
         expect(component.store).to include(autorouter: nil, autorouter_running: false)
+      end
+    end
+
+    describe 'Auto hint' do
+      let(:running) { false }
+      let(:hint) { 'Auto skips existing routes. Clear All first to reroute.' }
+
+      before { allow(component).to receive(:route_prop).and_return('#000000') }
+
+      it 'is shown when Auto is offered' do
+        expect(component.render.flatten).to include(hint)
+      end
+
+      context 'when Auto is not offered' do
+        let(:game_data) { { 'mode' => :multi } }
+
+        it 'is not shown' do
+          expect(component.render.flatten).not_to include(hint)
+        end
       end
     end
 
