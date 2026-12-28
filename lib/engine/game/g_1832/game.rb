@@ -559,6 +559,34 @@ module Engine
           others > holder.percent_of(corporation) - bundle.percent
         end
 
+        def shares_for_presidency_swap(shares, num_shares)
+          corporation = shares.first&.corporation
+          return super if !corporation || !system?(corporation) || corporation.vice_president_certs.empty?
+
+          certificates_totalling!(corporation, shares.reject(&:president), num_shares * corporation.share_percent)
+        end
+
+        def certificates_totalling!(corporation, shares, percent)
+          certificates_totalling(corporation, shares, percent) ||
+            raise(GameError, "#{corporation.name} has no certificates totalling #{percent}% to move")
+        end
+
+        def certificates_totalling(corporation, shares, percent)
+          vp_certs, regular = shares.partition(&:vice_president_cert?)
+          share_percent = corporation.share_percent
+
+          (0..vp_certs.size).each do |count|
+            vp_taken = vp_certs.take(count)
+            remainder = percent - vp_taken.sum(&:percent)
+            next if remainder.negative? || (remainder % share_percent).positive?
+
+            regular_count = (remainder.to_f / share_percent).floor
+            return vp_taken + regular.take(regular_count) if regular_count <= regular.size
+          end
+
+          nil
+        end
+
         def num_certs(entity, price_protecting: false)
           bundle, _, _, original_price = @sell_queue.first if price_protecting
           protected_corporation = bundle&.corporation
