@@ -1617,7 +1617,6 @@ module Engine
           unless @merger_target.player
             @log << "-- The rules do not say how to handle this. #{@merger_decider.name} will decide. --"
           end
-          @merger_dup_tokens += 1
           @round.pending_removals << {
             entity: @merger_target.player ? @merger_target : @merger_decider,
             hexes: [oo_hex],
@@ -1671,27 +1670,26 @@ module Engine
               return merger_finish
             end
           else
-            total_token_cnt = @merger_corpa.tokens.size + @merger_corpb.tokens.size - @merger_dup_tokens
-            @merger_token_cnt = [total_token_cnt, 5].min
+            total_token_cnt = set_merger_token_count
             unplaced_token_cnt = total_token_cnt - map_token_cnt
 
             max_unplaced = [unplaced_token_cnt, @merger_token_cnt - 1].min
-            min_unplaced = [@merger_token_cnt - map_token_cnt, 0].max
 
-            max_placed = @merger_token_cnt - min_unplaced
-            min_placed = @merger_token_cnt - max_unplaced
+            min_to_remove = [map_token_cnt - 5, 0].max
+            max_to_remove = [map_token_cnt - 1, map_token_cnt + unplaced_token_cnt - 2].min
+            max_to_remove = [max_to_remove, 0].max
 
-            min_to_remove = map_token_cnt - max_placed
-            max_to_remove = map_token_cnt - min_placed
-
-            @log << "#{@merger_target.name} will have #{total_token_cnt} tokens. "\
+            @log << "#{@merger_target.name} will have up to #{@merger_token_cnt} tokens. "\
                     "Up to #{max_unplaced} tokens can be on the charter."
             @log << "Any token of #{@merger_corpa.name} or #{@merger_corpb.name} left on the map will be "\
                     "automatically replaced by a token of #{@merger_target.name}"
           end
 
           if max_to_remove.positive?
-            @log << if min_to_remove == max_to_remove
+            @log << if min_to_remove.zero?
+                      "May remove up to #{max_to_remove} token(s) of #{@merger_corpa.name} "\
+                        "and/or #{@merger_corpb.name} from map"
+                    elsif min_to_remove == max_to_remove
                       "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name} "\
                         "and/or #{@merger_corpb.name} from map"
                     else
@@ -1721,9 +1719,18 @@ module Engine
           old_corp.tokens.delete(old_token)
         end
 
+        def set_merger_token_count
+          total_token_cnt = @merger_corpa.tokens.size + @merger_corpb.tokens.size - @merger_dup_tokens
+          @merger_token_cnt = total_token_cnt.clamp(2, 5)
+          total_token_cnt
+        end
+
         def merger_finish
-          # create new tokens if needed
-          (@merger_token_cnt - 2).times { @merger_target.tokens << Token.new(@merger_target, price: 0) } if @merger_token_cnt > 2
+          set_merger_token_count unless @merger_tuscan
+
+          # create new tokens
+          @merger_target.tokens.clear
+          @merger_token_cnt.times { @merger_target.tokens << Token.new(@merger_target, price: 0) }
 
           # copy tokens on map to target
           @merger_corpa.tokens.select(&:used).each { |t| swap_token(@merger_target, @merger_corpa, t) }
