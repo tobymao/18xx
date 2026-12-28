@@ -28,7 +28,7 @@ module Engine
           'F15' => 'Alger',
         }.freeze
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         HEXES = {
           yellow: {
             # Initial cities and towns with pre-printed track
@@ -81,7 +81,6 @@ module Engine
             ['F15'] => 'offboard=revenue:yellow_0|green_0|brown_0|gray_100;path=a:2,b:_0,track:dual;path=a:3,b:_0,track:dual;path=a:4,b:_0,track:dual', # Alger (3,4,5)
           },
         }.freeze
-        # rubocop:enable Layout/LineLength
 
         LAYOUT = :flat
       end
