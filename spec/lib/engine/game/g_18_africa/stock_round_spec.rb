@@ -257,7 +257,7 @@ module Engine
             expect(game.share_pool.shares_of(mf).size).to eq(1)
           end
 
-          it 'stays with the Director if the other holder would only tie them' do
+          it 'cannot be exchanged with a holder who would only tie the seller' do
             seller = current
             buyer = game.players.find { |p| p != seller }
             game.buy_share_from_card(seller, director_share)
