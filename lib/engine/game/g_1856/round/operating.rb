@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative '../../../round/operating'
-require_relative '../../../step/route'
 
 module Engine
   module Game
@@ -62,21 +61,7 @@ module Engine
 
           def skip_steps
             # We must be careful not to skip through Dividends because the game can end between Route and Dividends
-            return if @cash_crisis_player&.cash&.negative? || @game.bankrupted
-
-            entity = @entities[@entity_index]
-            @cash_crisis_player = entity.player
-            @steps.each do |step|
-              next if !step.active? || !step.blocks? || entity.closed?
-              break if step.blocking?
-
-              step.skip!
-              next unless step.is_a?(Engine::Step::Route)
-
-              route_skipped[entity] = true
-              pay_interest!(entity)
-              break if @cash_crisis_player&.cash&.negative?
-            end
+            super if !@cash_crisis_player&.cash&.negative? && !@game.bankrupted
           end
 
           def force_repay_loans!(entity)
@@ -155,6 +140,7 @@ module Engine
             @log << "#{entity.name} cannot afford remaining "\
                     "#{owed_fmt} interest and president must cover the difference"
             @cash_crisis_due_to_interest = entity
+            @cash_crisis_player = entity.owner
             entity.owner.spend(owed, bank, check_cash: false)
           end
         end

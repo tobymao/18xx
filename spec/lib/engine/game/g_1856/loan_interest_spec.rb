@@ -305,6 +305,21 @@ module Engine
         expect_reload_matches(data_end_bank, game)
       end
 
+      it 'stops at an interest cash crisis when the corporation has not yet acted' do
+        game = load_fixture('1856_game_end_bank', 231)
+        ca = game.corporation_by_id('CA')
+        ca.owner.set_cash(0, game.bank)
+        game.round.cash_crisis_player = nil
+        game.round.steps.take_while { |s| !s.is_a?(Engine::Step::Route) }.each(&:pass!)
+        share_price = ca.share_price.price
+
+        game.round.skip_steps
+        game.round.clear_cache!
+
+        expect(game.round.active_step).to be_a(Game::G1856::Step::CashCrisis)
+        expect(ca.share_price.price).to eq(share_price)
+      end
+
       it 'sends the president bankrupt when interest at a skipped route cannot be paid' do
         game = load_fixture('1856_game_end_bank', 231)
         ca = game.corporation_by_id('CA')
