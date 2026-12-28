@@ -72,7 +72,7 @@ class Api
               halt(403, 'You can only send messages as yourself')
             end
 
-            acting, action = nil
+            acting, action, response_action = nil
 
             DB.with_advisory_lock(:action_lock, game.id) do
               if game.settings['pin']
@@ -85,9 +85,13 @@ class Api
                   game: game,
                   user: user,
                   action_id: action_id,
-                  action: r.params,
+                  action: with_received_time(r.params),
                 ).to_h
-                action.delete('id') if action['type'] == 'message'
+                response_action = action
+                if action['type'] == 'message'
+                  action = action.dup
+                  action.delete('id')
+                end
 
                 active_players = meta['active_players']
                 acting = users.select { |u| active_players.include?(u.id) || active_players.include?(u.name) }
@@ -122,16 +126,17 @@ class Api
 
                 r.params['user'] = user.id
 
-                engine = engine.process_action(r.params, validate_auto_actions: true)
+                engine = engine.process_action(with_received_time(r.params), validate_auto_actions: true)
                 halt(500, "Illegal action: #{engine.exception}") if engine.exception
                 action = engine.raw_actions.last.to_h
 
-                Action.create(
+                action = Action.create(
                   game: game,
                   user: user,
                   action_id: action['id'],
                   action: action,
-                )
+                ).to_h
+                response_action = action
 
                 acting = set_game_state(game, engine, users) - prev
               end
@@ -157,7 +162,7 @@ class Api
             publish_turn(user_ids, game, r.base_url, type, force) unless user_ids.empty?
             publish("/game/#{game.id}", **action)
 
-            game.to_h
+            game.to_h.merge(action: response_action)
           end
 
           not_authorized! unless game.user_id == user.id
@@ -247,6 +252,14 @@ class Api
 
   def actions_h(game)
     game.actions(reload: true).map(&:to_h)
+  end
+
+  def with_received_time(action, now = Time.now.to_i)
+    stamped = action.merge('created_at' => now)
+    if (auto_actions = stamped['auto_actions'])
+      stamped['auto_actions'] = auto_actions.map { |auto_action| with_received_time(auto_action, now) }
+    end
+    stamped
   end
 
   def with_unstarted_game(game, started_message)

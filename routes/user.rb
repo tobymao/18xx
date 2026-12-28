@@ -143,6 +143,14 @@ class Api
           response
         end
 
+        # POST '/api/user/reset_settings'
+        r.is 'reset_settings' do
+          user.reset_settings
+          user.save
+
+          { user: user.to_h(for_user: true) }
+        end
+
         # POST '/api/user/logout'
         r.post 'logout' do
           session.destroy

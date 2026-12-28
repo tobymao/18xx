@@ -4,6 +4,7 @@ require_relative 'meta'
 require_relative '../base'
 require_relative 'round/operating'
 require_relative '../cities_plus_towns_route_distance_str'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -15,6 +16,7 @@ module Engine
         include CitiesPlusTownsRouteDistanceStr
         include Entities
         include Map
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -158,6 +160,13 @@ module Engine
         HOME_TOKEN_TIMING = :operating_round
         SELL_BUY_ORDER = :sell_buy
         SELL_MOVEMENT = :left_block
+        DIVIDEND_PRICE_MOVEMENTS = [
+          ['Dividend 0 or withheld', '1 ←'],
+          ['Dividend < share price', 'none'],
+          ['Dividend ≥ share price', '1 →'],
+          ['Dividend ≥ 2x share price', '2 →'],
+          ['Dividend paid by a 5-share corporation at its maximum price', 'none'],
+        ].freeze
         SELL_AFTER = :operate
         EBUY_FROM_OTHERS = :value
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = false
