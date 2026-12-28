@@ -422,7 +422,7 @@ module View
         end
 
         def selected
-          @buy_corporation || @settings&.corporation || buyable.first
+          buyable.find { |corp| corp.id == @buy_corporation&.id } || @settings&.corporation || buyable.first
         end
 
         def corp_settings

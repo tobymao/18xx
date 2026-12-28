@@ -230,18 +230,27 @@ describe View::Game::AutoAction::BuyShares do
 
   it "does not carry another game's choices over to the same corporation" do
     game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 200)
-    rendered = render_component(game, game.corporation_by_id('ECR'))
-    rendered = click_button(rendered, 'hold_1')
+    rendered = render_component(game, game.corporation_by_id('SVR'), sender: game.player_by_id(18_577))
+    rendered = click_button(rendered, 'source_market')
 
     other_game = fixture_game('public/fixtures/1862/1862_game_end_bank.json', 550)
-    other = render_component(other_game, other_game.corporation_by_id('ECR'))
+    other = render_component(other_game, other_game.corporation_by_id('SVR'), sender: other_game.player_by_id(18_577))
     other[:component].instance_variable_set(:@buy_draft, rendered[:component].instance_variable_get(:@buy_draft))
     render_again(other)
 
-    expect(find_node(other, :button, 'source_treasury')).to be_nil
-    expect(pressed?(other, 'source_ipo')).to be(true)
-    expect(preview_text(other)).to eq('Buys ECR from the Treasury until you hold 1 share.')
-    expect(enabled_action(other).sources).to eq([:ipo])
+    expect(pressed?(other, 'source_ipo')).to be(false)
+    expect(preview_text(other)).to eq('Buys SVR from the Market until you hold 1 share.')
+    expect(enabled_action(other).sources).to eq([:market])
+  end
+
+  it 'does not keep a corporation chosen in another game that this game does not offer' do
+    game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 200)
+    other_game = fixture_game('public/fixtures/1862/1862_game_end_bank.json', 550)
+
+    rendered = render_component(other_game, game.corporation_by_id('ECR'))
+
+    expect(preview_text(rendered)).to start_with('Buys EUR ')
+    expect(enabled_action(rendered).corporation).to equal(other_game.corporation_by_id('EUR'))
   end
 
   it 'drops Until float once the corporation has floated' do
