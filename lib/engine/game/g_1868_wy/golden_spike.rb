@@ -198,6 +198,17 @@ module Engine
         # bonus the new tile would give here rather than actually laying and
         # using the new tile
         def spike_new_end_tile_bonus(spike, route, stops)
+          bonus = potential_new_end_tile_bonus(spike, route, stops)
+          return bonus if bonus[:revenue].zero? || completing_spike_on_other_route?(spike, route, stops)
+
+          { revenue: 0 }
+        end
+
+        def max_combination_bonus(route)
+          SPIKE.keys.map { |spike| potential_new_end_tile_bonus(spike, route, route.visited_stops)[:revenue] }.max
+        end
+
+        def potential_new_end_tile_bonus(spike, route, stops)
           return { revenue: 0 } if spike_complete?(spike)
 
           found_end = found_spike = false
@@ -206,8 +217,6 @@ module Engine
             found_spike = true if !found_spike && spike_hex(spike) == stop.hex
           end
           return { revenue: 0 } if !found_end || found_spike
-
-          return { revenue: 0 } unless completing_spike_on_other_route?(spike, route, stops)
 
           hex = spike_end_hex_on_route(spike, route, stops)
           hex_meta = SPIKE[spike][:end_hex_meta][hex.id]

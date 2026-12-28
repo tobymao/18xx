@@ -3,6 +3,27 @@
 require 'spec_helper'
 
 describe Engine::Game::G1868WY::Game do
+  describe '#max_combination_bonus' do
+    let(:game) { described_class.new(%w[a b c]) }
+    let(:omaha) { game.hex_by_id('M27').tile.offboards.first }
+    let(:ogden) { game.hex_by_id('M1').tile.offboards.first }
+
+    it 'is the new Ogden tile bonus until the Golden Spike is driven' do
+      route = instance_double(Engine::Route, visited_stops: [omaha, ogden])
+      east_bonus = omaha.tile.icons.sum { |icon| icon.name.to_i }
+
+      expect(game.max_combination_bonus(route)).to eq(50 + east_bonus)
+
+      game.complete_spike!(:golden)
+
+      expect(game.max_combination_bonus(route)).to eq(0)
+    end
+
+    it 'is 0 for a route that does not reach the end of a spike' do
+      expect(game.max_combination_bonus(instance_double(Engine::Route, visited_stops: [omaha]))).to eq(0)
+    end
+  end
+
   describe '#event_close_pure_oil!' do
     let(:game) { described_class.new(%w[a b c]) }
     let(:hex) { game.hex_by_id('K5') }

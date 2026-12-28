@@ -234,6 +234,26 @@ describe Engine::Game::G1862::Game do
       end
     end
 
+    context 'when linking a freight to a port run raises its distance bonus' do
+      it 'covers what the linked freights earn over running alone with max_combination_bonus' do
+        game = Engine::Game.load('public/fixtures/1862/1862_game_end_stock_market.json', at_action: 675)
+        routes = build_routes(game, game.corporation_by_id('ECR'), [
+          ['7F', connections_from_hexes(%w[A10 B9 C10 D11 D13 E12 F11 G12])],
+          ['5F', connections_from_hexes(%w[G12 H13])],
+        ])
+        total_revenue = lambda do
+          routes.each(&:clear_cache!)
+          routes.sum { |route| route.revenue(suppress_check_route_combination: true) }
+        end
+        combined = total_revenue.call
+        routes.each { |route| route.routes = [route] }
+        alone = total_revenue.call
+
+        expect(combined).to be > alone
+        expect(alone + routes.sum { |route| game.max_combination_bonus(route) }).to be >= combined
+      end
+    end
+
     context 'when EUR permanent freights meet only at London' do
       it 'keeps them combined at $190' do
         specs = [

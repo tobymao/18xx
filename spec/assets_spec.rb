@@ -1410,11 +1410,12 @@ describe 'Assets' do
   end
 
   describe 'AutoRouter#compute' do
-    def run_autorouter_script(body, at_action: 374)
-      data = File.read('public/fixtures/1889/962.json')
+    def run_autorouter_script(body, at_action: 374, fixture: '1889/962', titles: ['1889'])
+      data = File.read("public/fixtures/#{fixture}.json")
+      requires = titles.map { |title| "require_tree 'engine/game/#{Engine.meta_by_title(title).fs_name}'" }.join("\n")
       script = <<~RUBY
         # backtick_javascript: true
-        require_tree 'engine/game/g_1889'
+        #{requires}
         `globalThis.performance = { now: function() { return Date.now(); } }`
         `globalThis.pendingFrames = []`
         `globalThis.requestAnimationFrame = function(callback) { pendingFrames.push(callback); return pendingFrames.length; }`
@@ -1451,7 +1452,7 @@ describe 'Assets' do
         graph = game.graph_for_entity(corp)
         #{body}
       RUBY
-      subject.context(['1889']).eval(Opal.compile(script))
+      assets_for(titles).context(titles).eval(Opal.compile(script))
     end
 
     it 'walks one slow start node per frame after the paint, and finds the same routes as #path' do
@@ -1513,6 +1514,27 @@ describe 'Assets' do
       expect(callback_result['running_callbacks']).to be > 0
       expect(callback_result['routes']).to match_array(expected)
       expect(callback_result['running']).to be(false)
+    end
+
+    [
+      ['adds connection and coal bonuses to the total', '18NY1stEdition/18NY1stEdition_game_end_bank', 653,
+       ['18NY', '18NY 1st Edition'], 620],
+      ['pays a compass bonus to routes that only earn it together', '18GB/18gb-6p', 396, ['18GB'], 330],
+    ].each do |description, fixture, at_action, titles, expected|
+      it "finds the best routes when the game #{description}" do
+        result = run_autorouter_script(<<~RUBY, at_action: at_action, fixture: fixture, titles: titles)
+          result = `{ revenue: null }`
+          `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+
+          router = Engine::AutoRouter.new(game)
+          router.compute(corp, route_timeout: 1_000_000, callback: lambda { |routes|
+            `result.revenue = \#{game.routes_revenue(routes)}` unless router.running
+          })
+          result
+        RUBY
+
+        expect(result['revenue']).to eq(expected)
+      end
     end
 
     it 'stops walking between frames once stopped mid-walk' do

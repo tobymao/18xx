@@ -1794,6 +1794,16 @@ module Engine
           ends.any? { |n| n.tile.color == :blue } ? PORT_FREIGHT_BONUS : FREIGHT_BONUS
         end
 
+        def max_combination_bonus(route)
+          return 0 if train_type(route.train) != :freight || route.chains.empty?
+          return 0 if route_trains(route.corporation).count { |train| train_type(train) == :freight } < 2
+
+          ends = [route.visited_stops.first, route.visited_stops.last]
+          distance = hex_crow_distance([route], *ends)
+          joins = ends.sum { |stop| [(PORT_FREIGHT_BONUS / 2) - game_route_revenue(stop, route.phase, route.train), 0].max }
+          (distance * (PORT_FREIGHT_BONUS - freight_bonus(ends))) + joins
+        end
+
         # freight trains only count set ends, but add in hex distance bonus - allocate to first train in set
         def freight_revenue(route, stops)
           return 0 if route.chains.empty?

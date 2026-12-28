@@ -870,6 +870,14 @@ module Engine
           compass_bonuses_for_route_set(route_set)
         end
 
+        def max_combination_bonus(route)
+          points = compass_points_in_network(route.ordered_paths.map { |path| path.hex.coordinates })
+          bonus = 0
+          bonus += ns_bonus_offboard.route_revenue(route.phase, route.train) / 2 if points.include?('N') ^ points.include?('S')
+          bonus += ew_bonus_offboard.route_revenue(route.phase, route.train) / 2 if points.include?('E') ^ points.include?('W')
+          bonus
+        end
+
         def estuary_bonuses(route)
           route.ordered_paths.map do |path|
             if path.hex.coordinates == 'I4' && path.track == :dual
