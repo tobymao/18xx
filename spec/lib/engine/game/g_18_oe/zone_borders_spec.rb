@@ -21,8 +21,7 @@ describe 'G18OE zone borders' do
 
     cut.each do |hex|
       zones = zones_by_hex[hex.id]
-      y60_against_unzoned_montenegro = hex.id == 'Y60' && zones == ['AH'] && zones_by_hex['Z61'].empty?
-      next if zones.empty? || y60_against_unzoned_montenegro
+      next if zones.empty?
 
       expect(zones.size).to be >= 2, "#{hex.id} is listed only in #{zones}"
     end

@@ -6,7 +6,7 @@ require 'assets'
 TEST_CASES = [
   ['1889',
    314,
-   [[6, 'stock_round', 'Pass (Share)'],
+   [[6, 'stock_round', ['Pass (Share)', 'Share Price Change', 'Each share sold']],
     [13, 'float', 'KO receives ¥700'],
     [21, 'lay_track', '1889: Phase 2 - Operating Round 1.1 (of 1) - Lay/Upgrade Track'],
     [23, 'buy_train',
@@ -357,6 +357,21 @@ describe 'Assets' do
       expect(gray[icon_position, 1]).to eq('-35 -60.62')
     end
 
+    it 'renders both C9 terrain costs separately on the 1868 Wyoming map' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_1868_wy'
+        game = Engine::Game::G1868WY::Game.new(%w[Alice Bob Carl Dana], id: 1, seed: 1)
+        View::Game::Hex.html(hex: game.hex_by_id('C9'), game: game, role: :tile_page)
+      RUBY
+      html = subject.context(['1868 Wyoming']).eval(Opal.compile(script))
+
+      expect(html.scan('class="number"').size).to eq(2)
+      expect(html).to include('translate(55 0)', 'translate(27.5 -47.63)')
+      expect(html.scan('/icons/cow_skull.svg').size).to eq(1)
+      expect(html.scan('class="tile__water"').size).to eq(1)
+      expect(html).to include('>C</text>', 'Cody')
+    end
+
     it 'renders the 18OE map and market with a supported player count' do
       expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
@@ -371,8 +386,8 @@ describe 'Assets' do
       title = '18OE Russia-Austria-Hungary-Italy Scenario'
       html = render(titles: [title], app_route: '/map/18OE%20Russia-Austria-Hungary-Italy%20Scenario')
 
-      expect(html.scan('fill="#e0e0e0"').size).to eq(367)
-      expect(html.scan('grayscale(1)').size).to eq(367)
+      expect(html.scan('fill="#e0e0e0"').size).to eq(366)
+      expect(html.scan('grayscale(1)').size).to eq(366)
       expect(html).to include('London')
 
       script = <<~RUBY
@@ -1110,11 +1125,11 @@ describe 'Assets' do
         expect(game.round.active_step).to be_an_instance_of(step_class)
       end
 
-      def render_frost(game)
+      def render_frost(game, tab = '')
         player = game.active_players.first
         player = player.owner unless player.player?
         render(
-          app_route: '/game/1',
+          app_route: "/game/1#{tab}",
           game_data: {
             id: 1,
             user: { id: player.id, name: player.name },
@@ -1143,12 +1158,42 @@ describe 'Assets' do
         expect(render_frost(game)).to include('Which Faction operates first?', 'Technicians', 'Lords')
       end
 
+      it 'renders the Influence Arena when players use Influence before the Turmoil' do
+        game = frost_game_until_float
+        400.times do
+          step = game.round.active_step
+          break if step.is_a?(Engine::Game::GFrost1831::Step::PreTurmoilInfluence)
+
+          entity = game.current_entity
+          actions = step.actions(entity)
+          train = game.depot.min_depot_train
+          game.process_action(
+            if actions.include?('buy_train') && entity.cash >= train.price && step.room?(entity)
+              Engine::Action::BuyTrain.new(entity, train: train, price: train.price)
+            else
+              frost_bot_action(game, step, entity, actions)
+            end
+          )
+        end
+        expect(game.round.active_step).to be_a(Engine::Game::GFrost1831::Step::PreTurmoilInfluence)
+
+        expect(render_frost(game)).to include('Use Influence before the Turmoil', 'Influence Arena', '→')
+      end
+
       it 'renders the turn of a Faction' do
         game = frost_game_until_float
         frost_play_until(game, Engine::Game::GFrost1831::Step::FactionAction)
 
         expect(render_frost(game)).to include('Lay Track or Place a Base', 'Skip (Track/Base)',
                                               'Lay yellow tile (plain): 1 Influence', 'Place a base: 5 Influence')
+      end
+
+      it 'renders the price movement chart and the train events' do
+        game = frost_game_until_float
+
+        expect(render_frost(game, '#market')).to include('Main Supporter of the Governing Faction during Turmoil',
+                                                         'Faction Favor, sending Influence')
+        expect(render_frost(game, '#info')).to include('Parliament Opens', 'Turmoil', 'Blizzard')
       end
 
       it 'renders the Proposal of a Voting Round with the regulations in the help' do

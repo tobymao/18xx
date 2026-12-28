@@ -118,6 +118,7 @@ module Engine
         end
 
         def stock_round
+          refresh_miami_revenue_display
           G1870::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
             G1832::Step::Exchange,
@@ -127,6 +128,7 @@ module Engine
         end
 
         def operating_round(round_num)
+          refresh_miami_revenue_display
           G1832::Round::Operating.new(self, [
             G1832::Step::Bankrupt,
             G1832::Step::Exchange,
@@ -157,7 +159,7 @@ module Engine
           @sell_queue = []
           @reissued = {}
           @coal_token_counter = 5
-          @miami_first_run_round = nil
+          @miami_pays_from_round = nil
           @p4_invested_in = nil
           @started_in_round = {}
           @final_merger_triggered = false
@@ -173,6 +175,8 @@ module Engine
           @tile_142 ||= @all_tiles.find { |t| t.name == '142' }
           @tile_143 ||= @all_tiles.find { |t| t.name == '143' }
           @tile_144 ||= @all_tiles.find { |t| t.name == '144' }
+
+          refresh_miami_revenue_display
         end
 
         def option_diesels?
@@ -389,29 +393,46 @@ module Engine
         end
 
         # Miami first-run rule: before phase 5, Miami is worth $0 to every corporation until the end of the
-        # operating round in which it is first reached, even if phase 5 starts during that round.
-        def miami_scores_zero?
-          return @miami_first_run_round == @round_counter if @miami_first_run_round
-
-          phase.status.include?('first_miami_run_is_zero')
+        # operating round in which it is first reached, even if phase 5 starts during that round. The round from
+        # which it pays its printed value is set by that first run, or by the first 5-train if Miami was not reached.
+        def miami_pays_printed_value?
+          !@miami_pays_from_round.nil? && @round_counter >= @miami_pays_from_round
         end
 
-        def miami_has_been_run?
-          !@miami_first_run_round.nil?
+        def miami_scores_zero?
+          !miami_pays_printed_value?
+        end
+
+        def miami_zero_rule_settled?
+          !@miami_pays_from_round.nil?
         end
 
         def record_miami_run!
-          return if miami_has_been_run? || !phase.status.include?('first_miami_run_is_zero')
+          return if miami_zero_rule_settled?
 
-          @miami_first_run_round = @round_counter
+          @miami_pays_from_round = @round_counter + 1
           @log << '-- Miami is included in a route for the first time and scores $0 for the rest of this operating round; ' \
                   'from the next operating round it pays its printed value --'
         end
 
-        def event_miami_pays_printed_value!
-          return if miami_has_been_run?
+        def refresh_miami_revenue_display
+          tile = miami_hex.tile
+          printed = tile.offboards.first.revenue_to_render
+          if miami_scores_zero?
+            scoring = phase.tiles.reverse.find { |color| printed.key?(color) }
+            tile.revenue_to_render = [printed.to_h { |color, revenue| [color, color == scoring ? 0 : revenue] }]
+          else
+            tile.revenue_changed
+          end
+        end
 
-          @log << '-- Event: Miami is no longer worth $0 on its first run and pays its printed value --'
+        def event_miami_pays_printed_value!
+          unless miami_zero_rule_settled?
+            @miami_pays_from_round = @round_counter
+            @log << '-- Event: Miami is no longer worth $0 on its first run and pays its printed value --'
+          end
+
+          refresh_miami_revenue_display
         end
 
         def miami_revenue(route, stops)

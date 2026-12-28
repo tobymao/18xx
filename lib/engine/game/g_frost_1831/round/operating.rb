@@ -11,6 +11,10 @@ module Engine
             super unless @game.first_operating_faction_pending?
           end
 
+          def skip_entity?(entity)
+            super || @game.blizzard_eliminated?(entity)
+          end
+
           def start_operating
             entity = @entities[@entity_index]
             unless skip_entity?(entity)
