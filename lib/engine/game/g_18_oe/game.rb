@@ -2462,6 +2462,7 @@ module Engine
           raise GameError, 'Route visits same city hex twice' if hexes.size != hexes.uniq.size
 
           check_sea_crossing_separation(route)
+          check_sea_track_reuse(route)
           return unless combined_train?(route.train)
 
           raise GameError, 'Combined trains may only run an Orient Express route' unless orient_express_run?(route)

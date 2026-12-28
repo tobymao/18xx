@@ -159,6 +159,17 @@ describe 'G18OE auto-router over sea (§11.3.4, §11.3.8)' do
     expect { game.check_overlap([first, second]) }.not_to raise_error
   end
 
+  it 'does not offer a route that reuses a port or ferry track on two visits (§11.3.1)' do
+    token!('J63', corp)
+    routes = routes_for(four)
+    h55_visits = routes.map do |route|
+      nodes = route.connection_data.flat_map { |c| [c[:left], c[:right]] }.chunk(&:itself).map(&:first)
+      nodes.count { |node| node.hex.id == 'H55' }
+    end
+
+    expect(h55_visits).to all(be <= 1)
+  end
+
   it 'never offers two adjacent crossings (row 19)' do
     token!('I50', corp)
     token!('I52', corp)

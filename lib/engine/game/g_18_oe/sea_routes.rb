@@ -421,6 +421,109 @@ module Engine
           end
         end
 
+        def check_sea_track_reuse(route)
+          chains = route.chains
+          return if chains.size < 2
+          return unless sea_route?(chains)
+
+          seen = {}
+          chain_index = 0
+          while chain_index < chains.size
+            chain = chains[chain_index]
+            crossing = chain[:crossing]
+            if crossing
+              check_crossing_sea_track_reuse(seen, route, crossing.from, crossing.nodes[0], chain_index)
+              check_crossing_sea_track_reuse(seen, route, crossing.to, crossing.nodes[1], chain_index)
+            elsif ferry_paths?(chain[:paths])
+              record_ferry_chain_sea_tracks(seen, route, chain[:paths], chain_index)
+            end
+            chain_index += 1
+          end
+        end
+
+        def sea_route?(chains)
+          index = 0
+          while index < chains.size
+            chain = chains[index]
+            return true if chain[:crossing] || ferry_paths?(chain[:paths])
+
+            index += 1
+          end
+          false
+        end
+
+        def ferry_paths?(paths)
+          index = 0
+          while index < paths.size
+            return true if ferry_track?(paths[index])
+
+            index += 1
+          end
+          false
+        end
+
+        def record_ferry_chain_sea_tracks(seen, route, paths, chain_index)
+          path_index = 0
+          while path_index < paths.size
+            path = paths[path_index]
+            if sea_traffic?(path)
+              node = path.nodes.size == 1 ? path.nodes[0] : nil
+              record_sea_track_use(seen, route, path, node, chain_index)
+            end
+            path_index += 1
+          end
+        end
+
+        def check_crossing_sea_track_reuse(seen, route, anchor, node, chain_index)
+          exit = anchor[1]
+          return if exit == :offshore
+
+          paths = node.paths
+          path_index = 0
+          while path_index < paths.size
+            path = paths[path_index]
+            record_sea_track_use(seen, route, path, node, chain_index) if path.exits.include?(exit)
+            path_index += 1
+          end
+        end
+
+        def record_sea_track_use(seen, route, path, node, chain_index)
+          previous = seen[path]
+          if previous.nil?
+            seen[path] = [chain_index, node]
+          elsif previous != true && same_visit_ferry_port?(route, previous, chain_index, node)
+            seen[path] = true
+          else
+            raise GameError, "Route cannot use the same port or ferry track twice at #{location_name(path.hex.id)}"
+          end
+        end
+
+        def same_visit_ferry_port?(route, previous, chain_index, node)
+          first_chain_index = previous[0]
+          return false if chain_index != first_chain_index + 1 || previous[1] != node
+
+          connection_data = route.connection_data
+          first = connection_data[first_chain_index]
+          second = connection_data[chain_index]
+          shared = first[:right]
+          return false if !shared || shared != node || second[:left] != shared
+
+          (port_crossing_chain?(first[:chain]) && ferry_chain?(second[:chain])) ||
+            (port_crossing_chain?(second[:chain]) && ferry_chain?(first[:chain]))
+        end
+
+        def port_crossing_chain?(chain)
+          crossing = chain[:crossing]
+          !crossing.nil? && crossing.kind == :crossing
+        end
+
+        def ferry_chain?(chain)
+          crossing = chain[:crossing]
+          return crossing.kind == :ferry if crossing
+
+          chain[:paths].any? { |path| ferry_track?(path) }
+        end
+
         def crosses_land_hex_side?(paths)
           paths.each_cons(2).any? do |before, after|
             before.hex != after.hex && !ferry_track?(before) && !ferry_track?(after)
