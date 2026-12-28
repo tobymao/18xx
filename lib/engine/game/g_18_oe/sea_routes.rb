@@ -427,18 +427,15 @@ module Engine
             next unless (chain = connection[:chain])
 
             crossing = chain[:crossing]
-            kind = crossing ? crossing.kind : (:ferry if chain[:paths].any? { |path| ferry_track?(path) })
+            ferry = crossing ? crossing.kind == :ferry : chain[:paths].any? { |path| ferry_track?(path) }
             paths = crossing ? crossing_tracks(crossing) : chain[:paths].select { |path| sea_traffic?(path) }
             paths.each do |path|
-              node = path.nodes.first
-              visit = node && (connection[:right] == node ? index + 1 : index)
-              previous = used[path]
-              ferry_port_visit = previous && visit && previous[0] == visit && previous[1] && kind && previous[1] != kind
-              if previous && !ferry_port_visit
+              visit = connection[:right] == path.nodes.first ? index + 1 : index
+              if used[path] && used[path] != [visit, !ferry]
                 raise GameError, "Route cannot use the same port or ferry track twice at #{location_name(path.hex.id)}"
               end
 
-              used[path] = [visit, kind] unless previous
+              used[path] ||= [visit, ferry]
             end
           end
         end
