@@ -681,9 +681,12 @@ module Engine
           super
         end
 
-        def place_home_token(corporation)
-          if corporation.system? && !corporation.tokens.first&.used
-            corporation.corporations.each do |c|
+        def place_home_token(corporation, only = nil)
+          if corporation.system?
+            (only ? [only] : corporation.corporations).each do |c|
+              hex = hex_by_id(c.coordinates)
+              next if hex.tile.cities.any? { |city| city.tokened_by?(corporation) }
+
               token = Engine::Token.new(c)
               c.tokens << token
               place_home_token(c)
@@ -700,7 +703,7 @@ module Engine
               end
             end
           else
-            super
+            super(corporation)
           end
         end
 
