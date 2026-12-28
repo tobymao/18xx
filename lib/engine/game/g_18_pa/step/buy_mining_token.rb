@@ -7,8 +7,23 @@ module Engine
     module G18PA
       module Step
         class BuyMiningToken < Engine::Step::Base
+          ACTIONS = %w[choose pass].freeze
+
           def actions(entity)
-            entity == current_entity && @game.can_buy_scranton_marker?(entity) ? %w[choose pass] : []
+            return [] unless entity == current_entity
+            return [] unless @game.can_buy_scranton_marker?(entity, false)
+
+            ACTIONS
+          end
+
+          def auto_actions(entity)
+            return if actions(entity).empty? || @game.connected_to_scranton?(entity)
+
+            [Engine::Action::Pass.new(entity)]
+          end
+
+          def log_skip(entity)
+            super if entity.corporation? && entity.type != :minor && @game.scranton_marker_available?
           end
 
           def description

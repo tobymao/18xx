@@ -8,7 +8,7 @@ module Engine
       module Step
         class Route < Engine::Step::Route
           def process_run_routes(action)
-            unless (action.extra_revenue || 0) == @game.extra_revenue(action.entity, action.routes)
+            if !@game.loading && (action.extra_revenue || 0) != @game.extra_revenue(action.entity, action.routes)
               raise GameError, 'Incorrect Scranton mining rights bonus'
             end
 

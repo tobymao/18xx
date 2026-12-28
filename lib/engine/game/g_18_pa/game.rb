@@ -225,17 +225,17 @@ module Engine
           graph.reachable_hexes(entity).include?(hex_by_id(SCRANTON_HEX))
         end
 
-        def can_buy_scranton_marker?(entity)
+        def can_buy_scranton_marker?(entity, check_graph = true)
           return false if !entity.corporation? || entity.type == :minor
 
           scranton_marker_available? &&
             !scranton_marker?(entity) &&
             entity.cash >= SCRANTON_MARKER_COST &&
-            connected_to_scranton?(entity)
+            (!check_graph || connected_to_scranton?(entity))
         end
 
         def buy_scranton_marker(entity)
-          raise GameError, 'Cannot buy a Scranton mining rights token' unless can_buy_scranton_marker?(entity)
+          raise GameError, 'Cannot buy a Scranton mining rights token' unless can_buy_scranton_marker?(entity, !loading)
 
           entity.spend(SCRANTON_MARKER_COST, @bank)
           entity.add_ability(@scranton_marker_ability.dup)

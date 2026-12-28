@@ -8,6 +8,7 @@ module Engine
     let(:corporation) { game.corporation_by_id('PRR') }
     let(:scranton) { game.hex_by_id('G12') }
     let(:round) { game.operating_round(1) }
+    let(:mining_step) { round.steps.grep(Game::G18PA::Step::BuyMiningToken).first }
     let(:route_step) { round.steps.find { |step| step.is_a?(Game::G18PA::Step::Route) } }
 
     def connect(corp)
@@ -47,6 +48,46 @@ module Engine
       expect(game.submit_revenue_str([diesel], false)).to eq('$90')
     end
 
+    it 'checks connectivity only when generating auto actions, not when listing actions' do
+      game.bank.spend(40, corporation)
+      allow(mining_step).to receive(:current_entity).and_return(corporation)
+      allow(game.graph).to receive(:reachable_hexes).with(corporation).and_return({})
+
+      expect(mining_step.actions(corporation)).to eq(%w[choose pass])
+      expect(game.graph).not_to have_received(:reachable_hexes)
+      passes = mining_step.auto_actions(corporation)
+      expect(passes.map(&:type)).to eq(['pass'])
+      expect(passes.first.entity).to eq(corporation)
+
+      connect(corporation)
+      expect(mining_step.auto_actions(corporation)).to be_nil
+    end
+
+    it 'rejects a disconnected purchase in live play but replays a recorded purchase without a graph walk' do
+      game.bank.spend(40, corporation)
+      action = Action::Choose.new(corporation, choice: 'buy')
+      expect { mining_step.process_choose(action) }.to raise_error(GameError, 'Cannot buy a Scranton mining rights token')
+
+      allow(game).to receive(:loading).and_return(true)
+      expect(game.graph).not_to receive(:reachable_hexes)
+      expect { mining_step.process_choose(action) }.to change(corporation, :cash).by(-40)
+      expect(game).to be_scranton_marker(corporation)
+      expect(mining_step).to be_passed
+    end
+
+    it 'suppresses skip messages for minors and when both mining rights are sold' do
+      expect { mining_step.log_skip(game.minors.first) }.not_to(change { game.log.size })
+      expect { mining_step.log_skip(corporation) }.to change { game.log.size }.by(1)
+
+      [corporation, game.corporation_by_id('CNJ')].each do |buyer|
+        game.bank.spend(40, buyer)
+        connect(buyer)
+        game.buy_scranton_marker(buyer)
+      end
+
+      expect { mining_step.log_skip(corporation) }.not_to(change { game.log.size })
+    end
+
     it 'rejects a submitted bonus that does not match the routes' do
       action = Action::RunRoutes.new(corporation, routes: [], extra_revenue: 40)
       expect { route_step.process_run_routes(action) }.to raise_error(GameError, 'Incorrect Scranton mining rights bonus')
@@ -67,6 +108,22 @@ module Engine
 
       correct = Action::RunRoutes.new(corporation, routes: [route], extra_revenue: 40)
       route_step.process_run_routes(correct)
+      expect(round.extra_revenue).to eq(40)
+      expect(round.routes).to eq([route])
+      expect(route_step).to be_passed
+    end
+
+    it 'records the submitted bonus during replay without recomputing visited stops' do
+      game.bank.spend(40, corporation)
+      connect(corporation)
+      game.buy_scranton_marker(corporation)
+      train = instance_double(Train, name: '3', owner: corporation, operated: false)
+      route = instance_double(Route, train: train, revenue: 50, revenue_str: 'Scranton', abilities: nil)
+      action = Action::RunRoutes.new(corporation, routes: [route], extra_revenue: 40)
+      allow(game).to receive(:loading).and_return(true)
+      expect(route).not_to receive(:visited_stops)
+
+      route_step.process_run_routes(action)
       expect(round.extra_revenue).to eq(40)
       expect(round.routes).to eq([route])
       expect(route_step).to be_passed
