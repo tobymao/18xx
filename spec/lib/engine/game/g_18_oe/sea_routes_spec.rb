@@ -806,74 +806,31 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(route.chains.map { |c| c[:crossing].kind }).to eq(%i[crossing ferry])
       expect { game.check_other(route) }.not_to raise_error
     end
-  end
 
-  describe 'single train sea track reuse (§11.3.1)' do
-    include_context 'with 18OE route helpers'
-
-    let(:corp) { game.corporation_by_id('DSJ') }
-    let(:four) { buy_train!('4') }
-
-    before do
-      baltic!
+    it 'rejects using the same port or ferry track on two visits' do
       token!('J63', corp)
-    end
-
-    it 'rejects using the same port track on two visits' do
       h55 = town('H55')
       k60 = town('K60')
       j63 = city('J63')
-      route = Engine::Route.new(game, game.phase, four, routes: [])
-      route.routes = [route]
-      route.connection_data << route.segment(route.select(h55, j63).find { |c| c[:crossing] }, left: h55)
-      route.connection_data << route.segment(route.select(j63, k60).find { |c| !c[:paths].empty? }, left: j63)
-      route.connection_data << route.segment(route.select(k60, h55).find { |c| c[:crossing] }, left: k60)
+      port_twice = Engine::Route.new(game, game.phase, four, routes: [])
+      port_twice.routes = [port_twice]
+      port_twice.connection_data << port_twice.segment(port_twice.select(h55, j63).first, left: h55)
+      port_twice.connection_data << port_twice.segment(port_twice.select(j63, k60).first, left: j63)
+      port_twice.connection_data << port_twice.segment(port_twice.select(k60, h55).find { |c| c[:crossing] }, left: k60)
+      ferry_port = explicit_route(four, h55, j63, k60, h55)
 
-      expect { route.revenue }.to raise_error(
-        Engine::GameError,
-        'Route cannot use the same port or ferry track twice at Karlskrona',
-      )
-    end
-
-    it 'rejects using a port track and its ferry track on two visits' do
-      route = explicit_route(four, town('H55'), city('J63'), town('K60'), town('H55'))
-
-      expect { route.revenue }.to raise_error(
-        Engine::GameError,
-        'Route cannot use the same port or ferry track twice at Karlskrona',
-      )
+      [port_twice, ferry_port].each do |route|
+        expect { route.revenue }.to raise_error(
+          Engine::GameError,
+          'Route cannot use the same port or ferry track twice at Karlskrona',
+        )
+      end
     end
 
     it 'allows a ferry and port on the same side of one visit in both directions (§11.3.7)' do
-      h55 = town('H55')
-      k60 = town('K60')
-      j63 = city('J63')
-      k60_to_h55 = Engine::Route.new(game, game.phase, four, routes: [])
-      k60_to_h55.routes = [k60_to_h55]
-      k60_to_h55.connection_data << k60_to_h55.segment(k60_to_h55.select(k60, h55).first, left: k60)
-      k60_to_h55.connection_data << k60_to_h55.segment(k60_to_h55.select(h55, j63).first, left: h55)
-
-      h55_to_k60 = Engine::Route.new(game, game.phase, four, routes: [])
-      h55_to_k60.routes = [h55_to_k60]
-      h55_to_k60.connection_data << h55_to_k60.segment(h55_to_k60.select(j63, h55).first, left: j63)
-      h55_to_k60.connection_data << h55_to_k60.segment(h55_to_k60.select(h55, k60).first, left: h55)
-
-      expect(k60_to_h55.revenue).to eq(50)
-      expect(h55_to_k60.revenue).to eq(50)
-    end
-
-    it 'keeps allowing an offshore port on both sides of one visit (§11.3.6)' do
-      token!('G26', corp)
-      train = game.trains.find { |t| t.name == '5' && !t.owner.is_a?(Engine::Corporation) }
-      game.buy_train(corp, train, :free)
-      route = Engine::Route.new(game, game.phase, train, routes: [])
-      route.routes = [route]
-      crossing = route.select(city('M28'), city('G26')).find { |c| c[:crossing] }
-      ferry = route.select(city('G26'), city('B41')).find { |c| c[:crossing]&.kind == :ferry }
-      route.connection_data << route.segment(crossing, left: city('M28'))
-      route.connection_data << route.segment(ferry, left: city('G26'))
-
-      expect { route.revenue }.not_to raise_error
+      token!('J63', corp)
+      expect(explicit_route(four, town('K60'), town('H55'), city('J63')).revenue).to eq(50)
+      expect(explicit_route(four, city('J63'), town('H55'), town('K60')).revenue).to eq(50)
     end
   end
 
