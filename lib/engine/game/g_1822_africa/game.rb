@@ -860,6 +860,7 @@ module Engine
 
         def company_made_choice_recycled_train(company, choice)
           train = @recycled_trains.find { |t| t.name.start_with?(choice) }
+          train.buyable = true
           buy_train(company.owner, train)
           @log << "#{company.owner.name} buys a recycled #{train.name} train for #{format_currency(train.price)}"
 
