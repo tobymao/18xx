@@ -518,17 +518,18 @@ module Engine
           // does not overlap the routes already chosen for its train group.
           // This is tighter than always using each train's single best route,
           // and is still an upper bound on any completion of this prefix.
-          let max_revenue = routes_metadata.estimate_revenue + current_train_data.max_revenue;
+          let revenue = routes_metadata.estimate_revenue;
           for (let train_data = current_train_data; train_data; train_data = train_data.next_train_data) {
             const group_bits = routes_metadata.bitfield[train_data.train_group];
-            const other_trains_revenue = max_revenue - route_revenue(train_data.routes[0]);
-            // routes are sorted by revenue and end with null, so the first one that fits is the best
+            const next_trains_revenue = train_data.next_train_data?.max_revenue ?? 0;
+            // finish_path_search sorts routes by revenue, so the first one that fits is the best
             for (const route of train_data.routes) {
-              max_revenue = other_trains_revenue + route_revenue(route);
-              if (max_revenue <= this.best_revenue_so_far) {
+              const revenue_with_route = revenue + route_revenue(route);
+              if (revenue_with_route + next_trains_revenue <= this.best_revenue_so_far) {
                 return false;
               }
               if (!route || !js_route_bitfield_conflicts(route.bitfield, group_bits)) {
+                revenue = revenue_with_route;
                 break;
               }
             }
@@ -572,8 +573,7 @@ module Engine
             for (const route of routes) {
               route.estimate_revenue = route.revenue;
             }
-            const sorted_routes = [...routes].sort((a, b) => b.estimate_revenue - a.estimate_revenue);
-            return [...sorted_routes, null]; // add a null route to the end for the "no route for this train" case
+            return [...routes, null]; // add a null route to the end for the "no route for this train" case
           });
 
           if (trains_to_routes.length === 0) {
@@ -644,15 +644,15 @@ module Engine
               break;
             }
 
-            if (await this.check_if_we_should_break()) {
-              return;
-            }
-
             if (route && js_route_bitfield_conflicts(
               route.bitfield,
               starting_combo_metadata.bitfield[current_train_data.train_group],
             )) {
               continue;
+            }
+
+            if (await this.check_if_we_should_break()) {
+              return;
             }
 
             let current_routes_metadata = starting_combo_metadata;
@@ -707,7 +707,7 @@ module Engine
 
       function route_revenue(route) {
         "use strict";
-        return Math.max(route?.estimate_revenue ?? 0, 0);
+        return route && route.estimate_revenue > 0 ? route.estimate_revenue : 0;
       }
 
       function js_route_bitfield_conflicts(a, b) {
