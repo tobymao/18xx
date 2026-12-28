@@ -520,10 +520,8 @@ module Engine
           [@conversion_train]
         end
 
-        def check_route_token(route, token)
-          return if route.train.name == 'Convert'
-
-          super
+        def route_requires_token?(train)
+          train.name != 'Convert'
         end
 
         def buy_power(entity, delta, cost, ebuy: false)

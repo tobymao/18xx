@@ -1601,7 +1601,14 @@ module Engine
       end
 
       def revenue_for(route, stops)
-        stops.sum { |stop| stop.route_revenue(route.phase, route.train) }
+        # faster than stops.sum in Opal: about 10% off an 18Neb auto-router path search
+        revenue = 0
+        index = 0
+        while index < stops.size
+          revenue += stops[index].route_revenue(route.phase, route.train)
+          index += 1
+        end
+        revenue
       end
 
       def revenue_str(route)
@@ -1647,8 +1654,12 @@ module Engine
         false
       end
 
-      def check_route_token(_route, token)
-        raise NoToken, 'Route must contain token' unless token
+      def route_requires_token?(_train)
+        true
+      end
+
+      def check_route_token(route, token)
+        raise NoToken, 'Route must contain token' if !token && route_requires_token?(route.train)
       end
 
       def check_overlap(routes)
@@ -1710,9 +1721,14 @@ module Engine
       end
 
       def check_connected(route, corporation)
-        return if route.ordered_paths.each_cons(2).all? { |a, b| a.connects_to?(b, corporation) }
+        # faster than each_cons in Opal: about 15% off an 18FL auto-router path search
+        ordered = route.ordered_paths
+        index = 1
+        while index < ordered.size
+          raise GameError, 'Route is not connected' unless ordered[index - 1].connects_to?(ordered[index], corporation)
 
-        raise GameError, 'Route is not connected'
+          index += 1
+        end
       end
 
       def check_distance(route, visits, train = nil)

@@ -177,6 +177,9 @@ module Engine
 
       @shared_track = {}
       @max_route_stops = {}
+      @tokened_nodes = Hash.new do |nodes, node|
+        nodes[node] = node.stops.any? { |stop| @game.city_tokened_by?(stop, corporation) }
+      end
       @corporation = corporation
       @graph = @game.graph_for_entity(corporation)
       @nodes = @graph.connected_nodes(corporation).keys.sort_by do |node|
@@ -254,6 +257,7 @@ module Engine
       train_routes = @train_routes
       hexside_bits = @hexside_bits
       walk_count = @walk_count
+      tokened_nodes = @tokened_nodes
 
       walk_corporation = graph.no_blocking? ? nil : corporation
       graph.walk_token(node, corporation: walk_corporation, skip_paths: skip_paths, links: true,
@@ -268,7 +272,7 @@ module Engine
         end
 
         paths = vp.keys
-        next if ends_on_bare_track?(paths)
+        next if ends_on_bare_track?(paths) || ends_leaving_stop?(paths)
 
         chains = []
         chain = []
@@ -353,13 +357,16 @@ module Engine
         connection = chains.map do |c|
           { left: c[:nodes][0], right: c[:nodes][1], chain: c }
         end
-        connections[id] = connection
+        next :abort if connection.size > 1 && Route.reused_node(connection)
+
+        connections[id] = true
 
         bitfield = bitfield_from_connection(connection, hexside_bits)
         # count unique city and town stops
         city_stops = 0
         town_stops = 0
         seen_stop_nodes = {}
+        tokened = false
         connection_index = 0
         while connection_index < connection.size
           conn = connection[connection_index]
@@ -367,6 +374,7 @@ module Engine
           right = conn[:right]
           if left && !seen_stop_nodes[left]
             seen_stop_nodes[left] = true
+            tokened ||= tokened_nodes[left]
             stop_index = 0
             stops = left.stops
             while stop_index < stops.size
@@ -380,6 +388,7 @@ module Engine
           end
           if right && !seen_stop_nodes[right]
             seen_stop_nodes[right] = true
+            tokened ||= tokened_nodes[right]
             stop_index = 0
             stops = right.stops
             while stop_index < stops.size
@@ -404,6 +413,7 @@ module Engine
             path_abort.delete(train)
             next
           end
+          next if !tokened && @game.route_requires_token?(train)
 
           route = Engine::Route.new(
             @game,
@@ -463,6 +473,13 @@ module Engine
     def ends_on_bare_track?(paths)
       last = paths.last
       last.path? && last.nodes.empty?
+    end
+
+    def ends_leaving_stop?(paths)
+      return false if paths.size < 2
+
+      last = paths[-1]
+      last.path? && last.nodes.size == 1 && paths[-2].nodes.include?(last.nodes[0])
     end
 
     def walk_path_between_frames(callback)
