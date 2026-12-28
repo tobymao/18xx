@@ -492,7 +492,7 @@ module Engine
           corporation_influence_for(corporation, faction_sym) < corporation_influence_limit
         end
 
-        attr_reader :government_marker, :intervention, :regulations, :turmoil_station_loss, :voting_regulation
+        attr_reader :government_marker, :intervention, :regulations, :voting_regulation
 
         FACTION_TREASURY = 500
 
@@ -1592,7 +1592,7 @@ module Engine
         def start_turmoil_station_loss!(corporation, faction)
           return unless turmoil_station_loss_possible?(corporation, faction)
 
-          stations = turmoil_stations(corporation, faction)
+          stations = replaceable_stations(corporation, faction)
 
           @turmoil_station_loss = { corporation: corporation, faction: faction }
           replace_turmoil_station!(stations.first) if stations.one?
@@ -1605,14 +1605,32 @@ module Engine
                      "#{corporation.name} has only #{count} #{count == 1 ? 'station' : 'stations'} — no loss"
                    elsif !faction.tokens_available.positive?
                      "#{faction.full_name} has no available markers — no station loss"
-                   elsif turmoil_stations(corporation, faction).empty?
+                   elsif replaceable_stations(corporation, faction).empty?
                      "#{faction.full_name} already has bases in all #{corporation.name}'s cities — no loss"
                    end
           @log << reason if reason
           reason.nil?
         end
 
-        def turmoil_stations(corporation = @turmoil_station_loss[:corporation], faction = @turmoil_station_loss[:faction])
+        def turmoil_station_loss?
+          !@turmoil_station_loss.nil?
+        end
+
+        def turmoil_station_loss_corporation
+          @turmoil_station_loss&.dig(:corporation)
+        end
+
+        def turmoil_station_loss_faction
+          @turmoil_station_loss&.dig(:faction)
+        end
+
+        def turmoil_stations
+          return [] unless turmoil_station_loss?
+
+          replaceable_stations(turmoil_station_loss_corporation, turmoil_station_loss_faction)
+        end
+
+        def replaceable_stations(corporation, faction)
           stations = corporation.tokens.select(&:used)
           return [] if stations.size < 2 || !faction.tokens_available.positive?
 
@@ -1620,8 +1638,8 @@ module Engine
         end
 
         def replace_turmoil_station!(token)
-          corporation = @turmoil_station_loss[:corporation]
-          faction = @turmoil_station_loss[:faction]
+          corporation = turmoil_station_loss_corporation
+          faction = turmoil_station_loss_faction
           city = token.city
           @turmoil_station_loss = nil
           token.destroy!

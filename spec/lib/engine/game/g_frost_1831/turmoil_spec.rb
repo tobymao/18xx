@@ -158,7 +158,7 @@ module Engine
             expect(city.tokens.first.corporation).to eq(tec)
             expect(sp.tokens.count(&:used)).to eq(1)
             expect(messages).to include("TEC replaces SP's station on J9 (Turmoil)")
-            expect(game.turmoil_station_loss).to be_nil
+            expect(game.turmoil_station_loss?).to be(false)
           end
 
           it 'does not give the Government a second base in the same hex' do
@@ -167,7 +167,7 @@ module Engine
             station(tec, 'I12', 0)
             turmoil(level3)
 
-            expect(game.turmoil_station_loss).to be_nil
+            expect(game.turmoil_station_loss?).to be(false)
             expect(game.hex_by_id('D15').tile.cities.first.tokens.compact.map(&:corporation)).to eq([tec])
             expect(game.hex_by_id('I12').tile.cities[1].tokens.compact.map(&:corporation)).to eq([sp])
           end
@@ -178,7 +178,7 @@ module Engine
             station(sp, 'J9')
             turmoil(level3)
 
-            expect(game.turmoil_station_loss).to be_nil
+            expect(game.turmoil_station_loss?).to be(false)
             expect(sp.tokens.count(&:used)).to eq(2)
             expect(messages).to include('Technicians has no available markers — no station loss')
           end
@@ -187,7 +187,7 @@ module Engine
             station(sp, 'D15')
             turmoil(level3)
 
-            expect(game.turmoil_station_loss).to be_nil
+            expect(game.turmoil_station_loss?).to be(false)
             expect(sp.tokens.count(&:used)).to eq(1)
             expect(messages).to include('SP has only 1 station — no loss')
           end

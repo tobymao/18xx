@@ -32,7 +32,7 @@ module Engine
           end
 
           def choice_name
-            'Use Influence before Turmoil?'
+            'Use Influence before the Turmoil'
           end
 
           def choice_view

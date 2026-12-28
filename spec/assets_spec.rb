@@ -1162,7 +1162,7 @@ describe 'Assets' do
         end
         expect(game.round.active_step).to be_a(Engine::Game::GFrost1831::Step::PreTurmoilInfluence)
 
-        expect(render_frost(game)).to include('Use Influence before Turmoil?', 'Influence Arena', '→')
+        expect(render_frost(game)).to include('Use Influence before the Turmoil', 'Influence Arena', '→')
       end
 
       it 'renders the turn of a Faction' do

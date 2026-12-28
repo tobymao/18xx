@@ -14,7 +14,7 @@ module Engine
           end
 
           def active?
-            !@game.turmoil_station_loss.nil?
+            @game.turmoil_station_loss?
           end
 
           def blocking?
@@ -56,11 +56,11 @@ module Engine
           private
 
           def corporation
-            @game.turmoil_station_loss[:corporation]
+            @game.turmoil_station_loss_corporation
           end
 
           def faction
-            @game.turmoil_station_loss[:faction]
+            @game.turmoil_station_loss_faction
           end
         end
       end
