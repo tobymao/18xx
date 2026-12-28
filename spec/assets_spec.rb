@@ -281,6 +281,34 @@ describe 'Assets' do
     end
   end
 
+  describe 'pressing Back' do
+    def game_data_after_back(saved_state)
+      script = <<~RUBY
+        # backtick_javascript: true
+        require 'app'
+        connection = Object.new
+        connection.define_singleton_method(:get) { |*_args| nil }
+        app = App.new(nil, app_route: '/about', connection: connection, game_data: { id: 1, actions: [1, 2] })
+        app.html
+        `window.onpopstate({ state: #{saved_state.to_json} })`
+        app.store[:game_data].to_n
+      RUBY
+      assets_for([]).context([]).eval(Opal.compile(script))
+    end
+
+    it 'keeps the current data of the open game instead of the older saved copy' do
+      expect(game_data_after_back({ id: 1, actions: [1] })).to include('id' => 1, 'actions' => [1, 2])
+    end
+
+    it 'restores the saved copy of another game' do
+      expect(game_data_after_back({ id: 2, actions: [1] })).to eq('id' => 2, 'actions' => [1])
+    end
+
+    it 'clears the game when nothing was saved' do
+      expect(game_data_after_back(nil)).to eq({})
+    end
+  end
+
   describe '#html' do
     it 'renders logged out' do
       expect(render).to include('18xx.Games')
