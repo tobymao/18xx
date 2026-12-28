@@ -25,12 +25,15 @@ describe Engine::Game::G1841::Game do
       corporation.instance_variable_set(:@floated, true)
     end
     target.owner = player
+    pres_share = target.shares_of(target).find(&:president)
+    game.share_pool.transfer_shares(pres_share.to_bundle, player, allow_president_change: true)
 
     corpa.tokens.clear
     corpb.tokens.clear
     tokens_a.each { |hex_id| place_map_token(game, corpa, hex_id) }
     tokens_b.each { |hex_id| place_map_token(game, corpb, hex_id) }
     unplaced_b.times { corpb.tokens << Engine::Token.new(corpb, price: 0) }
+    yield game if block_given?
 
     game.instance_variable_set(:@round, game.operating_round(1))
     game.round.steps.each do |step|
@@ -43,8 +46,7 @@ describe Engine::Game::G1841::Game do
     game.instance_variable_set(:@merger_target, target)
     game.instance_variable_set(:@merger_tuscan, false)
     game.instance_variable_set(:@merger_decider, player)
-    game.instance_variable_set(:@merger_dup_tokens, 0)
-    game.send(:merger_tokens_finish)
+    game.send(:merger_tokens_start)
 
     [game, target]
   end
@@ -60,6 +62,15 @@ describe Engine::Game::G1841::Game do
   def pass(game, entity)
     game.process_action(Engine::Action::Pass.new(entity), add_auto_actions: true)
     game.maybe_raise!
+  end
+
+  def help_text(game)
+    Array(game.round.active_step&.help).reject(&:empty?)
+  end
+
+  def token_counts(corporation)
+    board = corporation.tokens.count(&:used)
+    [board, corporation.tokens.size - board]
   end
 
   def token_locations(corporation)
@@ -286,6 +297,8 @@ describe Engine::Game::G1841::Game do
       expect(step).to be_a(Engine::Game::G1841::Step::RemoveTokens)
       expect(step.pending_oo).to be(true)
       expect(step.actions(target)).to contain_exactly('remove_token')
+      expect(help_text(game)).to eq(['AFI and ATFA both have a token in Firenze. Click the one to remove.'])
+      expect(game.log.map(&:message)).to include('AFI and ATFA both have tokens in R14.')
 
       game.round.steps.each do |round_step|
         round_step.pass! unless round_step.is_a?(Engine::Game::G1841::Step::RemoveTokens)
@@ -298,74 +311,202 @@ describe Engine::Game::G1841::Game do
       step = game.round.active_step
       expect(step).to be_a(Engine::Game::G1841::Step::RemoveTokens)
       expect(step.pending_oo).to be(false)
+      expect(help_text(game)).to eq(
+        [
+          'AFI has 1 token: 1 on the board and none on its charter.',
+          'ATFA has 2 tokens: 2 on the board and none on its charter.',
+          'CFCC has 3 tokens: 3 on the board and none on its charter.',
+          'You can:',
+          '- Click Pass to keep all 3.',
+          '- Click a token on the map to give it up.',
+        ]
+      )
       pass(game, target)
 
       expect(token_locations(target)).to contain_exactly('R14', 'K13', 'J6')
     end
   end
 
-  describe 'merger token messages' do
-    def merger_token_messages(game)
-      game.log.map(&:message).grep(/^(?:AFI and ATFA have |Remove |All old tokens are replaced by |CFCC keeps )/)
+  describe 'merger token help' do
+    let(:game_132002) do
+      data = fixture_json('132002')
+      game = Engine::Game.load(fixture_prefix(data, 534), strict: true).maybe_raise!
+      process(game, data['actions'].find { |action| action['id'] == 535 })
+    end
+    let(:help_132002) do
+      [
+        'Both had a token in Torino, so one was removed.',
+        'SFTC has 3 tokens: 3 on the board and none on its charter.',
+        'SFTG has 2 tokens: 1 on the board and 1 on its charter.',
+        'AFI has 5 tokens: 4 on the board and 1 on its charter.',
+        'You can:',
+        '- Click Pass to keep all 5.',
+        '- Click a token on the map to give it up.',
+      ]
     end
 
-    it 'explains an optional removal and that one token must stay on the board' do
+    it 'shows each corporation and the choices, and keeps what Pass says' do
+      game = game_132002
+      expect(help_text(game)).to eq(help_132002)
+
+      target = game.corporation_by_id('AFI')
+      pass(game, target)
+
+      expect(token_counts(target)).to eq([4, 1])
+      expect(game.log.map(&:message)).to include('AFI has 5 tokens')
+    end
+
+    it 'recounts after a token is given up and after an undo' do
+      game = game_132002
+      target = game.corporation_by_id('AFI')
+      remove_token(game, target, 'F8', 'SFTC')
+
+      expect(help_text(game)).to eq(
+        [
+          'Both had a token in Torino, so one was removed.',
+          'SFTC has 2 tokens: 2 on the board and none on its charter.',
+          'SFTG has 2 tokens: 1 on the board and 1 on its charter.',
+          'AFI has 4 tokens: 3 on the board and 1 on its charter.',
+          'You can:',
+          '- Click Pass to keep all 4.',
+          '- Click a token on the map to give it up.',
+        ]
+      )
+
+      game = process(game, Engine::Action::Undo.new(game.players.first))
+
+      expect(help_text(game)).to eq(help_132002)
+    end
+
+    it 'counts each corporation when there is no duplicate' do
       game, = setup_merger([], tokens_a: %w[K11 K13], tokens_b: %w[J6 H12], unplaced_b: 1)
 
-      expect(merger_token_messages(game)).to eq(
+      expect(help_text(game)).to eq(
         [
-          'AFI and ATFA have 1 token on their charters. CFCC must keep at least 1 token on the board.',
-          'Remove up to 3 AFI and/or ATFA tokens from the board, or pass to have them replaced by CFCC tokens.',
+          'AFI has 2 tokens: 2 on the board and none on its charter.',
+          'ATFA has 3 tokens: 2 on the board and 1 on its charter.',
+          'CFCC has 5 tokens: 4 on the board and 1 on its charter.',
+          'You can:',
+          '- Click Pass to keep all 5.',
+          '- Click a token on the map to give it up.',
         ]
       )
     end
 
-    it 'explains an optional removal when the old corporations have more than five tokens in total' do
-      game, = setup_merger([], tokens_a: %w[K11 K13], tokens_b: %w[J6 H12], unplaced_b: 2)
+    it 'offers to keep a charter token instead when there are more than five tokens' do
+      game, target = setup_merger([], tokens_a: %w[K11 K13 K15], tokens_b: %w[J6 H12], unplaced_b: 2)
 
-      expect(merger_token_messages(game)).to eq(
+      expect(help_text(game)).to eq(
         [
-          'AFI and ATFA have 2 tokens on their charters. CFCC must keep at least 1 token on the board. ' \
-          'CFCC can have at most 5 tokens.',
-          'Remove up to 3 AFI and/or ATFA tokens from the board, or pass to have them replaced by CFCC tokens.',
+          'AFI has 3 tokens: 3 on the board and none on its charter.',
+          'ATFA has 4 tokens: 2 on the board and 2 on its charter.',
+          'CFCC has 7 tokens, but can keep only 5: 5 on the board and 2 on its charter.',
+          'You can:',
+          '- Click Pass to keep the 5 on the board.',
+          '- Click a token on the map to give it up and keep one from the charter instead.',
         ]
       )
+
+      remove_token(game, target, 'H12', 'ATFA')
+
+      expect(help_text(game)[2..]).to eq(
+        [
+          'CFCC has 6 tokens, but can keep only 5: 4 on the board and 2 on its charter.',
+          'You can:',
+          '- Click Pass to keep the 4 on the board and 1 from the charter.',
+          '- Click a token on the map to give it up and keep one from the charter instead.',
+        ]
+      )
+
+      pass(game, target)
+
+      expect(token_counts(target)).to eq([4, 1])
+      expect(game.log.map(&:message)).to include('CFCC has 5 tokens')
     end
 
-    it 'uses singular token wording for one optional removal' do
-      game, = setup_merger([], tokens_a: %w[K11], tokens_b: %w[J6], unplaced_b: 1)
+    it 'only asks to give up a token when there are too many on the board' do
+      game, target = setup_merger([], tokens_a: %w[K11 K13 K15], tokens_b: %w[L12 S11 H12])
 
-      expect(merger_token_messages(game)).to eq(
+      expect(help_text(game)).to eq(
         [
-          'AFI and ATFA have 1 token on their charters. CFCC must keep at least 1 token on the board.',
-          'Remove up to 1 AFI and/or ATFA token from the board, or pass to have it replaced by CFCC tokens.',
+          'AFI has 3 tokens: 3 on the board and none on its charter.',
+          'ATFA has 3 tokens: 3 on the board and none on its charter.',
+          'CFCC has 6 tokens, but can keep only 5: 6 on the board and none on its charter.',
+          'Click at least 1 token on the map to give it up.',
         ]
       )
+
+      remove_token(game, target, 'H12', 'ATFA')
+
+      expect(help_text(game)[2..]).to eq(
+        [
+          'CFCC has 5 tokens: 5 on the board and none on its charter.',
+          'You can:',
+          '- Click Pass to keep all 5.',
+          '- Click a token on the map to give it up.',
+        ]
+      )
+      pass(game, target)
+
+      expect(token_counts(target)).to eq([5, 0])
     end
 
-    it 'requires a range of removals when more than five tokens are on the board' do
-      game, = setup_merger([], tokens_a: %w[K11 K13 K15], tokens_b: %w[L12 S11 H12])
+    it 'counts the tokens still to give up' do
+      game, = setup_merger([], tokens_a: %w[K11 K13 K15 D16], tokens_b: %w[L12 S11 H12])
 
-      expect(merger_token_messages(game)).to eq(
-        [
-          'AFI and ATFA have no tokens on their charters. CFCC must keep at least 2 tokens on the board. ' \
-          'CFCC can have at most 5 tokens.',
-          'Remove 1 to 4 AFI and/or ATFA tokens from the board. The rest are replaced by CFCC tokens.',
-        ]
-      )
+      expect(help_text(game).last).to eq('Click at least 2 tokens on the map to give them up.')
     end
 
-    it 'explains what happens when there is nothing to choose' do
-      game, target = setup_merger([], tokens_a: %w[K11], tokens_b: %w[J6])
+    it 'names the city where a duplicate was removed and leaves it out of the counts' do
+      game, target = setup_merger([], tokens_a: %w[K11 K13], tokens_b: %w[H12], unplaced_b: 1) do |new_game|
+        new_game.hex_by_id('J6').lay(new_game.tile_by_id('14-0'))
+        %w[AFI ATFA].each { |id| place_map_token(new_game, new_game.corporation_by_id(id), 'J6') }
+      end
 
-      expect(merger_token_messages(game)).to eq(
+      expect(help_text(game)).to eq(
         [
-          'AFI and ATFA have no tokens on their charters. CFCC must keep at least 2 tokens on the board.',
-          'All old tokens are replaced by CFCC tokens.',
+          'Both had a token in Alessandria, so one was removed.',
+          'AFI has 3 tokens: 3 on the board and none on its charter.',
+          'ATFA has 2 tokens: 1 on the board and 1 on its charter.',
+          'CFCC has 5 tokens: 4 on the board and 1 on its charter.',
+          'You can:',
+          '- Click Pass to keep all 5.',
+          '- Click a token on the map to give it up.',
         ]
       )
+
+      pass(game, target)
+
+      expect(token_counts(target)).to eq([4, 1])
+    end
+
+    it 'shows nothing once no further token may be given up' do
+      game, target = setup_merger([], tokens_a: %w[K11 K13], tokens_b: %w[J6])
+      remove_token(game, target, 'J6', 'ATFA')
+
       expect(game.round.active_step).not_to be_a(Engine::Game::G1841::Step::RemoveTokens)
-      expect(token_locations(target)).to contain_exactly('K11', 'J6')
+      expect(help_text(game)).to eq([])
+      expect(token_counts(target)).to eq([2, 0])
+    end
+
+    it 'has no choice to explain when the total is raised to two' do
+      game, target = setup_merger([], tokens_a: [], tokens_b: []) do |new_game|
+        new_game.hex_by_id('J6').lay(new_game.tile_by_id('14-0'))
+        %w[AFI ATFA].each { |id| place_map_token(new_game, new_game.corporation_by_id(id), 'J6') }
+      end
+
+      expect(help_text(game)).to eq([])
+      expect(token_counts(target)).to eq([1, 1])
+      expect(game.log.map(&:message)).to include('CFCC has 2 tokens')
+    end
+
+    it 'has no help in the Tuscan merger' do
+      data = fixture_json('132002')
+      game = Engine::Game.load(fixture_prefix(data, 329), strict: true).maybe_raise!
+      process(game, data['actions'].find { |action| action['id'] == 330 })
+
+      expect(game.round.active_step).to be_a(Engine::Game::G1841::Step::RemoveTokens)
+      expect(help_text(game)).to eq([])
     end
   end
 

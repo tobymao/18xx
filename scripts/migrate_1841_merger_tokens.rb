@@ -8,7 +8,7 @@ $broken = {}
 def pending_removal_info(game, pending)
   corpa, corpb = pending[:corporations]
   map_token_cnt = corpa.tokens.count(&:used) + corpb.tokens.count(&:used)
-  dup_tokens = game.instance_variable_get(:@merger_dup_tokens) || 0
+  dup_tokens = game.instance_variable_get(:@merger_dup_hexes)&.size || 0
   total_token_cnt = corpa.tokens.size + corpb.tokens.size - dup_tokens
   token_cnt = [total_token_cnt, 5].min
   unplaced_token_cnt = total_token_cnt - map_token_cnt
