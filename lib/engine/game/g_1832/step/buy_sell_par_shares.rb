@@ -67,7 +67,7 @@ module Engine
             bundles = if market_shares.empty?
                         redeemable_from_players(entity)
                       else
-                        share = redeemable_market_share(entity, market_shares)
+                        share = redeemable_market_share(market_shares)
                         share ? [ShareBundle.new(share)] : []
                       end
 
@@ -87,9 +87,9 @@ module Engine
 
           private
 
-          def redeemable_market_share(corporation, shares)
+          def redeemable_market_share(shares)
             certificates = shares.reject(&:president)
-            regular = certificates.reject { |share| corporation.vice_president_certs.include?(share) }
+            regular = certificates.reject(&:vice_president_cert?)
             (regular.empty? ? certificates : regular).min_by(&:percent)
           end
 
@@ -103,7 +103,7 @@ module Engine
 
           def redeemable_from_player(corporation, player, vice_president:)
             certificates = player.shares_of(corporation).reject(&:president)
-            share = certificates.select { |s| corporation.vice_president_certs.include?(s) == vice_president }.min_by(&:percent)
+            share = certificates.select { |s| s.vice_president_cert? == vice_president }.min_by(&:percent)
             return unless share
 
             bundle = ShareBundle.new(share)

@@ -7,6 +7,7 @@ require_relative 'market'
 require_relative 'meta'
 require_relative 'phases'
 require_relative 'share'
+require_relative 'share_pool'
 require_relative 'trains'
 require_relative '../base'
 
@@ -149,6 +150,10 @@ module Engine
         def init_stock_market
           G1870::StockMarket.new(game_market, self.class::CERT_LIMIT_TYPES,
                                  multiple_buy_types: self.class::MULTIPLE_BUY_TYPES)
+        end
+
+        def init_share_pool
+          G1832::SharePool.new(self, allow_president_sale: self.class::PRESIDENT_SALES_TO_MARKET)
         end
 
         def ipo_reserved_name(_entity = nil)
@@ -553,17 +558,85 @@ module Engine
           return super if !system?(corporation) || corporation.vice_president_certs.empty?
 
           shares ||= share_holder.shares_of(corporation)
-          vp_certs = shares.select { |s| corporation.vice_president_certs.include?(s) }
-          return super if vp_certs.empty?
+          vp_certs = shares.select(&:vice_president_cert?)
+          bundles = if vp_certs.empty?
+                      super
+                    else
+                      regular = shares - vp_certs
+                      bundles = regular.empty? ? [] : super(share_holder, corporation, shares: regular)
+                      without_president = bundles.reject { |bundle| bundle.shares.any?(&:president) }
+                      (1..vp_certs.size).flat_map { |n| vp_certs.combination(n).to_a }.each do |group|
+                        bundles << Engine::ShareBundle.new(group)
+                        without_president.each { |bundle| bundles << Engine::ShareBundle.new(group + bundle.shares) }
+                      end
+                      bundles = bundles.select { |bundle| hands_over_presidency?(share_holder, bundle) }
+                      bundles.sort_by { |bundle| [bundle.percent, bundle.shares.size] }
+                    end
+          bundles.select { |bundle| returns_change_after_swap?(share_holder, bundle) }
+        end
 
-          regular = shares - vp_certs
-          bundles = regular.empty? ? [] : super(share_holder, corporation, shares: regular)
-          without_president = bundles.reject { |bundle| bundle.shares.any?(&:president) }
-          (1..vp_certs.size).flat_map { |n| vp_certs.combination(n).to_a }.each do |group|
-            bundles << Engine::ShareBundle.new(group)
-            without_president.each { |bundle| bundles << Engine::ShareBundle.new(group + bundle.shares) }
+        def returns_change_after_swap?(holder, bundle)
+          return true if !bundle.presidents_share || !bundle.partial?
+
+          corporation = bundle.corporation
+          presidents_percent = bundle.presidents_share.percent
+          returned = bundle.shares.sum(&:percent) - bundle.percent
+          seller_keeps = holder.percent_of(corporation) - bundle.shares.sum(&:percent)
+          market = share_pool.shares_of(corporation).reject(&:president) + bundle.shares.reject(&:president)
+
+          successors(holder, bundle).all? do |successor|
+            incoming = successor.shares_of(corporation).reject(&:president)
+            moved = certificates_totalling(corporation, incoming, presidents_percent)
+            next false unless moved
+
+            market_after_swap = seller_keeps >= presidents_percent ? market : market + moved
+            !certificates_totalling(corporation, market_after_swap, returned).nil?
           end
-          bundles.sort_by { |bundle| [bundle.percent, bundle.shares.size] }
+        end
+
+        def successors(holder, bundle)
+          corporation = bundle.corporation
+          others = corporation.player_share_holders.reject { |other, _| other == holder }
+          top = others.values.max || 0
+          return [] if top < corporation.presidents_percent || top <= holder.percent_of(corporation) - bundle.percent
+
+          others.select { |_, percent| percent == top }.keys
+        end
+
+        def shares_for_presidency_swap(shares, num_shares)
+          corporation = shares.first&.corporation
+          return super if !corporation || !system?(corporation) || corporation.vice_president_certs.empty?
+
+          certificates_totalling!(corporation, shares.reject(&:president), num_shares * corporation.share_percent)
+        end
+
+        def certificates_totalling!(corporation, shares, percent)
+          certificates_totalling(corporation, shares, percent) ||
+            raise(GameError, "#{corporation.name} has no certificates totalling #{percent}% to move")
+        end
+
+        def certificates_totalling(corporation, shares, percent)
+          vp_certs, regular = shares.partition(&:vice_president_cert?)
+          share_percent = corporation.share_percent
+
+          (0..vp_certs.size).each do |count|
+            vp_taken = vp_certs.take(count)
+            remainder = percent - vp_taken.sum(&:percent)
+            next if remainder.negative? || (remainder % share_percent).positive?
+
+            regular_count = (remainder.to_f / share_percent).floor
+            return vp_taken + regular.take(regular_count) if regular_count <= regular.size
+          end
+
+          nil
+        end
+
+        def hands_over_presidency?(holder, bundle)
+          return true unless bundle.presidents_share
+
+          corporation = bundle.corporation
+          others = corporation.player_share_holders.reject { |other, _| other == holder }.values.max || 0
+          others > holder.percent_of(corporation) - bundle.percent
         end
 
         def num_certs(entity, price_protecting: false)
@@ -959,7 +1032,7 @@ module Engine
               next if holder == corp
 
               holder.shares_of(corp).dup.each do |share|
-                next if system.vice_president_certs.include?(share)
+                next if share.vice_president_cert?
                 next unless sys_idx < system_reg.size
 
                 share.transfer(@bank)
