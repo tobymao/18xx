@@ -27,14 +27,26 @@ describe View::User do
     allow(component).to receive(:store)
   end
 
+  def input(type, value = nil, checked = nil)
+    Struct.new(:type, :value, :checked).new(type, value, checked)
+  end
+
+  def stub_inputs(inputs)
+    component.instance_variable_set(:@inputs, inputs)
+    allow(component).to receive(:input_elm) { |key| inputs[key] }
+  end
+
   it 'submits defaults without reading conditional fields or changing identity and password fields' do
+    red_logo = input('checkbox', nil, true)
+    bg = input('color', '#123456', nil)
+    stub_inputs(red_logo: red_logo, bg: bg)
+
     submitted = nil
     allow(component).to receive(:edit_user) do |params, &block|
       submitted = params
       block.call
     end
 
-    expect(component).not_to receive(:input_elm)
     expect(component).not_to receive(:submit)
 
     component.reset_settings
@@ -61,15 +73,41 @@ describe View::User do
       expect(submitted["r#{index}_width"]).to eq(8)
       expect(submitted["r#{index}_dash"]).to eq('0')
     end
+    expect(red_logo.checked).to be(false)
+    expect(bg.value).to eq(Lib::Settings::SETTINGS[:bg])
+    expect(component).not_to have_received(:input_elm).with(:webhook_url)
     expect(component).to have_received(:store).with(:notifications, :none, skip: true)
     expect(component).to have_received(:store).with(:webhook, :slack, skip: true)
   end
 
+  it 'updates fields with unsaved edits to their defaults' do
+    red_logo = input('checkbox', nil, true)
+    width = input('number', '20', nil)
+    dash = input('text', '5 5', nil)
+    inputs = { red_logo: red_logo }
+    inputs['r0_width'] = width
+    inputs['r0_dash'] = dash
+    stub_inputs(inputs)
+
+    allow(component).to receive(:edit_user) do |_params, &block|
+      block.call
+    end
+
+    component.reset_settings
+
+    expect(red_logo.checked).to be(false)
+    expect(width.value).to eq(8)
+    expect(dash.value).to eq('0')
+  end
+
   it 'does not update the stored values when the reset fails' do
+    red_logo = input('checkbox', nil, true)
+    stub_inputs(red_logo: red_logo)
     allow(component).to receive(:edit_user)
 
     component.reset_settings
 
+    expect(red_logo.checked).to be(true)
     expect(component).not_to have_received(:store)
   end
 end

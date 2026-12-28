@@ -219,6 +219,12 @@ module View
       end
 
       edit_user(reset_params) do
+        reset_params.each do |key, value|
+          next unless @inputs[key]
+
+          elm = input_elm(key)
+          elm.type == 'checkbox' ? elm.checked = value : elm.value = value
+        end
         store(:notifications, default_for(:notifications), skip: true)
         store(:webhook, default_for(:webhook), skip: true)
       end
