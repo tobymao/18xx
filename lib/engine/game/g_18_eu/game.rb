@@ -345,7 +345,9 @@ module Engine
           return [] unless minor_tile
 
           parts = graph.connected_nodes(exchange_ability.owner).keys
-          connected = parts.select(&:city?).flat_map { |city| city.tokens.compact.map(&:corporation) }
+          connected = parts.select(&:city?).flat_map do |city|
+            city.tokens.compact.reject { |token| token.type == :neutral }.map(&:corporation)
+          end
 
           colocated = corporations.select do |c|
             c.tokens.any? { |t| t.city&.tile == minor_tile }
