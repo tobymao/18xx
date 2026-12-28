@@ -171,6 +171,10 @@ module GameManager
     game['status'] == 'active' && game['acting'].include?(user&.dig('id'))
   end
 
+  def self.newer_game?(game, data)
+    game && data['id'] == game.id && data.dig('actions', -1, 'id').to_i > game.current_action_id
+  end
+
   def self.url(game, path = '')
     "/#{game[:mode] == :hotseat ? 'hotseat' : 'game'}/#{game['id']}#{path}"
   end
