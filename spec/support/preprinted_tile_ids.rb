@@ -109,12 +109,6 @@ module PreprintedTileIds
     entries = {}
     encoded.to_s.split('|').each do |layer|
       kind, body = layer.split(':', 2)
-      if body.nil? && layer.start_with?('!')
-        kind = '!'
-        body = layer[1..]
-      end
-      next if body.nil?
-
       if kind == '!'
         body.split.each do |token|
           match = /\A([^=]+)=([^\[]+)(?:\[([0-9,]*)\])?\z/.match(token)
