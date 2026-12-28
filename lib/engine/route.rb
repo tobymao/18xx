@@ -452,6 +452,7 @@ module Engine
     private
 
     def unique_node_hexes
+      # faster than chunk in Opal: about 5% off an 18FL auto-router path search
       hexes = []
       previous = nil
       index = 0
