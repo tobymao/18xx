@@ -216,7 +216,8 @@ module Engine
       when 'stripes'
         Part::Stripes.new(params['color'])
       when 'future_label'
-        Part::FutureLabel.new(params['label'], params['color'])
+        Part::FutureLabel.new(params['label'], params['color'], size: params['size'],
+                                                                x: params['x'], y: params['y'])
       end
     end
 

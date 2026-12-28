@@ -723,11 +723,14 @@ module Engine
             %w[E7] => 'halt=symbol:⚒,route:mandatory;town=revenue:0;upgrade=cost:30,terrain:mine;icon=image:18_esp/CFLG,sticky:1',
             %w[B26 C27] => 'city=revenue:0;upgrade=cost:20,terrain:river',
             ['L22'] => 'city=revenue:0;upgrade=cost:20,terrain:river;icon=image:18_esp/AVT,sticky:1',
-            %w[D6] => 'city=revenue:0;city=revenue:0;upgrade=cost:10,terrain:river;label=OO;future_label=label:Y,color:brown',
+            %w[D6] => 'city=revenue:0;city=revenue:0;upgrade=cost:10,terrain:river;label=OO;'\
+                      'future_label=label:Y,color:brown,size:13,x:-44,y:31',
             %w[J20] => 'city=revenue:0;city=revenue:0;upgrade=cost:20,terrain:river;' \
-                       'icon=image:18_esp/ZPB,sticky:1;label=OO;future_label=label:Y,color:brown',
+                       'icon=image:18_esp/ZPB,sticky:1;label=OO;'\
+                       'future_label=label:Y,color:brown,size:13,x:-44,y:31',
             %w[C31] => 'city=revenue:0;city=revenue:0;upgrade=cost:20,terrain:river;'\
-                       'icon=image:18_esp/A,sticky:1;label=OO;future_label=label:Y,color:brown',
+                       'icon=image:18_esp/A,sticky:1;label=OO;'\
+                       'future_label=label:Y,color:brown,size:13,x:-44,y:31',
             %w[E21] => 'city=revenue:0;upgrade=cost:20,terrain:river;icon=image:18_esp/N,sticky:1',
             %w[F4 F6] => 'town=revenue:0;upgrade=cost:10,terrain:river',
             %w[K21] => 'upgrade=cost:20,terrain:river',

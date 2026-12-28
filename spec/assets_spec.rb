@@ -372,6 +372,26 @@ describe 'Assets' do
       expect(html).to include('>C</text>', 'Cody')
     end
 
+    it 'places the 18ESP future label at the fixed white position and normal laid position' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_esp'
+        game = Engine::Game::G18ESP::Game.new(%w[Alice Bob Carol], id: 1, seed: 1)
+        hexes = %w[D6 J20 C31].map { |coord| View::Game::Hex.html(hex: game.hex_by_id(coord), game: game, role: :tile_page) }
+        hex = game.hex_by_id('D6')
+        tile = game.tile_by_id('L132-0').dup
+        tile.rotate!(2)
+        hex.lay(tile)
+        hexes << View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+        hexes
+      RUBY
+      htmls = subject.context(['18ESP']).eval(Opal.compile(script))
+
+      htmls.first(3).each do |html|
+        expect(html).to include('translate(-13 -13)"><g transform="translate(-44 31)">')
+      end
+      expect(htmls.last).to include('translate(-13 -13)"><g transform="translate(60 0)">')
+    end
+
     it 'renders the 18OE map and market with a supported player count' do
       expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
