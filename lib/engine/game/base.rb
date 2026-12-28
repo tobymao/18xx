@@ -3332,7 +3332,9 @@ module Engine
               reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
               revisitable_nodes: self.class::REVISITABLE_NODES,
               unlimited: val['count'] == 'unlimited',
-              hidden: hidden
+              hidden: hidden,
+              location_name_locs: val['location_name_locs'],
+              upgrade_locs: val['upgrade_locs']
             )
           end
         end

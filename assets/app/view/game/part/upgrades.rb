@@ -13,6 +13,7 @@ module View
         needs :formatter, default: nil
 
         def render
+          loc = @tile.upgrade_locs[@tile.rotation] || @loc
           @tile.upgrades.select { |upgrade| upgrade.loc == @loc }.map do |upgrade|
             h(
               Part::Upgrade,
@@ -21,7 +22,7 @@ module View
               terrains: upgrade.terrains,
               tile: @tile,
               size: upgrade.size,
-              loc: @loc,
+              loc: loc,
               formatter: @formatter,
             )
           end
