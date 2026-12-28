@@ -297,6 +297,21 @@ module Engine
           end
         end
 
+        describe 'sugar mill in the home city of a major' do
+          it 'keeps the second slot of the yellow tile for the major' do
+            float_minor!(minor, game.players.first, hex_id: 'B9')
+            act(Engine::Action::Pass) until game.current_entity == minor
+
+            home = game.hex_by_id('B9')
+            step = game.round.active_step
+            tile = step.potential_tiles(minor, home).first
+            act(Engine::Action::LayTile, tile: tile, hex: home, rotation: step.legal_tile_rotations(minor, home, tile).first)
+
+            allowed = %w[MS CVC].select { |id| home.tile.cities.first.tokenable?(game.corporation_by_id(id), free: true) }
+            expect(allowed).to eq(%w[MS])
+          end
+        end
+
         describe 'FEC' do
           let(:fec) { game.corporation_by_id('FEC') }
           let(:ms) { game.corporation_by_id('MS') }
