@@ -1,14 +1,23 @@
 # frozen_string_literal: true
 
+require 'lib/settings'
 require 'view/game/auto_action/base'
 
 module View
   module Game
     module AutoAction
       class BuyShares < Base
-        needs :buy_corporation, store: true, default: nil
+        include Lib::Settings
 
-        SOURCE_LABELS = ['First source', 'Second source', 'Third source'].freeze
+        needs :buy_corporation, store: true, default: nil
+        needs :buy_draft, store: true, default: nil
+
+        SOURCE_HELP = "Choose every source you're willing to buy from, in the order you prefer. "\
+                      "The game tries 1 first, then 2 if it can't buy from 1, and then 3. "\
+                      "It moves on when it can't buy a share from a source — for example the source is empty, "\
+                      'a share costs more than you can pay, or buying there is not allowed. '\
+                      'You can choose a source even if it has no shares now. '\
+                      'Click a source again to remove it and renumber the rest.'.freeze
 
         def name
           "Auto Buy Shares#{' (Enabled)' if @settings}"
@@ -29,98 +38,142 @@ module View
 
           children << h(:div, render_corporation_selector(form))
           children << h(Corporation, corporation: selected)
-          children.concat(render_sources(form))
-          children.concat(render_target(form))
-          children << render_auto_pass(form, @settings)
-
-          subchildren = [render_button(@settings ? 'Update' : 'Enable') { enable(form) }]
-          subchildren << render_disable if @settings
-          children << h(:div, subchildren)
+          children.concat(render_sources)
+          children.concat(render_target)
+          children << render_auto_pass
+          children << render_preview
+          children << render_actions
 
           children
         end
 
-        def render_sources(form)
-          options = source_options
-          order = source_order
-          labels = options.size == 1 ? ['Buy from'] : SOURCE_LABELS
-          labels.first(options.size).each_with_index.map do |label, index|
-            h(:div, [render_source_select(form, label, index, options, order[index])])
-          end
-        end
-
-        def render_source_select(form, label, index, options, selected_key)
-          values = []
-          values << h(:option, { attrs: { value: '' } }, '(none)') if index.positive?
-          options.each do |source|
-            attrs = { value: source[:id] }
-            attrs[:selected] = true if source[:key] == selected_key
-            values << h(:option, { attrs: attrs }, source[:name])
+        def render_sources
+          draft = current_draft
+          buttons = source_options.map do |source|
+            selected = draft[:sources].include?(source[:key])
+            render_source_button(source, draft[:sources].index(source[:key]), selected)
           end
 
-          render_input(label,
-                       id: "source_#{index + 1}",
-                       key: "#{selected.id}_source_#{index + 1}",
-                       el: 'select',
-                       children: values,
-                       inputs: form)
+          [
+            h(:h4, { style: { margin: '0.8rem 0 0.2rem 0' } }, 'Where to buy from'),
+            h(:p, { style: { margin: '0.2rem 0 0.4rem 0' } }, SOURCE_HELP),
+            h(:div, { style: choice_row_style }, buttons),
+          ]
         end
 
-        def render_target(form)
-          owned = @sender.num_shares_of(selected, ceil: false)
-          condition = target_condition
-          float_checked = show_until_float? && condition == 'float'
-          shares_value = condition == 'float' ? owned + 1 : condition.to_i
-          available = source_options.sum { |source| source_share_count(source[:key]) }
-          max_shares = [owned + available, shares_value].max
-
-          shares_input = render_input(
-            'Until at',
-            id: 'until_shares',
-            type: :number,
-            inputs: form,
-            attrs: {
-              min: owned,
-              max: max_shares,
-              value: shares_value,
-              required: true,
+        def render_source_button(source, index, selected)
+          badge = h(
+            :span,
+            {
+              style: {
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '1.1rem',
+                height: '1.1rem',
+                borderRadius: '50%',
+                border: selected ? "1px solid #{color_for(:font)}" : '1px dashed currentColor',
+                backgroundColor: selected ? color_for(:font) : 'transparent',
+                color: selected ? color_for(:bg) : 'inherit',
+                fontSize: '0.75rem',
+                fontWeight: 'bold',
+                marginRight: '0.35rem',
+                boxSizing: 'border-box',
+              },
             },
-            input_style: { width: '5rem' },
-            container_style: { margin: '0' },
+            selected ? (index + 1).to_s : ''
           )
-          children = []
-          if show_until_float?
-            children << h(:div, [render_input('Until float',
-                                              id: 'float',
-                                              type: 'radio',
-                                              name: 'mode',
-                                              inputs: form,
-                                              attrs: {
-                                                name: 'target_options',
-                                                checked: float_checked,
-                                              })])
+          label = [badge, selected ? ' ' : '', h(:span, source[:name])]
+          choice_button(label, id: "source_#{source[:id]}", selected: selected) do
+            toggle_source(source[:key])
           end
-          children << h(:div, [render_input([shares_input, ' share(s)'],
-                                            id: 'shares',
-                                            type: 'radio',
-                                            name: 'mode',
-                                            inputs: form,
-                                            attrs: {
-                                              name: 'target_options',
-                                              checked: !float_checked,
-                                            })])
-          children
         end
 
-        def show_until_float?
-          !selected.floated? || corp_settings&.until_condition == 'float'
+        def render_target
+          draft = current_draft
+          owned = owned_shares
+          buttons = target_values(draft[:target]).map do |value|
+            render_target_button(value, draft[:target] != 'float' && draft[:target].to_i == value)
+          end
+          buttons << render_float_button(draft[:target] == 'float') if show_until_float?
+
+          [
+            h(:h4, { style: { margin: '0.8rem 0 0.2rem 0' } }, 'Until you hold'),
+            h(:p, { style: { margin: '0.2rem 0 0.4rem 0' } }, target_help(owned)),
+            h(:div, { style: choice_row_style }, buttons),
+          ]
         end
 
-        def render_auto_pass(form, _settings)
-          h(:div, [render_checkbox('Switch to auto-pass after successful completion.',
-                                   'auto_pass_after',
-                                   form,
-                                   !!@settings&.auto_pass_after)])
+        def render_target_button(value, selected)
+          choice_button(selected ? "✓ #{value}" : value.to_s,
+                        id: "hold_#{value}",
+                        selected: selected,
+                        min_width: '2.2rem') do
+            choose_target(value)
+          end
+        end
+
+        def render_float_button(selected)
+          choice_button(selected ? '✓ Until float' : 'Until float',
+                        id: 'until_float',
+                        selected: selected) do
+            choose_target('float')
+          end
+        end
+
+        def render_auto_pass
+          checked = current_draft[:auto_pass]
+          checkbox = h(
+            :input,
+            {
+              attrs: {
+                type: 'checkbox',
+                id: 'auto_pass_after',
+                checked: checked,
+              },
+              props: { checked: checked },
+              style: { margin: '0 0 0 0.2rem' },
+              on: { change: ->(_event) { toggle_auto_pass } },
+            }
+          )
+          h(:div, { style: { margin: '0.3rem 0 0.6rem 0' } }, [
+            h(:label, { attrs: { for: 'auto_pass_after' }, style: { cursor: 'pointer' } }, [
+              checkbox,
+              'Switch to auto-pass after successful completion.',
+            ]),
+          ])
+        end
+
+        def render_preview
+          text = preview_text(current_draft)
+          h(
+            :div,
+            {
+              attrs: { 'aria-live': 'polite' },
+              style: {
+                border: "1px solid #{color_for(:font)}",
+                borderRadius: '6px',
+                padding: '0.4rem 0.6rem',
+                margin: '0.4rem 0 0.6rem 0',
+                backgroundColor: convert_hex_to_rgba(color_for(:font), 0.08),
+                color: color_for(:font),
+              },
+            },
+            text
+          )
+        end
+
+        def render_actions
+          draft = current_draft
+          disabled = draft[:sources].empty?
+          label = @settings ? 'Update' : 'Enable'
+          subchildren = [
+            render_button(label, attrs: { id: @settings ? 'update_auto_buy' : 'enable_auto_buy', disabled: disabled }) do
+              enable
+            end,
+          ]
+          subchildren << render_disable if @settings
+          h(:div, subchildren)
         end
 
         def render_corporation_selector(form)
@@ -141,67 +194,197 @@ module View
                         children: values, inputs: form)]
         end
 
-        def enable(form)
-          @settings = params(form)
-
-          corporation = @game.corporation_by_id(@settings['corporation'])
-          auto_pass_after = @settings['auto_pass_after']
-          until_condition = @settings['float'] ? 'float' : @settings['until_shares'].to_i
-
-          sources = []
-          source_options.each_index do |index|
-            value = @settings["source_#{index + 1}"]
-            next if !value || value.empty?
-
-            source = value.to_sym
-            sources << source unless sources.include?(source)
+        def choice_button(label, id:, selected:, min_width: nil, &block)
+          style = { margin: '0' }
+          style[:minWidth] = min_width if min_width
+          if selected
+            style[:fontWeight] = 'bold'
+            style[:border] = '2px solid currentColor'
           end
-          if sources.empty?
-            first_source = source_options.first
-            default_source = source_order.first || (first_source ? first_source[:key] : nil)
-            sources << default_source if default_source
+          attrs = {
+            type: :button,
+            id: id,
+            'aria-pressed': selected.to_s,
+          }
+          props = { attrs: attrs, style: style, on: { click: block } }
+          props[:class] = { active: true } if selected
+          h(:button, props, label)
+        end
+
+        def choice_row_style
+          {
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '0.4rem',
+            margin: '0.2rem 0 0.6rem 0',
+          }
+        end
+
+        def target_help(owned)
+          held = owned == 1 ? '1 share' : "#{owned} shares"
+          help = "Choose the total number of shares you'll hold, not how many more to buy. You hold #{held} now."
+          help += ' Until float stops when the corporation floats.' if show_until_float?
+          help
+        end
+
+        def preview_text(draft)
+          return 'Choose at least one source.' if draft[:sources].empty?
+
+          source_names = draft[:sources].map { |key| source_name(key) }
+          source_phrase =
+            if source_names.size == 1
+              "from the #{source_names.first}"
+            else
+              rest = source_names.drop(1).map { |name| "the #{name}" }.join(', then ')
+              "from the #{source_names.first} first, then #{rest}"
+            end
+          target_phrase =
+            if draft[:target] == 'float'
+              'until it floats'
+            else
+              count = draft[:target].to_i
+              "until you hold #{count} #{count == 1 ? 'share' : 'shares'}"
+            end
+          separator = source_names.size == 1 ? ' ' : ', '
+          sentence = "Buys #{selected.name} #{source_phrase}#{separator}#{target_phrase}"
+          sentence += ', then auto-passes after it reaches the target' if draft[:auto_pass]
+          "#{sentence}."
+        end
+
+        def toggle_source(key)
+          sources = current_draft[:sources]
+          updated = sources.include?(key) ? sources.reject { |source| source == key } : sources + [key]
+          store_draft(current_draft.merge(sources: updated))
+        end
+
+        def choose_target(value)
+          store_draft(current_draft.merge(target: value))
+        end
+
+        def toggle_auto_pass
+          store_draft(current_draft.merge(auto_pass: !current_draft[:auto_pass]))
+        end
+
+        def store_draft(updated)
+          store(:buy_draft, updated.merge(signature: draft_signature), skip: false)
+        end
+
+        def current_draft
+          signature = draft_signature
+          stored = @buy_draft
+          return stored if stored.is_a?(Hash) && stored[:signature] == signature
+
+          {
+            signature: signature,
+            sources: default_sources,
+            target: default_target,
+            auto_pass: default_auto_pass?,
+          }
+        end
+
+        def draft_signature
+          saved = corp_settings
+          settings_part =
+            if saved
+              "#{configured_sources.join(',')}|#{saved.until_condition}|#{!!saved.auto_pass_after}"
+            else
+              "new|#{!!@settings&.auto_pass_after}"
+            end
+          "#{selected.id}|#{settings_part}"
+        end
+
+        def default_sources
+          offered = source_options.map { |source| source[:key] }
+          if corp_settings
+            saved = configured_sources & offered
+            return saved unless saved.empty?
           end
+
+          available = source_options.select { |source| source_available_now?(source[:key]) }.map { |source| source[:key] }
+          first = available.first || offered.first
+          first ? [first] : []
+        end
+
+        def default_target
+          return corp_settings.until_condition if corp_settings
+          return 'float' unless selected.floated?
+
+          owned_shares + 1
+        end
+
+        def default_auto_pass?
+          @settings ? !!@settings.auto_pass_after : false
+        end
+
+        def source_available_now?(source)
+          case source
+          when :market
+            !@game.share_pool.shares_by_corporation[selected].empty?
+          when :treasury
+            !@game.buyable_treasury_shares(selected).empty?
+          else
+            selected.ipo_shares.any?(&:buyable)
+          end
+        end
+
+        def target_values(condition)
+          owned = owned_shares
+          condition_value = condition == 'float' ? owned + 1 : condition.to_i
+          available = source_options.sum { |source| source_share_count(source[:key]) }
+          max_shares = [owned + available, condition_value].max
+          values = ((owned + 1)..max_shares).to_a
+          if condition != 'float' && condition_value.positive? && !values.include?(condition_value)
+            values << condition_value
+            values.sort!
+          end
+          values
+        end
+
+        def owned_shares
+          @sender.num_shares_of(selected, ceil: false).to_i
+        end
+
+        def enable
+          draft = current_draft
+          return if draft[:sources].empty?
 
           process_action(
             Engine::Action::ProgramBuyShares.new(
               @sender,
-              corporation: corporation,
-              until_condition: until_condition,
+              corporation: selected,
+              until_condition: draft[:target],
               from_market: false,
-              sources: sources,
-              auto_pass_after: auto_pass_after,
+              sources: draft[:sources],
+              auto_pass_after: draft[:auto_pass],
             )
           )
         end
 
-        def target_condition
-          return corp_settings.until_condition if corp_settings
-          return 'float' unless selected.floated?
+        def source_name(source)
+          case source
+          when :market
+            'Market'
+          when :treasury
+            'Treasury'
+          else
+            @game.ipo_name(selected)
+          end
+        end
 
-          @sender.num_shares_of(selected, ceil: false) + 1
+        def show_until_float?
+          !selected.floated? || corp_settings&.until_condition == 'float'
         end
 
         def source_options
           configured = configured_sources || []
           options = []
-          if selected.ipo_shares.any?(&:buyable) || configured.include?(:ipo)
+          if selected.ipo_shares.empty? || selected.ipo_shares.any?(&:buyable) || configured.include?(:ipo)
             options << { key: :ipo, id: 'ipo', name: @game.ipo_name(selected) }
           end
-          if !@game.share_pool.shares_by_corporation[selected].empty? || configured.include?(:market)
-            options << { key: :market, id: 'market', name: 'Market' }
-          end
-          if !@game.buyable_treasury_shares(selected).empty? || (configured.include?(:treasury) && treasury_allowed?)
-            options << { key: :treasury, id: 'treasury', name: 'Treasury' }
-          end
+          options << { key: :market, id: 'market', name: 'Market' }
+          options << { key: :treasury, id: 'treasury', name: 'Treasury' } if treasury_allowed?
           options
-        end
-
-        def source_order
-          configured = configured_sources
-          return configured if configured
-
-          options = source_options
-          options.empty? ? [] : [options.first[:key]]
         end
 
         def configured_sources

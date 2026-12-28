@@ -14,139 +14,211 @@ describe View::Game::AutoAction::BuyShares do
     sender ||= game.current_entity.player? ? game.current_entity : game.players.first
     component = described_class.new(nil, game: game, sender: sender, settings: settings)
     component.instance_variable_set(:@buy_corporation, corporation)
-    rendered_inputs = []
-    allow(component).to receive(:render_input) do |label, **kwargs|
-      rendered_inputs << { label: label }.merge(kwargs)
-      [label, kwargs[:id]]
-    end
+    nodes = []
+    allow(component).to receive(:update)
     allow(component).to receive(:h) do |tag, props = {}, children = nil|
-      [tag, props, children]
+      unless props.is_a?(Hash)
+        children = props
+        props = {}
+      end
+      node = [tag, props, children]
+      nodes << node
+      node
     end
     component.render
-    rendered_inputs
+    { component: component, nodes: nodes }
   end
 
-  def input(rendered, id)
-    rendered.find { |record| record[:id] == id }
+  def render_again(rendered)
+    rendered[:nodes].clear
+    rendered[:component].render
+    rendered
   end
 
-  def input_ids(rendered)
-    rendered.map { |record| record[:id] }
+  def node_text(node)
+    return node.to_s if node.is_a?(String) || node.is_a?(Numeric)
+    return '' unless node.is_a?(Array)
+    return '' if node[0].is_a?(Class)
+
+    Array(node[2]).map { |child| node_text(child) }.join
   end
 
-  def option_nodes(rendered, id)
-    record = input(rendered, id)
-    record[:children] || []
+  def node_attrs(node)
+    return unless node.is_a?(Array)
+    return unless node[1].is_a?(Hash)
+
+    attrs = node[1][:attrs]
+    attrs if attrs.is_a?(Hash)
   end
 
-  def option_values(rendered, id)
-    option_nodes(rendered, id).map { |node| node[1][:attrs][:value] }
+  def find_node(rendered, tag, id)
+    rendered[:nodes].find do |node|
+      attrs = node_attrs(node)
+      node.is_a?(Array) && node[0] == tag && attrs && attrs[:id] == id
+    end
   end
 
-  def option_labels(rendered, id)
-    option_nodes(rendered, id).map { |node| node[2] }
+  def find_button_by_text(rendered, text)
+    rendered[:nodes].find { |node| node[0] == :button && node_text(node).strip == text }
   end
 
-  def selected_value(rendered, id)
-    node = option_nodes(rendered, id).find { |option| option[1][:attrs][:selected] }
-    node && node[1][:attrs][:value]
+  def click_button(rendered, id)
+    node = find_node(rendered, :button, id)
+    expect(node).not_to be_nil, "missing button ##{id}"
+    node[1][:on][:click].call
+    render_again(rendered)
   end
 
-  def labels(rendered)
-    rendered.map { |record| record[:label] }
+  def click_button_text(rendered, text)
+    node = find_button_by_text(rendered, text)
+    expect(node).not_to be_nil, "missing button #{text}"
+    node[1][:on][:click].call
+    render_again(rendered)
   end
 
-  it 'offers a treasury source for separate treasury shares' do
+  def toggle_auto_pass(rendered)
+    node = find_node(rendered, :input, 'auto_pass_after')
+    expect(node).not_to be_nil
+    node[1][:on][:change].call(nil)
+    render_again(rendered)
+  end
+
+  def pressed?(rendered, id)
+    node = find_node(rendered, :button, id)
+    expect(node).not_to be_nil, "missing button ##{id}"
+    node[1][:attrs][:'aria-pressed'] == 'true'
+  end
+
+  def preview_text(rendered)
+    node = rendered[:nodes].find do |n|
+      attrs = node_attrs(n)
+      attrs && attrs[:'aria-live'] == 'polite'
+    end
+    expect(node).not_to be_nil
+    node_text(node)
+  end
+
+  def string_node(rendered, text)
+    rendered[:nodes].find { |node| node[2] == text }
+  end
+
+  def source_button_names(rendered)
+    rendered[:nodes].select do |node|
+      attrs = node_attrs(node)
+      node.is_a?(Array) && node[0] == :button && attrs && attrs[:id].to_s.start_with?('source_')
+    end
+  end
+
+  it 'defaults to the source the old form picked, one more share than held, and describes it' do
+    game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 533)
+    corporation = game.corporation_by_id('N&S')
+    rendered = render_component(game, corporation)
+
+    expect(corporation.ipo_shares).to be_empty
+    expect(source_button_names(rendered).map { |node| node[1][:attrs][:id] }).to eq(%w[source_ipo source_market source_treasury])
+    expect(node_text(find_node(rendered, :button, 'source_market')).strip).to eq('1 Market')
+    expect(node_text(find_node(rendered, :button, 'source_ipo')).strip).to eq('IPO')
+    expect(pressed?(rendered, 'source_market')).to be(true)
+    expect(pressed?(rendered, 'source_ipo')).to be(false)
+    expect(pressed?(rendered, 'hold_1')).to be(true)
+    expect(node_text(find_node(rendered, :button, 'hold_1'))).to eq('✓ 1')
+    expect(find_node(rendered, :button, 'until_float')).to be_nil
+    expect(preview_text(rendered)).to eq('Buys N&S from the Market until you hold 1 share.')
+    expect(string_node(rendered, 'Where to buy from')).not_to be_nil
+    expect(string_node(rendered, described_class::SOURCE_HELP)).not_to be_nil
+    expect(find_node(rendered, :button, 'enable_auto_buy')[1][:attrs][:disabled]).to be(false)
+  end
+
+  it 'chooses sources in click order, updates the number badges and target, and toggles auto-pass' do
     game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 533)
     rendered = render_component(game, game.corporation_by_id('N&S'))
 
-    expect(option_values(rendered, 'source_1')).to eq(%w[market treasury])
-    expect(option_labels(rendered, 'source_1')).to eq(%w[Market Treasury])
-    expect(input_ids(rendered)).to include('source_1', 'source_2', 'shares', 'until_shares')
-    expect(input_ids(rendered)).not_to include('float')
-    expect(selected_value(rendered, 'source_1')).to eq('market')
+    rendered = click_button(rendered, 'source_ipo')
+    expect(node_text(find_node(rendered, :button, 'source_market')).strip).to eq('1 Market')
+    expect(node_text(find_node(rendered, :button, 'source_ipo')).strip).to eq('2 IPO')
+    expect(preview_text(rendered)).to eq('Buys N&S from the Market first, then the IPO, until you hold 1 share.')
+
+    rendered = click_button(rendered, 'source_treasury')
+    expect(node_text(find_node(rendered, :button, 'source_treasury')).strip).to eq('3 Treasury')
+    expect(preview_text(rendered)).to eq(
+      'Buys N&S from the Market first, then the IPO, then the Treasury, until you hold 1 share.'
+    )
+
+    rendered = click_button(rendered, 'hold_3')
+    expect(pressed?(rendered, 'hold_3')).to be(true)
+    expect(pressed?(rendered, 'hold_1')).to be(false)
+    expect(node_text(find_node(rendered, :button, 'hold_3'))).to eq('✓ 3')
+
+    rendered = toggle_auto_pass(rendered)
+    expect(find_node(rendered, :input, 'auto_pass_after')[1][:props][:checked]).to be(true)
+    expect(preview_text(rendered)).to eq(
+      'Buys N&S from the Market first, then the IPO, then the Treasury, until you hold 3 shares, ' \
+      'then auto-passes after it reaches the target.'
+    )
   end
 
-  it 'keeps treasury-as-IPO shares as the IPO source without a separate treasury option' do
-    game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 737)
-    rendered = render_component(game, game.corporation_by_id('WStI'))
+  it 'removes a chosen source, renumbers the rest, and lets it be added again in a new order' do
+    game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 533)
+    rendered = render_component(game, game.corporation_by_id('N&S'))
 
-    expect(option_values(rendered, 'source_1')).to eq(%w[ipo market])
-    expect(option_labels(rendered, 'source_1')).to eq(%w[Treasury Market])
-    expect(selected_value(rendered, 'source_1')).to eq('ipo')
+    rendered = click_button(rendered, 'source_ipo')
+    expect(node_text(find_node(rendered, :button, 'source_market')).strip).to eq('1 Market')
+    expect(node_text(find_node(rendered, :button, 'source_ipo')).strip).to eq('2 IPO')
+
+    rendered = click_button(rendered, 'source_market')
+    expect(pressed?(rendered, 'source_market')).to be(false)
+    expect(pressed?(rendered, 'source_ipo')).to be(true)
+    expect(node_text(find_node(rendered, :button, 'source_ipo')).strip).to eq('1 IPO')
+    expect(preview_text(rendered)).to eq('Buys N&S from the IPO until you hold 1 share.')
+
+    rendered = click_button(rendered, 'source_market')
+    expect(node_text(find_node(rendered, :button, 'source_ipo')).strip).to eq('1 IPO')
+    expect(node_text(find_node(rendered, :button, 'source_market')).strip).to eq('2 Market')
+    expect(preview_text(rendered)).to eq('Buys N&S from the IPO first, then the Market, until you hold 1 share.')
   end
 
-  it 'offers treasury shares while an operating round is running' do
-    game = fixture_game('public/fixtures/18NewEngland/73885.json', 242)
-    corporation = game.corporation_by_id('NYNHH')
+  it 'asks for a source and disables Enable when none is chosen' do
+    game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 533)
+    rendered = render_component(game, game.corporation_by_id('N&S'))
+    component = rendered[:component]
+    actions = []
+    allow(component).to receive(:process_action) { |action| actions << action }
 
-    expect(game.round.stock?).to be(false)
-    expect(corporation.ipo_shares).to be_empty
-    expect(game.share_pool.shares_by_corporation[corporation]).to be_empty
-    expect(corporation.treasury_shares.select(&:buyable)).not_to be_empty
+    rendered = click_button(rendered, 'source_market')
 
-    rendered = render_component(game, corporation, sender: game.players.first)
+    expect(preview_text(rendered)).to eq('Choose at least one source.')
+    expect(find_node(rendered, :button, 'enable_auto_buy')[1][:attrs][:disabled]).to be(true)
+    find_node(rendered, :button, 'enable_auto_buy')[1][:on][:click].call
+    expect(actions).to be_empty
 
-    expect(option_values(rendered, 'corporation')).to include('NYNHH')
-    expect(option_values(rendered, 'source_1')).to eq(%w[treasury])
-    expect(selected_value(rendered, 'source_1')).to eq('treasury')
+    rendered = click_button(rendered, 'source_treasury')
+    expect(preview_text(rendered)).to eq('Buys N&S from the Treasury until you hold 1 share.')
+    expect(find_node(rendered, :button, 'enable_auto_buy')[1][:attrs][:disabled]).to be(false)
   end
 
-  it 'labels a single available source as Buy from' do
-    game = fixture_game('public/fixtures/1870/1870_game_end_bank.json', 185)
-    rendered = render_component(game, game.corporation_by_id('MKT'))
+  it 'offers a source with no shares now so it can be chosen in advance' do
+    game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 533)
+    empty_game = fixture_game('public/fixtures/1830/29133.json', 23)
+    corporation = empty_game.corporation_by_id('B&O')
+    rendered = render_component(game, game.corporation_by_id('N&S'))
+    actions = []
+    allow(rendered[:component]).to receive(:process_action) { |action| actions << action }
 
-    expect(labels(rendered)).to include('Buy from')
-    expect(labels(rendered)).not_to include('First source')
-  end
+    expect(game.corporation_by_id('N&S').ipo_shares).to be_empty
+    expect(pressed?(rendered, 'source_ipo')).to be(false)
+    rendered = click_button(rendered, 'source_market')
+    rendered = click_button(rendered, 'source_ipo')
+    expect(pressed?(rendered, 'source_ipo')).to be(true)
+    expect(preview_text(rendered)).to eq('Buys N&S from the IPO until you hold 1 share.')
+    find_node(rendered, :button, 'enable_auto_buy')[1][:on][:click].call
+    expect(actions.first.sources).to eq([:ipo])
 
-  it 'does not offer reserved IPO shares in 1893 AGV' do
-    game = fixture_game('public/fixtures/1893/1893_game_end_bank.json', 57)
-    corporation = game.corporation_by_id('AGV')
-
-    rendered = render_component(game, corporation)
-
-    expect(corporation.ipo_shares).not_to be_empty
-    expect(corporation.ipo_shares.none?(&:buyable)).to be(true)
-    expect(option_values(rendered, 'source_1')).to eq(%w[market])
-    expect(selected_value(rendered, 'source_1')).to eq('market')
-    expect(input(rendered, 'source_1')[:label]).to eq('Buy from')
-  end
-
-  it 'does not offer reserved IPO shares in 1871 A' do
-    game = fixture_game('public/fixtures/1871/1871_game_end_final_phase.json', 90)
-    corporation = game.corporation_by_id('A')
-
-    rendered = render_component(game, corporation)
-
-    expect(corporation.ipo_shares).not_to be_empty
-    expect(corporation.ipo_shares.none?(&:buyable)).to be(true)
-    expect(option_values(rendered, 'source_1')).to eq(%w[market])
-    expect(selected_value(rendered, 'source_1')).to eq('market')
-    expect(input(rendered, 'source_1')[:label]).to eq('Buy from')
-  end
-
-  it 'offers IPO, market, and treasury sources in preference slots' do
-    game = fixture_game('public/fixtures/18NewEngland/73885.json', 340)
-    rendered = render_component(game, game.corporation_by_id('D&H'))
-
-    expect(option_values(rendered, 'source_1')).to eq(%w[ipo market treasury])
-    expect(option_values(rendered, 'source_2')).to eq(['', 'ipo', 'market', 'treasury'])
-    expect(option_values(rendered, 'source_3')).to eq(['', 'ipo', 'market', 'treasury'])
-    expect(selected_value(rendered, 'source_1')).to eq('ipo')
-    expect(selected_value(rendered, 'source_2')).to be_nil
-    expect(labels(rendered)).to include('First source', 'Second source', 'Third source')
-  end
-
-  it 'keys source selects by corporation so a corporation change resets them' do
-    game = fixture_game('public/fixtures/18NewEngland/73885.json', 340)
-    dh = render_component(game, game.corporation_by_id('D&H'))
-    cvt = render_component(game, game.corporation_by_id('CVT'))
-
-    expect(input(dh, 'source_2')[:key]).to eq('D&H_source_2')
-    expect(input(dh, 'source_3')[:key]).to eq('D&H_source_3')
-    expect(input(cvt, 'source_2')[:key]).to eq('CVT_source_2')
-    expect(input(cvt, 'source_3')[:key]).to eq('CVT_source_3')
+    empty_market = render_component(empty_game, corporation)
+    expect(empty_game.share_pool.shares_by_corporation[corporation]).to be_empty
+    expect(pressed?(empty_market, 'source_market')).to be(false)
+    empty_market = click_button(empty_market, 'source_market')
+    expect(pressed?(empty_market, 'source_market')).to be(true)
+    expect(preview_text(empty_market)).to eq('Buys B&O from the IPO first, then the Market, until it floats.')
   end
 
   it 'shows Until float for an unfloated corporation' do
@@ -156,22 +228,27 @@ describe View::Game::AutoAction::BuyShares do
     rendered = render_component(game, corporation)
 
     expect(corporation.floated?).to be(false)
-    expect(input_ids(rendered)).to include('float', 'shares')
-    expect(input(rendered, 'float')[:attrs][:checked]).to be(true)
-    expect(input(rendered, 'shares')[:attrs][:checked]).to be(false)
+    expect(pressed?(rendered, 'until_float')).to be(true)
+    expect(node_text(find_node(rendered, :button, 'until_float'))).to eq('✓ Until float')
+    expect(pressed?(rendered, 'hold_1')).to be(false)
+    expect(preview_text(rendered)).to eq('Buys WStI from the Treasury until it floats.')
+    expect(string_node(rendered, 'Until you hold')).not_to be_nil
+    expect(string_node(rendered, "Choose the total number of shares you'll hold, not how many more to buy. " \
+                                 'You hold 0 shares now. Until float stops when the corporation floats.')).not_to be_nil
   end
 
-  it 'hides Until float for a floated corporation and selects the share target' do
+  it 'hides Until float for a floated corporation and selects the next share total' do
     game = fixture_game('public/fixtures/18NewEngland/73885.json', 340)
     corporation = game.corporation_by_id('D&H')
-    owned = game.current_entity.num_shares_of(corporation, ceil: false)
 
     rendered = render_component(game, corporation)
 
     expect(corporation.floated?).to be(true)
-    expect(input_ids(rendered)).not_to include('float')
-    expect(input(rendered, 'shares')[:attrs][:checked]).to be(true)
-    expect(input(rendered, 'until_shares')[:attrs][:value]).to eq(owned + 1)
+    expect(find_node(rendered, :button, 'until_float')).to be_nil
+    expect(pressed?(rendered, 'hold_1')).to be(true)
+    expect(preview_text(rendered)).to eq('Buys D&H from the IPO until you hold 1 share.')
+    expect(string_node(rendered, "Choose the total number of shares you'll hold, not how many more to buy. " \
+                                 'You hold 0 shares now.')).not_to be_nil
   end
 
   it 'shows Until float for a floated corporation whose saved program uses it' do
@@ -188,31 +265,53 @@ describe View::Game::AutoAction::BuyShares do
     rendered = render_component(game, corporation, settings: settings, sender: sender)
 
     expect(corporation.floated?).to be(true)
-    expect(input_ids(rendered)).to include('float', 'shares')
-    expect(input(rendered, 'float')[:attrs][:checked]).to be(true)
-    expect(input(rendered, 'shares')[:attrs][:checked]).to be(false)
+    expect(pressed?(rendered, 'until_float')).to be(true)
+    expect(pressed?(rendered, 'hold_1')).to be(false)
+    expect(preview_text(rendered)).to eq('Buys D&H from the IPO until it floats.')
   end
 
-  it 'shows a saved multi-source order' do
-    game = fixture_game('public/fixtures/18NewEngland/73885.json', 340)
-    corporation = game.corporation_by_id('D&H')
+  it 'edits and updates a saved multi-source program' do
+    game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 533)
+    corporation = game.corporation_by_id('N&S')
     sender = game.current_entity
     settings = Engine::Action::ProgramBuyShares.new(
       sender,
       corporation: corporation,
-      until_condition: 2,
-      sources: %i[treasury market]
+      until_condition: 3,
+      sources: %i[treasury ipo],
+      auto_pass_after: true
     )
     rendered = render_component(game, corporation, settings: settings, sender: sender)
+    actions = []
+    allow(rendered[:component]).to receive(:process_action) { |action| actions << action }
 
-    expect(selected_value(rendered, 'source_1')).to eq('treasury')
-    expect(selected_value(rendered, 'source_2')).to eq('market')
-    expect(selected_value(rendered, 'source_3')).to be_nil
-    expect(input(rendered, 'shares')[:attrs][:checked]).to be(true)
-    expect(input(rendered, 'until_shares')[:attrs][:value]).to eq(2)
+    expect(node_text(find_node(rendered, :button, 'source_treasury')).strip).to eq('1 Treasury')
+    expect(node_text(find_node(rendered, :button, 'source_ipo')).strip).to eq('2 IPO')
+    expect(pressed?(rendered, 'hold_3')).to be(true)
+    expect(find_node(rendered, :input, 'auto_pass_after')[1][:props][:checked]).to be(true)
+    expect(preview_text(rendered)).to eq(
+      'Buys N&S from the Treasury first, then the IPO, until you hold 3 shares, ' \
+      'then auto-passes after it reaches the target.'
+    )
+    expect(find_node(rendered, :button, 'update_auto_buy')).not_to be_nil
+    expect(find_button_by_text(rendered, 'Disable')).not_to be_nil
+    expect(find_node(rendered, :button, 'enable_auto_buy')).to be_nil
+
+    rendered = click_button(rendered, 'source_market')
+    rendered = click_button(rendered, 'hold_5')
+    rendered = toggle_auto_pass(rendered)
+    find_node(rendered, :button, 'update_auto_buy')[1][:on][:click].call
+
+    action = actions.first
+    expect(action).to be_a(Engine::Action::ProgramBuyShares)
+    expect(action.corporation).to eq(corporation)
+    expect(action.sources).to eq(%i[treasury ipo market])
+    expect(action.until_condition).to eq(5)
+    expect(action.auto_pass_after).to be(false)
+    expect(action.from_market).to be(false)
   end
 
-  it 'shows an old saved program as a single selected source' do
+  it 'shows and disables a saved program in the old format' do
     game = fixture_game('public/fixtures/18NewEngland/73885.json', 340)
     corporation = game.corporation_by_id('D&H')
     sender = game.current_entity
@@ -223,105 +322,91 @@ describe View::Game::AutoAction::BuyShares do
       from_market: true
     )
     rendered = render_component(game, corporation, settings: settings, sender: sender)
+    actions = []
+    allow(rendered[:component]).to receive(:process_action) { |action| actions << action }
 
     expect(settings.sources).to be_nil
-    expect(selected_value(rendered, 'source_1')).to eq('market')
-    expect(selected_value(rendered, 'source_2')).to be_nil
+    expect(node_text(find_node(rendered, :button, 'source_market')).strip).to eq('1 Market')
+    expect(pressed?(rendered, 'source_market')).to be(true)
+    expect(pressed?(rendered, 'hold_2')).to be(true)
+    expect(preview_text(rendered)).to eq('Buys D&H from the Market until you hold 2 shares.')
+
+    click_button_text(rendered, 'Disable')
+    expect(actions.first).to be_a(Engine::Action::ProgramDisable)
+    expect(actions.first.reason).to eq('user')
   end
 
-  it 'does not offer treasury in 1870 during a stock round' do
+  it 'does not offer treasury in titles where it cannot be bought' do
     game = fixture_game('public/fixtures/1870/1870_game_end_bank.json', 185)
-    corporation = game.corporation_by_id('MKT')
+    rendered = render_component(game, game.corporation_by_id('MKT'))
 
-    expect(game.round.stock?).to be(true)
-    expect(corporation.treasury_shares).not_to be_empty
+    expect(source_button_names(rendered).map { |node| node[1][:attrs][:id] }).to eq(%w[source_ipo source_market])
+    expect(pressed?(rendered, 'source_ipo')).to be(true)
+    expect(find_node(rendered, :button, 'source_treasury')).to be_nil
+    expect(preview_text(rendered)).to eq('Buys MKT from the IPO until you hold 1 share.')
 
-    rendered = render_component(game, corporation)
-
-    expect(option_values(rendered, 'source_1')).to eq(%w[ipo])
-    expect(option_labels(rendered, 'source_1')).to eq(%w[IPO])
-    expect(option_labels(rendered, 'source_1')).not_to include('Treasury')
-  end
-
-  it 'does not offer treasury in 1870 during an operating round' do
-    game = fixture_game('public/fixtures/1870/1870_game_end_bank.json', 130)
-    corporation = game.corporation_by_id('SLSF')
-
-    expect(game.round.stock?).to be(false)
-    expect(corporation.ipo_shares.any?(&:buyable)).to be(true)
-    expect(corporation.treasury_shares).not_to be_empty
-
-    rendered = render_component(game, corporation)
-
-    expect(option_values(rendered, 'source_1')).to eq(%w[ipo])
-    expect(option_labels(rendered, 'source_1')).to eq(%w[IPO])
-    expect(option_labels(rendered, 'source_1')).not_to include('Treasury')
-  end
-
-  it 'does not offer treasury in 1828 during a stock round' do
     game = fixture_game('public/fixtures/1828Games/1828Games_game_end_bankrupt.json', 422)
-    corporation = game.corporation_by_id('NYC-PRR')
-
-    expect(game.round.stock?).to be(true)
-    expect(corporation.treasury_shares.any? { |share| !share.buyable }).to be(true)
-
-    rendered = render_component(game, corporation)
-
-    expect(option_values(rendered, 'source_1')).to eq(%w[ipo market])
-    expect(option_labels(rendered, 'source_1')).to eq(%w[IPO Market])
-    expect(option_values(rendered, 'source_1')).not_to include('treasury')
+    rendered = render_component(game, game.corporation_by_id('NYC-PRR'))
+    expect(source_button_names(rendered).map { |node| node[1][:attrs][:id] }).to eq(%w[source_ipo source_market])
+    expect(find_node(rendered, :button, 'source_treasury')).to be_nil
   end
 
-  it 'does not offer treasury in 1828 during an operating round' do
-    game = fixture_game('public/fixtures/1828Games/1828Games_game_end_bankrupt.json', 437)
-    corporation = game.corporation_by_id('NYC-PRR')
+  it 'uses the IPO name when the IPO is called Treasury without a separate treasury source' do
+    game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 737)
+    rendered = render_component(game, game.corporation_by_id('WStI'))
 
-    expect(game.round.stock?).to be(false)
-    expect(corporation.treasury_shares.any? { |share| !share.buyable }).to be(true)
-
-    rendered = render_component(game, corporation)
-
-    expect(option_values(rendered, 'source_1')).to eq(%w[ipo market])
-    expect(option_labels(rendered, 'source_1')).to eq(%w[IPO Market])
-    expect(option_values(rendered, 'source_1')).not_to include('treasury')
+    expect(source_button_names(rendered).map { |node| node[1][:attrs][:id] }).to eq(%w[source_ipo source_market])
+    expect(node_text(find_node(rendered, :button, 'source_ipo')).strip).to eq('1 Treasury')
+    expect(find_node(rendered, :button, 'source_treasury')).to be_nil
+    expect(preview_text(rendered)).to eq('Buys WStI from the Treasury until you hold 1 share.')
   end
 
-  it 'offers treasury to a full-capitalization 18SJ corporation' do
+  it 'offers treasury for 18SJ full-capitalization corporations' do
     game = fixture_game('public/fixtures/18SJ/18SJ_game_end_stock_market.json', 777)
     corporation = game.corporation_by_id('MYJ')
-
-    expect(game.round.stock?).to be(false)
-    expect(corporation.ipo_is_treasury?).to be(false)
-    expect(game.buyable_treasury_shares(corporation)).not_to be_empty
-
     rendered = render_component(game, corporation)
 
-    expect(option_values(rendered, 'source_1')).to include('treasury')
-    expect(option_labels(rendered, 'source_1')).to include('Treasury')
+    expect(game.buyable_treasury_shares(corporation)).not_to be_empty
+    expect(source_button_names(rendered).map { |node| node[1][:attrs][:id] }).to include('source_treasury')
   end
 
   it 'does not offer treasury in 1856 when own shares are represented as IPO' do
     game = fixture_game('public/fixtures/1856/1856_game_end_bank.json', 601)
-    corporation = game.corporation_by_id('BBG')
+    rendered = render_component(game, game.corporation_by_id('BBG'))
 
-    expect(corporation.treasury_shares).not_to be_empty
-
-    rendered = render_component(game, corporation)
-
-    expect(option_values(rendered, 'source_1')).to eq(%w[ipo])
-    expect(option_labels(rendered, 'source_1')).to eq(%w[IPO])
-    expect(option_labels(rendered, 'source_1')).not_to include('Treasury')
+    expect(find_node(rendered, :button, 'source_treasury')).to be_nil
+    expect(node_text(find_node(rendered, :button, 'source_ipo'))).not_to include('Treasury')
   end
 
   it 'does not offer treasury for 1841 corporate holdings or IPO shares' do
     game = fixture_game('public/fixtures/1841/1841_game_end_bank.json', 148)
-    corporation = game.corporation_by_id('SFTC')
+    rendered = render_component(game, game.corporation_by_id('SFTC'))
 
-    expect(corporation.corporate_shares).not_to be_empty
+    expect(find_node(rendered, :button, 'source_treasury')).to be_nil
+  end
 
+  it 'does not offer reserved IPO shares in 1893 AGV' do
+    game = fixture_game('public/fixtures/1893/1893_game_end_bank.json', 57)
+    corporation = game.corporation_by_id('AGV')
     rendered = render_component(game, corporation)
 
-    expect(option_values(rendered, 'source_1')).not_to include('treasury')
-    expect(option_labels(rendered, 'source_1')).not_to include('Treasury')
+    expect(corporation.ipo_shares).not_to be_empty
+    expect(corporation.ipo_shares.none?(&:buyable)).to be(true)
+    expect(source_button_names(rendered).map { |node| node[1][:attrs][:id] }).to eq(%w[source_market])
+    expect(pressed?(rendered, 'source_market')).to be(true)
+    expect(pressed?(rendered, 'until_float')).to be(true)
+    expect(preview_text(rendered)).to eq('Buys AGV from the Market until it floats.')
+  end
+
+  it 'does not offer reserved IPO shares in 1871 A' do
+    game = fixture_game('public/fixtures/1871/1871_game_end_final_phase.json', 90)
+    corporation = game.corporation_by_id('A')
+    rendered = render_component(game, corporation)
+
+    expect(corporation.ipo_shares).not_to be_empty
+    expect(corporation.ipo_shares.none?(&:buyable)).to be(true)
+    expect(source_button_names(rendered).map { |node| node[1][:attrs][:id] }).to eq(%w[source_market])
+    expect(pressed?(rendered, 'until_float')).to be(true)
+    expect(preview_text(rendered)).to eq('Buys A from the Market until it floats.')
   end
 end
