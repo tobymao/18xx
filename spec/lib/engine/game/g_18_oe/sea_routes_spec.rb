@@ -806,6 +806,32 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(route.chains.map { |c| c[:crossing].kind }).to eq(%i[crossing ferry])
       expect { game.check_other(route) }.not_to raise_error
     end
+
+    it 'rejects using the same port or ferry track on two visits' do
+      token!('J63', corp)
+      h55 = town('H55')
+      k60 = town('K60')
+      j63 = city('J63')
+      port_twice = Engine::Route.new(game, game.phase, four, routes: [])
+      port_twice.routes = [port_twice]
+      port_twice.connection_data << port_twice.segment(port_twice.select(h55, j63).first, left: h55)
+      port_twice.connection_data << port_twice.segment(port_twice.select(j63, k60).first, left: j63)
+      port_twice.connection_data << port_twice.segment(port_twice.select(k60, h55).find { |c| c[:crossing] }, left: k60)
+      ferry_port = explicit_route(four, h55, j63, k60, h55)
+
+      [port_twice, ferry_port].each do |route|
+        expect { route.revenue }.to raise_error(
+          Engine::GameError,
+          'Route cannot use the same port or ferry track twice at Karlskrona',
+        )
+      end
+    end
+
+    it 'allows a ferry and port on the same side of one visit in both directions (§11.3.7)' do
+      token!('J63', corp)
+      expect(explicit_route(four, town('K60'), town('H55'), city('J63')).revenue).to eq(50)
+      expect(explicit_route(four, city('J63'), town('H55'), town('K60')).revenue).to eq(50)
+    end
   end
 
   describe 'shared sea traffic (§11.3.8)' do
