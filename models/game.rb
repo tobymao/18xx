@@ -55,9 +55,11 @@ class Game < Base
     FROM (
       SELECT g.*
       FROM games g
-      LEFT JOIN user_games ug
-        ON g.id = ug.id
-      WHERE (ug.id IS NOT NULL OR g.user_id = :user_id)
+      WHERE g.id IN (
+          SELECT id FROM user_games
+          UNION
+          SELECT id FROM games WHERE user_id = :user_id
+        )
         AND g.status IN :status
       ORDER BY g.id DESC
       LIMIT :limit
