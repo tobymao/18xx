@@ -864,9 +864,6 @@ module Engine
               end
               @city_slot_icons.clear
             end
-
-            # safety net; normally already replaced during after_lay_tile
-            replace_pending_destination_tokens!
           end
         end
 
