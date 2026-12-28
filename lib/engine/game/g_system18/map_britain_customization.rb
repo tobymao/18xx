@@ -705,8 +705,7 @@ module Engine
         def map_britain_modify_tile_lay(_entity, action)
           return unless action
 
-          if action[:lay_replaced] && @round.upgraded_track &&
-              (@round.laid_hexes.first.tile.color == :green)
+          if action[:lay_replaced] && @round.upgraded_track && @round.replaced_yellow_tile_run_out
             action[:lay_replaced] = true
             action[:lay] = true
           else
@@ -721,10 +720,16 @@ module Engine
           hex = action.hex
           old_tile = hex.tile
 
-          if tile_lay[:lay_replaced] && ((@round.last_old_tile != tile) ||
-              (@tiles.count { |t| t.name == tile.name } != 1) ||
-              (tile.color != :yellow))
-            raise GameError, 'Must lay yellow tile just replaced'
+          if tile_lay[:lay_replaced]
+            if (@round.last_old_tile != tile) ||
+                (@tiles.count { |t| t.name == tile.name } != 1) ||
+                (tile.color != :yellow)
+              raise GameError, 'Must lay yellow tile just replaced'
+            end
+          else
+            @round.replaced_yellow_tile_run_out =
+              old_tile.color == :yellow && tile.color == :green &&
+              !old_tile.preprinted && @tiles.none? { |t| t.name == old_tile.name }
           end
 
           @round.last_old_tile = old_tile
