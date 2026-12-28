@@ -275,9 +275,6 @@ module Engine
         paths = vp.keys
         next if ends_on_bare_track?(paths) || ends_leaving_stop?(paths)
 
-        id = connection_id(paths)
-        next if connections[id]
-
         chains = []
         chain = []
         left = nil
@@ -326,7 +323,37 @@ module Engine
         end
 
         # a 1-city Local train will have no chains but will have a left; route.revenue will reject if not valid for game
-        chains << { nodes: [left, nil], paths: [] } if chains.empty?
+        if chains.empty?
+          next unless left
+
+          chains << { nodes: [left, nil], paths: [] }
+
+          # use the Local train's 1 city instead of any paths as their key;
+          # only 1 train can visit each city, but we want Locals to be able to
+          # visit multiple different cities if a corporation has more than one
+          # of them
+          id = [left]
+        else
+          # collect path ids for the connection signature
+          path_ids = []
+          chain_ids = []
+          chain_index = 0
+          while chain_index < chains.size
+            chain = chains[chain_index]
+            chain_paths = chain[:paths]
+            path_index = 0
+            while path_index < chain_paths.size
+              path_ids << chain_paths[path_index].object_id
+              path_index += 1
+            end
+            chain_ids << chain[:id] if chain_paths.empty?
+            chain_index += 1
+          end
+          path_ids.sort!
+          id = [path_ids, chain_ids]
+        end
+
+        next if connections[id]
 
         connection = chains.map do |c|
           { left: c[:nodes][0], right: c[:nodes][1], chain: c }
@@ -466,38 +493,6 @@ module Engine
 
       last = paths[-1]
       last.path? && last.nodes.size == 1 && paths[-2].nodes.include?(last.nodes[0])
-    end
-
-    def connection_id(paths)
-      first = paths[0]
-      # use the Local train's 1 city instead of any paths as their key;
-      # only 1 train can visit each city, but we want Locals to be able to
-      # visit multiple different cities if a corporation has more than one
-      # of them
-      return [first.nodes[0]] if paths.size == 1 && first.path? && first.nodes.size == 1
-
-      path_ids = []
-      chain_ids = []
-      connected_size = 0
-      index = 0
-      while index < paths.size
-        path = paths[index]
-        if path.path?
-          connected = path_ids.size == connected_size
-          path_ids << path.object_id
-          connected_size = path_ids.size if path.nodes.size == (connected ? 2 : 1)
-        else
-          path_ids.pop while path_ids.size > connected_size
-          chain = path.chain
-          chain[:paths].each { |chain_path| path_ids << chain_path.object_id }
-          chain_ids << chain[:id] if chain[:paths].empty?
-          connected_size = path_ids.size
-        end
-        index += 1
-      end
-
-      path_ids.sort!
-      [path_ids, chain_ids]
     end
 
     def walk_path_between_frames(callback)
