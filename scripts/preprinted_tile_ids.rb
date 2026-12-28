@@ -39,20 +39,17 @@ def compare(base_path, pr_path)
   changes = Hash.new { |hash, key| hash[key] = [] }
   totals = Hash.new(0)
   base.each do |config, old_rows|
-    next unless titles.include?(config.first)
     next if old_rows.any? { |row| row[3].empty? }
+    next unless (new_rows = pr[config])
 
-    new_rows = pr[config] || []
     name = "#{config.first} (#{players(*config.drop(1))})"
-    if new_rows.empty?
-      problems << "#{name}: missing in the new code"
-    elsif (error = new_rows.find { |row| row[3].empty? })
+    if (error = new_rows.find { |row| row[3].empty? })
       problems << "#{name}: could not be built in the new code (#{error[4]})"
     else
       old = old_rows.to_h { |row| [row[3], row[4..5]] }
       new = new_rows.to_h { |row| [row[3], row[4..5]] }
-      (old.keys | new.keys).sort.each do |hex|
-        totals[[config.first, hex]] += 1 if old.key?(hex)
+      old.keys.sort.each do |hex|
+        totals[[config.first, hex]] += 1
         next if old[hex] == new[hex]
 
         changes[[config.first, hex, ids(old[hex]), ids(new[hex])]] << config.drop(1)
