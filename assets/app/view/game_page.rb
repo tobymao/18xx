@@ -279,7 +279,7 @@ module View
         when 'a'
           change_anchor('#auto')
         when 'n'
-          next_game
+          `window.location = #{next_game_path}` if next_game?
         when '1'
           button_click('pass')
         when '2'
@@ -372,7 +372,8 @@ module View
 
       enabled = !@game.programmed_actions[@game.player_by_id(@user['id'])].empty? if @user
       left_menu_items << item("A|uto#{' ✅' if enabled}", '#auto') if @game_data[:mode] != :hotseat && !cursor
-      right_menu_items = [item('N|ext game →', '/game/next', route: true)]
+      right_menu_items = []
+      right_menu_items << item('N|ext game →', next_game_path, route: true) if next_game?
 
       h('nav#game_menu', nav_props, [
         h(:div, { style: { display: 'flex', minWidth: '100%', whiteSpace: 'nowrap', width: 'max-content' } }, [
@@ -383,8 +384,12 @@ module View
       ])
     end
 
-    def next_game
-      `window.location = '/game/next'`
+    def next_game?
+      @user && @game_data[:mode] != :hotseat
+    end
+
+    def next_game_path
+      "/game/next?from=#{@game_data['id']}"
     end
 
     def item(name, anchor, route: false)

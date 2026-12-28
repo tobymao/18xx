@@ -189,11 +189,11 @@ class Api < Roda
 
     r.on 'game' do
       r.get 'next' do
-        game = Game.next_for_user(user)
+        game = Game.next_for_user(user, r.params['from'].to_s.to_i)
         r.redirect(game ? "/game/#{game.id}" : '/')
       end
 
-      r.get Integer do |id|
+      r.on Integer do |id|
         halt(404, 'Game not found') unless (game = Game[id])
 
         pin = game.settings['pin']

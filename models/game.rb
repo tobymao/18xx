@@ -64,6 +64,27 @@ class Game < Base
     ) personal_games
   SQL
 
+  # The active game that has waited longest for the user. The wait starts at the
+  # last action by anyone else, ignoring chat, which avoids replaying each game.
+  NEXT_FOR_USER_QUERY = <<~SQL
+    SELECT g.*
+    FROM games g
+    LEFT JOIN LATERAL (
+      SELECT a.created_at
+      FROM actions a
+      WHERE a.game_id = g.id
+        AND a.user_id <> :user_id
+        AND a.action->>'type' <> 'message'
+      ORDER BY a.action_id DESC
+      LIMIT 1
+    ) last_action ON true
+    WHERE g.status = 'active'
+      AND g.acting @> ARRAY[:user_id]::integer[]
+      AND g.id <> :current_game_id
+    ORDER BY COALESCE(last_action.created_at, g.updated_at), g.id
+    LIMIT 1
+  SQL
+
   # rubocop:disable Style/FormatString
   LOGGED_OUT_QUERY = <<~SQL.freeze
     #{STATUS_QUERY % { status: 'new' }}
@@ -135,15 +156,10 @@ class Game < Base
     end
   end
 
-  def self.next_for_user(user)
+  def self.next_for_user(user, current_game_id)
     return unless user
 
-    where(status: 'active')
-      .where(Sequel.lit('acting @> ARRAY[?]::integer[]', user.id))
-      .all
-      .filter_map { |game| next_for_user_candidate(game) }
-      .min_by { |candidate| [candidate[:waiting_since], candidate[:game].id] }
-      &.fetch(:game)
+    fetch(NEXT_FOR_USER_QUERY, user_id: user.id, current_game_id: current_game_id).first
   end
 
   def self.to_h_safe(games)
@@ -153,18 +169,6 @@ class Game < Base
       warn "Skipping unloadable game #{game.id}: #{e}"
       nil
     end
-  end
-
-  def self.next_for_user_candidate(game)
-    engine = Engine::Game.load(game)
-    turn_start_action_id = engine.turn_start_action_id
-    waiting_since =
-      (Action.where(game_id: game.id, action_id: turn_start_action_id).get(:created_at) if turn_start_action_id&.positive?)
-
-    { game: game, waiting_since: waiting_since || game.updated_at || game.created_at }
-  rescue StandardError => e
-    warn "Skipping unloadable game #{game.id}: #{e}"
-    nil
   end
 
   SETTINGS = %w[
