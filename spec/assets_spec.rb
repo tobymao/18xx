@@ -6,7 +6,7 @@ require 'assets'
 TEST_CASES = [
   ['1889',
    314,
-   [[6, 'stock_round', 'Pass (Share)'],
+   [[6, 'stock_round', ['Pass (Share)', 'Share Price Change', 'Each share sold']],
     [13, 'float', 'KO receives ¥700'],
     [21, 'lay_track', '1889: Phase 2 - Operating Round 1.1 (of 1) - Lay/Upgrade Track'],
     [23, 'buy_train',
