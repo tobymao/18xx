@@ -7,6 +7,7 @@ require_relative 'player_info'
 require_relative '../base'
 require_relative '../company_price_50_to_150_percent'
 require_relative '../cities_plus_towns_route_distance_str'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -16,6 +17,7 @@ module Engine
         include CitiesPlusTownsRouteDistanceStr
         include Entities
         include Map
+        include PriceMovementChart
 
         attr_accessor :chattanooga_reached
 

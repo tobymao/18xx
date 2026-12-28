@@ -244,12 +244,6 @@ module Engine
           'blizzard' => ['Blizzard', 'Yellow tiles on marked hexes are removed; isolated stations are eliminated'],
         ).freeze
 
-        STATUS_TEXT = Base::STATUS_TEXT.merge(
-          'parliament_opens' => ['Parliament Opens', 'Factions are available for purchase'],
-          'turmoil' => ['Turmoil', 'Political turmoil triggered'],
-          'blizzard' => ['Blizzard', 'Blizzard event active — marked yellow tiles removed'],
-        ).freeze
-
         FACTION_NAMES = {
           'TEC' => 'Technicians',
           'GUA' => 'Guardians',
@@ -288,6 +282,10 @@ module Engine
         TURMOIL_INFLUENCE_LEVEL = 2
 
         TURMOIL_FAVOR_LEVEL = 3
+
+        BLIZZARD_ICON = 'blizzard'
+
+        BLIZZARD_SURVIVING_COLORS = %i[green brown gray].freeze
 
         REGULATIONS = {
           'R1' => 'Track Laying',
@@ -518,6 +516,7 @@ module Engine
           @turmoil = false
           @turmoil_players = nil
           @turmoil_station_loss = nil
+          @blizzard_eliminations = []
           @intervention = nil
           @first_operating_faction = nil
           @intervention_certificates = Hash.new(0)
@@ -955,6 +954,21 @@ module Engine
           penalties[regulation_value('R4')]
         end
 
+        def price_movement_chart
+          [
+            %w[Condition Movement],
+            ['Dividends equal to or greater than the share price', '1 →'],
+            ['Dividends above £0 but lower than the share price', 'No change'],
+            ['Withholding dividends', '1 ←'],
+            ['Each share sold by a player', '1 ↓'],
+            ['Sold Out at the end of the SR', '1 ↑'],
+            ['Main Supporter of the Governing Faction during Turmoil', '1 →'],
+            ['Main Supporter of the Opposing Faction during Turmoil', '1 ←'],
+            ['Faction Favor, sending Influence', "#{favor_market_penalty(true)} ←"],
+            ['Faction Favor, without Influence', "#{favor_market_penalty(false)} ←"],
+          ]
+        end
+
         def favor_choices(corporation)
           return {} unless can_request_favor?(corporation)
 
@@ -1088,6 +1102,7 @@ module Engine
         def action_processed(action)
           repay_player_loans!
           super
+          remove_blizzard_corporations!
         end
 
         def repay_player_loans!
@@ -1149,12 +1164,88 @@ module Engine
           corporation = @intervention[:corporation]
           @intervention = nil
           give_intervention_cards!(corporation.owner)
+          remove_corporation!(corporation)
+        end
+
+        def remove_corporation!(corporation)
           @corporation_influence.delete(corporation.id)
           @corporation_factions.delete(corporation.id)
           @favors_used.delete(corporation.id)
           @log << "#{corporation.name} is removed from the game"
           close_corporation(corporation, quiet: true)
           corporation_removed!
+        end
+
+        def event_blizzard!
+          @log << '-- Event: Blizzard! --'
+          hexes = blizzard_hexes
+          stations = hexes.flat_map { |hex| blizzard_stations(hex) }
+          removed = hexes.select { |hex| clear_blizzard!(hex) }
+          destroyed = stations.map { |token| destroy_blizzard_station!(token) }
+          @log << "Tiles removed: #{removed.map(&:name).join(', ')}" unless removed.empty?
+          @log << "Stations/bases destroyed: #{destroyed.join(', ')}" unless destroyed.empty?
+          clear_graph
+
+          @blizzard_eliminations = stations.map(&:corporation).uniq.select do |corporation|
+            !faction?(corporation) && corporation.tokens.none?(&:used)
+          end
+        end
+
+        def blizzard_hexes
+          @hexes.select { |hex| hex.tile.icons.any? { |icon| icon.name == self.class::BLIZZARD_ICON } }
+        end
+
+        def blizzard_stations(hex)
+          return [] if self.class::BLIZZARD_SURVIVING_COLORS.include?(hex.tile.color)
+
+          hex.tile.cities.flat_map(&:tokens).compact
+        end
+
+        def clear_blizzard!(hex)
+          tile = hex.tile
+          yellow = tile.color == :yellow
+          if yellow
+            collected = new_london_route_icon(hex).nil?
+            hex.lay_downgrade(hex.original_tile)
+            @tiles << tile
+            hex.tile.icons.delete(new_london_route_icon(hex)) if collected
+          end
+          hex.tile.icons.reject! { |icon| icon.name == self.class::BLIZZARD_ICON }
+          yellow
+        end
+
+        def destroy_blizzard_station!(token)
+          corporation = token.corporation
+          hex = token.city.hex
+          corporation.bases_lost += 1 if faction?(corporation)
+          token.destroy!
+          "#{corporation.name} (#{hex.name})"
+        end
+
+        def blizzard_eliminated?(corporation)
+          @blizzard_eliminations.include?(corporation)
+        end
+
+        def crowded_corps
+          super.reject { |corporation| corporation.closed? || blizzard_eliminated?(corporation) }
+        end
+
+        def remove_blizzard_corporations!
+          return if @blizzard_eliminations.empty?
+
+          round_finished = @round.finished?
+          @blizzard_eliminations.each do |corporation|
+            @log << "#{corporation.name} has no stations left after the Blizzard"
+            remove_corporation!(corporation)
+          end
+          @blizzard_eliminations = []
+          skip_entity_without_actions! unless round_finished
+        end
+
+        def skip_entity_without_actions!
+          @round.clear_cache!
+          @round.skip_steps
+          @round.next_entity! unless @round.active_step
         end
 
         def give_intervention_cards!(player)
