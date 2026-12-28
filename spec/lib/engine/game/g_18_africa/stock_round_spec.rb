@@ -84,6 +84,29 @@ module Engine
             expect(game.bank_discard.last).to eq(top)
           end
 
+          it 'lets a player keep buying the cards turned face up, up to three in total' do
+            reach_first_stock_round
+            advance while game.turn == 1
+            player = current
+            game.bank.spend(2000, player)
+            game.bank_deck.replace(game.bank_deck.first(4))
+            game.bank_discard.clear
+
+            process('choose', player, choice: 'reveal')
+            card = game.round.deck_card
+            process('buy_company', player, company: card.id, price: card.value)
+            expect(game.bank_cards_face_up?).to be(true)
+            face_up = step.buyable_companies(player) & game.bank_deck
+            expect(face_up.size).to eq(3)
+
+            face_up.first(2).each do |next_card|
+              expect(current).to eq(player)
+              process('buy_company', player, company: next_card.id, price: next_card.value)
+            end
+            expect(current).not_to eq(player)
+            expect(game.bank_deck + game.bank_discard).to eq([face_up.last])
+          end
+
           it 'reshuffles the Bank Discard when the Bank Deck runs out' do
             game.bank_deck.replace(game.bank_deck.first(1))
             game.bank_discard.replace(game.companies.select { |c| c.type == :share }.last(3))

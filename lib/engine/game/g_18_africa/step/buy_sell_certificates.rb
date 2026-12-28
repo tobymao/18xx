@@ -62,12 +62,20 @@ module Engine
             cards.concat(entity.hand) if [nil, :hand].include?(mode)
             unless first_stock_round?
               cards << @game.top_of_discard if [nil, :discard].include?(mode) && @game.top_of_discard
-              cards.concat(@game.bank_deck + @game.bank_discard) if [nil, :face_up].include?(mode) && @game.bank_cards_face_up?
+              cards.concat(@game.bank_deck + @game.bank_discard) if face_up_cards_buyable?
               cards << @round.deck_card if mode == :deck && @round.deck_card
               cards.concat(pool_privates) if mode.nil?
             end
             cards << @game.bonds_in_bank.first if mode.nil? && !@game.bonds_in_bank.empty?
             cards.compact.uniq.select { |card| affordable?(entity, card) }
+          end
+
+          def face_up_cards_buyable?
+            return false unless @game.bank_cards_face_up?
+            return true if [nil, :face_up].include?(@round.purchase_mode)
+
+            @round.purchase_mode == :deck && @round.deck_card.nil? &&
+              @round.deck_purchases < @game.class::MAX_DECK_PURCHASES
           end
 
           def can_buy_company?(entity, company)
@@ -103,7 +111,7 @@ module Engine
               @round.purchase_mode = :pool
               @game.buy_card(entity, card, 'the Bank')
               end_turn!
-            elsif card == @round.deck_card
+            elsif card == @round.deck_card || @round.purchase_mode == :deck
               buy_from_deck(entity, card)
             elsif @game.bank_cards_face_up?
               @round.purchase_mode = :face_up
@@ -116,7 +124,7 @@ module Engine
           end
 
           def buy_from_deck(entity, card)
-            @game.buy_card(entity, card, 'the Bank Deck')
+            @game.buy_card(entity, card, card == @round.deck_card ? 'the Bank Deck' : 'the Bank')
             @round.deck_card = nil
             @round.deck_purchases += 1
             end_turn! if @round.deck_purchases >= @game.class::MAX_DECK_PURCHASES
