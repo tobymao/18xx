@@ -32,13 +32,7 @@ class User < Base
     self.email = params['email'] if params['email']
 
     params.each do |key, value|
-      next unless SETTINGS.include?(key)
-
-      if value.nil?
-        settings.delete(key)
-      else
-        settings[key] = value
-      end
+      settings[key] = value if SETTINGS.include?(key)
     end
 
     settings['is_async'] =
@@ -51,6 +45,10 @@ class User < Base
       end
 
     settings.delete('webhook_url') if settings['webhook'] != 'custom'
+  end
+
+  def reset_settings
+    (SETTINGS - %w[consent]).each { |key| settings.delete(key) }
   end
 
   def self.canonical_email(email)

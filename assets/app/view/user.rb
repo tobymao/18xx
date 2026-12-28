@@ -196,38 +196,7 @@ module View
     end
 
     def reset_settings
-      reset_params = {
-        red_logo: default_for(:red_logo),
-        notifications: default_for(:notifications).to_s,
-        webhook: nil,
-        webhook_url: nil,
-        webhook_user_id: nil,
-      }
-      %i[bg font bg2 font2 your_turn hotseat_game].each do |e|
-        reset_params[e] = default_for(e)
-      end
-      TILE_COLORS.each { |color, hex_color| reset_params[color] = hex_color }
-      ROUTE_COLORS.each_with_index do |hex_color, index|
-        reset_params[route_prop_string(index, :color)] = hex_color.to_s
-        reset_params[route_prop_string(index, :dash)] = default_for(route_prop_string(index, :dash))
-        reset_params[route_prop_string(index, :width)] = default_for(route_prop_string(index, :width))
-      end
-
-      reset_params = params.merge(reset_params)
-      %i[name email current_password new_password new_password_confirmation].each do |key|
-        reset_params.delete(key)
-      end
-
-      edit_user(reset_params) do
-        reset_params.each do |key, value|
-          next unless @inputs[key]
-
-          elm = input_elm(key)
-          elm.type == 'checkbox' ? elm.checked = value : elm.value = value
-        end
-        store(:notifications, default_for(:notifications), skip: true)
-        store(:webhook, default_for(:webhook), skip: true)
-      end
+      @connection.safe_post('/user/reset_settings') { `location.reload()` }
     end
 
     def render_username
