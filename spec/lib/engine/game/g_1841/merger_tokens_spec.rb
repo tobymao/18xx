@@ -318,7 +318,7 @@ describe Engine::Game::G1841::Game do
           'CFCC has 3 tokens: 3 on the board and none on its charter.',
           'You can:',
           '- Click Pass to keep all 3.',
-          '- Click a token on the map to give it up.',
+          '- Click a token on the map to remove it from the game.',
         ]
       )
       pass(game, target)
@@ -341,7 +341,7 @@ describe Engine::Game::G1841::Game do
         'AFI has 5 tokens: 4 on the board and 1 on its charter.',
         'You can:',
         '- Click Pass to keep all 5.',
-        '- Click a token on the map to give it up.',
+        '- Click a token on the map to remove it from the game.',
       ]
     end
 
@@ -369,7 +369,7 @@ describe Engine::Game::G1841::Game do
           'AFI has 4 tokens: 3 on the board and 1 on its charter.',
           'You can:',
           '- Click Pass to keep all 4.',
-          '- Click a token on the map to give it up.',
+          '- Click a token on the map to remove it from the game.',
         ]
       )
 
@@ -388,7 +388,7 @@ describe Engine::Game::G1841::Game do
           'CFCC has 5 tokens: 4 on the board and 1 on its charter.',
           'You can:',
           '- Click Pass to keep all 5.',
-          '- Click a token on the map to give it up.',
+          '- Click a token on the map to remove it from the game.',
         ]
       )
     end
@@ -403,7 +403,7 @@ describe Engine::Game::G1841::Game do
           'CFCC has 7 tokens, but can keep only 5: 5 on the board and 2 on its charter.',
           'You can:',
           '- Click Pass to keep the 5 on the board.',
-          '- Click a token on the map to give it up and keep one from the charter instead.',
+          '- Click a token on the map to remove it from the game and keep one from the charter instead.',
         ]
       )
 
@@ -414,7 +414,7 @@ describe Engine::Game::G1841::Game do
           'CFCC has 6 tokens, but can keep only 5: 4 on the board and 2 on its charter.',
           'You can:',
           '- Click Pass to keep the 4 on the board and 1 from the charter.',
-          '- Click a token on the map to give it up and keep one from the charter instead.',
+          '- Click a token on the map to remove it from the game and keep one from the charter instead.',
         ]
       )
 
@@ -432,7 +432,7 @@ describe Engine::Game::G1841::Game do
           'AFI has 3 tokens: 3 on the board and none on its charter.',
           'ATFA has 3 tokens: 3 on the board and none on its charter.',
           'CFCC has 6 tokens, but can keep only 5: 6 on the board and none on its charter.',
-          'Click at least 1 token on the map to give it up.',
+          'Click at least 1 token on the map to remove it from the game.',
         ]
       )
 
@@ -443,7 +443,7 @@ describe Engine::Game::G1841::Game do
           'CFCC has 5 tokens: 5 on the board and none on its charter.',
           'You can:',
           '- Click Pass to keep all 5.',
-          '- Click a token on the map to give it up.',
+          '- Click a token on the map to remove it from the game.',
         ]
       )
       pass(game, target)
@@ -454,7 +454,7 @@ describe Engine::Game::G1841::Game do
     it 'counts the tokens still to give up' do
       game, = setup_merger([], tokens_a: %w[K11 K13 K15 D16], tokens_b: %w[L12 S11 H12])
 
-      expect(help_text(game).last).to eq('Click at least 2 tokens on the map to give them up.')
+      expect(help_text(game).last).to eq('Click at least 2 tokens on the map to remove them from the game.')
     end
 
     it 'names the city where a duplicate was removed and leaves it out of the counts' do
@@ -471,7 +471,7 @@ describe Engine::Game::G1841::Game do
           'CFCC has 5 tokens: 4 on the board and 1 on its charter.',
           'You can:',
           '- Click Pass to keep all 5.',
-          '- Click a token on the map to give it up.',
+          '- Click a token on the map to remove it from the game.',
         ]
       )
 

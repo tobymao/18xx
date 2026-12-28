@@ -110,7 +110,7 @@ module Engine
             required = pending_min - pending_count
             if required.positive?
               pronoun = required == 1 ? 'it' : 'them'
-              return ["Click at least #{required} #{@game.token_word(required)} on the map to give #{pronoun} up."]
+              return ["Click at least #{required} #{@game.token_word(required)} on the map to remove #{pronoun} from the game."]
             end
 
             if total > keep
@@ -120,7 +120,7 @@ module Engine
             else
               pass_line = "- Click Pass to keep all #{keep}."
             end
-            ['You can:', pass_line, "- Click a token on the map to give it up#{instead}."]
+            ['You can:', pass_line, "- Click a token on the map to remove it from the game#{instead}."]
           end
 
           def pass!
