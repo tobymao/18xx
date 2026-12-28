@@ -189,6 +189,7 @@ module Engine
             color: :brown,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -201,6 +202,7 @@ module Engine
             text_color: :black,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -212,6 +214,7 @@ module Engine
             color: :darkgreen,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -223,6 +226,7 @@ module Engine
             color: :orange,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -234,6 +238,7 @@ module Engine
             color: :lightblue,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -245,6 +250,7 @@ module Engine
             color: :red,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -256,6 +262,7 @@ module Engine
             color: :black,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -266,6 +273,7 @@ module Engine
             color: :purple,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
