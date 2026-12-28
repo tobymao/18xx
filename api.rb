@@ -188,7 +188,7 @@ class Api < Roda
     end
 
     r.on 'game' do
-      r.get 'next' do
+      r.on 'next' do
         game = Game.next_for_user(user, r.params['from'].to_s.to_i)
         r.redirect(game ? "/game/#{game.id}" : '/')
       end

@@ -755,7 +755,8 @@ describe 'Assets' do
         },
       }
 
-      expect(render(app_route: '/game/1', **needs)).to include('Takamatsu E-Railroad')
+      expect(render(app_route: '/game/1', **needs)).to include('Takamatsu E-Railroad', '/game/next?from=1')
+      expect(render(app_route: '/game/1', **needs, user: nil)).not_to include('/game/next')
       expect(render(app_route: '/game/1#entities', **needs)).to include('entities', 'Player 1', 'Awa Railroad')
       expect(render(app_route: '/game/1#map', **needs)).to include('Kotohira')
       expect(render(app_route: '/game/1#market', **needs)).to include('The Bank', 'Cash', 'Par value')

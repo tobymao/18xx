@@ -64,8 +64,10 @@ class Game < Base
     ) personal_games
   SQL
 
-  # The active game that has waited longest for the user. The wait starts at the
-  # last action by anyone else, ignoring chat, which avoids replaying each game.
+  # The active game that has waited longest for the user. To avoid replaying each
+  # game, the wait starts at the last action by anyone else. Chat and Auto
+  # settings only count when they carry auto actions, which can end a turn. If
+  # nobody else has acted, the wait starts when the game was last updated.
   NEXT_FOR_USER_QUERY = <<~SQL
     SELECT g.*
     FROM games g
@@ -74,7 +76,10 @@ class Game < Base
       FROM actions a
       WHERE a.game_id = g.id
         AND a.user_id <> :user_id
-        AND a.action->>'type' <> 'message'
+        AND (
+          (a.action->>'type' <> 'message' AND a.action->>'type' NOT LIKE 'program%')
+          OR a.action->>'auto_actions' IS NOT NULL
+        )
       ORDER BY a.action_id DESC
       LIMIT 1
     ) last_action ON true
