@@ -542,6 +542,10 @@ module Engine
           super(route, nil)
         end
 
+        def route_requires_token?(train)
+          !ship?(train)
+        end
+
         def check_route_token(route, token)
           return if token
 

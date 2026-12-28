@@ -1653,8 +1653,12 @@ module Engine
         false
       end
 
-      def check_route_token(_route, token)
-        raise NoToken, 'Route must contain token' unless token
+      def route_requires_token?(_train)
+        true
+      end
+
+      def check_route_token(route, token)
+        raise NoToken, 'Route must contain token' if !token && route_requires_token?(route.train)
       end
 
       def check_overlap(routes)

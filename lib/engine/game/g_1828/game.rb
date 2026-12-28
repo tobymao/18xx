@@ -671,10 +671,8 @@ module Engine
           super
         end
 
-        def check_route_token(route, token)
-          return true if route.corporation.id == 'C&P'
-
-          super
+        def route_requires_token?(train)
+          train_owner(train).id != 'C&P'
         end
 
         def city_tokened_by?(city, entity)

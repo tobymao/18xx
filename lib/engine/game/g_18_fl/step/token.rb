@@ -94,11 +94,7 @@ module Engine
           end
 
           def hex_tokened(hex)
-            @game.corporations.find { |c| tokened(hex, c) }
-          end
-
-          def tokened(hex, entity)
-            hex.tile.icons.any? { |i| i.name == entity.id }
+            @game.corporations.find { |c| @game.hotel?(hex.tile, c) }
           end
         end
       end

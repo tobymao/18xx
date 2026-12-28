@@ -227,7 +227,7 @@ module Engine
           @tile_company ||= company_by_id('TR')
         end
 
-        def compute_stops(route, _train = nil)
+        def compute_stops(route)
           route.visited_stops
         end
 

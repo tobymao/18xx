@@ -33,6 +33,21 @@ module Engine
       @router_cost = opts[:router_cost] # extra connection cost used only by auto-routing algorithm
     end
 
+    def self.reused_node(connection_data)
+      seen = {}
+      index = 0
+      while index < connection_data.size
+        connection = connection_data[index]
+        right = connection[:right]
+        seen[connection[:left]] = true
+        return right if right && seen[right] && !right.revisitable?
+
+        seen[right] = true
+        index += 1
+      end
+      nil
+    end
+
     # Scratch cache shared by callers that derive values from this route.
     def shared_cache
       @shared_cache ||= {}
@@ -275,28 +290,18 @@ module Engine
                 connection_data.one? &&
                 connection_data[0][:left] == connection_data[0][:right]
 
-      cycles = {}
-
-      connection_data.each do |c|
-        right = c[:right]
-        cycles[c[:left]] = true
-        raise ReusesCity, "Cannot use #{right.hex.name} twice" if cycles[right] && !right.revisitable?
-
-        cycles[right] = true
-      end
+      node = self.class.reused_node(connection_data)
+      raise ReusesCity, "Cannot use #{node.hex.name} twice" if node
     end
 
     def check_groups!(visited)
-      groups = nil
+      groups = []
       index = 0
       while index < visited.size
-        stop_groups = visited[index].groups
-        (groups ||= []).concat(stop_groups) unless stop_groups.empty?
+        groups.concat(visited[index].groups)
         index += 1
       end
-      return unless groups
-
-      repeated, = groups.tally.find { |_, count| count > 1 }
+      repeated = groups.find { |group| groups.count(group) > 1 }
       raise GameError, "Cannot use group #{repeated} more than once" if repeated
     end
 

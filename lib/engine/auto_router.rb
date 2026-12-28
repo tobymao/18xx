@@ -177,7 +177,9 @@ module Engine
 
       @shared_track = {}
       @max_route_stops = {}
-      @tokened_nodes = {}
+      @tokened_nodes = Hash.new do |nodes, node|
+        nodes[node] = node.stops.any? { |stop| @game.city_tokened_by?(stop, corporation) }
+      end
       @corporation = corporation
       @graph = @game.graph_for_entity(corporation)
       @nodes = @graph.connected_nodes(corporation).keys.sort_by do |node|
@@ -191,7 +193,6 @@ module Engine
         ]
       end
       @node_index = 0
-      @needs_token = @game.method(:check_route_token).owner == Game::Base
 
       @path_walk_timed_out = false
       @walk_count = 0
@@ -212,6 +213,7 @@ module Engine
       # if only routing for subset of trains, omit the trains we won't assemble routes for
       skip_trains = @static.flat_map(&:train).to_a
       @trains = trains - skip_trains
+      @needs_token = @trains.all? { |train| @game.route_requires_token?(train) }
 
       @train_routes = Hash.new { |h, k| h[k] = [] }    # map of train to route list
       @hexside_bits = Hash.new { |h, k| h[k] = 0 }     # map of hexside_id to bit number
@@ -271,7 +273,7 @@ module Engine
         end
 
         paths = vp.keys
-        next if ends_on_bare_track?(paths)
+        next if ends_on_bare_track?(paths) || ends_leaving_stop?(paths)
 
         id = connection_id(paths)
         next if !id || connections[id]
@@ -324,22 +326,15 @@ module Engine
         end
 
         # a 1-city Local train will have no chains but will have a left; route.revenue will reject if not valid for game
-        if chains.empty?
-          next unless left
-
-          chains << { nodes: [left, nil], paths: [] }
-        elsif reuses_city?(chains)
-          next :abort
-        end
+        chains << { nodes: [left, nil], paths: [] } if chains.empty?
 
         connection = chains.map do |c|
           { left: c[:nodes][0], right: c[:nodes][1], chain: c }
         end
-        connections[id] = connection
+        next :abort if connection.size > 1 && Route.reused_node(connection)
 
-        next if needs_token && !tokened_connection?(connection)
+        connections[id] = true
 
-        bitfield = bitfield_from_connection(connection, hexside_bits)
         # count unique city and town stops
         city_stops = 0
         town_stops = 0
@@ -379,6 +374,9 @@ module Engine
         end
         connection_cost = stop_limited?(trains) ? @game.auto_router_connection_cost(connection, corporation) : nil
 
+        tokenless = needs_token && !tokened_connection?(connection)
+        bitfield = nil
+
         # each train has opportunity to vote to abort a branch of this node's path-walk tree
         path_abort = trains.dup
 
@@ -388,7 +386,9 @@ module Engine
             path_abort.delete(train)
             next
           end
+          next if tokenless
 
+          bitfield ||= bitfield_from_connection(connection, hexside_bits)
           route = Engine::Route.new(
             @game,
             @game.phase,
@@ -418,38 +418,16 @@ module Engine
       @walk_count = walk_count
     end
 
-    def reuses_city?(chains)
-      return false if chains.size == 1
-
-      seen = {}
-      index = 0
-      while index < chains.size
-        left, right = chains[index][:nodes]
-        seen[left] = true
-        return true if right && seen[right] && !right.revisitable?
-
-        seen[right] = true
-        index += 1
-      end
-      false
-    end
-
     def tokened_connection?(connection)
       index = 0
       while index < connection.size
         conn = connection[index]
-        return true if tokened_node?(conn[:left]) || tokened_node?(conn[:right])
+        right = conn[:right]
+        return true if @tokened_nodes[conn[:left]] || (right && @tokened_nodes[right])
 
         index += 1
       end
       false
-    end
-
-    def tokened_node?(node)
-      return false unless node
-      return @tokened_nodes[node] if @tokened_nodes.key?(node)
-
-      @tokened_nodes[node] = node.stops.any? { |stop| @game.city_tokened_by?(stop, @corporation) }
     end
 
     def finish_path_search
@@ -483,6 +461,15 @@ module Engine
       last.path? && last.nodes.empty?
     end
 
+    def ends_leaving_stop?(paths)
+      return false if paths.size < 2
+
+      last = paths[-1]
+      previous = paths[-2]
+      last.path? && previous.path? && last.nodes.size == 1 && previous.nodes.size == 1 &&
+        last.nodes[0].equal?(previous.nodes[0])
+    end
+
     def connection_id(paths)
       first = paths[0]
       # use the Local train's 1 city instead of any paths as their key;
@@ -500,12 +487,9 @@ module Engine
         path = paths[index]
         if path.path?
           path_ids << path.object_id
-          node_count = path.nodes.size
-          if node_count > 1 || (node_count == 1 && left_stop)
-            connected_size = path_ids.size
-            left_stop = false
-          elsif node_count == 1
-            left_stop = true
+          unless path.nodes.empty?
+            left_stop = path.nodes.size == 1 && !left_stop
+            connected_size = path_ids.size unless left_stop
           end
         else
           path_ids.pop while path_ids.size > connected_size
@@ -567,26 +551,9 @@ module Engine
           this.update_callback = update_callback;
         }
 
-        // Give an upper bound estimate for the revenue for the routes. Ideally, this is as tight as possible since it reduces
-        // the number of calls to the real revenue function which is quite heavy. This returns -1 if the routes are invalid.
-        estimate_revenue(routes_metadata) {
-          if (routes_metadata.invalid_because_overlap) {
-            return -1;
-          }
-          return routes_metadata.estimate_revenue;
-        }
-
-
-        // This is a heuristic to determine if we should continue exploring theroutes. If we have a route combo prefix that is
-        // invalid and we know can't become true, we should return false here. Ideally we return false as often as possible since
-        // this will prune the search space and make the autorouter faster.
-        is_worth_adding_trains(routes, routes_metadata, current_train_data) {
-          // If we hit an invalid overlap, we know we will always return -1 from estimate_revenue even if we add more trains, so
-          // we can stop exploring this route combo prefix.
-          if (routes_metadata.invalid_because_overlap) {
-              return false;
-          }
-
+        // This is a heuristic to determine if we should continue exploring the routes. Ideally we return false as often as
+        // possible since this will prune the search space and make the autorouter faster.
+        is_worth_adding_trains(routes_metadata, current_train_data) {
           // TODO: I wonder if it's always true that revenue is less than
           // or equal to the sum of the revenues of trains individually
           // Bound the remaining trains by the best route for each one that
@@ -596,24 +563,16 @@ module Engine
           let max_revenue = routes_metadata.estimate_revenue + current_train_data.max_revenue;
           for (let train_data = current_train_data; train_data; train_data = train_data.next_train_data) {
             const group_bits = routes_metadata.bitfield[train_data.train_group];
-            const other_trains_revenue = max_revenue - best_route_revenue(train_data.routes);
-            let best = 0;
-            // routes are sorted by revenue, so the first one that fits is the best
+            const other_trains_revenue = max_revenue - route_revenue(train_data.routes[0]);
+            // routes are sorted by revenue and end with null, so the first one that fits is the best
             for (const route of train_data.routes) {
-              if (!route || route.estimate_revenue <= 0) {
+              max_revenue = other_trains_revenue + route_revenue(route);
+              if (max_revenue <= this.best_revenue_so_far) {
+                return false;
+              }
+              if (!route || !js_route_bitfield_conflicts(route.bitfield, group_bits)) {
                 break;
               }
-              if (other_trains_revenue + route.estimate_revenue <= this.best_revenue_so_far) {
-                break;
-              }
-              if (!js_route_bitfield_conflicts(route.bitfield, group_bits)) {
-                best = route.estimate_revenue;
-                break;
-              }
-            }
-            max_revenue = other_trains_revenue + best;
-            if (max_revenue <= this.best_revenue_so_far) {
-              return false;
             }
           }
 
@@ -636,12 +595,6 @@ module Engine
             estimate_revenue:
               metadata.estimate_revenue + route.estimate_revenue,
             bitfield,
-            invalid_because_overlap:
-              metadata.invalid_because_overlap ||
-              js_route_bitfield_conflicts(
-                route.bitfield,
-                metadata.bitfield[train_group],
-              ),
           };
         }
 
@@ -650,7 +603,6 @@ module Engine
           return {
             estimate_revenue: 0,
             bitfield: new Array(number_train_groups).fill(null).map(() => []),
-            invalid_because_overlap: false,
           };
         }
 
@@ -658,9 +610,13 @@ module Engine
           this.start_of_all = this.start_of_execution_tick = performance.now();
           this.best_revenue_so_far = 0; // the best revenue we have found for a valid set of trains
           this.best_routes = []; // the best set of routes
-          let trains_to_routes = Array.from(this.trains_to_routes_map).map(
-            ([train, routes]) => [...routes, null], // add a null route to the end for the "no route for this train" case
-          );
+          let trains_to_routes = Array.from(this.trains_to_routes_map).map(([train, routes]) => {
+            for (const route of routes) {
+              route.estimate_revenue = route.revenue;
+            }
+            const sorted_routes = [...routes].sort((a, b) => b.estimate_revenue - a.estimate_revenue);
+            return [...sorted_routes, null]; // add a null route to the end for the "no route for this train" case
+          });
 
           if (trains_to_routes.length === 0) {
             this.router.running = false;
@@ -668,12 +624,6 @@ module Engine
             return;
           }
 
-          for (let i = 0; i < trains_to_routes.length; ++i) {
-            // the last route is the null route so skip it
-            for (let j = 0; j < trains_to_routes[i].length - 1; ++j) {
-              trains_to_routes[i][j].estimate_revenue = trains_to_routes[i][j].revenue;
-            }
-          }
           let train_data = null;
           let number_train_groups = 0;
           trains_to_routes.forEach((routes) => {
@@ -693,7 +643,7 @@ module Engine
               routes,
               train_group,
               next_train_data: train_data,
-              max_revenue: best_route_revenue(routes) + (train_data?.max_revenue ?? 0),
+              max_revenue: route_revenue(routes[0]) + (train_data?.max_revenue ?? 0),
             };
           });
           this.find_best_combo([], this.get_empty_metadata(number_train_groups), train_data).then(() => {
@@ -730,13 +680,21 @@ module Engine
           const next_trains_revenue = current_train_data.next_train_data?.max_revenue ?? 0;
 
           for (let route of current_train_data.routes) {
-            const max_revenue = starting_combo_metadata.estimate_revenue + (route?.estimate_revenue ?? 0) + next_trains_revenue;
+            // routes are sorted by revenue, so no later route can beat the best either
+            const max_revenue = starting_combo_metadata.estimate_revenue + route_revenue(route) + next_trains_revenue;
             if (max_revenue <= this.best_revenue_so_far) {
-              continue;
+              break;
             }
 
             if (await this.check_if_we_should_break()) {
               return;
+            }
+
+            if (route && js_route_bitfield_conflicts(
+              route.bitfield,
+              starting_combo_metadata.bitfield[current_train_data.train_group],
+            )) {
+              continue;
             }
 
             let current_routes_metadata = starting_combo_metadata;
@@ -751,17 +709,14 @@ module Engine
 
             // if we have selected a route for every train, let's evaluate the route combo
             if (current_train_data.next_train_data === null) {
-              let estimate = this.estimate_revenue(current_routes_metadata);
-              if (estimate > this.best_revenue_so_far) {
-                let revenue = this.router.$real_revenue(route_combo);
-                if (revenue > this.best_revenue_so_far) {
-                  this.best_revenue_so_far = revenue;
-                  this.best_routes = route_combo.map((r) => r.$clone());
-                  this.render = true;
-                }
+              let revenue = this.router.$real_revenue(route_combo);
+              if (revenue > this.best_revenue_so_far) {
+                this.best_revenue_so_far = revenue;
+                this.best_routes = route_combo.map((r) => r.$clone());
+                this.render = true;
               }
             // if we have more trains to pick routes for, check if it's worth exploring and if so, explore!
-            } else if (this.is_worth_adding_trains(route_combo, current_routes_metadata, current_train_data.next_train_data)) {
+            } else if (this.is_worth_adding_trains(current_routes_metadata, current_train_data.next_train_data)) {
               await this.find_best_combo(route_combo, current_routes_metadata, current_train_data.next_train_data);
             }
 
@@ -792,9 +747,9 @@ module Engine
         }
       }
 
-      function best_route_revenue(routes) {
+      function route_revenue(route) {
         "use strict";
-        return Math.max(routes[0]?.estimate_revenue ?? 0, 0);
+        return Math.max(route?.estimate_revenue ?? 0, 0);
       }
 
       function js_route_bitfield_conflicts(a, b) {
