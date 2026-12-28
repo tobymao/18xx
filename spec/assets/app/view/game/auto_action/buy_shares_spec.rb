@@ -221,6 +221,62 @@ describe View::Game::AutoAction::BuyShares do
     expect(preview_text(empty_market)).to eq('Buys B&O from the IPO first, then the Market, until it floats.')
   end
 
+  def enabled_action(rendered)
+    actions = []
+    allow(rendered[:component]).to receive(:process_action) { |action| actions << action }
+    find_node(rendered, :button, 'enable_auto_buy')[1][:on][:click].call
+    actions.first
+  end
+
+  it "does not carry another game's choices over to the same corporation" do
+    game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 200)
+    rendered = render_component(game, game.corporation_by_id('ECR'))
+    rendered = click_button(rendered, 'hold_1')
+
+    other_game = fixture_game('public/fixtures/1862/1862_game_end_bank.json', 550)
+    other = render_component(other_game, other_game.corporation_by_id('ECR'))
+    other[:component].instance_variable_set(:@buy_draft, rendered[:component].instance_variable_get(:@buy_draft))
+    render_again(other)
+
+    expect(find_node(other, :button, 'source_treasury')).to be_nil
+    expect(pressed?(other, 'source_ipo')).to be(true)
+    expect(preview_text(other)).to eq('Buys ECR from the Treasury until you hold 1 share.')
+    expect(enabled_action(other).sources).to eq([:ipo])
+  end
+
+  it 'drops Until float once the corporation has floated' do
+    game = fixture_game('public/fixtures/1830/29133.json', 23)
+    rendered = render_component(game, game.corporation_by_id('B&O'), sender: game.players[2])
+    rendered = click_button(rendered, 'source_market')
+
+    later_game = fixture_game('public/fixtures/1830/29133.json', 36)
+    later = render_component(later_game, later_game.corporation_by_id('B&O'), sender: later_game.players[2])
+    later[:component].instance_variable_set(:@buy_draft, rendered[:component].instance_variable_get(:@buy_draft))
+    render_again(later)
+
+    expect(find_node(later, :button, 'until_float')).to be_nil
+    expect(pressed?(later, 'source_market')).to be(true)
+    expect(pressed?(later, 'hold_3')).to be(true)
+    expect(preview_text(later)).to eq('Buys B&O from the IPO first, then the Market, until you hold 3 shares.')
+    expect(enabled_action(later).until_condition).to eq(3)
+  end
+
+  it 'drops a share target the player has already reached' do
+    game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 533)
+    corporation = game.corporation_by_id('N&S')
+    sender = game.players.first
+    rendered = render_component(game, corporation, sender: sender)
+    rendered = click_button(rendered, 'hold_1')
+    share = game.share_pool.shares_by_corporation[corporation].first
+    game.share_pool.transfer_shares(share.to_bundle, sender)
+    render_again(rendered)
+
+    expect(find_node(rendered, :button, 'hold_1')).to be_nil
+    expect(pressed?(rendered, 'hold_2')).to be(true)
+    expect(preview_text(rendered)).to eq('Buys N&S from the Market until you hold 2 shares.')
+    expect(enabled_action(rendered).until_condition).to eq(2)
+  end
+
   it 'shows Until float for an unfloated corporation' do
     game = fixture_game('public/fixtures/1862/1862_game_end_stock_market.json', 533)
     corporation = game.corporation_by_id('WStI')
@@ -393,7 +449,7 @@ describe View::Game::AutoAction::BuyShares do
     expect(corporation.ipo_shares).not_to be_empty
     expect(corporation.ipo_shares.none?(&:buyable)).to be(true)
     expect(source_button_names(rendered).map { |node| node[1][:attrs][:id] }).to eq(%w[source_market])
-    expect(string_node(rendered, described_class::SINGLE_SOURCE_HELP)).not_to be_nil
+    expect(string_node(rendered, described_class::SOURCE_HELP)).to be_nil
     expect(pressed?(rendered, 'source_market')).to be(true)
     expect(pressed?(rendered, 'until_float')).to be(true)
     expect(preview_text(rendered)).to eq('Buys AGV from the Market until it floats.')

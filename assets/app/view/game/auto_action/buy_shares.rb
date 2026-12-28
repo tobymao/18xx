@@ -12,10 +12,9 @@ module View
         needs :buy_corporation, store: true, default: nil
         needs :buy_draft, store: true, default: nil
 
-        SINGLE_SOURCE_HELP = 'Click a source again to remove it.'
         SOURCE_HELP = "Click every source you're willing to buy from, in the order you prefer. "\
                       "If the game can't buy from your first choice, it tries the next one. "\
-                      "#{SINGLE_SOURCE_HELP}".freeze
+                      'Click a source again to remove it.'
 
         def name
           "Auto Buy Shares#{' (Enabled)' if @settings}"
@@ -54,9 +53,9 @@ module View
 
           [
             h(:h4, { style: { margin: '0.8rem 0 0.2rem 0' } }, 'Where to buy from'),
-            h(:p, { style: { margin: '0.2rem 0 0.4rem 0' } }, buttons.size == 1 ? SINGLE_SOURCE_HELP : SOURCE_HELP),
+            (h(:p, { style: { margin: '0.2rem 0 0.4rem 0' } }, SOURCE_HELP) if buttons.size > 1),
             h(:div, { style: choice_row_style }, buttons),
-          ]
+          ].compact
         end
 
         def render_source_button(source, index, selected)
@@ -271,7 +270,7 @@ module View
         def current_draft
           signature = draft_signature
           stored = @buy_draft
-          return stored if stored.is_a?(Hash) && stored[:signature] == signature
+          return offered_draft(stored) if stored.is_a?(Hash) && stored[:signature] == signature
 
           {
             signature: signature,
@@ -279,6 +278,19 @@ module View
             target: default_target,
             auto_pass: default_auto_pass?,
           }
+        end
+
+        def offered_draft(draft)
+          sources = draft[:sources] & source_options.map { |source| source[:key] }
+          sources = default_sources if sources.empty? && !draft[:sources].empty?
+          target = target_offered?(draft[:target]) ? draft[:target] : default_target
+          draft.merge(sources: sources, target: target)
+        end
+
+        def target_offered?(target)
+          return show_until_float? if target == 'float'
+
+          target > owned_shares && target_values(default_target).include?(target)
         end
 
         def draft_signature
@@ -289,7 +301,7 @@ module View
             else
               "new|#{!!@settings&.auto_pass_after}"
             end
-          "#{selected.id}|#{settings_part}"
+          "#{@game.id}|#{@sender.id}|#{selected.id}|#{settings_part}"
         end
 
         def default_sources
