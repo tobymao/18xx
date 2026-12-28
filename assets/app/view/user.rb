@@ -200,6 +200,7 @@ module View
       opts = {
         message: 'Are you sure you want to reset all settings to their defaults?',
         click: -> { reset_settings },
+        persistent: true,
       }
       store(:confirm_opts, opts, skip: false)
     end

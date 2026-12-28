@@ -18,13 +18,16 @@ module View
       @confirm_opts = { message: @confirm_opts } if @confirm_opts.is_a?(String)
       return h(:div) unless @confirm_opts&.any?
 
-      `setTimeout(function() { self['$store']('confirm_opts', Opal.hash()) }, 3000)`
+      persistent = @confirm_opts[:persistent]
+      `setTimeout(function() { self['$store']('confirm_opts', Opal.hash()) }, 3000)` unless persistent
+
+      cancel = -> { store(:confirm_opts, {}) }
 
       props = {
         style: {
           padding: '1em',
           position: 'fixed',
-          cursor: 'pointer',
+          cursor: persistent ? 'default' : 'pointer',
           top: '0',
           left: '0',
           width: '100%',
@@ -33,7 +36,7 @@ module View
           backgroundColor: 'yellow',
           color: 'black',
         },
-        on: { click: -> { store(:confirm_opts, {}) } },
+        on: persistent ? {} : { click: cancel },
       }
 
       complete = lambda do
@@ -42,10 +45,14 @@ module View
         c.call
       end
 
-      h(:div, props, [
+      button_style = { marginLeft: '1rem' }
+      children = [
         @confirm_opts[:message],
-        h(:button, { style: { marginLeft: '1rem' }, on: { click: complete } }, 'Confirm'),
-      ])
+        h(:button, { style: button_style, on: { click: complete } }, 'Confirm'),
+      ]
+      children << h(:button, { style: button_style, on: { click: cancel } }, 'Cancel') if persistent
+
+      h(:div, props, children)
     end
   end
 end
