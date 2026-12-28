@@ -196,20 +196,32 @@ module View
     end
 
     def reset_settings
-      input_elm(:red_logo).checked = default_for(:red_logo)
-      %i[notifications webhook webhook_url webhook_user_id bg font bg2 font2 your_turn hotseat_game].each do |e|
-        input_elm(e).value = default_for(e)
+      reset_params = {
+        red_logo: default_for(:red_logo),
+        notifications: default_for(:notifications).to_s,
+        webhook: nil,
+        webhook_url: nil,
+        webhook_user_id: nil,
+      }
+      %i[bg font bg2 font2 your_turn hotseat_game].each do |e|
+        reset_params[e] = default_for(e)
       end
-      TILE_COLORS.each { |color, hex_color| input_elm(color).value = hex_color }
+      TILE_COLORS.each { |color, hex_color| reset_params[color] = hex_color }
       ROUTE_COLORS.each_with_index do |hex_color, index|
-        input_elm(route_prop_string(index, :color)).value = hex_color
-        input_elm(route_prop_string(index, :dash)).value = '0'
-        input_elm(route_prop_string(index, :width)).value = 8
+        reset_params[route_prop_string(index, :color)] = hex_color.to_s
+        reset_params[route_prop_string(index, :dash)] = default_for(route_prop_string(index, :dash))
+        reset_params[route_prop_string(index, :width)] = default_for(route_prop_string(index, :width))
       end
-      store(:notifications, default_for(:notifications), skip: true)
-      store(:webhook, default_for(:webhook))
 
-      submit
+      reset_params = params.merge(reset_params)
+      %i[name email current_password new_password new_password_confirmation].each do |key|
+        reset_params.delete(key)
+      end
+
+      edit_user(reset_params) do
+        store(:notifications, default_for(:notifications), skip: true)
+        store(:webhook, default_for(:webhook), skip: true)
+      end
     end
 
     def render_username

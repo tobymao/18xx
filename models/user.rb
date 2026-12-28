@@ -32,7 +32,13 @@ class User < Base
     self.email = params['email'] if params['email']
 
     params.each do |key, value|
-      settings[key] = value if SETTINGS.include?(key)
+      next unless SETTINGS.include?(key)
+
+      if value.nil?
+        settings.delete(key)
+      else
+        settings[key] = value
+      end
     end
 
     settings['is_async'] =

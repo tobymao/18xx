@@ -29,9 +29,12 @@ module UserManager
     end
   end
 
-  def edit_user(params)
+  def edit_user(params, &block)
     @connection.safe_post('/user/edit', params) do |data|
-      store(:user, data['user'], skip: false) if data['user']
+      if data['user']
+        store(:user, data['user'], skip: false)
+        block&.call(data)
+      end
       store(:flash_opts, data['flash_opts'], skip: false) if data['flash_opts']
     end
   end
