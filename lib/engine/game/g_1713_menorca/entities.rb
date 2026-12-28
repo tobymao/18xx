@@ -4,7 +4,7 @@ module Engine
   module Game
     module G1713Menorca
       module Entities
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         COMPANIES = [
           {
             sym: 'GSC',
@@ -72,7 +72,6 @@ module Engine
             desc: 'Owner sees event cards one round before they trigger. Relevant only when using hidden events variant.',
           },
         ].freeze
-        # rubocop:enable Layout/LineLength
 
         CORPORATIONS = [
           {
