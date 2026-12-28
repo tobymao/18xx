@@ -20,7 +20,7 @@ module Engine
             '+1 tile point/OR: yellow on blue.',
           ],
           'F' => [
-            'Green (hill) terrain: 33% off,',
+            'Green (mountain/hill): 33% off,',
             'or 50% with a 20% zone discount.',
             '+1 tile point/OR: yellow on green.',
           ],
