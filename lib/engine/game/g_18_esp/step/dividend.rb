@@ -9,6 +9,7 @@ module Engine
       module Step
         class Dividend < Engine::Step::Dividend
           include Engine::Step::MinorHalfPay
+
           ACTIONS = %w[dividend].freeze
 
           def actions(entity)

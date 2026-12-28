@@ -19,7 +19,7 @@ module Engine
             return super unless @game.construction_railway?(spender)
 
             @log << "#{spender.name} lays tile ##{tile.name} with rotation #{rotation} on #{hex.name}"\
-                    "#{tile.location_name.to_s.empty? ? '' : " (#{tile.location_name})"}"
+                    "#{" (#{tile.location_name})" unless tile.location_name.to_s.empty?}"
           end
 
           def lay_tile_action(action, entity: nil, spender: nil)

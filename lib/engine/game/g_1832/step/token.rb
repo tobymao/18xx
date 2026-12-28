@@ -40,11 +40,12 @@ module Engine
             ability.use!
 
             corporation.spend(ability.cost, @game.bank)
-            @log << "#{corporation.name} places the Key West token on #{hex.name} for #{@game.format_currency(ability.cost)}"
+            cost = @game.format_currency(ability.cost)
+            @log << "#{corporation.name} places the Key West token on #{@game.miami_hex.name} for #{cost}"
           end
 
           def miami_token_ability(entity)
-            entity.all_abilities.find { |a| a.type == :assign_hexes && a.hexes == [@game.MIAMI_HEX_ID] }
+            entity.all_abilities.find { |a| a.type == :assign_hexes && a.hexes == [@game.class::MIAMI_HEX_ID] }
           end
 
           def can_place_miami_token?(entity)
@@ -55,7 +56,7 @@ module Engine
             ability = miami_token_ability(entity)
             return false unless ability
 
-            return false unless corporation.cash >= ability.cost
+            return false unless entity.cash >= ability.cost
 
             true
           end

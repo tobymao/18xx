@@ -29,6 +29,8 @@ module Engine
         MUST_BID_INCREMENT_MULTIPLE = true
         TOKENS_FEE = 100
 
+        TRAIN_AUTOROUTE_GROUPS = [['P']].freeze
+
         BIDDING_BOX_MINOR_COLOR = '#c6e9af'
 
         BANKRUPTCY_ENDS_GAME_AFTER = :all_but_one
@@ -358,7 +360,7 @@ module Engine
           corporation.spend(TOKENS_FEE, @bank)
         end
 
-        def check_overlap(routes)
+        def check_route_combination(routes)
           super
 
           pullman_stop = routes.find { |r| pullman?(r.train) }&.visited_stops&.first

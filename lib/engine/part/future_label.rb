@@ -13,6 +13,7 @@ module Engine
       attr_reader :color, :label
 
       def initialize(label = nil, color = nil)
+        super()
         @label = label
         @color = color
         @sticker = nil

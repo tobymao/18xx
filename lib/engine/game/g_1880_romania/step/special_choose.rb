@@ -89,8 +89,8 @@ module Engine
                             permit
                           end
 
-            @game.log << "#{entity.owner.name} exchanges #{entity.name} for #{permit} building permit" \
-                         " assigned to #{corporation.full_name} (#{new_permits})"
+            @game.log << "#{entity.owner.name} exchanges #{entity.name} for #{permit} building permit " \
+                         "assigned to #{corporation.full_name} (#{new_permits})"
             corporation.building_permits = new_permits
             @game.abilities(entity, :choose_ability)&.use!
             entity.close!

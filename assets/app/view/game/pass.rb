@@ -7,6 +7,7 @@ module View
   module Game
     class Pass < Snabberb::Component
       include Actionable
+
       needs :actions, default: []
 
       def render

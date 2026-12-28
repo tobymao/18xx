@@ -237,7 +237,7 @@ module View
     end
 
     def button_click(id)
-      Native(`document.getElementById(#{id})`)&.click()
+      Native(`document.getElementById(#{id})`)&.click
     end
 
     def hotkey_check(event)
@@ -317,11 +317,11 @@ module View
       title = "#{@game.class.display_title} - #{@game.id} - 18xx.Games"
       title = "* #{title}" if @game.active_players_id.include?(@user&.dig('id'))
       `document.title = #{title}`
-      change_favicon(active_player)
-      change_tab_color(active_player)
+      change_favicon(active_player?)
+      change_tab_color(active_player?)
     end
 
-    def active_player
+    def active_player?
       @game_data[:mode] != :hotseat &&
         !cursor &&
         @game.active_players_id.include?(@user&.dig('id'))
@@ -331,7 +331,7 @@ module View
       bg_color =
         if @game_data['mode'] == :hotseat
           color_for(:hotseat_game)
-        elsif active_player
+        elsif active_player?
           color_for(:your_turn)
         else
           color_for(:bg2)
@@ -351,7 +351,7 @@ module View
           borderTop: "1px solid #{color_for(:font2)}",
           boxShadow: "0 5px 0 0 #{color_for(@game.nav_bar_color)}, 0 6px 0 0 #{color_for(:bg)}",
           backgroundColor: bg_color,
-          color: active_player ? contrast_on(bg_color) : color_for(:font2),
+          color: active_player? ? contrast_on(bg_color) : color_for(:font2),
           fontSize: 'large',
           zIndex: '9999',
         },
@@ -444,7 +444,7 @@ module View
 
       case @round
       when Engine::Round::Stock
-        if !(%w[place_token lay_tile remove_token] & current_entity_actions).empty?
+        if %w[place_token lay_tile remove_token].intersect?(current_entity_actions)
           h(Game::Map, game: @game)
         else
           h(Game::Round::Stock, game: @game)
@@ -465,7 +465,7 @@ module View
            Engine::Round::Draft
         h(Game::Round::Auction, game: @game, user: @user)
       when Engine::Round::Merger
-        if !(%w[buy_train scrap_train reassign_trains] & current_entity_actions).empty? &&
+        if %w[buy_train scrap_train reassign_trains].intersect?(current_entity_actions) &&
               @game.train_actions_always_use_operating_round_view?
           h(Game::Round::Operating, game: @game)
         else

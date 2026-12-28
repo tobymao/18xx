@@ -9,6 +9,7 @@ module Engine
       module Step
         class UpwardsAuction < Engine::Step::Base
           include Engine::Step::PassableAuction
+
           ACTIONS = %w[bid pass].freeze
           PRICE_DROP = 5
 
@@ -111,7 +112,7 @@ module Engine
           private
 
           def add_bid(bid)
-            super(bid)
+            super
             entity = bid.entity
             price = bid.price
 

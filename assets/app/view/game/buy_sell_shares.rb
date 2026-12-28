@@ -98,7 +98,7 @@ module View
       end
 
       def render_ipo_shares
-        @ipo_shares.map do |share|
+        (@ipo_shares + @reserved_shares).map do |share|
           next unless @step.can_buy?(@current_entity, share.to_bundle)
 
           h(Button::BuyShare,

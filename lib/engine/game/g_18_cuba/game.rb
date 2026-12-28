@@ -1,24 +1,28 @@
 # frozen_string_literal: true
 
 require_relative 'entities'
+require_relative 'fc'
 require_relative 'map'
 require_relative 'meta'
 require_relative '../base'
 require_relative '../double_sided_tiles'
 require_relative 'trains'
 require_relative 'sugar'
+require_relative 'machines'
 
 module Engine
   module Game
     module G18Cuba
       class Game < Game::Base
-        attr_reader :fc
+        attr_reader :fc, :fc_bypass_graph, :fc_rent_revenue
 
         include_meta(G18Cuba::Meta)
         include Entities
+        include FC
         include Map
         include Trains
         include Sugar
+        include Machines
 
         include DoubleSidedTiles
 
@@ -28,6 +32,8 @@ module Engine
 
         EBUY_FROM_OTHERS = :never
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = true
+        EBUY_PRES_SWAP = false
+        SELL_AFTER = :operate
 
         DEPOT_CLASS = G18Cuba::Depot
 
@@ -43,13 +49,14 @@ module Engine
           second_eight_plus: 'Second 8+ exported to FC',
         ).freeze
 
-        CERT_LIMIT = { 2 => 35, 3 => 30, 4 => 20, 5 => 17, 6 => 15 }.freeze
+        CERT_LIMIT = { 2 => 32, 3 => 30, 4 => 20, 5 => 17, 6 => 15 }.freeze
+        CERT_LIMIT_INCLUDES_PRIVATES = false
 
         STARTING_CASH = { 2 => 950, 3 => 900, 4 => 680, 5 => 650, 6 => 650 }.freeze
 
         MARKET = [
-          %w[50 55 60 65 70p 75p 80p 85p 90p 95p 100p 105 110 115 120 126 192 198 144
-             151 158 172 180 188 196 204 013 222 231 240 250 260 275 290 300],
+          %w[50 55 60 65 70p 75p 80p 85p 90p 95p 100p 105 110 115 120 126 132 138 144
+             151 158 165 172 180 188 196 204 213 222 231 240 250 260 275 290 300],
         ].freeze
 
         STATUS_TEXT = Base::STATUS_TEXT.merge(
@@ -102,29 +109,31 @@ module Engine
           # Minors operate before majors per game rules.
           floated = @corporations.select(&:floated?)
           minors, majors = floated.partition { |c| c.type == :minor }
-          minors.sort_by { |c| minor_operating_sort_key(c) } + majors.sort
+          minors.sort_by { |c| minor_operating_sort_key(c) } + majors.sort + [@fc]
         end
 
         def operating_round(round_num)
-          Round::Operating.new(self, [
+          Engine::Round::Operating.new(self, [
             Engine::Step::Bankrupt,
             Engine::Step::Exchange,
             Engine::Step::SpecialTrack,
             Engine::Step::SpecialToken,
-            Engine::Step::BuyCompany,
+            G18Cuba::Step::BuyCompany,
             Engine::Step::HomeToken,
+            G18Cuba::Step::IssueShares,
             G18Cuba::Step::Track,
-            Engine::Step::Token,
+            G18Cuba::Step::Token,
             G18Cuba::Step::Route,
             G18Cuba::Step::Dividend,
             G18Cuba::Step::DiscardTrain,
             G18Cuba::Step::BuyTrain,
-            [Engine::Step::BuyCompany, { blocks: true }],
+            G18Cuba::Step::BuyMachine,
+            [G18Cuba::Step::BuyCompany, { blocks: true }],
           ], round_num: round_num)
         end
 
         def init_stock_market
-          StockMarket.new(self.class::MARKET, [], zigzag: :flip)
+          StockMarket.new(self.class::MARKET, [], zigzag: :flip, ledge_movement: true)
         end
 
         def multiple_buy_only_from_market?
@@ -153,6 +162,16 @@ module Engine
 
         def concessions
           @concessions ||= @companies.select { |c| c.type == :concession }
+        end
+
+        def after_buy_company(player, company, price)
+          ability = abilities(company, :shares)
+          return super unless ability&.shares&.all? { |share| share.corporation == @fc }
+
+          ability.shares.each do |share|
+            share_pool.buy_shares(player, share, exchange: :free, allow_president_change: false)
+          end
+          company.remove_ability(ability)
         end
 
         def skip_route_track_type(train)
@@ -201,7 +220,7 @@ module Engine
         def must_buy_train?(entity)
           # Require a buy only when a gauge-matching non-wagon train exists in the depot — else nothing is legally buyable.
           trainless?(entity) &&
-            depot.depot_trains.any? { |t| !wagon?(t) && t.track_type == gauge_for(entity) }
+            depot.depot_trains.any? { |t| !extra_train?(t) && t.track_type == gauge_for(entity) }
         end
 
         # Per rule VII.12: cross-company train purchases unlock once the first 3/3+ train is sold (phase 3+).
@@ -209,27 +228,51 @@ module Engine
           @phase.status.include?('can_buy_trains')
         end
 
+        def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
+          return super unless bundle.corporation == @fc
+
+          @share_pool.sell_shares(bundle, allow_president_change: false, swap: swap)
+        end
+
+        def issuable_shares(entity)
+          return [] unless entity.type == :major
+
+          bundles_for_corporation(entity, entity)
+            .take(1)
+            .select { |bundle| @share_pool.fit_in_bank?(bundle) }
+        end
+
+        def redeemable_shares(entity)
+          return [] if entity.type != :major || trainless?(entity)
+
+          bundles_for_corporation(@share_pool, entity)
+            .take(1)
+            .reject { |bundle| entity.cash < bundle.price }
+        end
+
+        def can_dump?(entity, bundle)
+          bundle.corporation == @fc || super
+        end
+
         def setup
           super
           @tile_groups = init_tile_groups
           initialize_tile_opposites!
           @unused_tiles = []
-          sugar_setup
-          fc_setup
           @minor_graph = Graph.new(self, skip_track: :broad)
+          @fc_bypass_graph = Graph.new(self, skip_track: :narrow, no_blocking: true)
+          sugar_setup
+          machines_setup
+          fc_setup
         end
 
-        def fc_setup
-          @fc = @corporations.find { |c| c.type == :national }
-          # Never parred or floated, so mark as ipoed to keep it out of the unstarted corporations.
-          @fc.ipoed = true
-          # TODO: unbuyable until the FC has a price/dividend/M4 mechanic; re-enable then or it can't sell out (VII.15/VIII.2).
-          @fc.shares.each { |s| s.buyable = false }
-          @fc_exported_8plus = 0
-          train = train_by_id('1-0')
-          buy_train(@fc, train, :free)
-          # Never bought back (rule VII.16).
-          train.buyable = false
+        def after_lay_tile(hex, tile)
+          return unless tile.color == :green
+          return unless tile.icons.any? { |icon| icon.name == @fc.id }
+
+          @log << "#{@fc.name} places a token on #{hex.name}"
+          tile.cities.first.place_token(@fc, @fc.next_token, free: true)
+          tile.icons.reject! { |icon| icon.name == @fc.id }
         end
 
         def init_graph
@@ -244,15 +287,18 @@ module Engine
 
         def clear_graph
           @minor_graph.clear
+          @fc_bypass_graph.clear
           super
         end
 
-        def clear_graph_for_entity(entity)
-          if entity&.type == :minor
-            @minor_graph.clear
-          else
-            super
-          end
+        def clear_graph_for_entity(_entity)
+          clear_graph
+        end
+
+        def check_connected(route, corporation)
+          return super if fc_rented_cities(route, corporation).empty?
+
+          super(route, nil)
         end
 
         def init_tile_groups
@@ -268,7 +314,7 @@ module Engine
         end
 
         def stock_round
-          Round::Stock.new(self, [
+          Engine::Round::Stock.new(self, [
             Engine::Step::HomeToken,
             G18Cuba::Step::BuySellParShares,
           ])
@@ -279,10 +325,20 @@ module Engine
           @log << 'Unopened minors close'
         end
 
+        def close_unexchanged_concessions
+          concessions.each do |company|
+            next unless abilities(company, :exchange)
+
+            @log << "#{company.name} was not exchanged and closes"
+            company.close!
+          end
+        end
+
         def can_par?(corporation, entity)
           # FC cannot be parred
           # Minors can only be parred by players with a concession to exchange
           return false if corporation.type == :national
+          return false if corporation.id == 'FEC' && !@fec_available
           return super unless corporation.type == :minor
 
           entity.companies.any? { |c| abilities(c, :exchange) }
@@ -292,14 +348,17 @@ module Engine
           # After Init -> Auction Commissions -> Draft Concessions -> Stock Round -> Operating Rounds
           @round =
             case @round
-            when Round::Draft
+            when Engine::Round::Draft
               new_stock_round
-            when Round::Stock
-              close_unopened_minors if @turn == 1
+            when Engine::Round::Stock
+              if @turn == 1
+                close_unopened_minors
+                close_unexchanged_concessions
+              end
               @operating_rounds = @phase.operating_rounds
               reorder_players
               new_operating_round
-            when Round::Operating
+            when Engine::Round::Operating
               if @round.round_num < @operating_rounds
                 or_round_finished
                 new_operating_round(@round.round_num + 1)
@@ -319,15 +378,18 @@ module Engine
         end
 
         def home_token_locations(corporation)
-          # TODO: FEC home token, especifically corner case to be added with no available token -> use cheater token
-          return super unless corporation.type == :minor
+          unless corporation.type == :minor
+            return hexes.select do |hex|
+              hex.tile.cities.any? { |city| city.tokenable?(corporation, free: true) }
+            end
+          end
 
           hexes.select do |hex|
             # no token allowed on Y and H cities
             next false if hex.tile.labels.any? { |l| %w[Y H].include?(l.to_s) }
 
             hex.tile.cities.any? do |city|
-              next false unless city.tokenable?(corporation, free: true)
+              next false unless city.tokens.include?(nil)
 
               # no other minor may already be here
               city.tokens.none? { |t| t&.corporation&.type == :minor }
@@ -370,40 +432,13 @@ module Engine
         end
 
         def or_round_finished
-          # For the moment reset sugar cubes, handling for FC to be implemented later
           reset_cubes_on_train
-          return if @sugar_cubes.values.none?(&:positive?)
-
-          @sugar_cubes.each { |corp, cubes| update_sugar_cube_icons(corp, 0) if cubes.positive? }
-          @sugar_cubes.clear
-          @log << 'All remaining sugar cubes are removed at the end of the Operating Round.'
+          @fc_rent_revenue = 0
         end
 
         def or_set_finished
           export_train_to_fc!
           super
-        end
-
-        def export_train_to_fc!
-          train = depot.upcoming.find { |t| !wagon?(t) && t.track_type == :broad }
-          return unless train
-
-          # FC trains never rust and are never bought back (rules VII.15/16).
-          train.rusts_on = nil
-          train.obsolete_on = nil
-          buy_train(@fc, train, :free)
-          train.buyable = false
-          @log << "-- Event: A #{train.name} train is exported to #{@fc.name} --"
-          @phase.buying_train!(@fc, train, depot)
-          # 4D is a variant of the 8+ card, so key on sym, not name (rule IX.1).
-          @fc_exported_8plus += 1 if train.sym == '8+'
-          # End directly: game_end_check would only fire an action later, after a new SR began (rule IX.1).
-          # TODO: reliable only once 8+ is unlimited (#12722); until then the finite 8+ stack can be bought out before 2nd export
-          end_game!(:second_eight_plus) if @fc_exported_8plus >= 2
-        end
-
-        def game_end_check_second_eight_plus?
-          @fc_exported_8plus >= 2
         end
 
         def check_route_combination(routes)
@@ -412,6 +447,9 @@ module Engine
           # Legal as long as the delivering routes can be matched to distinct harbors;
           # a route with harbors at both ends contributes both as candidates, not just the first.
           super
+          rent = routes.sum { |route| fc_rent(route) }
+          raise GameError, 'Cannot afford the FC station rent' if rent.positive? && rent > routes.first.corporation.cash
+
           delivering_routes = routes.select { |r| train_with_cubes?(r.train) }
           return if delivering_routes.size <= 1
 

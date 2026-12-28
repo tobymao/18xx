@@ -183,12 +183,12 @@ module Engine
         LITTLE_MIAMI_HEXES = %w[H12 G13].freeze
 
         ABILITY_ICONS = {
-          SC: 'port',
-          MPC: 'meat',
-          LSL: 'lsl',
-          BT: 'boom',
-          LM: 'lm',
-          IC: 'ic',
+          'SC' => 'port',
+          'MPC' => 'meat',
+          'LSL' => 'lsl',
+          'BT' => 'boom',
+          'LM' => 'lm',
+          'IC' => 'ic',
         }.freeze
 
         MEAT_HEXES = %w[D6 I1].freeze
@@ -271,13 +271,13 @@ module Engine
           end
 
           remove_from_group!(orange_group, @companies) do |company|
-            ability_with_icons = company.abilities.find { |ability| ability.type == 'tile_lay' }
+            ability_with_icons = company.abilities.find { |ability| ability.type == :tile_lay }
             remove_icons(ability_with_icons.hexes, self.class::ABILITY_ICONS[company.id]) if ability_with_icons
             company.close!
             @round.active_step.companies.delete(company)
           end
           remove_from_group!(blue_group, @companies) do |company|
-            ability_with_icons = company.abilities.find { |ability| ability.type == 'assign_hexes' }
+            ability_with_icons = company.abilities.find { |ability| ability.type == :assign_hexes }
             remove_icons(ability_with_icons.hexes, self.class::ABILITY_ICONS[company.id]) if ability_with_icons
             company.close!
             @round.active_step.companies.delete(company)
@@ -286,7 +286,7 @@ module Engine
           corporation_removal_groups.each do |group|
             remove_from_group!(group, @corporations) do |corporation|
               place_home_token(corporation)
-              ability_with_icons = corporation.abilities.find { |ability| ability.type == 'tile_lay' }
+              ability_with_icons = corporation.abilities.find { |ability| ability.type == :tile_lay }
               remove_icons(ability_with_icons.hexes, self.class::ABILITY_ICONS[corporation.id]) if ability_with_icons
               abilities(corporation, :reservation) do |ability|
                 corporation.remove_ability(ability)

@@ -12,8 +12,8 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle&.buyable
-            return unless bundle == price_protection
+            return false unless bundle&.buyable
+            return false unless bundle == price_protection
 
             have_cert_room = if bundle.corporation.counts_for_limit
                                @game.num_certs(entity, price_protecting: true) + bundle.num_shares <= @game.cert_limit

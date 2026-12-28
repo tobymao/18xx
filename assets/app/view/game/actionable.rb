@@ -39,20 +39,23 @@ module View
         @participant = (@game.players.map(&:id) + [@game_data['user']['id']]).include?(@user&.dig('id'))
       end
 
-      def check_consent(entity, consenters, click)
+      def check_consent(entity, consenters, click, deal: nil)
         consenters = Array(consenters).uniq
         names = consenters.map(&:name).sort.join(', ')
         consenters_str = consenters.size > 1 ? "one of #{names}" : names
 
+        log_message = "• confirmed receiving consent from #{consenters_str}"
+        log_message += " to #{deal}" if deal
+
         log_and_click = lambda do
-          process_action(Engine::Action::Log.new(entity.player, message: "• confirmed receiving consent from #{consenters_str}"))
+          process_action(Engine::Action::Log.new(entity.player, message: log_message))
           click.call
         end
 
         opts = {
           color: :yellow,
           click: log_and_click,
-          message: "Click confirm if #{consenters_str} has already consented to this action.",
+          message: "Click confirm if #{consenters_str} has already consented to #{deal || 'this action'}.",
         }
         store(:confirm_opts, opts, skip: false)
       end
@@ -142,6 +145,9 @@ module View
             if (error = data['error'])
               store(:flash_opts, "The server did not accept this action due to: #{error}... refreshing.")
               `setTimeout(function() { location.reload() }, 5000)`
+            elsif (saved = data['action'])
+              apply_saved_action_timestamps!(action, saved)
+              store(:game, game) if store['game'].equal?(game)
             end
           end
         else
@@ -159,6 +165,18 @@ module View
         clear_ui_state
         store(:flash_opts, e.message)
         `setTimeout(function() { self['$store']('game', Opal.nil) }, 10)`
+      end
+
+      def apply_saved_action_timestamps!(action, saved)
+        action.created_at = saved['created_at']
+        action.to_h['created_at'] = saved['created_at']
+        saved_auto_actions = saved['auto_actions'] || []
+        action.auto_actions.each_with_index do |auto_action, index|
+          next unless (saved_auto = saved_auto_actions[index])
+
+          auto_action.created_at = saved_auto['created_at']
+          auto_action.to_h['created_at'] = saved_auto['created_at']
+        end
       end
 
       def clear_ui_state

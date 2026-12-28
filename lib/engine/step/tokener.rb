@@ -138,6 +138,7 @@ module Engine
               name: 'Neutral',
               logo: 'open_city',
               tokens: [0],
+              share_class: @game.class::SHARE_CLASS,
             )
             token = Engine::Token.new(neutral_corp, type: :neutral)
           elsif ability.owner.company? && !ability.from_owner

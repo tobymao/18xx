@@ -12,7 +12,7 @@ module Engine
           end
 
           def process_par(action)
-            super(action)
+            super
 
             @game.par_change_float_percent(action.corporation)
           end

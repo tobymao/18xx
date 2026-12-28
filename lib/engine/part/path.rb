@@ -6,7 +6,7 @@ module Engine
   module Part
     class Path < Base
       attr_reader :a, :b, :city, :edges, :exit_lanes, :junction, :lanes, :nodes, :offboard,
-                  :stops, :terminal, :town, :track, :ignore
+                  :stops, :terminal, :town, :track, :ignore, :color
       attr_accessor :ignore_gauge_walk, :ignore_gauge_compare
 
       LANES = [[1, 0].freeze, [1, 0].freeze].freeze
@@ -24,7 +24,7 @@ module Engine
       end
 
       def self.make_lanes(a, b, terminal: nil, lanes: nil, a_lane: nil, b_lane: nil, track: nil, ignore: nil,
-                          ignore_gauge_walk: nil, ignore_gauge_compare: nil)
+                          ignore_gauge_walk: nil, ignore_gauge_compare: nil, color: nil)
         track ||= :broad
         if lanes
           Array.new(lanes) do |index|
@@ -40,7 +40,8 @@ module Engine
                      track: track,
                      ignore: ignore,
                      ignore_gauge_walk: ignore_gauge_walk,
-                     ignore_gauge_compare: ignore_gauge_compare)
+                     ignore_gauge_compare: ignore_gauge_compare,
+                     color: color)
           end
         else
           Path.new(a, b,
@@ -49,12 +50,14 @@ module Engine
                    track: track,
                    ignore: ignore,
                    ignore_gauge_walk: ignore_gauge_walk,
-                   ignore_gauge_compare: ignore_gauge_compare)
+                   ignore_gauge_compare: ignore_gauge_compare,
+                   color: color)
         end
       end
 
       def initialize(a, b, terminal: nil, lanes: LANES, track: :broad, ignore: nil,
-                     ignore_gauge_walk: nil, ignore_gauge_compare: nil)
+                     ignore_gauge_walk: nil, ignore_gauge_compare: nil, color: nil)
+        super()
         @a = a
         @b = b
         @terminal = terminal
@@ -67,6 +70,7 @@ module Engine
         @ignore = ignore
         @ignore_gauge_walk = ignore_gauge_walk
         @ignore_gauge_compare = ignore_gauge_compare
+        @color = color
 
         separate_parts
       end
@@ -105,18 +109,31 @@ module Engine
       end
 
       def connects_to?(other, corporation)
-        [@a, @b].each do |part|
+        parts = [@a, @b]
+        index = 0
+        while index < parts.size
+          part = parts[index]
           if part.edge?
             edge = part.num
             if (neighbor = hex.neighbors[edge])
               np_edge = hex.invert(edge)
-              return true if neighbor == other.hex && other.edges.any? { |e| e.num == np_edge }
+              if neighbor == other.hex
+                # look for a connecting edge
+                other_edges = other.edges
+                other_index = 0
+                while other_index < other_edges.size
+                  return true if other_edges[other_index].num == np_edge
+
+                  other_index += 1
+                end
+              end
             end
           elsif part.junction?
             return true if other.junction == part
           elsif other.nodes.include?(part) && !part.blocks?(corporation)
             return true
           end
+          index += 1
         end
 
         false
@@ -140,6 +157,7 @@ module Engine
         converging: true,
         walk_calls: Hash.new(0),
         backtracking: false,
+        pruner: nil,
         &block
       )
         walk_calls[:all] += 1
@@ -149,6 +167,7 @@ module Engine
         return if edges.sum { |edge| counter[edge.id] }.positive?
         return if track == skip_track
         return if @junction && @terminal
+        return if converging && pruner&.prune?(self)
 
         walk_calls[:not_skipped] += 1
 
@@ -168,6 +187,7 @@ module Engine
               converging: converging,
               walk_calls: walk_calls,
               backtracking: backtracking,
+              pruner: pruner,
               &block
             )
           end
@@ -184,7 +204,7 @@ module Engine
 
               p.walk(skip: edge, visited: visited, skip_paths: skip_paths, counter: counter, skip_track: skip_track,
                      converging: converging || @tile.converging_exit?(edge), walk_calls: walk_calls,
-                     backtracking: backtracking, &block)
+                     backtracking: backtracking, pruner: pruner, &block)
             end
           end
 
@@ -199,7 +219,7 @@ module Engine
 
             np.walk(skip: np_edge, visited: visited, skip_paths: skip_paths, counter: counter, skip_track: skip_track,
                     converging: converging || @tile.converging_exit?(edge), walk_calls: walk_calls,
-                    backtracking: backtracking, &block)
+                    backtracking: backtracking, pruner: pruner, &block)
           end
 
           counter[edge_id] -= 1
@@ -302,7 +322,8 @@ module Engine
                         track: @track,
                         ignore: @ignore,
                         ignore_gauge_walk: @ignore_gauge_walk,
-                        ignore_gauge_compare: @ignore_gauge_compare)
+                        ignore_gauge_compare: @ignore_gauge_compare,
+                        color: @color)
         path.index = index
         path.tile = @tile
         path

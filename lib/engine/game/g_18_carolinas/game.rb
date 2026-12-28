@@ -165,50 +165,50 @@ module Engine
           {
             name: '2',
             train_limit: 2,
-            tiles: ['yellow'],
+            tiles: %i[yellow],
             operating_rounds: 1,
           },
           {
             name: '3',
             train_limit: 2,
-            tiles: %w[yellow],
+            tiles: %i[yellow],
             operating_rounds: 1,
           },
           {
             name: '4',
             train_limit: 2,
-            tiles: %w[yellow green],
+            tiles: %i[yellow green],
             operating_rounds: 2,
           },
           {
             name: '5',
             train_limit: 3,
-            tiles: %w[yellow green],
+            tiles: %i[yellow green],
             operating_rounds: 2,
           },
           {
             name: '6',
             train_limit: 4,
-            tiles: %w[yellow green brown],
+            tiles: %i[yellow green brown],
             operating_rounds: 3,
             status: ['track_conversion'],
           },
           {
             name: '7',
             train_limit: 5,
-            tiles: %w[yellow green brown],
+            tiles: %i[yellow green brown],
             operating_rounds: 3,
           },
           {
             name: '8',
             train_limit: 6,
-            tiles: %w[yellow green brown gray],
+            tiles: %i[yellow green brown gray],
             operating_rounds: 3,
           },
           {
             name: '8+',
             train_limit: 6,
-            tiles: %w[yellow green brown gray],
+            tiles: %i[yellow green brown gray],
             operating_rounds: 3,
           },
         ].freeze
@@ -705,7 +705,7 @@ module Engine
           new_train
         end
 
-        def delete_route_train(entity, route)
+        def delete_route_train!(entity, route)
           train = route.train
           raise GameError, 'Unable to find owner' unless entity
           raise GameError, 'Wrong owner' unless entity == train.owner

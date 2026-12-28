@@ -11,8 +11,8 @@ module Engine
             corp = action.entity
             bundle = action.bundle
             issue_price = bundle.price
-            @log << "#{corp.name} issues #{share_str(bundle)} of #{corp.name} to the market"\
-                    " and receives #{@game.format_currency(issue_price)}"
+            @log << "#{corp.name} issues #{share_str(bundle)} of #{corp.name} to the market "\
+                    "and receives #{@game.format_currency(issue_price)}"
             @game.share_pool.transfer_shares(bundle,
                                              @game.share_pool,
                                              spender: @game.bank,

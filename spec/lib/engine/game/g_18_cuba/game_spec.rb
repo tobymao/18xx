@@ -1,33 +1,18 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require_relative 'helpers'
 
 module Engine
   module Game
     module G18Cuba
       describe Game do
+        include G18CubaSpecHelpers
+
         let(:players) { %w[a b c] }
         let(:game) { Engine::Game::G18Cuba::Game.new(players) }
 
         # ── Helpers ──────────────────────────────────────────────────────────
-
-        # Finds a train by name in the depot (includes upcoming trains).
-        def depot_train(name)
-          game.depot.depot_trains.find { |t| t.name == name } ||
-            game.depot.upcoming.find { |t| t.name == name }
-        end
-
-        # Injects a train directly into a corporation, bypassing cash / buy-step
-        # validation. Tests here exercise state queries, not the purchase path.
-        def give_train(corp, name)
-          train = depot_train(name)
-          return nil unless train
-
-          game.depot.remove_train(train)
-          train.owner = corp
-          corp.trains << train
-          train
-        end
 
         # Advances the phase by calling Phase#next! until the target name is reached.
         # Does NOT trigger train rusting — phase-limit changes are enough for these tests.
@@ -148,12 +133,11 @@ module Engine
             expect(game.must_buy_train?(major)).to be(true)
           end
 
-          it 'is false for a major when only narrow trains remain in the depot' do
-            # depot.trains holds all copies; depot_trains returns one representative per type
-            game.depot.trains.select { |t| t.track_type == :broad && !game.wagon?(t) }.each do |t|
+          it 'is true for a major when only broad trains remain in the depot' do
+            game.depot.trains.select { |t| t.track_type == :narrow }.each do |t|
               game.depot.remove_train(t)
             end
-            expect(game.must_buy_train?(major)).to be(false)
+            expect(game.must_buy_train?(major)).to be(true)
           end
 
           it 'is false for a minor when only broad trains remain in the depot' do
@@ -203,6 +187,46 @@ module Engine
               train2 = give_train(minor, '2')
               expect(step.spend_minmax(major, train2)).not_to eq([train2.price, train2.price])
             end
+          end
+        end
+
+        describe Engine::Game::G18Cuba::Depot do
+          let(:player) { game.players.first }
+          let(:ju) { game.corporation_by_id('JU') }
+
+          def trainless_minor_in_phase_six
+            until game.round.is_a?(Engine::Round::Draft)
+              step = game.round.active_step
+              company = step.companies.first
+              next act(Action::Pass) unless step.bids[company].empty?
+
+              price = game.current_entity == player && company.sym == 'C1' ? player.cash - 160 : 0
+              act(Action::Bid, company: company, price: price)
+            end
+            concession = game.company_by_id('M1')
+            until game.round.is_a?(Engine::Round::Stock)
+              next act(Action::Pass) if game.current_entity != player || concession.owner
+
+              act(Action::Bid, company: concession, price: concession.value)
+            end
+            act(Action::Par, player, corporation: ju, share_price: game.stock_market.par_prices.find { |p| p.price == 70 })
+            city = game.home_token_locations(ju).flat_map { |h| h.tile.cities }.find { |c| c.tokenable?(ju, free: true) }
+            act(Action::PlaceToken, city: city, slot: city.get_slot(ju), tokener: ju)
+            game.export_train_to_fc! until game.phase.name == '6'
+            act(Action::Pass) until game.round.operating? && game.round.active_step.is_a?(G18Cuba::Step::BuyTrain)
+          end
+
+          it 'prices the 4n at $260 before the 8+, so the president may sell shares to buy it' do
+            trainless_minor_in_phase_six
+            expect([ju.cash, player.cash]).to eq([210, 40])
+            expect(game.depot.min_depot_price).to eq(260)
+
+            bundle = game.bundles_for_corporation(player, ju).find { |b| b.percent == 20 }
+            act(Action::SellShares, player, shares: bundle.shares, share_price: bundle.price_per_share, percent: 20)
+            train = game.depot.depot_trains.find { |t| t.name == '4n' }
+            act(Action::BuyTrain, ju, train: train, price: 260)
+
+            expect(ju.trains.map(&:name)).to eq(['4n'])
           end
         end
 
@@ -258,6 +282,70 @@ module Engine
             offered = step.trains(major)
             expect(offered.any? { |t| game.wagon?(t) }).to be(true)
             expect(offered.any? { |t| !game.wagon?(t) }).to be(true)
+          end
+        end
+
+        describe '#clear_graph_for_entity' do
+          it 'recomputes the graphs of majors and minors, whichever of them acts' do
+            [[minor, major], [major, minor]].each do |acting, other|
+              graph = game.graph_for_entity(other)
+              hexes = graph.connected_hexes(other)
+              game.clear_graph_for_entity(acting)
+
+              expect(graph.connected_hexes(other)).not_to be(hexes)
+            end
+          end
+        end
+
+        describe 'sugar mill in the home city of a major' do
+          it 'keeps the second slot of the yellow tile for the major' do
+            float_minor!(minor, game.players.first, hex_id: 'B9')
+            act(Engine::Action::Pass) until game.current_entity == minor
+
+            home = game.hex_by_id('B9')
+            step = game.round.active_step
+            tile = step.potential_tiles(minor, home).first
+            act(Engine::Action::LayTile, tile: tile, hex: home, rotation: step.legal_tile_rotations(minor, home, tile).first)
+
+            allowed = %w[MS CVC].select { |id| home.tile.cities.first.tokenable?(game.corporation_by_id(id), free: true) }
+            expect(allowed).to eq(%w[MS])
+          end
+        end
+
+        describe 'FEC' do
+          let(:fec) { game.corporation_by_id('FEC') }
+          let(:ms) { game.corporation_by_id('MS') }
+
+          before { float_major!(ms) }
+
+          it 'can be founded only from phase 4' do
+            expect(game.can_par?(fec, game.current_entity)).to be(false)
+            game.export_train_to_fc! until game.phase.name == '4'
+            expect(game.can_par?(fec, game.current_entity)).to be(true)
+          end
+
+          it 'places its free home station in an empty, unreserved city slot at its first turn' do
+            game.export_train_to_fc! until game.phase.name == '4'
+            float_major!(fec)
+            until game.current_entity == fec
+              step = game.round.active_step
+              train = step.actions(game.current_entity).include?('buy_train') && ms.trains.empty? &&
+                      step.buyable_trains(ms).find { |t| t.track_type == :broad && !game.wagon?(t) }
+              train ? act(Engine::Action::BuyTrain, train: train, price: train.price) : act(Engine::Action::Pass)
+            end
+
+            step = game.round.active_step
+            expect(step).to be_a(Engine::Step::HomeToken)
+            hexes = step.pending_token[:hexes]
+            expect(hexes).not_to be_empty
+            expect(hexes.map(&:id)).not_to include(game.corporation_by_id('CVC').coordinates)
+
+            city = hexes.first.tile.cities.first
+            cash = fec.cash
+            act(Engine::Action::PlaceToken, fec, city: city, slot: city.get_slot(fec))
+
+            expect(city.tokened_by?(fec)).to be(true)
+            expect(fec.cash).to eq(cash)
           end
         end
       end

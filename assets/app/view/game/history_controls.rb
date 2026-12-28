@@ -8,6 +8,7 @@ module View
   module Game
     class HistoryControls < Snabberb::Component
       include Actionable
+
       needs :last_action_id, default: 0
       needs :game, store: true
       needs :round_history, default: nil, store: true

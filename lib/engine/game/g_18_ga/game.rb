@@ -11,6 +11,7 @@ require_relative 'phases'
 require_relative '../base'
 require_relative '../company_price_50_to_150_percent'
 require_relative '../cities_plus_towns_route_distance_str'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -25,6 +26,7 @@ module Engine
         include G18GA::Phases
 
         include CitiesPlusTownsRouteDistanceStr
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 

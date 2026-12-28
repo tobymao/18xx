@@ -47,6 +47,10 @@ class User < Base
     settings.delete('webhook_url') if settings['webhook'] != 'custom'
   end
 
+  def reset_settings
+    (SETTINGS - %w[consent]).each { |key| settings.delete(key) }
+  end
+
   def self.canonical_email(email)
     EmailCanonical.normalize(email)
   end
@@ -93,7 +97,7 @@ class User < Base
   def password=(new_password)
     raise 'Password cannot be empty' if new_password.empty?
 
-    super Argon2::Password.create(new_password)
+    super(Argon2::Password.create(new_password))
   end
 
   def can_reset?

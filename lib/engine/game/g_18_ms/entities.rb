@@ -35,8 +35,8 @@ module Engine
             revenue: 10,
             desc: 'The owning Major Corporation may lay one or two extra yellow tiles for free. This extra tile lay '\
                   'must extend existing track and could be used to extend from a yellow or green tile played as a '\
-                  "corporation's normal tile lay. This ability can only be used once during a single operating round, and"\
-                  ' using it does not close the Private Company. Birmingham Southern Railroad can be bought for exactly '\
+                  "corporation's normal tile lay. This ability can only be used once during a single operating round, and "\
+                  'using it does not close the Private Company. Birmingham Southern Railroad can be bought for exactly '\
                   'face value during OR 1 by an operating Major Corporation if the president owns the Private Company.',
             sym: 'BS',
             abilities: [

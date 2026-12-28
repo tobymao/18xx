@@ -8,7 +8,7 @@ module Engine
       module Step
         class Token < Engine::Step::Token
           def process_place_token(action)
-            raise GameError, 'That location is reserved for SFMA' unless @game.check_token_hex(action.entity, action.city.hex)
+            raise GameError, 'That location is reserved for SFMA' unless @game.check_token_hex?(action.entity, action.city.hex)
 
             super
 
@@ -18,7 +18,7 @@ module Engine
           end
 
           def tokener_available_hex(entity, hex)
-            super && @game.check_token_hex(entity, hex)
+            super && @game.check_token_hex?(entity, hex)
           end
         end
       end

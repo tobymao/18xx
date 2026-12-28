@@ -99,11 +99,11 @@ module Engine
             # company is deleted from @companies when they are won, so we can't loop
             # through @companies instead of @bids.
             @bids.each do |company, bids|
-              resolve_bids_for_company(company, bids)
+              resolve_bids_for_company!(company, bids)
             end
           end
 
-          def resolve_bids_for_company(company, bids)
+          def resolve_bids_for_company!(company, bids)
             return if bids.empty?
 
             high_bid = highest_bid(company)

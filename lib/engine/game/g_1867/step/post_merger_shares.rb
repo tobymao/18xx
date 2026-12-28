@@ -75,7 +75,7 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle
+            return false unless bundle
 
             corporation == bundle.corporation &&
               bundle.percent == 10 &&

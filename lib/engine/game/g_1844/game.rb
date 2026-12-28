@@ -300,6 +300,17 @@ module Engine
           @p7 ||= company_by_id('P7')
         end
 
+        def price_movement_chart
+          [
+            ['Action', 'Share Price Change'],
+            ['Dividend 0 or withheld', '1 ←'],
+            ['Dividend paid', '1 →'],
+            ['One or more shares sold', '1 ↓'],
+            ['One or more shares in market at end of SR', '1 ←'],
+            ['Corporation sold out at end of SR', '1 ↑'],
+          ]
+        end
+
         def setup
           setup_destinations
           setup_offboard_bonuses
@@ -410,14 +421,14 @@ module Engine
             owners[t.owner.name] += 1 if t.owner && t.owner != @depot
           end
 
-          @log << "-- Event: #{name} trains downgrade to #{downgrade_name} trains" \
-                  " (#{owners.map { |c, t| "#{c} x#{t}" }.join(', ')}) --"
+          @log << "-- Event: #{name} trains downgrade to #{downgrade_name} trains " \
+                  "(#{owners.map { |c, t| "#{c} x#{t}" }.join(', ')}) --"
         end
 
         def form_sbb!
           @log << '-- Event: SBB forms --'
 
-          @stock_market.set_par(sbb, @stock_market.share_prices_with_types(%i[par_1]).first)
+          par_corporation(sbb, @stock_market.share_prices_with_types(%i[par_1]).first)
           sbb.floatable = true
           sbb.ipoed = true
           sbb.floated = true
@@ -439,8 +450,8 @@ module Engine
 
             num_trains = corp.trains.size
             if num_trains.positive?
-              @log << "#{sbb.name} receives #{num_trains} train#{num_trains == 1 ? '' : 's'}:" \
-                      " #{corp.trains.map(&:name).join(', ')}"
+              @log << "#{sbb.name} receives #{num_trains} train#{'s' unless num_trains == 1}: " \
+                      "#{corp.trains.map(&:name).join(', ')}"
               transfer(:trains, corp, sbb)
             end
 
@@ -541,8 +552,8 @@ module Engine
           @log << "#{president.name} becomes the president of #{sbb.name}"
         end
 
-        def player_value(player)
-          super - (player.companies & privates).sum(&:value)
+        def player_companies_value(player)
+          (player.companies - privates).sum(&:value)
         end
 
         def init_stock_market
@@ -667,7 +678,7 @@ module Engine
             else 0
             end
           corporation.tokens.slice!(num_tokens..-1)
-          @log << "#{corporation.name} receives #{num_tokens} token#{num_tokens > 1 ? 's' : ''}"
+          @log << "#{corporation.name} receives #{num_tokens} token#{'s' if num_tokens > 1}"
           return unless corporation == fnm
 
           @share_pool.transfer_shares(ShareBundle.new(corporation.shares_of(corporation).take(3)), @share_pool)

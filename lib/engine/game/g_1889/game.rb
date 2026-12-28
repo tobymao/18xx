@@ -5,6 +5,7 @@ require_relative 'map'
 require_relative 'meta'
 require_relative 'step/special_track'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -13,6 +14,7 @@ module Engine
         include_meta(G1889::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '¥%s'
 

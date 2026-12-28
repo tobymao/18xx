@@ -7,6 +7,7 @@ module Engine
   module Step
     class HomeToken < Base
       include Tokener
+
       ACTIONS = %w[place_token].freeze
 
       def actions(entity)

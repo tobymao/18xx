@@ -96,7 +96,7 @@ module Engine
 
         # create a placeholder 'company' for shares in IPO
         def convert_share_to_company(share)
-          description = "Certificate for #{share.percent}\% of #{share.corporation.full_name}."
+          description = "Certificate for #{share.percent}% of #{share.corporation.full_name}."
           presidency_share = share.corporation.presidents_share.id
           ability = Engine::Ability::Shares.new(type: 'shares', shares: presidency_share)
           company = Company.new(
@@ -228,7 +228,7 @@ module Engine
             corporation[:max_ownership_percent] = 70
             corporation[:min_price] = 1
             initiated_corp = G1862Solo::Corporation.new(
-              **corporation.merge(corporation_opts),
+              **corporation, **corporation_opts,
             )
             initiated_corp.presidents_share.buyable = false
             initiated_corp
@@ -268,7 +268,7 @@ module Engine
           timeline << if @all_permits.empty?
                         'Permits left to assign: None'
                       else
-                        "Permits left to assign: #{@all_permits.map(&:to_s).join(', ')}"
+                        "Permits left to assign: #{@all_permits.join(', ')}"
                       end
 
           all_rows_indexes.each do |i|
@@ -291,7 +291,7 @@ module Engine
           status << %w[Chartered bold] if @chartered[corp]
           status << ["Par: #{format_currency(corp.original_par_price.price)}"] if corp.ipoed
           status << ['Cannot start'] if @all_permits.empty? && !corp.ipoed
-          status << ["Permits: #{@permits[corp].map(&:to_s).join(',')}"] if corp.floated?
+          status << ["Permits: #{@permits[corp].join(',')}"] if corp.floated?
           status
         end
 

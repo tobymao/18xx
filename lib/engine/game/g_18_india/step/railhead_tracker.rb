@@ -24,16 +24,9 @@ module Engine
             return nil unless @round.pending_tokens.empty? # by placed yellow OO tile
             return [] if @round.laid_yellow_hexes.empty?
 
-            # check simple case of only one or two 'white' neighbor connected to prior tile => return without walking
-            last_tile = @round.laid_yellow_hexes.last.tile
-            unless [1, 6].include?(last_tile.exits.size) # exclude triple town tiles (6 exits) and OO tiles (1 exit)
-              empty_neighbors = empty_neighbors(last_tile.hex, last_tile.exits)
-              return empty_neighbors if [1, 2].include?(empty_neighbors.size)
-            end
-
             corp = @round.current_operator
             railheads = corp.placed_tokens.map(&:city)
-            placed_paths = @round.laid_yellow_hexes.map(&:tile).map(&:paths) # paths on all previously laid yellow hexes
+            placed_paths = @round.laid_yellow_hexes.map { |hex| hex.tile.paths } # paths on all previously laid yellow hexes
 
             next_hexes = []
             railheads.each do |railhead|
@@ -43,7 +36,7 @@ module Engine
                 next if empty_neighbors.empty?
 
                 # check if visited path has at least one path from all placed tiles (triple town tiles may have unused paths)
-                next unless placed_paths.all? { |paths_on_tile| !(paths_on_tile & visited_paths.keys).empty? }
+                next unless placed_paths.all? { |paths_on_tile| paths_on_tile.intersect?(visited_paths.keys) }
 
                 # confirm that placed tiles are visited in the correct sequence along the visited path
                 sequence = placed_paths.map { |tile_paths| tile_paths.map { |p| visited_paths.keys.index(p) }.compact.min }
@@ -62,7 +55,7 @@ module Engine
           def connected_to_track_laying_path?(hex)
             return true if @game.loading
             return true if @round.laid_yellow_hexes.empty?
-            return unless hex.tile.color == :white
+            return false unless hex.tile.color == :white
 
             @round.next_empty_hexes = calculate_railhead_hexes if @round.next_empty_hexes.nil?
             @round.next_empty_hexes.include?(hex)

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'engine/auto_router'
 
 require 'find'
 require 'json'
@@ -76,6 +77,46 @@ module Engine
           expect(game.process_action(action).exception).to be_a(GameError)
           expect(game.current_entity.shares.length).to be 6
         end
+      end
+    end
+
+    describe '74045' do
+      let(:game) { fixture_at_action(466) }
+      let(:corporation) { game.current_entity }
+      let(:trains) { game.route_trains(corporation) }
+      let(:pullman) { trains.find { |train| game.pullman?(train) } }
+      let(:three_train) { trains.find { |train| train.name == '3' } }
+      let(:router) { AutoRouter.new(game) }
+      let(:candidates) { router.path(trains, corporation).first }
+
+      def stop_ids(routes)
+        routes.map { |route| route.hexes.first.id }
+      end
+
+      it 'offers the auto-router a Pullman route (issue 7660) for every connected city and off-board' do
+        expect(corporation.name).to eq('BNR')
+        expect(stop_ids(candidates[pullman])).to contain_exactly('A10', 'B17', 'B19', 'D13')
+      end
+
+      it 'lets the Pullman run only to a stop on another route' do
+        best = candidates[three_train].first
+        end_stop, middle_stop, off_route = %w[A10 B17 D13].map do |hex_id|
+          candidates[pullman].find { |route| route.hexes.first.id == hex_id }
+        end
+
+        expect(router.real_revenue([best, end_stop])).to eq(210)
+        expect(router.real_revenue([best, middle_stop])).to eq(180)
+        expect(router.real_revenue([best, off_route])).to eq(-1)
+        expect(router.real_revenue([end_stop])).to eq(-1)
+        expect { end_stop.revenue }.to raise_error(GameError, 'Pullman cannot be run alone')
+      end
+
+      it 'offers every Pullman stop when the other train already has a route using all the track there' do
+        prefilled = candidates[three_train].find { |route| route.hexes.map(&:id) == %w[B13 D15 C16 B17 B19 B21] }
+        routes = router.path(trains, corporation, routes: [prefilled]).first
+
+        expect(routes[three_train]).to eq([prefilled])
+        expect(stop_ids(routes[pullman])).to include('B17', 'B19')
       end
     end
   end

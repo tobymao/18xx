@@ -113,7 +113,7 @@ MessageBus.subscribe '/turn' do |msg|
     next true if /@(msn|hotmail|outlook|live|passport|icloud|yahoo)/.match?(user.email.downcase)
     next true if notifications != 'email'
     next false if data['force']
-    next true if (Bus[Bus::USER_TS % user.id].to_i || minute_ago) > minute_ago
+    next true if Bus[Bus::USER_TS % user.id].to_i > minute_ago
 
     email_sent = user.settings['email_sent'] || 0
     email_sent > minute_ago

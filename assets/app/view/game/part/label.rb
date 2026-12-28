@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require 'view/game/part/base'
+require 'view/game/part/small_item'
 
 module View
   module Game
     module Part
       # letter label, like "Z", "H", "OO"
       class Label < Base
+        include SmallItem
+
         needs :label
 
         # left of center
@@ -206,9 +209,16 @@ module View
           end
         end
 
+        def parts_for_loc
+          [@label]
+        end
+
         def render_part
+          attrs = { transform: 'scale(1.5)' }
+          attrs[:stroke] = 'none' if @label.to_s.include?("\uFE0F")
+
           h(:g, { attrs: { transform: "#{translate} #{rotation_for_layout}" } }, [
-            h('text.tile__text', { attrs: { transform: 'scale(1.5)' } }, @label.to_s),
+            h('text.tile__text', { attrs: attrs }, @label.to_s),
           ])
         end
       end

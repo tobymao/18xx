@@ -12,6 +12,7 @@ module Engine
         # no existing nodes connected to the path.
         class PathNode < Engine::Part::Node
           def initialize(path)
+            super()
             @path = path
           end
 

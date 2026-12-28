@@ -13,7 +13,7 @@ module Mail
     uri = URI.parse(API_PATH)
     req = Net::HTTP::Post.new(uri)
     req.body = URI.encode_www_form(
-      'apikey' => ENV['ELASTIC_KEY'],
+      'apikey' => ENV.fetch('ELASTIC_KEY', nil),
       'subject' => subject,
       'from' => 'no-reply@18xx.games',
       'to' => user.email,

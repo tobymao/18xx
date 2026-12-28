@@ -20,7 +20,7 @@ module Engine
               action = Engine::Action::LayTile.new(action.entity, tile: tile, hex: action.hex, rotation: 0)
             end
 
-            super(action)
+            super
             return unless @game.tunnel_companies.include?(action.entity)
 
             action.tile.hex.assign!(action.entity.id)
@@ -49,7 +49,7 @@ module Engine
             tunnel_track_path = tile.paths.find { |p| p.track == :narrow }
             super &&
               tunnel_track_path.exits.none? { |edge| hex.neighbors[edge]&.tile&.color == :purple } &&
-              (hex.tile.paths.flat_map(&:exits) & tunnel_track_path.exits).empty?
+              !hex.tile.paths.flat_map(&:exits).intersect?(tunnel_track_path.exits)
           end
 
           def check_track_restrictions!(entity, old_tile, new_tile)

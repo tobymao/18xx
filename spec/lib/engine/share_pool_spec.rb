@@ -15,7 +15,7 @@ module Engine
     let(:subject) { game.share_pool }
 
     before :each do
-      game.stock_market.set_par(corporation, share_price)
+      game.par_corporation(corporation, share_price)
       game.send(:next_round!)
     end
 
@@ -41,6 +41,39 @@ module Engine
         expect(player_1.cash).to eq(370)
         expect(player_1.percent_of(corporation)).to eq(50)
         expect(corporation.president?(player_1)).to be_truthy
+      end
+
+      describe 'auto actions when another player buys the presidency' do
+        let(:game) { Game::G1889::Game.new(%w[a b c], user: 'a') }
+        let(:auto_buy) { Action::ProgramBuyShares.new(player_1, corporation: corporation, until_condition: 5) }
+        let(:auto_pass) { Action::ProgramSharePass.new(player_1) }
+        let(:unconditional_pass) { Action::ProgramSharePass.new(player_1, unconditional: true) }
+        let(:merger_pass) { Action::ProgramMergerPass.new(player_1) }
+
+        before do
+          subject.buy_shares(player_1, corporation.shares[0])
+          2.times { subject.buy_shares(player_2, corporation.shares.first) }
+          game.programmed_actions[player_1].push(auto_buy, auto_pass, unconditional_pass, merger_pass)
+          game.programmed_actions[player_3] << Action::ProgramSharePass.new(player_3)
+        end
+
+        it 'turns off Auto Buy and conditional Auto Pass for the outgoing president only' do
+          subject.buy_shares(player_2, corporation.shares.first)
+
+          expect(corporation.owner).to eq(player_2)
+          expect(game.programmed_actions[player_1]).to eq([unconditional_pass, merger_pass])
+          expect(game.programmed_actions[player_3].size).to eq(1)
+          expect(game.log.map(&:message)).to include(
+            "-- Disabled programmed action 'Pass in Stock Round' due to 'b became president of #{corporation.name}'"
+          )
+        end
+
+        it 'keeps them on while the president stays the same' do
+          subject.buy_shares(player_3, corporation.shares.first)
+
+          expect(corporation.owner).to eq(player_1)
+          expect(game.programmed_actions[player_1].size).to eq(4)
+        end
       end
 
       it 'can swap presidency' do
@@ -181,6 +214,33 @@ module Engine
       end
     end
 
+    describe '#transfer_shares of the whole presidents share to another player' do
+      before :each do
+        subject.buy_shares(player_1, corporation.presidents_share)
+      end
+
+      it 'makes the receiver president when they tie a third player' do
+        2.times { subject.buy_shares(player_3, corporation.shares.first) }
+
+        subject.transfer_shares(corporation.presidents_share.to_bundle, player_2)
+
+        expect(corporation.owner).to eq(player_2)
+        expect(player_2.percent_of(corporation)).to eq(20)
+        expect(player_3.percent_of(corporation)).to eq(20)
+        expect(subject.percent_of(corporation)).to eq(0)
+      end
+
+      it 'makes the receiver president when they tie the previous president' do
+        2.times { subject.buy_shares(player_1, corporation.shares.first) }
+
+        subject.transfer_shares(corporation.presidents_share.to_bundle, player_2)
+
+        expect(corporation.owner).to eq(player_2)
+        expect(player_2.percent_of(corporation)).to eq(20)
+        expect(player_1.percent_of(corporation)).to eq(20)
+      end
+    end
+
     describe '1846' do
       context 'receivership' do
         let(:game) { Game::G1846::Game.new(%w[a b c]) }
@@ -188,7 +248,7 @@ module Engine
         let(:step) { game.round.active_step }
 
         before :each do
-          game.stock_market.set_par(corporation, game.stock_market.par_prices[0])
+          game.par_corporation(corporation, game.stock_market.par_prices[0])
           corporation.ipoed = true
           corporation.owner = subject
 

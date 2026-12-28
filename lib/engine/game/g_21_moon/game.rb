@@ -206,6 +206,34 @@ module Engine
           'X3' => %w[X5 X6 X7],
         }.freeze
 
+        TIMELINE = [
+          [
+            { type: :PRE },
+            { type: :SR, label: 'SR 1' },
+            { type: :CR, label: 'CR 1', color: :yellow },
+            { type: :OR, label: 'OR 1.1' },
+            { type: :OR, label: 'OR 1.2' },
+            { type: :SR, label: 'SR 2' },
+            { type: :CR, label: 'CR 2', color: :yellow },
+            { type: :OR, label: 'OR 2.1' },
+            { type: :OR, label: 'OR 2.2' },
+            { type: :SR, label: 'SR 3' },
+            { type: :CR, label: 'CR 3', color: :yellow },
+            { type: :OR, label: 'OR 3.1' },
+            { type: :OR, label: 'OR 3.2' },
+            { type: :SR, label: 'SR 4' },
+            { type: :CR, label: 'CR 4', color: :yellow },
+            { type: :OR, label: 'OR 4.1' },
+            { type: :OR, label: 'OR 4.2' },
+            { type: :SR, label: 'SR 5' },
+            { type: :CR, label: 'CR 5', color: :yellow },
+            { type: :OR, label: 'OR 5.1' },
+            { type: :OR, label: 'OR 5.2' },
+            { type: :OR, label: 'OR 5.3' },
+            { type: :End },
+          ],
+        ].freeze
+
         def reservation_corporations
           corporations + minors
         end
@@ -355,7 +383,7 @@ module Engine
 
         def after_buy_company(player, company, _price)
           super
-          return ols_start(player) if company.sym == 'OLS'
+          ols_start(player) if company.sym == 'OLS'
         end
 
         def after_sell_company(buyer, company, _price, _seller)
@@ -617,11 +645,11 @@ module Engine
         end
 
         def east_stop?(stops)
-          stops.find { |stop| (stop.groups.include?('E0') || stop.groups.include?('E1'))  }
+          stops.find { |stop| stop.groups.include?('E0') || stop.groups.include?('E1') }
         end
 
         def west_stop?(stops)
-          stops.find { |stop| (stop.groups.include?('W0') || stop.groups.include?('W1'))  }
+          stops.find { |stop| stop.groups.include?('W0') || stop.groups.include?('W1') }
         end
 
         def check_distance(route, visits, train = nil)
@@ -729,7 +757,7 @@ module Engine
         end
 
         def intersects?(route_a, route_b)
-          !(route_a.visited_stops & route_b.visited_stops).empty?
+          route_a.visited_stops.intersect?(route_b.visited_stops)
         end
 
         def check_route_combination(routes)
@@ -846,34 +874,6 @@ module Engine
           true
         end
 
-        def progress_information
-          [
-            { type: :PRE },
-            { type: :SR, name: '1' },
-            { type: :CR, name: '1', color: :yellow },
-            { type: :OR, name: '1.1' },
-            { type: :OR, name: '1.2' },
-            { type: :SR, name: '2' },
-            { type: :CR, name: '2', color: :yellow },
-            { type: :OR, name: '2.1' },
-            { type: :OR, name: '2.2' },
-            { type: :SR, name: '3' },
-            { type: :CR, name: '3', color: :yellow },
-            { type: :OR, name: '3.1' },
-            { type: :OR, name: '3.2' },
-            { type: :SR, name: '4' },
-            { type: :CR, name: '4', color: :yellow },
-            { type: :OR, name: '4.1' },
-            { type: :OR, name: '4.2' },
-            { type: :SR, name: '5' },
-            { type: :CR, name: '5', color: :yellow },
-            { type: :OR, name: '5.1' },
-            { type: :OR, name: '5.2' },
-            { type: :OR, name: '5.3' },
-            { type: :End },
-          ]
-        end
-
         def separate_treasury?
           true
         end
@@ -886,7 +886,7 @@ module Engine
           return 'Not available until SR3' unless corporation_available?(corp)
           return if @end_bonuses[corp].empty?
 
-          "End game bonus#{@end_bonuses[corp].one? ? '' : 'es'}: #{@end_bonuses[corp].join(',')}"
+          "End game bonus#{'es' unless @end_bonuses[corp].one?}: #{@end_bonuses[corp].join(',')}"
         end
 
         def player_value(player)
@@ -912,7 +912,7 @@ module Engine
             next if @end_bonuses[c].empty?
 
             cnt = @end_bonuses[c].size
-            @log << "#{c.name} - #{cnt} bonus token#{cnt > 1 ? 's' : ''} (#{format_currency(cnt * END_BONUS_VALUE)} per share)"
+            @log << "#{c.name} - #{cnt} bonus token#{'s' if cnt > 1} (#{format_currency(cnt * END_BONUS_VALUE)} per share)"
           end
           bstring = @players.reject(&:bankrupt).map do |p|
             next unless end_game_bonus_value(p).positive?
@@ -1087,7 +1087,7 @@ module Engine
         def legal_tile_rotation?(entity, hex, tile)
           return true if entity.corporation? && entity.companies.find { |c| c.sym == 'SBC' }
 
-          tile.exits.none? { |edge| hex.tile.borders.any? { |border| border.edge == edge } }
+          (tile.exits - hex.tile.exits).none? { |edge| hex.tile.borders.any? { |border| border.edge == edge } }
         end
 
         def terminal_company

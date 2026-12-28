@@ -113,7 +113,7 @@ module Engine
           'Q23' => 'Melton Constable',
         }.freeze
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         UNIT1_TILES = {
           '1' => 1,
           '2' => 1,
@@ -162,7 +162,6 @@ module Engine
           '67' => 1,
           '68' => 1,
         }.deep_freeze
-        # rubocop:enable Layout/LineLength
 
         UNIT2_TILES = {
           '1' => 1,
@@ -368,7 +367,7 @@ module Engine
           '47' => 1,
         }.freeze
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         K3_TILES = {
           '48' =>
           {
@@ -389,7 +388,6 @@ module Engine
             'code' => 'city=revenue:70,slots:3;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;label=OO',
           },
         }.deep_freeze
-        # rubocop:enable Layout/LineLength
 
         K5_TILES = {
           '15' => 1,
@@ -976,7 +974,7 @@ module Engine
                 hexes_coords, = ghexes[color].find { |_, v| v == value }
 
                 if hexes_coords
-                  next unless (hexes_coords & coords).empty?
+                  next if hexes_coords.intersect?(coords)
 
                   # this defintion is already used for this color => add the new coordinates to it
                   ghexes[color].delete(hexes_coords)

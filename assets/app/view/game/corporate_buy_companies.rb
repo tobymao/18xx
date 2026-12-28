@@ -7,6 +7,7 @@ module View
   module Game
     class CorporateBuyCompanies < Snabberb::Component
       include Actionable
+
       needs :selected_company, default: nil, store: true
 
       def render

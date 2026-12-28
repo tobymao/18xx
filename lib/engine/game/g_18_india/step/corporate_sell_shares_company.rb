@@ -73,7 +73,7 @@ module Engine
 
           # There are no restrictions on sales. Any amount can be sold to market
           def can_sell?(entity, bundle)
-            return unless bundle
+            return false unless bundle
             return false if entity != bundle.owner
 
             true

@@ -6,6 +6,7 @@ module View
   module Game
     class BuyValueInput < Snabberb::Component
       include Actionable
+
       needs :value
       needs :min_value
       needs :max_value

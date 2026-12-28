@@ -14,7 +14,6 @@
 .tags
 .DS_STORE
 *.swp
-/Gemfile.lock
 
 # rspec failure tracking
 .rspec_status
@@ -38,3 +37,11 @@ validate/
 .vscode
 
 .rerun
+
+# 1864 source material - copyrighted TraXX PDFs, not redistributable
+MAINLINE 1864 Forty-Niner Rules.pdf
+/map/
+/cards/
+
+# Claude Code local settings
+.claude/settings.local.json

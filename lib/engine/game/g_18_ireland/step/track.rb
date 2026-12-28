@@ -8,6 +8,7 @@ module Engine
       module Step
         class Track < Engine::Step::Track
           include NarrowTrack
+
           def hex_neighbors(entity, hex)
             all_hex_neighbors(entity, hex)
           end

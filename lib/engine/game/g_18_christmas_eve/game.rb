@@ -3,6 +3,7 @@
 require_relative 'meta'
 require_relative '../g_18_chesapeake/game'
 require_relative '../base'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -13,6 +14,7 @@ module Engine
         include_meta(G18ChristmasEve::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         BANK_CASH = 12_000
 
