@@ -304,6 +304,71 @@ describe Engine::Game::G1841::Game do
     end
   end
 
+  describe 'merger token messages' do
+    def merger_token_messages(game)
+      game.log.map(&:message).grep(/^(?:AFI and ATFA have |Remove |All old tokens are replaced by |CFCC keeps )/)
+    end
+
+    it 'explains an optional removal and that one token must stay on the board' do
+      game, = setup_merger([], tokens_a: %w[K11 K13], tokens_b: %w[J6 H12], unplaced_b: 1)
+
+      expect(merger_token_messages(game)).to eq(
+        [
+          'AFI and ATFA have 1 token on their charters. CFCC must keep at least 1 token on the board.',
+          'Remove up to 3 AFI and/or ATFA tokens from the board, or pass to have them replaced by CFCC tokens.',
+        ]
+      )
+    end
+
+    it 'explains an optional removal when the old corporations have more than five tokens in total' do
+      game, = setup_merger([], tokens_a: %w[K11 K13], tokens_b: %w[J6 H12], unplaced_b: 2)
+
+      expect(merger_token_messages(game)).to eq(
+        [
+          'AFI and ATFA have 2 tokens on their charters. CFCC must keep at least 1 token on the board. ' \
+          'CFCC can have at most 5 tokens.',
+          'Remove up to 3 AFI and/or ATFA tokens from the board, or pass to have them replaced by CFCC tokens.',
+        ]
+      )
+    end
+
+    it 'uses singular token wording for one optional removal' do
+      game, = setup_merger([], tokens_a: %w[K11], tokens_b: %w[J6], unplaced_b: 1)
+
+      expect(merger_token_messages(game)).to eq(
+        [
+          'AFI and ATFA have 1 token on their charters. CFCC must keep at least 1 token on the board.',
+          'Remove up to 1 AFI and/or ATFA token from the board, or pass to have it replaced by CFCC tokens.',
+        ]
+      )
+    end
+
+    it 'requires a range of removals when more than five tokens are on the board' do
+      game, = setup_merger([], tokens_a: %w[K11 K13 K15], tokens_b: %w[L12 S11 H12])
+
+      expect(merger_token_messages(game)).to eq(
+        [
+          'AFI and ATFA have no tokens on their charters. CFCC must keep at least 2 tokens on the board. ' \
+          'CFCC can have at most 5 tokens.',
+          'Remove 1 to 4 AFI and/or ATFA tokens from the board. The rest are replaced by CFCC tokens.',
+        ]
+      )
+    end
+
+    it 'explains what happens when there is nothing to choose' do
+      game, target = setup_merger([], tokens_a: %w[K11], tokens_b: %w[J6])
+
+      expect(merger_token_messages(game)).to eq(
+        [
+          'AFI and ATFA have no tokens on their charters. CFCC must keep at least 2 tokens on the board.',
+          'All old tokens are replaced by CFCC tokens.',
+        ]
+      )
+      expect(game.round.active_step).not_to be_a(Engine::Game::G1841::Step::RemoveTokens)
+      expect(token_locations(target)).to contain_exactly('K11', 'J6')
+    end
+  end
+
   [[], [:version_1]].each do |optional_rules|
     version = optional_rules.include?(:version_1) ? '1' : '2'
 

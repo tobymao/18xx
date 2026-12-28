@@ -1673,29 +1673,23 @@ module Engine
             total_token_cnt = set_merger_token_count
             unplaced_token_cnt = total_token_cnt - map_token_cnt
 
-            max_unplaced = [unplaced_token_cnt, @merger_token_cnt - 1].min
-
             min_to_remove = [map_token_cnt - 5, 0].max
             max_to_remove = [map_token_cnt - 1, map_token_cnt + unplaced_token_cnt - 2].min
             max_to_remove = [max_to_remove, 0].max
 
-            @log << "#{@merger_target.name} will have up to #{@merger_token_cnt} tokens. "\
-                    "Up to #{max_unplaced} tokens can be on the charter."
-            @log << "Any token of #{@merger_corpa.name} or #{@merger_corpb.name} left on the map will be "\
-                    "automatically replaced by a token of #{@merger_target.name}"
+            log_merger_token_message(total_token_cnt, map_token_cnt, unplaced_token_cnt, min_to_remove, max_to_remove)
           end
 
           if max_to_remove.positive?
-            @log << if min_to_remove.zero?
-                      "May remove up to #{max_to_remove} token(s) of #{@merger_corpa.name} "\
-                        "and/or #{@merger_corpb.name} from map"
-                    elsif min_to_remove == max_to_remove
-                      "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name} "\
-                        "and/or #{@merger_corpb.name} from map"
-                    else
-                      "Must remove #{min_to_remove} to #{max_to_remove} tokens of "\
-                        "#{@merger_corpa.name} and/or #{@merger_corpb.name} from map"
-                    end
+            if @merger_tuscan
+              @log << if min_to_remove == max_to_remove
+                        "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name} "\
+                          "and/or #{@merger_corpb.name} from map"
+                      else
+                        "Must remove #{min_to_remove} to #{max_to_remove} tokens of "\
+                          "#{@merger_corpa.name} and/or #{@merger_corpb.name} from map"
+                      end
+            end
             @round.pending_removals << {
               entity: @merger_target.player ? @merger_target : @merger_decider,
               hexes: hexes,
@@ -1708,6 +1702,51 @@ module Engine
           else
             merger_finish
           end
+        end
+
+        def token_word(count)
+          count == 1 ? 'token' : 'tokens'
+        end
+
+        def token_count_text(count)
+          return 'no tokens' if count.zero?
+
+          "#{count} #{token_word(count)}"
+        end
+
+        def log_merger_token_message(total_token_cnt, map_token_cnt, unplaced_token_cnt, min_to_remove, max_to_remove)
+          old_corporations = "#{@merger_corpa.name} and #{@merger_corpb.name}"
+          old_token_owner = "#{@merger_corpa.name} and/or #{@merger_corpb.name}"
+          target = @merger_target.name
+          min_kept = map_token_cnt - max_to_remove
+          keep_text = if min_kept.zero?
+                        "#{target} does not need to keep any tokens on the board."
+                      else
+                        "#{target} must keep at least #{token_count_text(min_kept)} on the board."
+                      end
+          line = "#{old_corporations} have #{token_count_text(unplaced_token_cnt)} on their charters. #{keep_text}"
+          line += " #{target} can have at most 5 tokens." if total_token_cnt > 5
+          @log << line
+
+          message = if max_to_remove.positive?
+                      if min_to_remove.zero?
+                        pronoun = max_to_remove == 1 ? 'it' : 'them'
+                        "Remove up to #{max_to_remove} #{old_token_owner} #{token_word(max_to_remove)} from the board, " \
+                          "or pass to have #{pronoun} replaced by #{target} tokens."
+                      elsif min_to_remove == max_to_remove
+                        "Remove #{min_to_remove} #{old_token_owner} #{token_word(min_to_remove)} from the board. " \
+                          "The rest are replaced by #{target} tokens."
+                      else
+                        "Remove #{min_to_remove} to #{max_to_remove} #{old_token_owner} tokens from the board. " \
+                          "The rest are replaced by #{target} tokens."
+                      end
+                    elsif total_token_cnt > 5
+                      "#{target} keeps #{@merger_token_cnt} tokens; the old tokens on the board are replaced by " \
+                        "#{target} tokens."
+                    else
+                      "All old tokens are replaced by #{target} tokens."
+                    end
+          @log << message
         end
 
         def swap_token(target, old_corp, old_token)
