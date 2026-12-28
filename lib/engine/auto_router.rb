@@ -362,6 +362,7 @@ module Engine
 
         connections[id] = true
 
+        bitfield = bitfield_from_connection(connection, hexside_bits)
         # count unique city and town stops
         city_stops = 0
         town_stops = 0
@@ -402,7 +403,6 @@ module Engine
         connection_cost = stop_limited?(trains) ? @game.auto_router_connection_cost(connection, corporation) : nil
 
         tokenless = !tokened_connection?(connection)
-        bitfield = nil
 
         # each train has opportunity to vote to abort a branch of this node's path-walk tree
         path_abort = trains.dup
@@ -415,7 +415,6 @@ module Engine
           end
           next if tokenless && needs_token[train]
 
-          bitfield ||= bitfield_from_connection(connection, hexside_bits)
           route = Engine::Route.new(
             @game,
             @game.phase,

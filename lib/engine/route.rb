@@ -294,17 +294,6 @@ module Engine
       raise ReusesCity, "Cannot use #{node.hex.name} twice" if node
     end
 
-    def check_groups!(visited)
-      groups = []
-      index = 0
-      while index < visited.size
-        groups.concat(visited[index].groups)
-        index += 1
-      end
-      repeated = groups.find { |group| groups.count(group) > 1 }
-      raise GameError, "Cannot use group #{repeated} more than once" if repeated
-    end
-
     def check_overlap!
       @game.check_overlap(@routes)
     end
@@ -314,12 +303,12 @@ module Engine
     end
 
     def ordered_paths
-      @ordered_paths ||= connection_data.each_with_object([]) do |c, ordered|
+      @ordered_paths ||= connection_data.flat_map do |c|
         cpaths = c[:chain][:paths]
         next if cpaths.empty?
 
-        ordered.concat(cpaths[0].nodes.include?(c[:left]) ? cpaths : cpaths.reverse)
-      end
+        cpaths[0].nodes.include?(c[:left]) ? cpaths : cpaths.reverse
+      end.compact
     end
 
     def ordered_hexes
@@ -380,7 +369,10 @@ module Engine
           end
           @game.check_route_token(self, token) unless supress_route_token_check
 
-          check_groups!(visited)
+          visited.flat_map(&:groups).flatten.group_by(&:itself).each do |key, group|
+            raise GameError, "Cannot use group #{key} more than once" unless group.one?
+          end
+
           check_terminals!
           check_other!
           check_route_combination! unless suppress_check_route_combination
