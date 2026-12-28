@@ -10,6 +10,7 @@ module Engine
         let(:p1) { game.players[0] }
         let(:cm) { game.corporation_by_id('CM') }
         let(:dl) { game.corporation_by_id('DL') }
+        let(:gj) { game.corporation_by_id('GJ') }
         let(:tec) { game.corporation_by_id('TEC') }
 
         def float(corporation, par)
@@ -37,6 +38,28 @@ module Engine
         def blizzard
           game.event_blizzard!
           game.action_processed(nil)
+        end
+
+        def give_trains(corporation, name, count)
+          game.depot.upcoming.select { |t| t.name == name }.first(count).each { |t| game.buy_train(corporation, t, :free) }
+        end
+
+        def play_until_buy_train
+          game.depot.upcoming.reject! { |t| %w[2 3 4].include?(t.name) }
+          game.instance_variable_set(:@round, game.new_operating_round(1))
+          game.round.setup
+          20.times do
+            break if game.round.active_step.is_a?(GFrost1831::Step::BuyTrain)
+
+            game.process_action(Engine::Action::Pass.new(game.current_entity))
+          end
+        end
+
+        def buy_first_five_train(corporation)
+          play_until_buy_train
+          train = game.depot.min_depot_train
+          game.process_action(Engine::Action::BuyTrain.new(corporation, train: train, price: train.price))
+          expect(game.exception&.message).to be_nil
         end
 
         def icons(hex_id)
@@ -149,24 +172,79 @@ module Engine
           float(dl, 70)
           station(cm, 'E10')
           station(dl, 'J9')
-          game.depot.upcoming.reject! { |t| %w[2 3 4].include?(t.name) }
-          game.instance_variable_set(:@round, game.new_operating_round(1))
-          game.round.setup
-          20.times do
-            break if game.round.active_step.is_a?(GFrost1831::Step::BuyTrain)
+          buy_first_five_train(cm)
 
-            game.process_action(Engine::Action::Pass.new(game.current_entity))
-          end
-          train = game.depot.min_depot_train
-
-          game.process_action(Engine::Action::BuyTrain.new(cm, train: train, price: train.price))
-
-          expect(game.exception&.message).to be_nil
           expect(cm).to be_closed
           expect(game.round.current_operator).to eq(dl)
         end
 
-        describe 'market and phase reference' do
+        it 'keeps the turn of the operating Corporation when another one above the train limit is removed' do
+          float(gj, 100)
+          float(dl, 90)
+          float(cm, 80)
+          station(gj, 'M6')
+          station(dl, 'F9')
+          station(cm, 'J9')
+          give_trains(dl, '3', 3)
+          game.bank.spend(1000, gj)
+          buy_first_five_train(gj)
+
+          expect(dl).to be_closed
+          expect(game.round.current_operator).to eq(gj)
+          expect(game.round.active_step).to be_a(GFrost1831::Step::BuyTrain)
+
+          game.process_action(Engine::Action::Pass.new(gj))
+
+          expect(game.round.current_operator).to eq(cm)
+        end
+
+        it 'moves on when the only trains the operating Corporation could buy belonged to a removed Corporation' do
+          float(gj, 100)
+          float(dl, 90)
+          float(cm, 80)
+          station(gj, 'M6')
+          station(dl, 'F9')
+          station(cm, 'J9')
+          give_trains(dl, '3', 1)
+          gj.spend(gj.cash - 540, game.bank)
+          buy_first_five_train(gj)
+
+          expect(dl).to be_closed
+          expect(gj.cash).to be_positive
+          expect(game.round.current_operator).to eq(cm)
+        end
+
+        it 'does not operate the next Corporation when the Blizzard removes it' do
+          float(gj, 100)
+          float(dl, 90)
+          float(cm, 80)
+          station(gj, 'M6')
+          station(dl, 'F9')
+          station(cm, 'J9')
+          give_trains(gj, '4', 1)
+          buy_first_five_train(gj)
+
+          expect(dl).to be_closed
+          expect(messages).not_to include('P1 operates DL')
+          expect(game.round.current_operator).to eq(cm)
+        end
+
+        it 'removes the Corporations in the same action when an Intervention triggers the Blizzard' do
+          float(cm, 100)
+          float(dl, 90)
+          station(cm, 'J9')
+          station(dl, 'F9')
+          game.depot.upcoming.reject! { |t| %w[2 3 4].include?(t.name) }
+          game.instance_variable_set(:@corporations_removed, 1)
+          game.stock_market.move(cm, [1, 0], force: true)
+
+          game.action_processed(nil)
+
+          expect(messages).to include('-- Event: Blizzard! --')
+          expect([cm, dl]).to all(be_closed)
+        end
+
+        describe 'market reference' do
           it 'shows the Favor penalty of the current Favor Regulation in the price movement chart' do
             expect(game.price_movement_chart).to include(['Faction Favor, sending Influence', '2 ←'],
                                                          ['Faction Favor, without Influence', '4 ←'])
@@ -175,16 +253,6 @@ module Engine
 
             expect(game.price_movement_chart).to include(['Faction Favor, sending Influence', '3 ←'],
                                                          ['Faction Favor, without Influence', '4 ←'])
-          end
-
-          it 'shows the phase events as phase statuses' do
-            statuses = game.class::PHASES.to_h { |phase| [phase[:name], phase[:status] || []] }
-
-            expect(statuses['3']).to include('parliament_opens')
-            expect(statuses['4']).to include('turmoil')
-            expect(statuses['5']).to eq(['blizzard'])
-            expect(statuses['6']).to eq(['turmoil'])
-            expect(statuses['D']).to eq(['turmoil'])
           end
         end
       end

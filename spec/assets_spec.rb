@@ -1188,7 +1188,7 @@ describe 'Assets' do
                                               'Lay yellow tile (plain): 1 Influence', 'Place a base: 5 Influence')
       end
 
-      it 'renders the price movement chart and the phase statuses' do
+      it 'renders the price movement chart and the train events' do
         game = frost_game_until_float
 
         expect(render_frost(game, '#market')).to include('Main Supporter of the Governing Faction during Turmoil',

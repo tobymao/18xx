@@ -141,7 +141,7 @@ module Engine
             train_limit: 4,
             tiles: %i[yellow green],
             operating_rounds: 2,
-            status: %w[can_buy_companies parliament_opens],
+            status: %w[can_buy_companies],
           },
           {
             name: '4',
@@ -149,7 +149,7 @@ module Engine
             train_limit: 3,
             tiles: %i[yellow green],
             operating_rounds: 2,
-            status: %w[can_buy_companies turmoil],
+            status: %w[can_buy_companies],
           },
           {
             name: '5',
@@ -157,7 +157,6 @@ module Engine
             train_limit: 2,
             tiles: %i[yellow green brown],
             operating_rounds: 3,
-            status: ['blizzard'],
           },
           {
             name: '6',
@@ -165,7 +164,6 @@ module Engine
             train_limit: 2,
             tiles: %i[yellow green brown],
             operating_rounds: 3,
-            status: ['turmoil'],
           },
           {
             name: 'D',
@@ -173,7 +171,6 @@ module Engine
             train_limit: 2,
             tiles: %i[yellow green brown gray],
             operating_rounds: 3,
-            status: ['turmoil'],
           },
         ].freeze
 
@@ -245,12 +242,6 @@ module Engine
           'parliament_opens' => ['Parliament Opens', 'Factions become available in the next Stock Round'],
           'turmoil' => ['Turmoil', 'Political turmoil — consequences depend on Parliament state'],
           'blizzard' => ['Blizzard', 'Yellow tiles on marked hexes are removed; isolated stations are eliminated'],
-        ).freeze
-
-        STATUS_TEXT = Base::STATUS_TEXT.merge(
-          'parliament_opens' => ['Parliament Opens', 'Factions are available for purchase'],
-          'turmoil' => ['Turmoil', 'Political turmoil triggered'],
-          'blizzard' => ['Blizzard', 'Blizzard event active — marked yellow tiles removed'],
         ).freeze
 
         FACTION_NAMES = {
@@ -1109,9 +1100,9 @@ module Engine
         end
 
         def action_processed(action)
-          remove_blizzard_corporations!
           repay_player_loans!
           super
+          remove_blizzard_corporations!
         end
 
         def repay_player_loans!
@@ -1231,19 +1222,30 @@ module Engine
           "#{corporation.name} (#{hex.name})"
         end
 
+        def blizzard_eliminated?(corporation)
+          @blizzard_eliminations.include?(corporation)
+        end
+
         def crowded_corps
-          super.reject(&:closed?)
+          super.reject { |corporation| corporation.closed? || blizzard_eliminated?(corporation) }
         end
 
         def remove_blizzard_corporations!
           return if @blizzard_eliminations.empty?
 
-          corporations = @blizzard_eliminations
-          @blizzard_eliminations = []
-          corporations.each do |corporation|
+          round_finished = @round.finished?
+          @blizzard_eliminations.each do |corporation|
             @log << "#{corporation.name} has no stations left after the Blizzard"
             remove_corporation!(corporation)
           end
+          @blizzard_eliminations = []
+          skip_entity_without_actions! unless round_finished
+        end
+
+        def skip_entity_without_actions!
+          @round.clear_cache!
+          @round.skip_steps
+          @round.next_entity! unless @round.active_step
         end
 
         def give_intervention_cards!(player)
