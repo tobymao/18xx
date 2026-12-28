@@ -63,6 +63,16 @@ module View
       MID_TOKEN_POS = (LEFT_TOKEN_POS + RIGHT_TOKEN_POS) / 2
       TOKEN_BORDER_WIDTH = 2
 
+      # Par cards
+      PAR_CARD_BORDER = '#7a7a7a'
+      PAR_CARD_WIDTH = 150
+      PAR_CARD_HEIGHT = 48
+      PAR_CARD_GAP = 5
+      PAR_PRICE_WIDTH = 35
+      PAR_LOGO_PAD = 2
+      PAR_LOGO_GAP = 3
+      PAR_LOGO_SPAN = PAR_CARD_WIDTH - (2 * BORDER) - PAR_PRICE_WIDTH - (2 * PAR_LOGO_PAD)
+
       # Hex markets
       HEX_WIDTH_TOTAL = 20
       HEX_PAD_FROM_CENTER = (HEX_WIDTH_TOTAL / 2) - BORDER
@@ -414,7 +424,7 @@ module View
 
           row = row_prices.each_with_index.map do |price, col_i|
             if price
-              corporations = price.corporations
+              corporations = @game.market_corporations(price)
               num = corporations.size
               spacing = num > 1 ? (RIGHT_TOKEN_POS - LEFT_TOKEN_POS) / (num - 1) : 0
               tokens = corporations.map.with_index { |corp, index| h(:img, token_props(corp, index, num, spacing)) }
@@ -438,7 +448,7 @@ module View
               end.compact
 
               first_price = false
-              h(:div, { style: cell_style(@box_style_2d, price.types) },
+              h(:div, { style: cell_style(@box_style_2d, @game.market_types(price)) },
                 [
                   h('div.xsmall_font', price.price),
                   h(:div, tokens),
@@ -452,6 +462,71 @@ module View
 
           h(:div, { style: { width: 'max-content' } }, row)
         end
+      end
+
+      def par_card_logos(corporations)
+        step = [TOKEN_SIZE + PAR_LOGO_GAP, (PAR_LOGO_SPAN - TOKEN_SIZE).to_f / (corporations.size - 1)].min
+
+        corporations.map.with_index do |corporation, index|
+          h(:img, {
+              attrs: { src: logo_for_user(corporation), title: corporation.name },
+              style: {
+                position: 'absolute',
+                left: "#{PAR_LOGO_PAD + (index * step)}px",
+                top: '50%',
+                transform: 'translateY(-50%)',
+                zIndex: corporations.size - index,
+                width: "#{TOKEN_SIZE}px",
+                height: "#{TOKEN_SIZE}px",
+                borderRadius: '50%',
+                boxShadow: "0 0 0 1px #{PAR_CARD_BORDER}",
+              },
+            })
+        end
+      end
+
+      def par_card(price, corporations)
+        color = COLOR_MAP[@game.class::STOCKMARKET_COLORS[price.type]] || color_for(:bg2)
+        filled = !corporations.empty?
+
+        price_style = {
+          width: "#{PAR_PRICE_WIDTH}px",
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: '1.05rem',
+          backgroundColor: filled ? color : "#{color}40",
+        }
+        price_style[:color] = contrast_on(color) if filled
+        price_text = h(:span, { style: filled ? { fontWeight: 'bold' } : { opacity: '0.72' } }, price.price)
+
+        card_style = {
+          display: 'flex',
+          width: "#{PAR_CARD_WIDTH}px",
+          height: "#{PAR_CARD_HEIGHT}px",
+          boxSizing: 'border-box',
+          border: "#{BORDER}px solid #{PAR_CARD_BORDER}",
+          borderRadius: '8px',
+          overflow: 'hidden',
+        }
+
+        h(:div, { style: card_style }, [
+          h(:div, { style: price_style }, [price_text]),
+          h(:div, { style: { position: 'relative', flex: '1' } }, par_card_logos(corporations)),
+        ])
+      end
+
+      def par_cards(rows)
+        row_style = { display: 'flex', flexWrap: 'wrap', gap: "#{PAR_CARD_GAP}px", marginTop: "#{PAR_CARD_GAP}px" }
+        cards = rows.map do |row|
+          h(:div, { style: row_style }, row.map { |price, corporations| par_card(price, corporations) })
+        end
+
+        h('div#par_prices', { style: { width: '0', minWidth: '100%', marginTop: '1rem' } }, [
+          h(:div, { style: { fontWeight: 'bold', fontSize: '1.2rem' } }, 'Par Prices'),
+          *cards,
+        ])
       end
 
       def logo_for_user(entity)
@@ -504,6 +579,8 @@ module View
             overflow: 'auto',
           },
         }
+        par_rows = @game.market_par_rows
+        grid = [h(:div, { style: { width: 'max-content' } }, [*grid, par_cards(par_rows)])] unless par_rows.empty?
         children << h(:div, grid_props, grid)
 
         if @explain_colors
@@ -567,7 +644,7 @@ module View
           ])
         end
 
-        children << h(ParChart) if @game.respond_to?(:par_chart) && @game.par_chart
+        children << h(ParChart, game: @game) if @game.respond_to?(:par_chart) && @game.par_chart
         children << h(LoanChart) if @game.respond_to?(:loan_chart)
 
         h(:div, children)
