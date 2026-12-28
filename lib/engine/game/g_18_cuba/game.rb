@@ -33,6 +33,7 @@ module Engine
         EBUY_FROM_OTHERS = :never
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = true
         EBUY_PRES_SWAP = false
+        SELL_AFTER = :operate
 
         DEPOT_CLASS = G18Cuba::Depot
 
