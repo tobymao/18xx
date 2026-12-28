@@ -1346,16 +1346,20 @@ module Engine
         swap = action.swap
         return unless swap
 
-        offer = offered_purchase_swap(action.entity, bundle)
+        offer = offered_purchase_swap(action)
         return if offer && !matching_bundles(swap.to_bundle, [offer.to_bundle]).empty?
 
         raise GameError, "Cannot buy #{bundle.percent}% of #{bundle.corporation.name} "\
                          "with a swap of #{swap.percent}% of #{swap.corporation.name}"
       end
 
-      def offered_purchase_swap(entity, bundle)
-        step = @round.active_step
-        return if !step.respond_to?(:swap_buy) || !bundle.shares.one?
+      def offered_purchase_swap(action)
+        entity = action.entity
+        bundle = action.bundle
+        return if action.purchase_for || !bundle.shares.one?
+
+        step = @round.step_for(entity, action.type)
+        return unless step.respond_to?(:swap_buy)
 
         step.swap_buy(entity, bundle.corporation, bundle.shares.first)
       end

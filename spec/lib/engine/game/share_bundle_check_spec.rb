@@ -255,6 +255,34 @@ module Engine
 
           expect(game.exception.message).to start_with('Cannot buy 20% of NdM with a swap of')
         end
+
+        it 'refuses the offered swap when buying for another player' do
+          other = game.player_by_id(3542)
+          for_other = purchase.merge('purchase_for' => other.id, 'purchase_for_type' => 'player')
+
+          expect { game.process_action(for_other, add_auto_actions: true) }.not_to change(other, :cash)
+          expect(game.exception.message).to eq('Cannot buy 10% of NdM with a swap of 5% of NdM')
+        end
+      end
+
+      it 'refuses a swap while a corporation is buying trains in 18MEX' do
+        game = Engine::Game.load(fixture_data('18MEX/13315'), at_action: 492)
+        game.share_by_id('NdM_2').transfer(game.share_pool)
+        ndm = game.corporation_by_id('NdM')
+        player = game.players.find { |p| p.shares_of(ndm).any? { |s| s.percent == 5 } }
+        swap = player.shares_of(ndm).find { |s| s.percent == 5 }
+        purchase = {
+          'type' => 'buy_shares',
+          'entity' => player.id,
+          'entity_type' => 'player',
+          'shares' => %w[NdM_2],
+          'percent' => 10,
+          'swap' => swap.id,
+        }
+        game.process_action(purchase, add_auto_actions: true)
+
+        expect(game.exception).to be_a(GameError)
+        expect(game.exception.message).to eq('Cannot buy 10% of NdM with a swap of 5% of NdM')
       end
 
       context "with part of a president's share offered by another player in 1841" do
