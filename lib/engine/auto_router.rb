@@ -177,6 +177,7 @@ module Engine
 
       @shared_track = {}
       @max_route_stops = {}
+      @tokened_nodes = {}
       @corporation = corporation
       @graph = @game.graph_for_entity(corporation)
       @nodes = @graph.connected_nodes(corporation).keys.sort_by do |node|
@@ -190,6 +191,7 @@ module Engine
         ]
       end
       @node_index = 0
+      @needs_token = @game.method(:check_route_token).owner == Game::Base
 
       @path_walk_timed_out = false
       @walk_count = 0
@@ -254,6 +256,7 @@ module Engine
       train_routes = @train_routes
       hexside_bits = @hexside_bits
       walk_count = @walk_count
+      needs_token = @needs_token
 
       walk_corporation = graph.no_blocking? ? nil : corporation
       graph.walk_token(node, corporation: walk_corporation, skip_paths: skip_paths, links: true,
@@ -269,6 +272,9 @@ module Engine
 
         paths = vp.keys
         next if ends_on_bare_track?(paths)
+
+        id = connection_id(paths)
+        next if !id || connections[id]
 
         chains = []
         chain = []
@@ -322,38 +328,16 @@ module Engine
           next unless left
 
           chains << { nodes: [left, nil], paths: [] }
-
-          # use the Local train's 1 city instead of any paths as their key;
-          # only 1 train can visit each city, but we want Locals to be able to
-          # visit multiple different cities if a corporation has more than one
-          # of them
-          id = [left]
-        else
-          # collect path ids for the connection signature
-          path_ids = []
-          chain_ids = []
-          chain_index = 0
-          while chain_index < chains.size
-            chain = chains[chain_index]
-            chain_paths = chain[:paths]
-            path_index = 0
-            while path_index < chain_paths.size
-              path_ids << chain_paths[path_index].object_id
-              path_index += 1
-            end
-            chain_ids << chain[:id] if chain_paths.empty?
-            chain_index += 1
-          end
-          path_ids.sort!
-          id = [path_ids, chain_ids]
+        elsif reuses_city?(chains)
+          next :abort
         end
-
-        next if connections[id]
 
         connection = chains.map do |c|
           { left: c[:nodes][0], right: c[:nodes][1], chain: c }
         end
         connections[id] = connection
+
+        next if needs_token && !tokened_connection?(connection)
 
         bitfield = bitfield_from_connection(connection, hexside_bits)
         # count unique city and town stops
@@ -434,6 +418,40 @@ module Engine
       @walk_count = walk_count
     end
 
+    def reuses_city?(chains)
+      return false if chains.size == 1
+
+      seen = {}
+      index = 0
+      while index < chains.size
+        left, right = chains[index][:nodes]
+        seen[left] = true
+        return true if right && seen[right] && !right.revisitable?
+
+        seen[right] = true
+        index += 1
+      end
+      false
+    end
+
+    def tokened_connection?(connection)
+      index = 0
+      while index < connection.size
+        conn = connection[index]
+        return true if tokened_node?(conn[:left]) || tokened_node?(conn[:right])
+
+        index += 1
+      end
+      false
+    end
+
+    def tokened_node?(node)
+      return false unless node
+      return @tokened_nodes[node] if @tokened_nodes.key?(node)
+
+      @tokened_nodes[node] = node.stops.any? { |stop| @game.city_tokened_by?(stop, @corporation) }
+    end
+
     def finish_path_search
       # Check that there are no duplicate hexside bits (algorithm error)
       LOGGER.debug do
@@ -463,6 +481,46 @@ module Engine
     def ends_on_bare_track?(paths)
       last = paths.last
       last.path? && last.nodes.empty?
+    end
+
+    def connection_id(paths)
+      first = paths[0]
+      # use the Local train's 1 city instead of any paths as their key;
+      # only 1 train can visit each city, but we want Locals to be able to
+      # visit multiple different cities if a corporation has more than one
+      # of them
+      return [first.nodes[0]] if paths.size == 1 && first.path? && first.nodes.size == 1
+
+      path_ids = []
+      chain_ids = []
+      connected_size = 0
+      left_stop = false
+      index = 0
+      while index < paths.size
+        path = paths[index]
+        if path.path?
+          path_ids << path.object_id
+          node_count = path.nodes.size
+          if node_count > 1 || (node_count == 1 && left_stop)
+            connected_size = path_ids.size
+            left_stop = false
+          elsif node_count == 1
+            left_stop = true
+          end
+        else
+          path_ids.pop while path_ids.size > connected_size
+          chain = path.chain
+          chain[:paths].each { |chain_path| path_ids << chain_path.object_id }
+          chain_ids << chain[:id] if chain[:paths].empty?
+          connected_size = path_ids.size
+          left_stop = false
+        end
+        index += 1
+      end
+      return if path_ids.size > connected_size
+
+      path_ids.sort!
+      [path_ids, chain_ids]
     end
 
     def walk_path_between_frames(callback)
@@ -535,26 +593,31 @@ module Engine
           // does not overlap the routes already chosen for its train group.
           // This is tighter than always using each train's single best route,
           // and is still an upper bound on any completion of this prefix.
-          let remaining_revenue = 0;
+          let max_revenue = routes_metadata.estimate_revenue + current_train_data.max_revenue;
           for (let train_data = current_train_data; train_data; train_data = train_data.next_train_data) {
             const group_bits = routes_metadata.bitfield[train_data.train_group];
+            const other_trains_revenue = max_revenue - best_route_revenue(train_data.routes);
             let best = 0;
+            // routes are sorted by revenue, so the first one that fits is the best
             for (const route of train_data.routes) {
-              if (!route || route.estimate_revenue <= best) {
-                continue;
+              if (!route || route.estimate_revenue <= 0) {
+                break;
               }
-              if (js_route_bitfield_conflicts(route.bitfield, group_bits)) {
-                continue;
+              if (other_trains_revenue + route.estimate_revenue <= this.best_revenue_so_far) {
+                break;
               }
-              best = route.estimate_revenue;
+              if (!js_route_bitfield_conflicts(route.bitfield, group_bits)) {
+                best = route.estimate_revenue;
+                break;
+              }
             }
-            remaining_revenue += best;
+            max_revenue = other_trains_revenue + best;
+            if (max_revenue <= this.best_revenue_so_far) {
+              return false;
+            }
           }
 
-          return (
-            routes_metadata.estimate_revenue + remaining_revenue >
-            this.best_revenue_so_far
-          );
+          return true;
         }
 
         // This is the helper function which does all the bookkeeping of metadata about the current route combo. It is likely
@@ -630,6 +693,7 @@ module Engine
               routes,
               train_group,
               next_train_data: train_data,
+              max_revenue: best_route_revenue(routes) + (train_data?.max_revenue ?? 0),
             };
           });
           this.find_best_combo([], this.get_empty_metadata(number_train_groups), train_data).then(() => {
@@ -663,7 +727,14 @@ module Engine
           starting_combo_metadata,
           current_train_data,
         ) {
+          const next_trains_revenue = current_train_data.next_train_data?.max_revenue ?? 0;
+
           for (let route of current_train_data.routes) {
+            const max_revenue = starting_combo_metadata.estimate_revenue + (route?.estimate_revenue ?? 0) + next_trains_revenue;
+            if (max_revenue <= this.best_revenue_so_far) {
+              continue;
+            }
+
             if (await this.check_if_we_should_break()) {
               return;
             }
@@ -719,6 +790,11 @@ module Engine
             return false;
           }
         }
+      }
+
+      function best_route_revenue(routes) {
+        "use strict";
+        return Math.max(routes[0]?.estimate_revenue ?? 0, 0);
       }
 
       function js_route_bitfield_conflicts(a, b) {

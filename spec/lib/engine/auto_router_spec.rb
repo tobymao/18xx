@@ -13,6 +13,32 @@ describe Engine::AutoRouter do
     expect { described_class.new(game).compute(corporation) }.to raise_error(NotImplementedError, 'missing title hook')
   end
 
+  describe '#path' do
+    it 'finds a legal loop after walking the same track in an order that reuses a city' do
+      fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))
+      game = Engine::Game.load(fixture, at_action: 708)
+      corporation = game.round.current_entity
+      train_routes, = described_class.new(game).path(game.route_trains(corporation), corporation, path_timeout: 600)
+
+      train_routes.each_value do |routes|
+        expect(routes.map { |route| route.hexes.map(&:id) }).to include(%w[W32 X33 X35 W32])
+      end
+    end
+
+    it 'builds routes only for track with a token' do
+      game = Engine::Game.load(JSON.parse(File.read('public/fixtures/1889/962.json')), at_action: 374)
+      corporation = game.round.active_step.current_entity
+      built = []
+      allow(Engine::Route).to receive(:new).and_wrap_original do |original, *args, **opts|
+        original.call(*args, **opts).tap { |route| built << route }
+      end
+      described_class.new(game).path(game.route_trains(corporation), corporation, path_timeout: 600)
+
+      expect(built).not_to be_empty
+      expect(built).to all(satisfy { |route| route.visited_stops.any? { |stop| stop.tokened_by?(corporation) } })
+    end
+  end
+
   describe '#path with routes passed in' do
     let(:game) { Engine::Game.load(JSON.parse(File.read('public/fixtures/1889/962.json')), at_action: 374) }
     let(:corporation) { game.round.active_step.current_entity }

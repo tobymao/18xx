@@ -227,20 +227,37 @@ module Engine
           @tile_company ||= company_by_id('TR')
         end
 
+        def compute_stops(route, _train = nil)
+          route.visited_stops
+        end
+
         def revenue_for(route, stops)
           revenue = super
 
-          raise GameError, 'Route visits same hex twice' if route.hexes.size != route.hexes.uniq.size
+          hexes = route.hexes
+          raise GameError, 'Route visits same hex twice' if hexes.size != hexes.uniq.size
 
           raise GameError, '3E must visit at least two paying revenue centers' if route.train.variant[:name] == '3E' &&
              stops.count { |h| !h.town? } <= 1
 
           revenue += 20 if route.corporation.assigned?(steamboat.id) && stops.find { |s| s.hex.assigned?(steamboat.id) }
 
-          hotels = stops.count { |h| h.tile.icons.any? { |i| i.name == route.corporation.id } }
-
           # 3E doesn't count hotels.
-          route.train.variant[:name] == '3E' ? revenue : revenue + (hotels * hotel_value)
+          return revenue if route.train.variant[:name] == '3E'
+
+          hotels = stops.count { |stop| hotel?(stop.tile, route.corporation) }
+          revenue + (hotels * hotel_value)
+        end
+
+        def hotel?(tile, corporation)
+          icons = tile.icons
+          index = 0
+          while index < icons.size
+            return true if icons[index].name == corporation.id
+
+            index += 1
+          end
+          false
         end
 
         def setup

@@ -249,13 +249,7 @@ module Engine
     end
 
     def hexes
-      # find unique node hexes
-      @hexes ||= connection_data
-        .flat_map { |c| [c[:left], c[:right]] }
-        .chunk(&:itself)
-        .to_a # opal has a bug that needs this conversion from enum
-        .map { |node, _| node.hex }
-        .compact
+      @hexes ||= unique_node_hexes
     end
 
     def all_hexes
@@ -292,6 +286,20 @@ module Engine
       end
     end
 
+    def check_groups!(visited)
+      groups = nil
+      index = 0
+      while index < visited.size
+        stop_groups = visited[index].groups
+        (groups ||= []).concat(stop_groups) unless stop_groups.empty?
+        index += 1
+      end
+      return unless groups
+
+      repeated, = groups.tally.find { |_, count| count > 1 }
+      raise GameError, "Cannot use group #{repeated} more than once" if repeated
+    end
+
     def check_overlap!
       @game.check_overlap(@routes)
     end
@@ -301,12 +309,12 @@ module Engine
     end
 
     def ordered_paths
-      @ordered_paths ||= connection_data.flat_map do |c|
+      @ordered_paths ||= connection_data.each_with_object([]) do |c, ordered|
         cpaths = c[:chain][:paths]
         next if cpaths.empty?
 
-        cpaths[0].nodes.include?(c[:left]) ? cpaths : cpaths.reverse
-      end.compact
+        ordered.concat(cpaths[0].nodes.include?(c[:left]) ? cpaths : cpaths.reverse)
+      end
     end
 
     def ordered_hexes
@@ -367,10 +375,7 @@ module Engine
           end
           @game.check_route_token(self, token) unless supress_route_token_check
 
-          visited.flat_map(&:groups).flatten.group_by(&:itself).each do |key, group|
-            raise GameError, "Cannot use group #{key} more than once" unless group.one?
-          end
-
+          check_groups!(visited)
           check_terminals!
           check_other!
           check_route_combination! unless suppress_check_route_combination
@@ -448,6 +453,23 @@ module Engine
     end
 
     private
+
+    def unique_node_hexes
+      hexes = []
+      previous = nil
+      index = 0
+      connections = connection_data
+      while index < connections.size
+        connection = connections[index]
+        left = connection[:left]
+        right = connection[:right]
+        hexes << left.hex if left && left != previous && left.hex
+        hexes << right.hex if right && right != left && right.hex
+        previous = right
+        index += 1
+      end
+      hexes
+    end
 
     def chain_id(paths)
       # deal with ambiguous intra-tile path

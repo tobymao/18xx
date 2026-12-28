@@ -1601,7 +1601,13 @@ module Engine
       end
 
       def revenue_for(route, stops)
-        stops.sum { |stop| stop.route_revenue(route.phase, route.train) }
+        revenue = 0
+        index = 0
+        while index < stops.size
+          revenue += stops[index].route_revenue(route.phase, route.train)
+          index += 1
+        end
+        revenue
       end
 
       def revenue_str(route)
@@ -1710,9 +1716,13 @@ module Engine
       end
 
       def check_connected(route, corporation)
-        return if route.ordered_paths.each_cons(2).all? { |a, b| a.connects_to?(b, corporation) }
+        ordered = route.ordered_paths
+        index = 1
+        while index < ordered.size
+          raise GameError, 'Route is not connected' unless ordered[index - 1].connects_to?(ordered[index], corporation)
 
-        raise GameError, 'Route is not connected'
+          index += 1
+        end
       end
 
       def check_distance(route, visits, train = nil)
