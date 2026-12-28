@@ -217,6 +217,30 @@ class Api
         # POST '/api/game'
         r.is do
           title = r.params['title']
+          meta = Engine::GAME_META_BY_TITLE[title]
+          halt(400, 'Invalid title') unless meta
+
+          optional_rules = r.params['optional_rules']
+          valid_optional_rules = optional_rules.nil? ||
+                                 (optional_rules.is_a?(Array) && optional_rules.all?(String))
+          halt(400, 'Invalid optional rules') unless valid_optional_rules
+
+          min_players = r.params['min_players'].to_s
+          max_players = r.params['max_players'].to_s
+          valid_player_counts = min_players.match?(/\A-?\d+\z/) && max_players.match?(/\A-?\d+\z/)
+          halt(400, 'Invalid player count') unless valid_player_counts
+          min_players = Integer(min_players, 10)
+          max_players = Integer(max_players, 10)
+
+          min_allowed, max_allowed = meta::PLAYER_RANGE
+          if min_players < min_allowed || max_players > max_allowed
+            halt(400, "Player count must be between #{min_allowed} and #{max_allowed}")
+          end
+          halt(400, 'Minimum player count cannot exceed maximum player count') if min_players > max_players
+
+          if (error = meta.check_options(optional_rules, min_players, max_players)&.[](:error))
+            halt(400, error)
+          end
 
           seed = r.params['seed']
           if seed
@@ -227,8 +251,8 @@ class Api
           params = {
             user: user,
             description: r.params['description'],
-            min_players: r.params['min_players'],
-            max_players: r.params['max_players'],
+            min_players: min_players,
+            max_players: max_players,
             settings: {
               seed: (seed || Random.new_seed) % (2**31),
               player_order: r.params['player_order'],
