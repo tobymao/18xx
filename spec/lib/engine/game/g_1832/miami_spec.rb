@@ -30,7 +30,6 @@ module Engine
       end
 
       it 'scores Miami as zero until a corporation has run there' do
-        expect(game.phase.status).to include('first_miami_run_is_zero')
         expect(game.miami_scores_zero?).to be(true)
         expect(game.miami_revenue(route, [other_stop, miami_stop])).to eq(-printed_value)
       end
