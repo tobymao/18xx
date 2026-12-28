@@ -284,6 +284,12 @@ module Engine
         TURMOIL_FAVOR_LEVEL = 3
 
         BLIZZARD_ICON = 'blizzard'
+        NEW_LONDON_LABEL = 'NL'
+        NORTH_ICON = 'N'
+        SOUTH_ICON = 'S'
+        EAST_ICON = 'E'
+        NORTH_SOUTH_BONUS = 50
+        EAST_BONUS = 70
 
         BLIZZARD_SURVIVING_COLORS = %i[green brown gray].freeze
 
@@ -442,6 +448,45 @@ module Engine
             @log << "#{faction.name} gains 1 Influence from #{self.class::INFLUENCE_REASONS[reason]} (#{place})"
           end
           move_government(faction.id)
+        end
+
+        def check_other(route)
+          hex = route.visited_stops.map(&:hex).group_by(&:itself).find { |_, visits| visits.size > 1 }&.first
+          raise GameError, "Route cannot stop twice in #{hex.name}" if hex
+        end
+
+        def revenue_for(route, stops)
+          super + route_bonuses(stops).sum { |_, amount| amount }
+        end
+
+        def revenue_str(route)
+          [super, *route_bonuses(route.visited_stops).map { |name, amount| "#{name}(+#{amount})" }].join(' + ')
+        end
+
+        def route_bonuses(stops)
+          hexes = stops.map(&:hex)
+          return [] if hexes.none? { |hex| hex.tile.label.to_s == self.class::NEW_LONDON_LABEL }
+
+          bonuses = []
+          if route_region?(hexes, self.class::NORTH_ICON) && route_region?(hexes, self.class::SOUTH_ICON)
+            bonuses << ['S-NL-N', self.class::NORTH_SOUTH_BONUS]
+          end
+          east = hexes.count { |hex| region_hexes(self.class::EAST_ICON).include?(hex) }
+          bonuses << ['NL-E', self.class::EAST_BONUS * east] if east.positive?
+          bonuses
+        end
+
+        def route_region?(hexes, icon)
+          hexes.intersect?(region_hexes(icon))
+        end
+
+        def region_hexes(icon)
+          @region_hexes ||= {}
+          @region_hexes[icon] ||= begin
+            marked = @hexes.select { |hex| hex.tile.icons.any? { |i| i.name == icon } }
+            groups = marked.flat_map { |hex| hex.tile.offboards.flat_map(&:groups) }
+            @hexes.select { |hex| marked.include?(hex) || hex.tile.offboards.any? { |o| o.groups.intersect?(groups) } }
+          end
         end
 
         def new_london_route_icon(hex)

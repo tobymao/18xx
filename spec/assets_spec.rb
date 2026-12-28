@@ -281,6 +281,34 @@ describe 'Assets' do
     end
   end
 
+  describe 'pressing Back' do
+    def game_data_after_back(saved_state)
+      script = <<~RUBY
+        # backtick_javascript: true
+        require 'app'
+        connection = Object.new
+        connection.define_singleton_method(:get) { |*_args| nil }
+        app = App.new(nil, app_route: '/about', connection: connection, game_data: { id: 1, actions: [1, 2] })
+        app.html
+        `window.onpopstate({ state: #{saved_state.to_json} })`
+        app.store[:game_data].to_n
+      RUBY
+      assets_for([]).context([]).eval(Opal.compile(script))
+    end
+
+    it 'keeps the current data of the open game instead of the older saved copy' do
+      expect(game_data_after_back({ id: 1, actions: [1] })).to include('id' => 1, 'actions' => [1, 2])
+    end
+
+    it 'restores the saved copy of another game' do
+      expect(game_data_after_back({ id: 2, actions: [1] })).to eq('id' => 2, 'actions' => [1])
+    end
+
+    it 'clears the game when nothing was saved' do
+      expect(game_data_after_back(nil)).to eq({})
+    end
+  end
+
   describe '#html' do
     it 'renders logged out' do
       expect(render).to include('18xx.Games')
@@ -370,6 +398,26 @@ describe 'Assets' do
       expect(html.scan('/icons/cow_skull.svg').size).to eq(1)
       expect(html.scan('class="tile__water"').size).to eq(1)
       expect(html).to include('>C</text>', 'Cody')
+    end
+
+    it 'places the 18ESP future label at the fixed white position and normal laid position' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_esp'
+        game = Engine::Game::G18ESP::Game.new(%w[Alice Bob Carol], id: 1, seed: 1)
+        hexes = %w[D6 J20 C31].map { |coord| View::Game::Hex.html(hex: game.hex_by_id(coord), game: game, role: :tile_page) }
+        hex = game.hex_by_id('D6')
+        tile = game.tile_by_id('L132-0').dup
+        tile.rotate!(2)
+        hex.lay(tile)
+        hexes << View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+        hexes
+      RUBY
+      htmls = subject.context(['18ESP']).eval(Opal.compile(script))
+
+      htmls.first(3).each do |html|
+        expect(html).to include('translate(-13 -13)"><g transform="translate(-44 31)">')
+      end
+      expect(htmls.last).to include('translate(-13 -13)"><g transform="translate(60 0)">')
     end
 
     it 'renders the 18OE map and market with a supported player count' do
@@ -1322,7 +1370,7 @@ describe 'Assets' do
   end
 
   describe 'AutoRouter#compute' do
-    def run_autorouter_script(body)
+    def run_autorouter_script(body, at_action: 374)
       data = File.read('public/fixtures/1889/962.json')
       script = <<~RUBY
         # backtick_javascript: true
@@ -1357,7 +1405,7 @@ describe 'Assets' do
           walked_nodes
         end
 
-        game = Engine::Game.load(JSON.parse(#{data.inspect}), at_action: 374)
+        game = Engine::Game.load(JSON.parse(#{data.inspect}), at_action: #{at_action})
         corp = game.round.active_step.current_entity
         trains = game.route_trains(corp).sort_by(&:price)
         graph = game.graph_for_entity(corp)
@@ -1397,10 +1445,10 @@ describe 'Assets' do
 
     it 'hands the walked routes to the route phase, which yields between frames and calls back with the best routes' do
       fixture = JSON.parse(File.read('public/fixtures/1889/962.json'))
-      run_routes = fixture['actions'].find { |action| action['id'] == 375 }
+      run_routes = fixture['actions'].find { |action| action['id'] == 379 }
       expected = run_routes['routes'].map { |route| [route['train'], route['connections'].flatten.sort] }
 
-      callback_result = run_autorouter_script(<<~RUBY)
+      callback_result = run_autorouter_script(<<~RUBY, at_action: 378)
         callback_result = `{ routes: null, running: null, running_callbacks: 0, frames: 0, frames_before_route: null }`
         `var fakeNow = 0`
         `globalThis.performance = { now: function() { return fakeNow += 31; } }`

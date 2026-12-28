@@ -140,7 +140,7 @@ class App < Snabberb::Component
       var self = this
 
       if (!window.onpopstate) {
-        window.onpopstate = function(event) { self.$on_hash_change(event.state) }
+        window.onpopstate = function(event) { self.$on_hash_change(event.state || {}) }
         self.$store_app_route()
       }
 
@@ -154,7 +154,7 @@ class App < Snabberb::Component
 
   def on_hash_change(state)
     game_data = Hash.new(state)
-    store(:game_data, game_data, skip: true) if game_data
+    store(:game_data, game_data, skip: true) unless game_data['id'] == @game_data&.dig('id')
     store_app_route(skip: false)
   end
 

@@ -396,7 +396,7 @@ module Engine
           self.class::COMPANIES_EXTRA_TRACK_LAYS.include?(company.id)
         end
 
-        def sell_movement(_corporation)
+        def sell_movement(_corporation = nil)
           @sell_movement ||= @players.size == 2 ? :left_share_pres : :left_per_10_if_pres_else_left_one
         end
 
@@ -739,6 +739,17 @@ module Engine
           end
 
           update_home(qmoo, tile_trigger: true) if hex == quebec_hex
+
+          replace_pending_destination_tokens!
+        end
+
+        def replace_pending_destination_tokens!
+          return if @pending_destination_tokens.empty?
+
+          @pending_destination_tokens.each do |token, city|
+            place_destination_token(token.corporation, city.hex, token, city, log: false)
+          end
+          @pending_destination_tokens.clear
         end
 
         def after_place_token(_entity, city)
@@ -822,8 +833,8 @@ module Engine
             return unless @destination_hexes.include?(hex.id)
 
             # pick up "cheater" destination tokens to remove the extra slot, put
-            # them back down in action_processed() so that after the upgrade
-            # they use an extra slot onlly if they need it
+            # them back down in after_lay_tile so that after the upgrade they
+            # use an extra slot only if they need it
             @pending_destination_tokens = old_tile.cities.each_with_object([]) do |city, tokens|
               city.tokens.each do |token|
                 tokens << [token, city_map[city]] if token&.type == :destination && token.cheater
@@ -852,12 +863,6 @@ module Engine
               end
               @city_slot_icons.clear
             end
-
-            # put down destination tokens that were in extra slots
-            @pending_destination_tokens.each do |token, city|
-              place_destination_token(token.corporation, city.hex, token, city, log: false)
-            end
-            @pending_destination_tokens.clear
           end
         end
 

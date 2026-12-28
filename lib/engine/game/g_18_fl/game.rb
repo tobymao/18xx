@@ -236,6 +236,10 @@ module Engine
           @tile_company ||= company_by_id('TR')
         end
 
+        def compute_stops(route)
+          route.visited_stops
+        end
+
         def revenue_for(route, stops)
           revenue = super
 
