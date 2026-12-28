@@ -112,7 +112,7 @@ def verify_migrated!(data, actions)
 end
 
 # Edits existing actions in place and returns only the changed actions, or nil
-# if the game already loads or cannot be fixed.
+# if the game already loads. Raises if the game still does not load afterwards.
 def attempt_repair(actions, debug, data, pry_db: false)
   if pry_db
     require 'pry-byebug'
@@ -155,7 +155,7 @@ def attempt_repair(actions, debug, data, pry_db: false)
     changed << host if add_declines(game, pending_infos, host, (host['auto_actions'] || []).size, nil).positive?
   end
 
-  return if changed.empty?
+  raise Exception, "Game #{game_id(data)} still does not load" if changed.empty?
 
   begin
     verify_migrated!(data, migrated_actions)
