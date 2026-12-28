@@ -357,6 +357,46 @@ describe 'Assets' do
       expect(gray[icon_position, 1]).to eq('-35 -60.62')
     end
 
+    it 'keeps Montréal location names and upgrade costs clear on 1822CA tiles' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_1822'
+        require_tree 'engine/game/g_1822_ca'
+        game = Engine::Game::G1822CA::Game.new(%w[P1 P2 P3 P4], id: 1, seed: 1)
+        preprinted = game.hex_by_id('AF12')
+        preprinted.x = 0
+        preprinted.y = 0
+        [[nil, 0], ['M1', 0], ['M1', 5], ['M2', 0], ['M2', 5], ['M4', 0], ['M4', 5]].map do |name, rotation|
+          if name
+            tile = game.tiles.find { |t| t.name == name }
+            tile.rotate!(rotation)
+            hex = Engine::Hex.new('AF12', layout: :flat, location_name: 'Montréal', tile: tile)
+            hex.x = 0
+            hex.y = 0
+          else
+            hex = preprinted
+          end
+          View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+        end
+      RUBY
+      preprinted, *tiles = subject.context(['1822CA']).eval(Opal.compile(script))
+
+      expect(preprinted).to include('<g transform="translate(-47.63 -27.5)"><text class="number" fill="black">$20</text>')
+
+      {
+        'M1' => '$40',
+        'M2' => '$60',
+        'M4' => '$80',
+      }.each_with_index do |(_, cost), index|
+        rotation0 = tiles[index * 2]
+        rotation5 = tiles[(index * 2) + 1]
+
+        expect(rotation0).to include('<g class="tile__text" transform="scale(1.1) translate(0 0)"')
+        expect(rotation0).to include(%(<g transform="translate(47.63 -27.5)"><text class="number" fill="black">#{cost}</text>))
+        expect(rotation5).to include('<g class="tile__text" transform="scale(1.1) translate(0 -61)"')
+        expect(rotation5).to include(%(<g transform="translate(0 0)"><text class="number" fill="black">#{cost}</text>))
+      end
+    end
+
     it 'renders both C9 terrain costs separately on the 1868 Wyoming map' do
       script = <<~RUBY
         require_tree 'engine/game/g_1868_wy'

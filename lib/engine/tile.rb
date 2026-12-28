@@ -18,7 +18,7 @@ module Engine
                   :name, :opposite, :reservations, :upgrades, :color, :future_label, :future_paths, :halts, :patronage
     attr_reader :borders, :cities, :edges, :junction, :nodes, :labels, :parts, :preprinted, :rotation, :stops, :towns,
                 :offboards, :blockers, :city_towns, :double_towns, :unlimited, :stubs, :partitions, :id, :frame, :stripes,
-                :hidden, :hidden_blockers, :code, :revisitable_nodes
+                :hidden, :hidden_blockers, :code, :revisitable_nodes, :location_name_locs, :upgrade_locs
     attr_writer :revenue_to_render
 
     ALL_EDGES = [0, 1, 2, 3, 4, 5].freeze
@@ -256,6 +256,8 @@ module Engine
       @junction = nil
       @icons = []
       @location_name = location_name
+      @location_name_locs = opts[:location_name_locs] || {}
+      @upgrade_locs = opts[:upgrade_locs] || {}
       @legal_rotations = []
       @blockers = []
       @hidden_blockers = []
@@ -287,6 +289,8 @@ module Engine
                preprinted: @preprinted,
                index: @index + 1,
                location_name: @location_name,
+               location_name_locs: @location_name_locs,
+               upgrade_locs: @upgrade_locs,
                reservation_blocks: @reservation_blocks,
                revisitable_nodes: @revisitable_nodes,
                unlimited: @unlimited,
