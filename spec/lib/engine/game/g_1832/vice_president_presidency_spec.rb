@@ -217,6 +217,38 @@ module Engine
         end
       end
 
+      context 'when the president holds only the president\'s certificate and one player holds both VP certificates' do
+        before do
+          system.vice_president_certs.each { |cert| cert.transfer(player_a) }
+          act_as(player_c)
+        end
+
+        def offered_percents
+          game.sellable_bundles(player_c, system).select(&:presidents_share).map(&:percent)
+        end
+
+        it 'does not offer a partial sale the market could not return the unsold part for' do
+          expect(offered_percents).to eq([10, 20])
+        end
+
+        it 'hands over the presidency and returns the unsold 10% as a vice-president certificate' do
+          partial = game.sellable_bundles(player_c, system).find { |bundle| bundle.presidents_share && bundle.percent == 10 }
+          sell(player_c, partial)
+
+          expect(game.exception).to be_nil
+          expect(system.owner).to eq(player_a)
+          expect(holdings(player_c)).to eq(10)
+          expect(holdings(player_a)).to eq(20)
+          share_holders_match_certificates
+        end
+
+        it 'offers a 5% partial sale once the market holds a 5% share to make change with' do
+          regular_shares(1).each { |share| share.transfer(game.share_pool) }
+
+          expect(offered_percents).to eq([5, 10, 15, 20])
+        end
+      end
+
       context 'when one player holds both vice-president certificates and overtakes the president' do
         before do
           system.vice_president_certs.each { |cert| cert.transfer(player_a) }
