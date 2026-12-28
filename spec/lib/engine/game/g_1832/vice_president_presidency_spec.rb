@@ -12,20 +12,8 @@ module Engine
 
       let(:vp_cert) { system.vice_president_certs.first }
 
-      def regular_shares(count)
-        system.ipo_shares.reject(&:president).first(count)
-      end
-
       def move(entity, shares)
         shares.each { |share| share.transfer(entity) }
-      end
-
-      def holdings(entity)
-        entity.shares_of(system).sum(&:percent)
-      end
-
-      def holders
-        [player_a, player_b, player_c, game.share_pool]
       end
 
       it 'leaves the shares of every holder matching what share holders records' do
@@ -188,6 +176,62 @@ module Engine
         expect(player_a.shares_of(system).map(&:id)).to eq(%w[AMTK_0])
         expect(system.vice_president_certs).to be_empty
         expect(game.bank.shares_of(system).map(&:id)).to include('ACL_0', 'SALR_0')
+      end
+    end
+
+    describe 'a system with two vice-president certificates' do
+      include_context 'with a system presided over by a third player'
+
+      def buy_regular_share(player)
+        act_as(player)
+        share = regular_shares(1).first
+        game.process_action(Action::BuyShares.new(player, shares: [share], share_price: share.price_per_share, percent: 5))
+      end
+
+      def share_holders_match_certificates
+        expect(holders.map { |holder| system.share_holders[holder] }).to eq(holders.map { |holder| holdings(holder) })
+      end
+
+      it 'leaves each component president with a vice-president certificate when a third player takes the presidency' do
+        expect(system.owner).to eq(player_c)
+        expect(system.vice_president_certs.map(&:owner)).to contain_exactly(player_a, player_b)
+        expect(holders.map { |holder| holdings(holder) }).to eq([10, 10, 20, 0])
+        expect(player_c.shares_of(system).map(&:id)).to eq(%w[AMTK_0])
+        share_holders_match_certificates
+      end
+
+      context 'when a player holding one of the vice-president certificates overtakes the president' do
+        before do
+          regular_shares(3).each { |share| share.transfer(player_a) }
+          buy_regular_share(player_a)
+        end
+
+        it 'hands over the presidency and leaves the other vice-president certificate with its holder' do
+          expect(game.exception).to be_nil
+          expect(system.owner).to eq(player_a)
+          expect(holdings(player_a)).to eq(30)
+          expect(holdings(player_c)).to eq(20)
+          expect(system.vice_president_certs.map(&:owner)).to include(player_b)
+          expect(holdings(player_b)).to eq(10)
+          share_holders_match_certificates
+        end
+      end
+
+      context 'when one player holds both vice-president certificates and overtakes the president' do
+        before do
+          system.vice_president_certs.each { |cert| cert.transfer(player_a) }
+          regular_shares(1).each { |share| share.transfer(player_a) }
+          buy_regular_share(player_a)
+        end
+
+        it 'gives the old president exactly the 20% of the president\'s certificate' do
+          expect(game.exception).to be_nil
+          expect(system.owner).to eq(player_a)
+          expect(holdings(player_a)).to eq(30)
+          expect(holdings(player_c)).to eq(20)
+          expect(holdings(player_b)).to eq(0)
+          share_holders_match_certificates
+        end
       end
     end
   end
