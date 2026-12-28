@@ -213,7 +213,6 @@ module Engine
       # if only routing for subset of trains, omit the trains we won't assemble routes for
       skip_trains = @static.flat_map(&:train).to_a
       @trains = trains - skip_trains
-      @needs_token = @trains.to_h { |train| [train, @game.route_requires_token?(train)] }
 
       @train_routes = Hash.new { |h, k| h[k] = [] }    # map of train to route list
       @hexside_bits = Hash.new { |h, k| h[k] = 0 }     # map of hexside_id to bit number
@@ -258,7 +257,7 @@ module Engine
       train_routes = @train_routes
       hexside_bits = @hexside_bits
       walk_count = @walk_count
-      needs_token = @needs_token
+      tokened_nodes = @tokened_nodes
 
       walk_corporation = graph.no_blocking? ? nil : corporation
       graph.walk_token(node, corporation: walk_corporation, skip_paths: skip_paths, links: true,
@@ -367,6 +366,7 @@ module Engine
         city_stops = 0
         town_stops = 0
         seen_stop_nodes = {}
+        tokened = false
         connection_index = 0
         while connection_index < connection.size
           conn = connection[connection_index]
@@ -374,6 +374,7 @@ module Engine
           right = conn[:right]
           if left && !seen_stop_nodes[left]
             seen_stop_nodes[left] = true
+            tokened ||= tokened_nodes[left]
             stop_index = 0
             stops = left.stops
             while stop_index < stops.size
@@ -387,6 +388,7 @@ module Engine
           end
           if right && !seen_stop_nodes[right]
             seen_stop_nodes[right] = true
+            tokened ||= tokened_nodes[right]
             stop_index = 0
             stops = right.stops
             while stop_index < stops.size
@@ -402,8 +404,6 @@ module Engine
         end
         connection_cost = stop_limited?(trains) ? @game.auto_router_connection_cost(connection, corporation) : nil
 
-        tokenless = !tokened_connection?(connection)
-
         # each train has opportunity to vote to abort a branch of this node's path-walk tree
         path_abort = trains.dup
 
@@ -413,7 +413,7 @@ module Engine
             path_abort.delete(train)
             next
           end
-          next if tokenless && needs_token[train]
+          next if !tokened && @game.route_requires_token?(train)
 
           route = Engine::Route.new(
             @game,
@@ -442,18 +442,6 @@ module Engine
       end
 
       @walk_count = walk_count
-    end
-
-    def tokened_connection?(connection)
-      index = 0
-      while index < connection.size
-        conn = connection[index]
-        right = conn[:right]
-        return true if @tokened_nodes[conn[:left]] || (right && @tokened_nodes[right])
-
-        index += 1
-      end
-      false
     end
 
     def finish_path_search
