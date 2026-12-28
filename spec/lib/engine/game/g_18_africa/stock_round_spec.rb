@@ -107,6 +107,21 @@ module Engine
             expect(game.bank_deck + game.bank_discard).to eq([face_up.last])
           end
 
+          it 'shows every face-up card, even one the current player cannot buy' do
+            reach_first_stock_round
+            advance while game.turn == 1
+            player = current
+            game.bank_deck.replace(game.bank_deck.first(2))
+            game.bank_discard.replace([game.bank_deck.shift])
+            player.spend(player.cash, game.bank)
+
+            hidden = game.bank_deck.first
+            expect(game.bank_cards_face_up?).to be(true)
+            expect(step.can_buy_company?(player, hidden)).to be(false)
+            expect(game.buyable_bank_owned_companies).to include(hidden)
+            expect(game.buyable_bank_owned_companies).not_to include(game.top_of_discard)
+          end
+
           it 'reshuffles the Bank Discard when the Bank Deck runs out' do
             game.bank_deck.replace(game.bank_deck.first(1))
             game.bank_discard.replace(game.companies.select { |c| c.type == :share }.last(3))

@@ -489,10 +489,14 @@ module Engine
         def buyable_bank_owned_companies
           step = @round.active_step
           if @round.stock? && step.respond_to?(:buyable_companies) && (player = step.current_entity)&.player?
-            return step.buyable_companies(player) - player.hand - [top_of_discard]
+            return (face_up_bank_cards | step.buyable_companies(player)) - player.hand - [top_of_discard]
           end
 
-          @bank.companies.reject { |c| c.type == :bond } + bonds_in_bank.take(1)
+          face_up_bank_cards - [top_of_discard] + @bank.companies.reject { |c| c.type == :bond } + bonds_in_bank.take(1)
+        end
+
+        def face_up_bank_cards
+          bank_cards_face_up? ? @bank_deck + @bank_discard : []
         end
 
         def init_round
