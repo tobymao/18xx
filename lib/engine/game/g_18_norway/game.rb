@@ -547,16 +547,10 @@ module Engine
         end
 
         def check_route_token(route, token)
-          return if token
+          return super if token || route_requires_token?(route.train)
+          return if route.visited_stops.any? { |stop| harbor_token?(stop, route.corporation) }
 
-          visited = route.visited_stops
-          token = if ship?(route.train)
-                    visited.find { |stop| harbor_token?(stop, route.corporation) || stop.tokened_by?(route.corporation) }
-                  else
-                    visited.find { |stop| stop.tokened_by?(route.corporation) }
-                  end
-
-          raise NoToken, 'Route must contain token' unless token
+          raise NoToken, 'Route must contain token'
         end
 
         def update_cert_limit_to(new_cert_limit)

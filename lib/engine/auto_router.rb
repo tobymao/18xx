@@ -213,7 +213,7 @@ module Engine
       # if only routing for subset of trains, omit the trains we won't assemble routes for
       skip_trains = @static.flat_map(&:train).to_a
       @trains = trains - skip_trains
-      @needs_token = @trains.all? { |train| @game.route_requires_token?(train) }
+      @needs_token = @trains.to_h { |train| [train, @game.route_requires_token?(train)] }
 
       @train_routes = Hash.new { |h, k| h[k] = [] }    # map of train to route list
       @hexside_bits = Hash.new { |h, k| h[k] = 0 }     # map of hexside_id to bit number
@@ -276,7 +276,7 @@ module Engine
         next if ends_on_bare_track?(paths) || ends_leaving_stop?(paths)
 
         id = connection_id(paths)
-        next if !id || connections[id]
+        next if connections[id]
 
         chains = []
         chain = []
@@ -374,7 +374,7 @@ module Engine
         end
         connection_cost = stop_limited?(trains) ? @game.auto_router_connection_cost(connection, corporation) : nil
 
-        tokenless = needs_token && !tokened_connection?(connection)
+        tokenless = !tokened_connection?(connection)
         bitfield = nil
 
         # each train has opportunity to vote to abort a branch of this node's path-walk tree
@@ -386,7 +386,7 @@ module Engine
             path_abort.delete(train)
             next
           end
-          next if tokenless
+          next if tokenless && needs_token[train]
 
           bitfield ||= bitfield_from_connection(connection, hexside_bits)
           route = Engine::Route.new(
@@ -465,9 +465,7 @@ module Engine
       return false if paths.size < 2
 
       last = paths[-1]
-      previous = paths[-2]
-      last.path? && previous.path? && last.nodes.size == 1 && previous.nodes.size == 1 &&
-        last.nodes[0].equal?(previous.nodes[0])
+      last.path? && last.nodes.size == 1 && paths[-2].nodes.include?(last.nodes[0])
     end
 
     def connection_id(paths)
@@ -481,27 +479,22 @@ module Engine
       path_ids = []
       chain_ids = []
       connected_size = 0
-      left_stop = false
       index = 0
       while index < paths.size
         path = paths[index]
         if path.path?
+          connected = path_ids.size == connected_size
           path_ids << path.object_id
-          unless path.nodes.empty?
-            left_stop = path.nodes.size == 1 && !left_stop
-            connected_size = path_ids.size unless left_stop
-          end
+          connected_size = path_ids.size if path.nodes.size == (connected ? 2 : 1)
         else
           path_ids.pop while path_ids.size > connected_size
           chain = path.chain
           chain[:paths].each { |chain_path| path_ids << chain_path.object_id }
           chain_ids << chain[:id] if chain[:paths].empty?
           connected_size = path_ids.size
-          left_stop = false
         end
         index += 1
       end
-      return if path_ids.size > connected_size
 
       path_ids.sort!
       [path_ids, chain_ids]

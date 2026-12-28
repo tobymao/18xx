@@ -4,6 +4,13 @@ require 'spec_helper'
 require 'engine/auto_router'
 
 describe Engine::Game::G18FL::Game do
+  it 'lets every train pay all the stops it may visit' do
+    trains = described_class::TRAINS.flat_map { |train| [train, *train[:variants]] }
+    rows = trains.flat_map { |train| train[:distance] }
+
+    expect(rows).to all(satisfy { |row| row['pay'] == row['visit'] })
+  end
+
   describe '18FL_game_end_bank' do
     let(:game) { fixture_at_action(537, clear_cache: true) }
     let(:corporation) { game.corporation_by_id('Plant') }

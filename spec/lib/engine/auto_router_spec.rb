@@ -25,17 +25,20 @@ describe Engine::AutoRouter do
       end
     end
 
-    it 'builds routes only for track with a token' do
+    it 'builds routes without a token only for the trains that may run them' do
       game = Engine::Game.load(JSON.parse(File.read('public/fixtures/1889/962.json')), at_action: 374)
       corporation = game.round.active_step.current_entity
+      trains = game.route_trains(corporation)
+      allow(game).to receive(:route_requires_token?) { |train| train != trains.first }
       built = []
       allow(Engine::Route).to receive(:new).and_wrap_original do |original, *args, **opts|
         original.call(*args, **opts).tap { |route| built << route }
       end
-      described_class.new(game).path(game.route_trains(corporation), corporation, path_timeout: 600)
+      described_class.new(game).path(trains, corporation, path_timeout: 600)
+      tokenless = built.reject { |route| route.visited_stops.any? { |stop| stop.tokened_by?(corporation) } }
 
-      expect(built).not_to be_empty
-      expect(built).to all(satisfy { |route| route.visited_stops.any? { |stop| stop.tokened_by?(corporation) } })
+      expect(built.map(&:train).uniq).to match_array(trains)
+      expect(tokenless.map(&:train).uniq).to eq([trains.first])
     end
   end
 
