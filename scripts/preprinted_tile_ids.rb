@@ -20,15 +20,13 @@ def rows(checkout)
   end
 end
 
-def label(title, count, rules)
-  rules.empty? ? "#{title} (#{count} players)" : "#{title} (#{count} players, rule #{rules})"
+def players(count, rules)
+  rules.empty? ? "#{count} players" : "#{count} players, rule #{rules}"
 end
 
 def ids(value)
-  return 'none' if value.nil?
-
-  tile, cities = value
-  cities.empty? ? "tile #{tile}" : "tile #{tile} cities #{cities}"
+  tile, cities = value || ['none', '']
+  cities.empty? ? tile : "#{tile} (cities #{cities})"
 end
 
 def compare(base_path, pr_path)
@@ -38,12 +36,14 @@ def compare(base_path, pr_path)
   base = base_rows.group_by { |row| row.take(3) }
   pr = pr_rows.group_by { |row| row.take(3) }
   problems = []
+  changes = Hash.new { |hash, key| hash[key] = [] }
+  totals = Hash.new(0)
   base.each do |config, old_rows|
     next unless titles.include?(config.first)
     next if old_rows.any? { |row| row[3].empty? }
 
     new_rows = pr[config] || []
-    name = label(*config)
+    name = "#{config.first} (#{players(*config.drop(1))})"
     if new_rows.empty?
       problems << "#{name}: missing in the new code"
     elsif (error = new_rows.find { |row| row[3].empty? })
@@ -52,11 +52,16 @@ def compare(base_path, pr_path)
       old = old_rows.to_h { |row| [row[3], row[4..5]] }
       new = new_rows.to_h { |row| [row[3], row[4..5]] }
       (old.keys | new.keys).sort.each do |hex|
+        totals[[config.first, hex]] += 1 if old.key?(hex)
         next if old[hex] == new[hex]
 
-        problems << "#{name} hex #{hex}: old #{ids(old[hex])}; new #{ids(new[hex])}"
+        changes[[config.first, hex, ids(old[hex]), ids(new[hex])]] << config.drop(1)
       end
     end
+  end
+  changes.each do |(title, hex, old, new), configs|
+    shown = configs.size < totals[[title, hex]] ? " (#{configs.map { |count, rules| players(count, rules) }.join('; ')})" : ''
+    problems << "#{title} #{hex}: #{old} is now #{new}#{shown}"
   end
   if problems.empty?
     puts "Preprinted tile ids are unchanged for #{titles.size} titles"
