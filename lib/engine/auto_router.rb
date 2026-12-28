@@ -509,52 +509,33 @@ module Engine
           this.update_callback = update_callback;
         }
 
-        // Give an upper bound estimate for the revenue for the routes. Ideally, this is as tight as possible since it reduces
-        // the number of calls to the real revenue function which is quite heavy. This returns -1 if the routes are invalid.
-        estimate_revenue(routes_metadata) {
-          if (routes_metadata.invalid_because_overlap) {
-            return -1;
-          }
-          return routes_metadata.estimate_revenue;
-        }
-
-
-        // This is a heuristic to determine if we should continue exploring theroutes. If we have a route combo prefix that is
-        // invalid and we know can't become true, we should return false here. Ideally we return false as often as possible since
-        // this will prune the search space and make the autorouter faster.
-        is_worth_adding_trains(routes, routes_metadata, current_train_data) {
-          // If we hit an invalid overlap, we know we will always return -1 from estimate_revenue even if we add more trains, so
-          // we can stop exploring this route combo prefix.
-          if (routes_metadata.invalid_because_overlap) {
-              return false;
-          }
-
+        // This is a heuristic to determine if we should continue exploring the routes. Ideally we return false as often as
+        // possible since this will prune the search space and make the autorouter faster.
+        is_worth_adding_trains(routes_metadata, current_train_data) {
           // TODO: I wonder if it's always true that revenue is less than
           // or equal to the sum of the revenues of trains individually
           // Bound the remaining trains by the best route for each one that
           // does not overlap the routes already chosen for its train group.
           // This is tighter than always using each train's single best route,
           // and is still an upper bound on any completion of this prefix.
-          let remaining_revenue = 0;
+          let revenue = routes_metadata.estimate_revenue;
           for (let train_data = current_train_data; train_data; train_data = train_data.next_train_data) {
             const group_bits = routes_metadata.bitfield[train_data.train_group];
-            let best = 0;
+            const next_trains_revenue = train_data.next_train_data?.max_revenue ?? 0;
+            // finish_path_search sorts routes by revenue, so the first one that fits is the best
             for (const route of train_data.routes) {
-              if (!route || route.estimate_revenue <= best) {
-                continue;
+              const revenue_with_route = revenue + route_revenue(route);
+              if (revenue_with_route + next_trains_revenue <= this.best_revenue_so_far) {
+                return false;
               }
-              if (js_route_bitfield_conflicts(route.bitfield, group_bits)) {
-                continue;
+              if (!route || !js_route_bitfield_conflicts(route.bitfield, group_bits)) {
+                revenue = revenue_with_route;
+                break;
               }
-              best = route.estimate_revenue;
             }
-            remaining_revenue += best;
           }
 
-          return (
-            routes_metadata.estimate_revenue + remaining_revenue >
-            this.best_revenue_so_far
-          );
+          return true;
         }
 
         // This is the helper function which does all the bookkeeping of metadata about the current route combo. It is likely
@@ -573,12 +554,6 @@ module Engine
             estimate_revenue:
               metadata.estimate_revenue + route.estimate_revenue,
             bitfield,
-            invalid_because_overlap:
-              metadata.invalid_because_overlap ||
-              js_route_bitfield_conflicts(
-                route.bitfield,
-                metadata.bitfield[train_group],
-              ),
           };
         }
 
@@ -587,7 +562,6 @@ module Engine
           return {
             estimate_revenue: 0,
             bitfield: new Array(number_train_groups).fill(null).map(() => []),
-            invalid_because_overlap: false,
           };
         }
 
@@ -595,9 +569,12 @@ module Engine
           this.start_of_all = this.start_of_execution_tick = performance.now();
           this.best_revenue_so_far = 0; // the best revenue we have found for a valid set of trains
           this.best_routes = []; // the best set of routes
-          let trains_to_routes = Array.from(this.trains_to_routes_map).map(
-            ([train, routes]) => [...routes, null], // add a null route to the end for the "no route for this train" case
-          );
+          let trains_to_routes = Array.from(this.trains_to_routes_map).map(([train, routes]) => {
+            for (const route of routes) {
+              route.estimate_revenue = route.revenue;
+            }
+            return [...routes, null]; // add a null route to the end for the "no route for this train" case
+          });
 
           if (trains_to_routes.length === 0) {
             this.router.running = false;
@@ -605,12 +582,6 @@ module Engine
             return;
           }
 
-          for (let i = 0; i < trains_to_routes.length; ++i) {
-            // the last route is the null route so skip it
-            for (let j = 0; j < trains_to_routes[i].length - 1; ++j) {
-              trains_to_routes[i][j].estimate_revenue = trains_to_routes[i][j].revenue;
-            }
-          }
           let train_data = null;
           let number_train_groups = 0;
           trains_to_routes.forEach((routes) => {
@@ -630,6 +601,7 @@ module Engine
               routes,
               train_group,
               next_train_data: train_data,
+              max_revenue: route_revenue(routes[0]) + (train_data?.max_revenue ?? 0),
             };
           });
           this.find_best_combo([], this.get_empty_metadata(number_train_groups), train_data).then(() => {
@@ -663,7 +635,22 @@ module Engine
           starting_combo_metadata,
           current_train_data,
         ) {
+          const next_trains_revenue = current_train_data.next_train_data?.max_revenue ?? 0;
+
           for (let route of current_train_data.routes) {
+            // routes are sorted by revenue, so no later route can beat the best either
+            const max_revenue = starting_combo_metadata.estimate_revenue + route_revenue(route) + next_trains_revenue;
+            if (max_revenue <= this.best_revenue_so_far) {
+              break;
+            }
+
+            if (route && js_route_bitfield_conflicts(
+              route.bitfield,
+              starting_combo_metadata.bitfield[current_train_data.train_group],
+            )) {
+              continue;
+            }
+
             if (await this.check_if_we_should_break()) {
               return;
             }
@@ -680,17 +667,14 @@ module Engine
 
             // if we have selected a route for every train, let's evaluate the route combo
             if (current_train_data.next_train_data === null) {
-              let estimate = this.estimate_revenue(current_routes_metadata);
-              if (estimate > this.best_revenue_so_far) {
-                let revenue = this.router.$real_revenue(route_combo);
-                if (revenue > this.best_revenue_so_far) {
-                  this.best_revenue_so_far = revenue;
-                  this.best_routes = route_combo.map((r) => r.$clone());
-                  this.render = true;
-                }
+              let revenue = this.router.$real_revenue(route_combo);
+              if (revenue > this.best_revenue_so_far) {
+                this.best_revenue_so_far = revenue;
+                this.best_routes = route_combo.map((r) => r.$clone());
+                this.render = true;
               }
             // if we have more trains to pick routes for, check if it's worth exploring and if so, explore!
-            } else if (this.is_worth_adding_trains(route_combo, current_routes_metadata, current_train_data.next_train_data)) {
+            } else if (this.is_worth_adding_trains(current_routes_metadata, current_train_data.next_train_data)) {
               await this.find_best_combo(route_combo, current_routes_metadata, current_train_data.next_train_data);
             }
 
@@ -719,6 +703,11 @@ module Engine
             return false;
           }
         }
+      }
+
+      function route_revenue(route) {
+        "use strict";
+        return route && route.estimate_revenue > 0 ? route.estimate_revenue : 0;
       }
 
       function js_route_bitfield_conflicts(a, b) {
