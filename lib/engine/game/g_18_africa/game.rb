@@ -314,7 +314,7 @@ module Engine
           holders = (@players + @corporations).reject { |h| [seller, corporation].include?(h) }
           counts = holders.to_h { |h| [h, h.num_shares_of(corporation)] }
           max = counts.values.max || 0
-          return if max < 2 || max < remaining
+          return if max < 2 || max <= remaining
 
           first_clockwise_from(seller, counts.select { |_, count| count == max }.keys)
         end

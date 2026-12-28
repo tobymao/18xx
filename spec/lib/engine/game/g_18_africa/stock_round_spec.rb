@@ -203,6 +203,33 @@ module Engine
             expect(game.share_pool.shares_of(mf).size).to eq(2)
           end
 
+          it 'is exchanged when only half of it is sold' do
+            seller = current
+            buyer = game.players.find { |p| p != seller }
+            game.buy_share_from_card(seller, director_share)
+            ordinary[0..1].each { |share| game.buy_share_from_card(buyer, share) }
+
+            bundle = game.bundles_for_corporation(seller, mf).find { |b| b.presidents_share && b.percent == 10 }
+            expect(step.can_sell?(seller, bundle)).to be(true)
+            process('sell_shares', seller, shares: bundle.shares.map(&:id), percent: 10)
+
+            expect(mf.owner).to eq(buyer)
+            expect(buyer.num_shares_of(mf)).to eq(2)
+            expect(seller.num_shares_of(mf)).to eq(1)
+            expect(game.share_pool.shares_of(mf).size).to eq(1)
+          end
+
+          it 'stays with the Director if the other holder would only tie them' do
+            seller = current
+            buyer = game.players.find { |p| p != seller }
+            game.buy_share_from_card(seller, director_share)
+            game.buy_share_from_card(seller, ordinary[0])
+            ordinary[1..2].each { |share| game.buy_share_from_card(buyer, share) }
+
+            expect(game.director_exchange_target(seller, mf, 1)).to be_nil
+            expect(game.director_exchange_target(seller, mf, 2)).to eq(buyer)
+          end
+
           it 'cannot be sold if nobody could take it over' do
             seller = current
             buyer = game.players.find { |p| p != seller }
