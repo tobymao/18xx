@@ -227,7 +227,7 @@ describe 'POST /api/game/<game_id>/action', :api do
       let(:fixture) { '1846/222264' }
       let(:action_id) { 28 }
 
-      it 'uses the server time for the action, its auto actions, and the response' do
+      it 'uses the time received for the action, its auto actions, and the response' do
         submitted = action.merge('created_at' => 5)
         submitted['auto_actions'] = action['auto_actions'].map { |auto_action| auto_action.merge('created_at' => 6) }
         old_times = game.actions(reload: true).map(&:created_at_ts)
@@ -287,7 +287,7 @@ describe 'POST /api/game/<game_id>/action', :api do
         expect_success(message(player(3)), user: owner)
       end
 
-      it 'uses the server time instead of the sender timestamp' do
+      it 'uses the time received instead of the sender timestamp' do
         sent = {}
         allow(MessageBus).to receive(:publish) { |channel, data| sent[channel] = data }
         status, body = post_action(message(player(2)).merge('created_at' => 5), user: player(2))
@@ -361,7 +361,7 @@ describe 'POST /api/game/<game_id>/action', :api do
       expect(saved.action_id).to eq(1)
     end
 
-    it 'returns the saved action with its server time' do
+    it 'returns the saved action with its saved time' do
       status, body = post_action(action.merge('created_at' => 5), user: owner)
 
       expect(status).to eq(200)

@@ -85,7 +85,7 @@ class Api
                   game: game,
                   user: user,
                   action_id: action_id,
-                  action: with_server_time(r.params),
+                  action: with_received_time(r.params),
                 ).to_h
                 response_action = action
                 if action['type'] == 'message'
@@ -126,7 +126,7 @@ class Api
 
                 r.params['user'] = user.id
 
-                engine = engine.process_action(with_server_time(r.params), validate_auto_actions: true)
+                engine = engine.process_action(with_received_time(r.params), validate_auto_actions: true)
                 halt(500, "Illegal action: #{engine.exception}") if engine.exception
                 action = engine.raw_actions.last.to_h
 
@@ -254,10 +254,10 @@ class Api
     game.actions(reload: true).map(&:to_h)
   end
 
-  def with_server_time(action, now = Time.now.to_i)
+  def with_received_time(action, now = Time.now.to_i)
     stamped = action.merge('created_at' => now)
     if (auto_actions = stamped['auto_actions'])
-      stamped['auto_actions'] = auto_actions.map { |auto_action| with_server_time(auto_action, now) }
+      stamped['auto_actions'] = auto_actions.map { |auto_action| with_received_time(auto_action, now) }
     end
     stamped
   end

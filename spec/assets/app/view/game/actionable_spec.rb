@@ -52,7 +52,7 @@ describe View::Game::Actionable do
     expect(host.processed.first.message).to eq('• confirmed receiving consent from Bob to merging B into LNWR')
   end
 
-  describe '#apply_server_action_timestamps!' do
+  describe '#apply_saved_action_timestamps!' do
     def setup_action
       data = JSON.parse(File.read("#{FIXTURES_DIR}/1846/222264.json"))
       game = Engine::Game.load(data, at_action: 27)
@@ -62,7 +62,7 @@ describe View::Game::Actionable do
       [game, action]
     end
 
-    it 'takes the server time for the action, its auto actions, and their shared hashes' do
+    it 'takes the saved times for the action, its auto actions, and their shared hashes' do
       game, action = setup_action
       data_action = action.to_h
       auto_action = action.auto_actions.first
@@ -74,7 +74,7 @@ describe View::Game::Actionable do
         'auto_actions' => action.auto_actions.map { { 'created_at' => 250 } },
       }
 
-      host.apply_server_action_timestamps!(action, saved)
+      host.apply_saved_action_timestamps!(action, saved)
 
       expect(action.created_at).to eq(200)
       expect(data_action['created_at']).to eq(200)
