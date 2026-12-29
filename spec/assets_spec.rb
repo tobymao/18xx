@@ -385,6 +385,31 @@ describe 'Assets' do
       expect(gray[icon_position, 1]).to eq('-35 -60.62')
     end
 
+    it 'renders a hex token with the simple logo when simple logos are enabled' do
+      script = <<~RUBY
+        # backtick_javascript: true
+        require_tree 'engine/game/g_18_usa'
+        `localStorage._data = {}`
+        `localStorage.getItem = function(key) { return localStorage._data[key] || null }`
+        `localStorage.setItem = function(key, value) { localStorage._data[key] = value }`
+        game = Engine::Game::G18USA::Game.new(%w[Alice Bob], id: 1, seed: 1)
+        corp = Engine::Corporation.new(sym: 'MP', name: 'Missouri Pacific', logo: '18_usa/MP',
+                                       simple_logo: '18_usa/MP.alt', tokens: [0], type: :normal)
+        hex = Engine::Hex.new('A27', layout: :flat, tile: Engine::Tile.from_code('X', :red, 'offboard=revenue:10'))
+        hex.x = 0
+        hex.y = 0
+        hex.place_token(Engine::Token.new(corp))
+        [false, true].map do |simple_logos|
+          Lib::Storage['simple_logos_18USA'] = simple_logos
+          View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+        end
+      RUBY
+      full_logo, simple_logo = subject.context(['18USA']).eval(Opal.compile(script))
+
+      expect(full_logo).to include('href="/logos/18_usa/MP.svg"')
+      expect(simple_logo).to include('href="/logos/18_usa/MP.alt.svg"')
+    end
+
     it 'keeps Montréal location names and upgrade costs clear on 1822CA tiles' do
       script = <<~RUBY
         require_tree 'engine/game/g_1822'
