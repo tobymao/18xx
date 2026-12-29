@@ -237,7 +237,9 @@ module View
     end
 
     def button_click(id)
-      Native(`document.getElementById(#{id})`)&.click
+      button = Native(`document.getElementById(#{id})`)
+      button&.click
+      button
     end
 
     def hotkey_check(event)
@@ -257,14 +259,11 @@ module View
           button_click('undo')
         end
       elsif event.getModifierState('Shift')
-        button_click('zoom+') if key == '+' # + on qwerty
         case key
-        when 'ArrowLeft'
-          button_click('my_prev')
-          event.preventDefault
-        when 'ArrowRight'
-          button_click('my_next')
-          event.preventDefault
+        when '+' # + on qwerty
+          button_click('zoom+')
+        when 'ArrowLeft', 'ArrowRight'
+          event.preventDefault if button_click('hist_Shift+' + key)
         end
       else
         case key

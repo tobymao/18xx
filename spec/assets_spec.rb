@@ -1409,6 +1409,59 @@ describe 'Assets' do
     end
   end
 
+  describe 'links to your own moves' do
+    def run_history_script(body)
+      data = JSON.parse(File.read('public/fixtures/1889/314.json')).merge('loaded' => true)
+      submitter = data['players'].first
+      data['actions'].each { |action| action['user'] = (action['id'] % 10).zero? ? submitter['id'] : nil }
+      user = submitter.merge('settings' => { 'consent' => true })
+      script = <<~RUBY
+        # backtick_javascript: true
+        require 'app'
+        require_tree 'engine/game/g_1889'
+        needs = { app_route: '/game/314', game_data: JSON.parse(#{data.to_json.inspect}), user: JSON.parse(#{user.to_json.inspect}) }
+        #{body}
+      RUBY
+      subject.context(['1889']).eval(Opal.compile(script))
+    end
+
+    it 'links to the previous and next move the user submitted' do
+      html = run_history_script(<<~RUBY)
+        `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? '95' : null } }`
+        App.html(**needs)
+      RUBY
+
+      expect(html[%r{<a[^>]*id="hist_Shift\+ArrowLeft"[^>]*>My &lt;</a>}]).to include('href="/game/314?action=90"')
+      expect(html[%r{<a[^>]*id="hist_Shift\+ArrowRight"[^>]*>My &gt;</a>}]).to include('href="/game/314?action=100"')
+    end
+
+    it 'takes over Shift and an arrow key only when there is a link to follow' do
+      results = run_history_script(<<~RUBY)
+        `globalThis.clicked = []`
+        `globalThis.document = {
+          activeElement: { localName: 'div' },
+          getElementById: function(id) {
+            return id == 'hist_Shift+ArrowLeft' ? { click: function() { clicked.push(id) } } : null
+          },
+        }`
+        page = View::GamePage.new(nil, **needs)
+        prevented = %w[ArrowLeft ArrowRight].select do |key|
+          event = `{
+            key: \#{key},
+            prevented: false,
+            getModifierState: function(name) { return name == 'Shift' },
+            preventDefault: function() { this.prevented = true },
+          }`
+          page.hotkey_check(event)
+          `event.prevented`
+        end
+        [prevented, `clicked`].to_n
+      RUBY
+
+      expect(results).to eq([['ArrowLeft'], ['hist_Shift+ArrowLeft']])
+    end
+  end
+
   describe 'AutoRouter#compute' do
     def run_autorouter_script(body, at_action: 374)
       data = File.read('public/fixtures/1889/962.json')
