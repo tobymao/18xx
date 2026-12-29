@@ -3,6 +3,7 @@
 require_relative 'meta'
 require_relative '../base'
 require_relative '../company_price_50_to_150_percent'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -13,6 +14,7 @@ module Engine
         include_meta(G18TN::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -25,6 +27,11 @@ module Engine
         CAPITALIZATION = :full
 
         MUST_SELL_IN_BLOCKS = false
+
+        DIVIDEND_PRICE_MOVEMENTS = [
+          *PriceMovementChart::DIVIDEND_PRICE_MOVEMENTS,
+          ['Civil War affects a corporation with one train', 'none'],
+        ].freeze
 
         MARKET = [
           %w[60

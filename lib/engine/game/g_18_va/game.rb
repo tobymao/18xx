@@ -4,6 +4,7 @@ require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -12,6 +13,7 @@ module Engine
         include_meta(G18VA::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -24,6 +26,8 @@ module Engine
         CAPITALIZATION = :incremental
 
         MUST_SELL_IN_BLOCKS = true
+
+        DIVIDEND_PRICE_MOVEMENTS = PriceMovementChart::SHARE_PRICE_DIVIDEND_MOVEMENTS
 
         MARKET = [
           %w[82 90 100 110 122 135 150 165 180 200 220 245 270 300 330 360 400],
@@ -258,6 +262,10 @@ module Engine
               true
             end
           end
+        end
+
+        def sold_out_price_movement
+          ['10-share corporation sold out at end of SR', '1 ↑']
         end
 
         def stock_round

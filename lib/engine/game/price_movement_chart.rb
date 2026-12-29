@@ -8,6 +8,12 @@ module Engine
         ['Dividend paid', '1 →'],
       ].freeze
 
+      SHARE_PRICE_DIVIDEND_MOVEMENTS = [
+        ['Dividend 0 or withheld', '1 ←'],
+        ['Dividend < share price', 'none'],
+        ['Dividend ≥ share price', '1 →'],
+      ].freeze
+
       def price_movement_chart
         raise NotImplementedError unless self.class::POOL_SHARE_DROP == :none
 
@@ -16,6 +22,7 @@ module Engine
           *dividend_price_movements,
           share_sale_price_movement,
           sold_out_price_movement,
+          *top_row_price_movements,
           *market_edge_price_movements,
         ]
       end
@@ -37,6 +44,17 @@ module Engine
 
       def sold_out_price_movement
         ['Corporation sold out at end of SR', self.class::SOLD_OUT_INCREASE ? '1 ↑' : 'none']
+      end
+
+      def top_row_price_movements
+        case self.class::SOLD_OUT_TOP_ROW_MOVEMENT
+        when :none
+          []
+        when :down_right
+          [['↑ from the top row', '1 ↓ and 1 → instead']]
+        else
+          raise NotImplementedError
+        end
       end
 
       def market_edge_price_movements

@@ -3,7 +3,6 @@
 require_relative 'meta'
 require_relative '../g_18_chesapeake/game'
 require_relative '../base'
-require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -14,7 +13,6 @@ module Engine
         include_meta(G18ChristmasEve::Meta)
         include Entities
         include Map
-        include PriceMovementChart
 
         BANK_CASH = 12_000
 
@@ -93,6 +91,10 @@ module Engine
           'd_trigger' => ['D Trigger',
                           'After the purchase of the first D, game ends end of the following OR set'],
         ).freeze
+
+        def sold_out_price_movement
+          ['Corporation sold out at end of SR', '1 ↑']
+        end
 
         def stock_round
           Round::Stock.new(self, [
