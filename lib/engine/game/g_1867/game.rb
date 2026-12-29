@@ -732,7 +732,7 @@ module Engine
           if route.train.name == '5+5E' && optimize_express_stops? &&
               remaining_stops.positive? && optional_stops.size > remaining_stops &&
               visits.map(&:hex).uniq.size == visits.size
-            return best_express_stops(route, mandatory_stops, optional_stops, remaining_stops, need_token)
+            optional_stops = express_candidates(route, optional_stops, remaining_stops)
           end
 
           # Allocate optional stops, combination returns nothing if stops doesn't cover the remaining stops
@@ -756,57 +756,13 @@ module Engine
           true
         end
 
-        def express_stop_flags(stop, corporation)
-          (stop.tokened_by?(corporation) ? 1 : 0) |
-            (self.class::BONUS_CAPITALS.include?(stop.hex.name) ? 2 : 0) |
-            (stop.hex.name == self.class::BONUS_REVENUE ? 4 : 0)
-        end
-
-        def best_express_stops(route, mandatory, optional, remaining, need_token)
-          corporation = route.corporation
-          return if need_token && optional.none? { |stop| stop.tokened_by?(corporation) }
-
-          mandatory_flags = mandatory.reduce(0) { |flags, stop| flags | express_stop_flags(stop, corporation) }
-          states = Array.new(remaining + 1) { Array.new(8) }
-          states[0][mandatory_flags] = [0, []]
-
-          # Keep the best selection for each stop count and combination of token/capital/mine flags.
-          optional.each_with_index do |stop, index|
-            value = revenue_for(route, [stop])
-            flags = express_stop_flags(stop, corporation)
-            [remaining, index + 1].min.downto(1) do |count|
-              states[count - 1].each_with_index do |state, old_flags|
-                next unless state
-
-                new_flags = old_flags | flags
-                score = state[0] + value
-                previous = states[count][new_flags]
-                next if previous && previous[0] > score
-
-                indices = state[1] + [index]
-                next if previous && previous[0] == score && (previous[1] <=> indices) <= 0
-
-                states[count][new_flags] = [score, indices]
-              end
-            end
+        def express_candidates(route, stops, count)
+          best = stops.each_with_index.sort_by { |stop, index| [-revenue_for(route, [stop]), index] }.map(&:first)
+          bonus = best.uniq do |stop|
+            [stop.tokened_by?(route.corporation), self.class::BONUS_CAPITALS.include?(stop.hex.name),
+             stop.hex.name == self.class::BONUS_REVENUE]
           end
-
-          best_stops = nil
-          best_revenue = 0
-          best_indices = nil
-          states[remaining].each_with_index do |state, flags|
-            next if !state || (flags & 1).zero?
-
-            stops = mandatory + state[1].map { |index| optional[index] }
-            revenue = revenue_for(route, stops)
-            next if revenue < best_revenue
-            next if revenue == best_revenue && (!best_indices || (best_indices <=> state[1]) <= 0)
-
-            best_stops = stops
-            best_revenue = revenue
-            best_indices = state[1]
-          end
-          best_stops
+          stops & (best.take(count) | bonus)
         end
 
         def post_train_buy
