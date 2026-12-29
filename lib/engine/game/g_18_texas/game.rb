@@ -26,8 +26,6 @@ module Engine
         TREASURY_SHARE_LIMIT = 50
         EBUY_FROM_OTHERS = :never
         DISCARDED_TRAINS = :remove
-        TELEPORT_COMPANY_BY_HEX = { 'I14' => 'GRRRC', 'J5' => 'NOPR' }.freeze
-        RESERVED_TOKEN_CORP_BY_HEX = { 'I14' => 'SP', 'J5' => 'SAA' }.freeze
 
         TOKEN_FEE = {
           'T&P' => 140,
@@ -185,7 +183,7 @@ module Engine
           Engine::Round::Operating.new(self, [
             Engine::Step::Bankrupt,
             G18Texas::Step::SpecialTrack,
-            G18Texas::Step::SpecialToken,
+            Engine::Step::SpecialToken,
             G18Texas::Step::Track,
             G18Texas::Step::Token,
             Engine::Step::Route,
@@ -236,9 +234,26 @@ module Engine
         end
 
         def ability_right_time?(ability, time, on_phase, passive_ok, strict_time)
-          return false if %i[teleport tile_lay].include?(ability.type) && !%w[3 4].include?(@phase.name)
+          return false if %i[tile_lay token].include?(ability.type) && !%w[3 4].include?(@phase.name)
 
           super
+        end
+
+        def ability_usable?(ability)
+          return super unless ability.type == :token
+          return false unless (corporation = token_owner(ability.owner))
+
+          ability.hexes.any? { |hex_id| hex_by_id(hex_id).tile.cities.any? { |city| city.tokenable?(corporation) } }
+        end
+
+        def remove_private_ability!(type, hex, reason)
+          @companies.each do |company|
+            ability = company.all_abilities.find { |a| a.type == type && a.hexes.include?(hex.id) }
+            next unless ability
+
+            company.remove_ability(ability)
+            @log << "#{company.name} loses its #{ability.type.to_s.tr('_', ' ')} ability, as #{reason}"
+          end
         end
 
         def token_owner(entity)
