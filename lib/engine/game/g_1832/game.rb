@@ -915,7 +915,6 @@ module Engine
           @log << "#{corp1.name} and #{corp2.name} form #{system.name}"
 
           # 1. Set par & share price (average of two, rounded to nearest per §11.6.3)
-          # TODO(beta): implement full diagonal-placement algorithm per §11.6.3
           new_sp = merger_determine_merged_share_price(corp1, corp2)
           raise GameError, 'Cannot determine system share price' unless new_sp
 
@@ -1010,9 +1009,26 @@ module Engine
 
         def merger_determine_merged_share_price(corp1, corp2)
           avg = (corp1.share_price.price + corp2.share_price.price) / 2.0
-          all_prices = stock_market.market.flatten.compact.map(&:price).sort.uniq
-          nearest = all_prices.min_by { |p| [(p - avg).abs, -p] }
-          stock_market.market.flatten.compact.find { |sp| sp.price == nearest }
+          cells = stock_market.market.flatten.compact
+          nearest = cells.map(&:price).uniq.min_by { |p| [(p - avg).abs, -p] }
+          leftmost = [corp1, corp2].min_by { |corp| corp.share_price.coordinates.last }
+          row = leftmost.share_price.coordinates.first
+          start = cells.select { |sp| sp.price == nearest }.min_by do |sp|
+            [(sp.coordinates.first - row).abs, sp.coordinates.first]
+          end
+          merger_slide_down_diagonal(start)
+        end
+
+        def merger_slide_down_diagonal(share_price)
+          loop do
+            row, column = share_price.coordinates
+            below = stock_market.market.dig(row + 1, column + 1)
+            break if !below || below.price != share_price.price
+            break if share_price.type != :ignore_one_sale && below.type == :ignore_one_sale
+
+            share_price = below
+          end
+          share_price
         end
 
         def merger_determine_merged_par_price(share_price)

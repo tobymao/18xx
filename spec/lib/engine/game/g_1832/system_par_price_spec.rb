@@ -9,11 +9,13 @@ module Engine
 
     include_context 'with 1832 system helpers'
 
-    def price_cell(price)
-      game.stock_market.market.flatten.compact.find { |cell| cell.price == price }
+    def price_cell(position)
+      return game.stock_market.market.dig(*position) if position.is_a?(Array)
+
+      game.stock_market.market.flatten.compact.find { |cell| cell.price == position }
     end
 
-    def form_system(acl_price, salr_price)
+    def form_system(acl_position, salr_position)
       game.send(:next_round!)
       game.instance_variable_set(:@turn, 2)
       par = game.stock_market.par_prices.find { |p| p.price == 100 }
@@ -23,8 +25,8 @@ module Engine
       end
       give(player_a, [acl.presidents_share])
       give(player_a, [salr.presidents_share])
-      acl.share_price = price_cell(acl_price)
-      salr.share_price = price_cell(salr_price)
+      acl.share_price = price_cell(acl_position)
+      salr.share_price = price_cell(salr_position)
       game.perform_system_formation(acl, salr, system)
     end
 
@@ -64,6 +66,27 @@ module Engine
         form_system(400, 300)
 
         expect(system.share_price.price).to eq(350)
+      end
+    end
+
+    describe 'where the system\'s token is placed' do
+      {
+        'slides down the diagonal to just above the soft ledge' => [[0, 6], [0, 6], [4, 10]],
+        'does so for $60 too' => [[1, 0], [1, 0], [7, 6]],
+        'stays put when it is already just above the soft ledge' => [[4, 10], [4, 10], [4, 10]],
+        'stays put on the soft ledge row when a component is below the ledge' => [[8, 7], [8, 7], [8, 7]],
+        'slides to the bottom edge when it starts below the soft ledge' => [[2, 16], [2, 16], [3, 17]],
+        'rounds to a price on the market before sliding' => [[0, 15], [0, 20], [1, 19]],
+        'starts on the row of the component furthest to the left' => [[8, 7], [1, 0], [7, 6]],
+        'starts on the row of the leftmost component whichever initiates' => [[1, 0], [8, 7], [7, 6]],
+        'uses the nearest row with the price when the leftmost component\'s row has none' => [[9, 6], [3, 9], [6, 9]],
+      }.each do |description, (acl_position, salr_position, expected)|
+        it description do
+          form_system(acl_position, salr_position)
+
+          expect(system.share_price.coordinates).to eq(expected)
+          expect(system.share_price.corporations).to include(system)
+        end
       end
     end
 
