@@ -425,7 +425,7 @@ module Engine
 
         def active_players
           step = @round.active_step
-          if step.is_a?(Engine::Step::HomeToken) && !step.pending_entity.player && @round.last_to_act
+          if step.is_a?(Engine::Step::HomeToken) && !step.pending_entity.player
             [@round.last_to_act]
           else
             super
