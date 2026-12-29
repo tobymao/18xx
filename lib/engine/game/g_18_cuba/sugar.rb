@@ -114,6 +114,10 @@ module Engine
           end
         end
 
+        def sugar_mill_hex?(hex)
+          hex.tile.cities.any? { |city| city.tokens.any? { |token| token&.corporation&.type == :minor } }
+        end
+
         def sugar_cane_hex?(hex)
           self.class::SUGAR_CANE_HEXES.include?(hex.id)
         end

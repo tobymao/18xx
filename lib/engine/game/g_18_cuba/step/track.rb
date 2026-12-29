@@ -34,10 +34,18 @@ module Engine
                           @game.sugar_cane_hex?(hex) &&
                           !@game.sugar_cane_open_for_majors?
 
+            return nil if corp.type == :major &&
+                          hex.tile.color == :white &&
+                          @game.sugar_mill_hex?(hex)
+
             super
           end
 
           def process_lay_tile(action)
+            if !@game.loading && !available_hex(action.entity, action.hex)
+              raise GameError, "#{action.entity.name} cannot lay a tile in #{action.hex.id}"
+            end
+
             super
             @game.after_lay_tile(action.hex, action.tile)
           end
