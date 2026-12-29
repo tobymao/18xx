@@ -1078,6 +1078,27 @@ module Engine
           end
         end
 
+        def action_processed(action)
+          super
+          remove_cheater_slots! if @round.merger?
+        end
+
+        def remove_cheater_slots!
+          @hexes.each do |hex|
+            hex.tile.cities.each do |city|
+              tokens = city.tokens
+              next if tokens.size <= city.normal_slots
+
+              overflow = tokens.drop(city.normal_slots).compact
+              tokens.replace(tokens.take(city.normal_slots))
+              while (open_slot = tokens.index(nil)) && !overflow.empty?
+                tokens[open_slot] = overflow.shift
+              end
+              tokens.concat(overflow)
+            end
+          end
+        end
+
         def apply_subsidy(corporation)
           return unless (subsidy = corporation.companies.first)
 
