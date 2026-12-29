@@ -38,7 +38,7 @@ describe 'Market par price cards' do
   end
 
   it 'is off for titles that pay the railroad for its IPO shares' do
-    %w[1835 1856].each { |title| expect(new_game(title).market_par_rows).to be_empty, title }
+    %w[1835 1825 1856 1836Jr56].each { |title| expect(new_game(title).market_par_rows).to be_empty, title }
   end
 
   it 'is off for titles that already draw a par chart' do
