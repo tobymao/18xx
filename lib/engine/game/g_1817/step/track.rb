@@ -15,7 +15,7 @@ module Engine
             super
 
             psm = @game.pittsburgh_private
-            return if action.hex.name != @game.abilities(psm, 'tile_lay')&.hexes&.first || psm.owned_by_player?
+            return if action.hex.name != @game.abilities(psm, :tile_lay)&.hexes&.first || psm.owned_by_player?
 
             # PSM loses it's special if something else goes on F13
             @game.log << "#{psm.name} closes as it can no longer be used"

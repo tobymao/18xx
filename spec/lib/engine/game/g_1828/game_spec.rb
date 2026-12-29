@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'engine/auto_router'
 
 module Engine
   describe Game::G1828::Game do
@@ -52,7 +53,7 @@ module Engine
 
       it 'should remove unparred corporations at purple phase' do
         player_1.set_cash(10_000, game.bank)
-        stock_market.set_par(corporation, game.par_prices.first)
+        game.par_corporation(corporation, game.par_prices.first)
         5.times { game.share_pool.buy_shares(player_1, corporation.shares.first) }
 
         erie = game.corporations.find { |c| c.name == 'ERIE' }
@@ -79,7 +80,7 @@ module Engine
 
       it 'should block unless coal marker purchased' do
         player_1.set_cash(10_000, game.bank)
-        stock_market.set_par(ic, game.par_prices.first)
+        game.par_corporation(ic, game.par_prices.first)
         5.times { game.share_pool.buy_shares(player_1, ic.shares.first) }
 
         next_or!
@@ -119,7 +120,7 @@ module Engine
 
       it 'should acquire coal marker when laying VA tunnel' do
         player_1.set_cash(10_000, game.bank)
-        stock_market.set_par(co, game.par_prices.first)
+        game.par_corporation(co, game.par_prices.first)
         5.times { game.share_pool.buy_shares(player_1, co.shares.first) }
 
         next_or!
@@ -133,6 +134,19 @@ module Engine
           Engine::Action::LayTile.new(co, tile: game.tile_by_id('4-0'), hex: game.hex_by_id('K13'), rotation: 1)
         )
         expect(game.coal_marker?(co)).to be_truthy
+      end
+    end
+
+    describe '23366' do
+      let(:game) { fixture_at_action(272) }
+
+      it 'offers the auto-router routes without a token for the C&P' do
+        minor = game.current_entity
+        routes = AutoRouter.new(game).path(game.route_trains(minor), minor).first.values.flatten
+
+        expect(minor.name).to eq('C&P')
+        expect(routes).not_to be_empty
+        expect(routes.flat_map(&:visited_stops)).to all(satisfy { |stop| !stop.tokened_by?(minor) })
       end
     end
   end

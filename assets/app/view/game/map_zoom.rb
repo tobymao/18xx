@@ -21,19 +21,29 @@ module View
         props = {
           style: {
             background: color_for(:bg),
-            position: 'absolute',
-            left: '0',
-            top: '0',
+            display: 'inline-block',
             padding: '0 2px 2px 0',
             borderRadius: '5px',
+            marginTop: '8px',
           },
         }
 
-        h('div#map_zoom.inline-block', props, [
-          render_button('-', "Zoom to #{(@map_zoom / 0.011).round} % – hotkey: -", on_click.call(@map_zoom / 1.1)),
-          render_button('0', 'Reset zoom to 100 % – hotkey: 0', on_click.call(1)),
-          render_button('+', "Zoom to #{(@map_zoom * 110).round} % – hotkey: +", on_click.call(@map_zoom * 1.1)),
+        h(:div, [
+          h('div#map_zoom.inline-block', props, [
+            render_button('-', "Zoom to #{(@map_zoom / 0.011).round} % – hotkey: -", on_click.call(@map_zoom / 1.1)),
+            render_button('0', 'Reset zoom to 100 % – hotkey: 0', on_click.call(1)),
+            render_button('+', "Zoom to #{(@map_zoom * 110).round} % – hotkey: +", on_click.call(@map_zoom * 1.1)),
+          ]),
+          h(:span, { style: { marginLeft: '0.5rem', fontSize: '12px', opacity: '0.55', verticalAlign: 'middle' } }, zoom_hint),
         ])
+      end
+
+      def zoom_hint
+        touch = `window.matchMedia('(pointer: coarse)').matches === true`
+        return 'Pinch to zoom' if touch
+
+        mac = `typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)`
+        "#{mac ? '⌘' : 'Ctrl'} + scroll to zoom"
       end
 
       def render_button(text, title, action)

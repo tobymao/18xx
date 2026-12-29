@@ -45,10 +45,10 @@ module Engine
             'Sell then Buy Shares, or Convert Corporations'
           end
 
-          def abilities(entity, **kwargs, &block)
+          def abilities(entity, **, &block)
             return {} unless entity.company?
 
-            @game.abilities(entity, :choose_ability, **kwargs, &block)
+            @game.abilities(entity, :choose_ability, **, &block)
           end
 
           def choices_ability(company)
@@ -75,7 +75,7 @@ module Engine
             @game.close_company(action.entity)
           end
 
-          def ipo_buy_forbidden(entity, corporation, extra_percent)
+          def ipo_buy_forbidden?(entity, corporation, extra_percent)
             return false if corporation.share_price&.type == :unlimited
 
             percent = entity.percent_of(corporation) + extra_percent
@@ -95,17 +95,17 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle&.buyable
+            return false unless bundle&.buyable
 
             corporation = bundle.corporation
 
             can_only_buy = @game.married_to_lnwr(entity) ? 'LNWR' : converted_which
-            return if can_only_buy && corporation.id != can_only_buy
+            return false if can_only_buy && corporation.id != can_only_buy
 
             entity.cash >= bundle.price &&
               !@round.players_sold[entity][corporation] &&
               (can_buy_multiple?(entity, corporation, bundle.owner) || !bought?) &&
-              !(bundle.owner == corporation && ipo_buy_forbidden(entity, corporation, bundle.percent)) &&
+              !(bundle.owner == corporation && ipo_buy_forbidden?(entity, corporation, bundle.percent)) &&
               can_gain?(entity, bundle)
           end
 
@@ -129,23 +129,23 @@ module Engine
           end
 
           def can_convert_any?(entity)
-            return if bought? || converted? || sold?
+            return false if bought? || converted? || sold?
 
             @game.corporations.any? { |corp| can_convert?(entity, corp) }
           end
 
           def can_convert?(player, corporation)
-            corporation&.type == :'5-share' && corporation&.president?(player) && corporation&.operated?
+            corporation&.type == :'5-share' && corporation.president?(player) && corporation.operated?
           end
 
           def can_sell?(entity, bundle)
-            return if converted?
+            return false if converted?
             return super unless @game.class::PRESIDENT_SALES_TO_MARKET
-            return unless bundle
+            return false unless bundle
 
             corporation = bundle.corporation
 
-            timing = @game.check_sale_timing(entity, bundle)
+            timing = @game.check_sale_timing?(entity, bundle)
 
             timing &&
               !(@game.class::MUST_SELL_IN_BLOCKS && @round.players_sold[entity][corporation] == :now) &&

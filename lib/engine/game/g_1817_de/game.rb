@@ -15,7 +15,7 @@ module Engine
 
         CURRENCY_FORMAT_STR = '%s ℳ'
 
-        BANK_CASH = 99_999
+        BANK_CASH = :unlimited
 
         CERT_LIMIT = { 2 => 21, 3 => 16, 4 => 13, 5 => 11, 6 => 9 }.freeze
 
@@ -126,7 +126,7 @@ module Engine
           },
         ].freeze
 
-        TRAINS = [{ name: '2', distance: 2, price: 100, rusts_on: '4', num: 31 },
+        TRAINS = [{ name: '2', distance: 2, price: 100, rusts_on: '4', num: 'unlimited' },
                   { name: '2+', distance: 2, price: 100, obsolete_on: '4', num: 3 },
                   { name: '3', distance: 3, price: 250, rusts_on: '6', num: 8 },
                   { name: '4', distance: 4, price: 400, rusts_on: '8', num: 6 },
@@ -137,7 +137,7 @@ module Engine
                     name: '8',
                     distance: 8,
                     price: 1100,
-                    num: 30,
+                    num: 'unlimited',
                     events: [{ 'type' => 'signal_end_game' }],
                   }].freeze
 

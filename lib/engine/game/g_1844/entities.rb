@@ -25,9 +25,9 @@ module Engine
             sym: 'P2',
             value: 50,
             revenue: 10,
-            desc: 'Once in the game, a corporation may place an additional yellow track tile' \
-                  ' according to the rules. Either that corporation or its director must be' \
-                  ' the owner of the company.',
+            desc: 'Once in the game, a corporation may place an additional yellow track tile ' \
+                  'according to the rules. Either that corporation or its director must be ' \
+                  'the owner of the company.',
             min_price: 1,
             max_price: 100,
             abilities: [
@@ -58,10 +58,10 @@ module Engine
             sym: 'P4',
             value: 110,
             revenue: 20,
-            desc: 'The owner of this company may at any time place the Furka-Oberalp special tile. This is an' \
-                  ' additional tile lay and free of cost. Doing this closes the company; its owner receives 80 SFR' \
-                  ' as a compensation. This happens at the latest by the sale of the first 5/5H train.' \
-                  " Its owner can't waive that build.",
+            desc: 'The owner of this company may at any time place the Furka-Oberalp special tile. This is an ' \
+                  'additional tile lay and free of cost. Doing this closes the company; its owner receives 80 SFR ' \
+                  'as a compensation. This happens at the latest by the sale of the first 5/5H train. ' \
+                  "Its owner can't waive that build.",
             min_price: 1,
             max_price: 220,
             abilities: [
@@ -88,9 +88,9 @@ module Engine
             sym: 'P6',
             value: 180,
             revenue: 30,
-            desc: "Comes with the Director's share of the FNM. When purchased, the owner sets the par price for the FNM" \
-                  ' and it immediately floats, with 3 shares going to the market. The company closes when the FNM runs' \
-                  ' a train for the first time.',
+            desc: "Comes with the Director's share of the FNM. When purchased, the owner sets the par price for the FNM " \
+                  'and it immediately floats, with 3 shares going to the market. The company closes when the FNM runs ' \
+                  'a train for the first time.',
             abilities: [{ type: 'close', when: 'ran_train', corporation: 'FNM' },
                         { type: 'no_buy' },
                         { type: 'shares', shares: 'FNM_0' }],
@@ -100,9 +100,9 @@ module Engine
             sym: 'P7',
             value: 100,
             revenue: 0,
-            desc: 'The company closes when the first 5 or 5H train is bought and the player receives the 5H train "EVA".' \
-                  ' They may assign it immediately or later to any corporation they are the director of. Train limits must'\
-                  ' be kept.',
+            desc: 'The company closes when the first 5 or 5H train is bought and the player receives the 5H train "EVA". ' \
+                  'They may assign it immediately or later to any corporation they are the director of. Train limits must '\
+                  'be kept.',
             abilities: [
               { type: 'close', on_phase: 'never' },
               { type: 'no_buy' },
@@ -119,12 +119,12 @@ module Engine
             sym: 'B1',
             value: 150,
             revenue: 0,
-            desc: 'Upon purchase, select an unused revenue tile and assign it to an unoccupied mountain. Available' \
-                  ' revenue tiles are (2) 10/20/50/80, (2) 10/40/50/60, and (2) 10/50/80/10. Once the selected' \
-                  " mountain is included in any corporation's route, this company pays revenue of 40 SFR at the" \
-                  ' beginning of each operating round and is worth 150 SFR at end game. Each player can only' \
-                  ' purchase one Mountain Railway per stock round. Does not close and does not count against' \
-                  ' certificate limit.',
+            desc: 'Upon purchase, select an unused revenue tile and assign it to an unoccupied mountain. Available ' \
+                  'revenue tiles are (2) 10/20/50/80, (2) 10/40/50/60, and (2) 10/50/80/10. Once the selected ' \
+                  "mountain is included in any corporation's route, this company pays revenue of 40 SFR at the " \
+                  'beginning of each operating round and is worth 150 SFR at end game. Each player can only ' \
+                  'purchase one Mountain Railway per stock round. Does not close and does not count against ' \
+                  'certificate limit.',
             color: 'brown',
             abilities: [
               { type: 'close', on_phase: 'never' },
@@ -145,12 +145,12 @@ module Engine
             sym: 'B2',
             value: 150,
             revenue: 0,
-            desc: 'Upon purchase, select an unused revenue tile and assign it to an unoccupied mountain. Available' \
-                  ' revenue tiles are (2) 10/20/50/80, (2) 10/40/50/60, and (2) 10/50/80/10. Once the selected' \
-                  " mountain is included in any corporation's route, this company pays revenue of 40 SFR at the" \
-                  ' beginning of each operating round and is worth 150 SFR at end game. Each player can only' \
-                  ' purchase one Mountain Railway per stock round. Does not close and does not count against' \
-                  ' certificate limit.',
+            desc: 'Upon purchase, select an unused revenue tile and assign it to an unoccupied mountain. Available ' \
+                  'revenue tiles are (2) 10/20/50/80, (2) 10/40/50/60, and (2) 10/50/80/10. Once the selected ' \
+                  "mountain is included in any corporation's route, this company pays revenue of 40 SFR at the " \
+                  'beginning of each operating round and is worth 150 SFR at end game. Each player can only ' \
+                  'purchase one Mountain Railway per stock round. Does not close and does not count against ' \
+                  'certificate limit.',
             color: 'brown',
             abilities: [
               { type: 'close', on_phase: 'never' },
@@ -170,12 +170,12 @@ module Engine
             sym: 'B3',
             value: 150,
             revenue: 0,
-            desc: 'Upon purchase, select an unused revenue tile and assign it to an unoccupied mountain. Available' \
-                  ' revenue tiles are (2) 10/20/50/80, (2) 10/40/50/60, and (2) 10/50/80/10. Once the selected' \
-                  " mountain is included in any corporation's route, this company pays revenue of 40 SFR at the" \
-                  ' beginning of each operating round and is worth 150 SFR at end game. Each player can only' \
-                  ' purchase one Mountain Railway per stock round. Does not close and does not count against' \
-                  ' certificate limit.',
+            desc: 'Upon purchase, select an unused revenue tile and assign it to an unoccupied mountain. Available ' \
+                  'revenue tiles are (2) 10/20/50/80, (2) 10/40/50/60, and (2) 10/50/80/10. Once the selected ' \
+                  "mountain is included in any corporation's route, this company pays revenue of 40 SFR at the " \
+                  'beginning of each operating round and is worth 150 SFR at end game. Each player can only ' \
+                  'purchase one Mountain Railway per stock round. Does not close and does not count against ' \
+                  'certificate limit.',
             color: 'brown',
             abilities: [
               { type: 'close', on_phase: 'never' },
@@ -195,12 +195,12 @@ module Engine
             sym: 'B4',
             value: 150,
             revenue: 0,
-            desc: 'Upon purchase, select an unused revenue tile and assign it to an unoccupied mountain. Available' \
-                  ' revenue tiles are (2) 10/20/50/80, (2) 10/40/50/60, and (2) 10/50/80/10. Once the selected' \
-                  " mountain is included in any corporation's route, this company pays revenue of 40 SFR at the" \
-                  ' beginning of each operating round and is worth 150 SFR at end game. Each player can only' \
-                  ' purchase one Mountain Railway per stock round. Does not close and does not count against' \
-                  ' certificate limit.',
+            desc: 'Upon purchase, select an unused revenue tile and assign it to an unoccupied mountain. Available ' \
+                  'revenue tiles are (2) 10/20/50/80, (2) 10/40/50/60, and (2) 10/50/80/10. Once the selected ' \
+                  "mountain is included in any corporation's route, this company pays revenue of 40 SFR at the " \
+                  'beginning of each operating round and is worth 150 SFR at end game. Each player can only ' \
+                  'purchase one Mountain Railway per stock round. Does not close and does not count against ' \
+                  'certificate limit.',
             color: 'brown',
             abilities: [
               { type: 'close', on_phase: 'never' },
@@ -220,12 +220,12 @@ module Engine
             sym: 'B5',
             value: 150,
             revenue: 0,
-            desc: 'Upon purchase, select an unused revenue tile and assign it to an unoccupied mountain. Available' \
-                  ' revenue tiles are (2) 10/20/50/80, (2) 10/40/50/60, and (2) 10/50/80/10. Once the selected' \
-                  " mountain is included in any corporation's route, this company pays revenue of 40 SFR at the" \
-                  ' beginning of each operating round and is worth 150 SFR at end game. Each player can only' \
-                  ' purchase one Mountain Railway per stock round. Does not close and does not count against' \
-                  ' certificate limit.',
+            desc: 'Upon purchase, select an unused revenue tile and assign it to an unoccupied mountain. Available ' \
+                  'revenue tiles are (2) 10/20/50/80, (2) 10/40/50/60, and (2) 10/50/80/10. Once the selected ' \
+                  "mountain is included in any corporation's route, this company pays revenue of 40 SFR at the " \
+                  'beginning of each operating round and is worth 150 SFR at end game. Each player can only ' \
+                  'purchase one Mountain Railway per stock round. Does not close and does not count against ' \
+                  'certificate limit.',
             color: 'brown',
             abilities: [
               { type: 'close', on_phase: 'never' },
@@ -245,11 +245,11 @@ module Engine
             sym: 'T1',
             value: 50,
             revenue: 0,
-            desc: "As an additional tile lay action, one of the owning player's corporations may place a tunnel" \
-                  ' on an unused tunnel hex that it can reach for 100 SFR. Once the tunnel is included in any' \
-                  " corporation's route, this company pays revenue of 10 SFR at the beginning of each operating" \
-                  ' round and is worth 50 SFR at end game. Each player can only purchase one Tunnel Company per' \
-                  ' stock round. Does not close and does not count against certificate limit.',
+            desc: "As an additional tile lay action, one of the owning player's corporations may place a tunnel " \
+                  'on an unused tunnel hex that it can reach for 100 SFR. Once the tunnel is included in any ' \
+                  "corporation's route, this company pays revenue of 10 SFR at the beginning of each operating " \
+                  'round and is worth 50 SFR at end game. Each player can only purchase one Tunnel Company per ' \
+                  'stock round. Does not close and does not count against certificate limit.',
             color: 'gray',
             abilities: [
               {
@@ -270,11 +270,11 @@ module Engine
             sym: 'T2',
             value: 50,
             revenue: 0,
-            desc: "As an additional tile lay action, one of the owning player's corporations may place a tunnel" \
-                  ' on an unused tunnel hex that it can reach for 100 SFR. Once the tunnel is included in any' \
-                  " corporation's route, this company pays revenue of 10 SFR at the beginning of each operating" \
-                  ' round and is worth 50 SFR at end game. Each player can only purchase one Tunnel Company per' \
-                  ' stock round. Does not close and does not count against certificate limit.',
+            desc: "As an additional tile lay action, one of the owning player's corporations may place a tunnel " \
+                  'on an unused tunnel hex that it can reach for 100 SFR. Once the tunnel is included in any ' \
+                  "corporation's route, this company pays revenue of 10 SFR at the beginning of each operating " \
+                  'round and is worth 50 SFR at end game. Each player can only purchase one Tunnel Company per ' \
+                  'stock round. Does not close and does not count against certificate limit.',
             color: 'gray',
             abilities: [
               {
@@ -295,11 +295,11 @@ module Engine
             sym: 'T3',
             value: 50,
             revenue: 0,
-            desc: "As an additional tile lay action, one of the owning player's corporations may place a tunnel" \
-                  ' on an unused tunnel hex that it can reach for 100 SFR. Once the tunnel is included in any' \
-                  " corporation's route, this company pays revenue of 10 SFR at the beginning of each operating" \
-                  ' round and is worth 50 SFR at end game. Each player can only purchase one Tunnel Company per' \
-                  ' stock round. Does not close and does not count against certificate limit.',
+            desc: "As an additional tile lay action, one of the owning player's corporations may place a tunnel " \
+                  'on an unused tunnel hex that it can reach for 100 SFR. Once the tunnel is included in any ' \
+                  "corporation's route, this company pays revenue of 10 SFR at the beginning of each operating " \
+                  'round and is worth 50 SFR at end game. Each player can only purchase one Tunnel Company per ' \
+                  'stock round. Does not close and does not count against certificate limit.',
             color: 'gray',
             abilities: [
               {
@@ -320,11 +320,11 @@ module Engine
             sym: 'T4',
             value: 50,
             revenue: 0,
-            desc: "As an additional tile lay action, one of the owning player's corporations may place a tunnel" \
-                  ' on an unused tunnel hex that it can reach for 100 SFR. Once the tunnel is included in any' \
-                  " corporation's route, this company pays revenue of 10 SFR at the beginning of each operating" \
-                  ' round and is worth 50 SFR at end game. Each player can only purchase one Tunnel Company per' \
-                  ' stock round. Does not close and does not count against certificate limit.',
+            desc: "As an additional tile lay action, one of the owning player's corporations may place a tunnel " \
+                  'on an unused tunnel hex that it can reach for 100 SFR. Once the tunnel is included in any ' \
+                  "corporation's route, this company pays revenue of 10 SFR at the beginning of each operating " \
+                  'round and is worth 50 SFR at end game. Each player can only purchase one Tunnel Company per ' \
+                  'stock round. Does not close and does not count against certificate limit.',
             color: 'gray',
             abilities: [
               {
@@ -345,11 +345,11 @@ module Engine
             sym: 'T5',
             value: 50,
             revenue: 0,
-            desc: "As an additional tile lay action, one of the owning player's corporations may place a tunnel" \
-                  ' on an unused tunnel hex that it can reach for 100 SFR. Once the tunnel is included in any' \
-                  " corporation's route, this company pays revenue of 10 SFR at the beginning of each operating" \
-                  ' round and is worth 50 SFR at end game. Each player can only purchase one Tunnel Company per' \
-                  ' stock round. Does not close and does not count against certificate limit.',
+            desc: "As an additional tile lay action, one of the owning player's corporations may place a tunnel " \
+                  'on an unused tunnel hex that it can reach for 100 SFR. Once the tunnel is included in any ' \
+                  "corporation's route, this company pays revenue of 10 SFR at the beginning of each operating " \
+                  'round and is worth 50 SFR at end game. Each player can only purchase one Tunnel Company per ' \
+                  'stock round. Does not close and does not count against certificate limit.',
             color: 'gray',
             abilities: [
               {

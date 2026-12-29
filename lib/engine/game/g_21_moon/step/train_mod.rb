@@ -58,8 +58,7 @@ module Engine
             remove_trains.delete('10')
             add_trains.delete('10')
 
-            choice_list = []
-            add_trains.each { |t| choice_list << ["+#{t}", "Add a #{t} train"] }
+            choice_list = add_trains.map { |t| ["+#{t}", "Add a #{t} train"] }
             remove_trains.each { |t| choice_list << ["-#{t}", "Remove a #{t} train"] }
 
             choice_list.to_h

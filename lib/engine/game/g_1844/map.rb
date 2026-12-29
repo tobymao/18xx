@@ -316,8 +316,7 @@ module Engine
             ['D15'] => 'city=revenue:10,loc:2;city=revenue:10,loc:4;path=a:2,b:_0;path=a:4,b:_1;upgrade=cost:20,terrain:river',
             ['I4'] => 'city=revenue:20,loc:1.5;city=revenue:20,loc:4;path=a:1,b:_0;path=a:2,b:_0;path=a:4,b:_1;label=L',
           },
-          brown: {
-          },
+          brown: {},
           purple: {
             # Gotthard tunnel
             ['H17'] => 'town=revenue:0,loc:4;path=track:future,a:0,b:_0;path=track:future,a:4,b:_0',

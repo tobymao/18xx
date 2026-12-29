@@ -89,7 +89,7 @@ module Engine
             [@merger, @target]
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 
@@ -419,7 +419,7 @@ module Engine
               if sources.any? && sources.first.player? && (players = sources.select do |s|
                                                              @trade_order.include?(s)
                                                            end).size > 1
-                @log << ("#{entity.name} chooses player to trade #{@target.name} share to for #{@merger.name} share")
+                @log << "#{entity.name} chooses player to trade #{@target.name} share to for #{@merger.name} share"
                 @player_choice =
                   PlayerChoice.new(step_description: "Trade #{@target.name} share for #{@merger.name} share",
                                    choice_description: 'Choose player',

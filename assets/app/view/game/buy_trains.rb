@@ -11,6 +11,7 @@ module View
       include EmergencyMoney
       include AlternateCorporations
       include Lib::Settings
+
       needs :show_other_players, default: nil, store: true
       needs :corporation, default: nil
       needs :active_shell, default: nil, store: true
@@ -196,7 +197,6 @@ module View
         children = []
 
         @must_buy_train = @step.must_buy_train?(@corporation)
-        @should_buy_train = @step.should_buy_train?(@corporation)
 
         div_props = {
           style: {
@@ -225,7 +225,7 @@ module View
                         end
           end
 
-          case @should_buy_train
+          case @step.train_buy_obligation(@corporation)
           when :liquidation
             children << h(:div, "#{@corporation.name} must buy a train or it will be liquidated")
           when :close_corp
@@ -276,9 +276,28 @@ module View
               )
             end
 
+            source = if @depot.discarded.include?(discount_train)
+                       'The Discard'
+                     elsif discount_train.owned_by_corporation? && discount_train.owner != @corporation
+                       discount_train.owner.name
+                     end
+            source_text = source ? "from #{source} " : ''
+            price_text = price.zero? ? '' : "#{@game.format_currency(price)} "
             children << h(:div, [
-              "#{train.name} -> #{variant} #{@game.format_currency(price)} ",
+              "#{train.name} -> #{variant} #{source_text}#{price_text}",
               h('button.no_margin', { on: { click: exchange_train } }, 'Exchange'),
+            ])
+          end
+        end
+
+        exchanges = @step.respond_to?(:extra_train_exchanges) ? @step.extra_train_exchanges(@corporation) : []
+        unless exchanges.empty?
+          children << h(:h3, 'Upgrade Trains')
+          exchanges.each do |exchange|
+            choose = -> { process_action(Engine::Action::Choose.new(@corporation, choice: exchange[:choice])) }
+            children << h(:div, [
+              "#{exchange[:from]} → #{exchange[:to]} ",
+              h('button.no_margin', { on: { click: choose } }, exchange[:label]),
             ])
           end
         end
@@ -291,8 +310,8 @@ module View
            (issuable_cash = @game.emergency_issuable_cash(@corporation)).positive?
           issue_verb = 'issue'
           issue_verb = @step.issue_verb(@corporation) if @step.respond_to?(:issue_verb)
-          issue_str = "#{issuing_corporation(@corporation).name} can #{issue_verb} shares"\
-                      " to raise up to #{@game.format_currency(issuable_cash)}"
+          issue_str = "#{issuing_corporation(@corporation).name} can #{issue_verb} shares "\
+                      "to raise up to #{@game.format_currency(issuable_cash)}"
           if @step.must_issue_before_ebuy?(@corporation)
             issue_str += " (the corporation must #{issue_verb} shares before the president may contribute)"
           end
@@ -305,10 +324,7 @@ module View
           children << h(:div, text)
         end
 
-        if (@must_buy_train && @step.ebuy_president_can_contribute?(@corporation)) ||
-           @step.president_may_contribute?(@corporation, @active_shell)
-          children.concat(render_president_contributions)
-        end
+        children.concat(render_president_contributions) if @step.show_president_contributions?(@corporation, @active_shell)
 
         if @must_buy_train && @step.respond_to?(:must_take_loan?) && @step.must_take_loan?(@corporation)
           issue_str = "#{@corporation.name} must take loans until it is able to buy a train"
@@ -328,26 +344,19 @@ module View
       end
 
       def discounted_train(train, price)
-        entity = @corporation
+        entity = company_discounts?(train) ? @selected_company : @corporation
 
-        if @selected_company && [@corporation, corp_owner(@corporation)].include?(@selected_company.owner) \
-          && @step.respond_to?(:ability_timing)
-          @game.abilities(@selected_company, :train_discount, time: @step.ability_timing) do |ability|
-            if ability.trains.empty? || ability.trains.include?(train.name)
-              price = ability.discounted_price(train, price)
-              entity = @selected_company
-            end
-          end
-        elsif @step.respond_to?(:ability_timing)
-          # Handle a corporation having train discount ability
-          @game.abilities(@corporation, :train_discount, time: @step.ability_timing) do |ability|
-            next if ability.count
+        [@step.depot_train_price(entity, train, price), entity]
+      end
 
-            price = ability.discounted_price(train, price) if ability.trains.empty? || ability.trains.include?(train.name)
-          end
+      def company_discounts?(train)
+        return false unless @selected_company
+        return false unless [@corporation, corp_owner(@corporation)].include?(@selected_company.owner)
+        return false unless @step.respond_to?(:ability_timing)
+
+        Array(@game.abilities(@selected_company, :train_discount, time: @step.ability_timing)).any? do |ability|
+          ability.applies_to?(train)
         end
-
-        [@game.discard_discount(train, price), entity]
       end
 
       def from_depot(depot_trains, corporation)
@@ -358,8 +367,6 @@ module View
             .flat_map do |name, variant|
             price = variant[:price]
             president_assist, _fee = @game.president_assisted_buy(@corporation, train, price)
-            entity = @corporation
-
             price, entity = discounted_train(train, price)
 
             buy_train = lambda do
@@ -442,9 +449,7 @@ module View
       # return checkbox values for slots (if any)
       def slots
         if !@slot_checkboxes.empty?
-          @slot_checkboxes.keys.map do |k|
-            k if Native(@slot_checkboxes[k]).elm.checked
-          end.compact
+          @slot_checkboxes.keys.select { |k| Native(@slot_checkboxes[k]).elm.checked }
         elsif @slot_dropdown
           [Native(@slot_dropdown).elm.value]
         end
@@ -490,7 +495,7 @@ module View
                 ))
               end
 
-              if other_owner(other) == corp_owner(@corporation)
+              if same_effective_owner?(@corporation, other)
                 if !@corporation.loans.empty? &&
                    !@game.interest_paid?(@corporation) &&
                    !@game.can_pay_interest?(@corporation, -price)
@@ -520,10 +525,10 @@ module View
               train_props[:style][:backgroundColor] = color
               train_props[:style][:color] = contrast_on(color)
             end
-            line = if @show_other_players || other_owner(other) == corp_owner(@corporation)
+            line = if corp_owner(other) && (@show_other_players || same_effective_owner?(corporation, other))
                      [h(:div, train_props, name),
                       h('div.nowrap', train_props,
-                        "#{other.name} (#{count > 1 ? "#{count}, " : ''}#{corp_owner(other).name}#{real_name})"),
+                        "#{other.name} (#{"#{count}, " if count > 1}#{corp_owner(other).name}#{real_name})"),
                       input,
                       h('button.no_margin', { on: { click: buy_train_click } }, 'Buy')]
                    else
@@ -531,7 +536,7 @@ module View
                      nil
                    end
 
-            if line && @step.respond_to?(:extra_due) && @step.extra_due(group[0])
+            if line && @step.respond_to?(:extra_due?) && @step.extra_due?(group[0])
               extra_due_checkbox = h(
                 'input.no_margin',
                 style: {
@@ -573,6 +578,10 @@ module View
                              'Hide trains from other players')
         end
         trains_to_buy
+      end
+
+      def same_effective_owner?(corporation, other_corp)
+        @game.same_acting_player?(corp_owner(corporation), other_owner(other_corp))
       end
 
       # need to abstract due to corporations owning minors owning trains

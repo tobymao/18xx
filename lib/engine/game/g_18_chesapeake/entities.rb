@@ -44,8 +44,8 @@ module Engine
             desc: 'Blocks hexes F4 and G5 while owned by a player. The owning corporation may lay two connected tiles in hexes '\
                   'F4 and G5. Only #8 and #9 tiles may be used. If any tiles are played in these hexes other than by using this '\
                   'ability, the ability is forfeit. These tiles may be placed even if the owning corporation does not have a '\
-                  'route to the hexes. These tiles are laid during the tile laying step and are in addition to the corporation’s'\
-                  ' tile placement action.',
+                  'route to the hexes. These tiles are laid during the tile laying step and are in addition to the '\
+                  'corporation’s tile placement action.',
             sym: 'B&S',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: %w[F4 G5] },
                         {

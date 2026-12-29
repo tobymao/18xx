@@ -142,7 +142,7 @@ module Engine
           'L12' => 'Kansas City',
         }.freeze
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         HEXES = {
           white: {
             # empty tiles
@@ -187,7 +187,6 @@ module Engine
             ['L12'] => 'city=revenue:yellow_30|green_50|brown_60;path=a:2,b:_0,terminal:1;path=a:3,b:_0,terminal:1;label=E',
           },
         }.freeze
-        # rubocop:enable Layout/LineLength
 
         LAYOUT = :flat
 

@@ -28,20 +28,38 @@ module View
           @future_label = @tile.future_label
         end
 
-        def render_part
-          dx = LARGE_RADIUS.round(2)
-          dy = LARGE_RADIUS.round(2)
+        def radius
+          @future_label.size || LARGE_RADIUS
+        end
 
-          color = color_for(@future_label.color) || (Lib::Hex::COLOR[@future_label.color || 'white'])
+        def fixed_location
+          [@future_label.x, @future_label.y] if @tile.preprinted && @future_label.x && @future_label.y
+        end
+
+        def render_location
+          @render_location ||=
+            if (position = fixed_location)
+              { x: position[0], y: position[1], region_weights: {} }
+            else
+              super
+            end
+        end
+
+        def render_part
+          radius = self.radius
+          dx = radius.round(2)
+          dy = radius.round(2)
+
+          color = color_for(@future_label.color) || Lib::Hex::COLOR[@future_label.color || 'white']
           children = [h(:g, [
             h(:polygon,
-              attrs: { points: hex_points(LARGE_RADIUS, dx, dy), fill: color }),
+              attrs: { points: hex_points(radius, dx, dy), fill: color }),
             h('text.tile__text',
               { attrs: { x: dx, y: dy } },
               @future_label.label.to_s),
           ].compact)]
 
-          h(:g, { attrs: { transform: "#{rotation_for_layout} translate(#{-LARGE_RADIUS} #{-LARGE_RADIUS})" } }, [
+          h(:g, { attrs: { transform: "#{rotation_for_layout} translate(#{-radius} #{-radius})" } }, [
               h(:g, { attrs: { transform: translate } }, children),
             ])
         end

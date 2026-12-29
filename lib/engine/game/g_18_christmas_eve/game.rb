@@ -3,6 +3,7 @@
 require_relative 'meta'
 require_relative '../g_18_chesapeake/game'
 require_relative '../base'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -13,6 +14,7 @@ module Engine
         include_meta(G18ChristmasEve::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         BANK_CASH = 12_000
 
@@ -80,7 +82,7 @@ module Engine
             name: 'D',
             distance: 999,
             price: 900,
-            num: 20,
+            num: 'unlimited',
             available_on: '6',
             discount: { '4' => 200, '5' => 200, '6' => 200 },
             events: [{ 'type' => 'd_trigger' }],

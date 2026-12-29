@@ -56,7 +56,7 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle
+            return false unless bundle
             return false if entity.debt.positive?
             return false unless super
 
@@ -89,18 +89,18 @@ module Engine
           # 2. Exchange of mountain railway
           # 3. Rule VI.7, bullet 4: Exchange can take you over 60%
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
+            return false if !bundle || !entity
             return false if bundle.owner.player? && !@game.can_gain_from_player?(entity, bundle)
 
             corporation = bundle.corporation
             return false if invalid_mountain_railway_exchange?(entity, corporation, exchange)
 
-            (exchange || corporation.holding_ok?(entity, bundle.common_percent) || allowed_buy_from_market(entity, bundle)) &&
+            (exchange || corporation.holding_ok?(entity, bundle.common_percent) || allowed_buy_from_market?(entity, bundle)) &&
               (@game.num_certs(entity) < @game.cert_limit(entity))
           end
 
           # Needed for two player variant, see Cisleithania implementation
-          def allowed_buy_from_market(_entity, _bundle)
+          def allowed_buy_from_market?(_entity, _bundle)
             false
           end
 

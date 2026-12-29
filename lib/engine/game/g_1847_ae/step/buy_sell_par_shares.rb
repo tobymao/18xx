@@ -84,8 +84,8 @@ module Engine
             raise GameError, 'Cannot nationalize this corporation' unless can_nationalize?(player, corporation)
             raise GameError, 'Not enough cash for nationalization' unless player.cash >= price
 
-            @log << "-- Nationalization: #{player.name} buys a #{bundle.percent}% share"\
-                    " of #{corporation.name} from #{owner.name} for #{@game.format_currency(price)} --"
+            @log << "-- Nationalization: #{player.name} buys a #{bundle.percent}% share "\
+                    "of #{corporation.name} from #{owner.name} for #{@game.format_currency(price)} --"
 
             @game.share_pool.transfer_shares(bundle,
                                              player,

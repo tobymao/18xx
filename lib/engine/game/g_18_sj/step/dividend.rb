@@ -36,7 +36,7 @@ module Engine
           end
 
           def dividend_types
-            if @game.two_player_variant && @game.bot_corporation?(current_entity) &&
+            if @game.two_player_variant? && @game.bot_corporation?(current_entity) &&
               !current_entity.trains.empty? && @game.routes_revenue(routes).positive?
               return ONLY_PAYOUT
             end
@@ -45,7 +45,7 @@ module Engine
           end
 
           def change_share_price(entity, payout)
-            return if @game.two_player_variant && @game.bot_corporation?(entity)
+            return if @game.two_player_variant? && @game.bot_corporation?(entity)
 
             super
           end
@@ -54,7 +54,7 @@ module Engine
             return 0 if entity.minor?
             # For Oscarian era shares in the Bank pool pay to corporation.
             # Corporations cannot have shares in Treasury.
-            return dividends_for_entity(entity, @game.share_pool, per_share) if @game.oscarian_era
+            return dividends_for_entity(entity, @game.share_pool, per_share) if @game.oscarian_era?
 
             # Pay out for shares in treasury only.
             dividends_for_entity(entity, entity, per_share)

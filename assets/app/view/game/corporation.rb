@@ -2,14 +2,12 @@
 
 require 'lib/settings'
 require 'view/game/actionable'
-require 'view/game/alternate_corporations'
 require 'view/game/companies'
 
 module View
   module Game
     class Corporation < Snabberb::Component
       include Actionable
-      include AlternateCorporations
       include Lib::Settings
 
       needs :user, default: nil, store: true
@@ -24,9 +22,10 @@ module View
       needs :show_companies, default: true
 
       def render
-        # use alternate view of corporation if needed
         if @game.respond_to?(:corporation_view) && (view = @game.corporation_view(@corporation))
-          return send("render_#{view}")
+          return h(View::Game.const_get(view), game: @game, corporation: @corporation, bids: @bids, display: @display,
+                                               selectable: @selectable, interactive: @interactive,
+                                               show_companies: @show_companies)
         end
 
         @hidden_divs = {}
@@ -341,7 +340,8 @@ module View
 
         @corporation.assignments.each do |assignment, _active|
           img = @game.assignment_tokens(assignment)
-          tokens_body << [img, true, assignment]
+          hex = @game.hexes.find { |h| h.assigned?(assignment) }
+          tokens_body << [img, true, hex ? hex.name : assignment]
         end
 
         h(:div, token_list_props, tokens_body.map do |logo, used, text|
@@ -425,8 +425,8 @@ module View
           percent_shares_str = percent_shares.positive? && show_percent ? " (#{percent_shares}%)" : ''
 
           h(type, [
-            h("td.left.name.nowrap.#{president ? 'president' : ''}", name),
-            h('td.right', shares_props, "#{flags.empty? ? '' : flags + ' '}#{share_number_str(num_shares)}#{percent_shares_str}"),
+            h("td.left.name.nowrap.#{'president' if president}", name),
+            h('td.right', shares_props, "#{flags + ' ' unless flags.empty?}#{share_number_str(num_shares)}#{percent_shares_str}"),
             did_sell ? h('td.italic', 'Sold') : '',
           ])
         end
@@ -462,7 +462,10 @@ module View
         num_treasury_shares = share_number_str(@corporation.num_treasury_shares)
 
         pool_rows = []
-        if !num_ipo_shares.empty? || num_dc_avail.positive? || !%i[full none].include?(@corporation.capitalization)
+        if !num_ipo_shares.empty? ||
+           num_dc_avail.positive? ||
+           !%i[full none].include?(@corporation.capitalization) ||
+           @game.class::ALWAYS_SHOW_PAR_PRICE
           pool_rows << h('tr.ipo', [
             h('td.left', @game.ipo_name(@corporation)),
             h('td.right', shares_props, ('d' * num_dc_avail) + num_ipo_shares),
@@ -592,7 +595,7 @@ module View
         last_run = @corporation.operating_history[@corporation.operating_history.keys.max]
         revenue = @game.format_revenue_currency(last_run.revenue)
         text, type =
-          case (last_run.routes.empty? ? 'no_run' : last_run.dividend_kind)
+          case (last_run.routes.empty? && last_run.revenue.zero? ? 'no_run' : last_run.dividend_kind)
           when 'no_run'
             ["[#{revenue}]", 'did not run']
           when 'withhold'
@@ -697,6 +700,7 @@ module View
             marginBottom: '0.5rem',
             padding: '0.1rem 0.2rem',
             fontSize: '80%',
+            whiteSpace: 'pre-line',
           },
         }
         ability_props = {}

@@ -50,7 +50,7 @@ module Engine
       end
 
       def buy_company(entity, company, price, owner)
-        raise GameError, "Cannot buy #{company.name} from #{owner.name}" unless @game.company_sellable(company)
+        raise GameError, "Cannot buy #{company.name} from #{owner.name}" unless @game.company_sellable?(company)
 
         min = company.min_price
         max = company.max_price(entity)

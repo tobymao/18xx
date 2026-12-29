@@ -16,7 +16,7 @@ module Engine
 
         CURRENCY_FORMAT_STR = 'Bs.%s'
 
-        BANK_CASH = 99_999
+        BANK_CASH = :unlimited
 
         CERT_LIMIT = { 2 => 21, 3 => 16, 4 => 13, 5 => 11, 6 => 9, 7 => 9 }.freeze
 
@@ -95,14 +95,14 @@ module Engine
           },
         ].freeze
 
-        TRAINS = [{ name: '2', distance: 2, price: 100, rusts_on: '4', num: 40 },
+        TRAINS = [{ name: '2', distance: 2, price: 100, rusts_on: '4', num: 'unlimited' },
                   { name: '2+', distance: 2, price: 100, obsolete_on: '4', num: 3 },
                   { name: '3', distance: 3, price: 250, num: 10 },
                   {
                     name: '4',
                     distance: 4,
                     price: 300,
-                    num: 40,
+                    num: 'unlimited',
                     events: [{ 'type' => 'signal_end_game' }],
                   }].freeze
 
@@ -111,8 +111,8 @@ module Engine
         SELL_AFTER = :any_time
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge('signal_end_game' => ['Signal End Game',
-                                                                    'Game ends 3 ORs after purchase/export'\
-                                                                    ' of first 4 train']).freeze
+                                                                    'Game ends 3 ORs after purchase/export '\
+                                                                    'of first 4 train']).freeze
         MINE_HEXES = %w[B5 C4 D3 E2 F3 F5 G4 G6 H3 H5 I4].freeze
 
         def no_mines?

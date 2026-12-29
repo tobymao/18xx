@@ -24,7 +24,7 @@ module Engine
         @cheater = cheater || false
         @extra_slot = extra_slot || false
         @special_only = special_only || false
-        @check_tokenable = check_tokenable.nil? ? true : check_tokenable
+        @check_tokenable = check_tokenable.nil? || check_tokenable
         @closed_when_used_up = closed_when_used_up || false
         @connected = connected || false
         @same_hex_allowed = same_hex_allowed || false

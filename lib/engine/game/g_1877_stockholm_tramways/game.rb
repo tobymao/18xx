@@ -24,11 +24,9 @@ module Engine
 
         attr_accessor :sl
 
-        register_colors(black: '#000000')
-
         CURRENCY_FORMAT_STR = '%skr'
 
-        BANK_CASH = 99_999
+        BANK_CASH = :unlimited
 
         CERT_LIMIT = {
           3 => 16,
@@ -133,7 +131,7 @@ module Engine
             name: '10H',
             distance: 10,
             price: 700,
-            num: 32,
+            num: 'unlimited',
             events: [{ 'type' => 'sl_trigger' }],
           },
         ].freeze
@@ -147,6 +145,7 @@ module Engine
         MUST_BID_INCREMENT_MULTIPLE = true
         MUST_BUY_TRAIN = :always
         TRAIN_PRICE_MULTIPLE = 5
+        RESERVATION_COLOR_HALO = true
 
         GAME_END_CHECK = { stock_market: :current_round, sl_formed: :full_or }.freeze
 
@@ -171,15 +170,15 @@ module Engine
           @starting_phase = {}
           @offer_order.take(5).each do |corporation|
             @starting_phase[corporation] = '2'
-            corporation.reservation_color = '#ffff75'
+            corporation.reservation_color = 'yellow'
           end
           @offer_order.slice(5, 4).each do |corporation|
             @starting_phase[corporation] = '3'
-            corporation.reservation_color = '#a2f075'
+            corporation.reservation_color = 'green'
           end
           @offer_order.slice(9, 3).each do |corporation|
             @starting_phase[corporation] = '6'
-            corporation.reservation_color = '#fba775'
+            corporation.reservation_color = 'brown'
           end
         end
 
@@ -371,7 +370,7 @@ module Engine
 
             other_stops = r.stops
             return true if other_stops.include?(stop)
-            return true unless (other_stops.flat_map(&:groups) & stop.groups).empty?
+            return true if other_stops.flat_map(&:groups).intersect?(stop.groups)
           end
           false
         end

@@ -4,6 +4,7 @@ require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -12,6 +13,7 @@ module Engine
         include_meta(G18NL::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         TRACK_RESTRICTION = :permissive
         SELL_BUY_ORDER = :sell_buy_sell
@@ -94,7 +96,7 @@ module Engine
                     name: 'D',
                     distance: 999,
                     price: 1100,
-                    num: 20,
+                    num: 'unlimited',
                     available_on: '6',
                     discount: { '4' => 300, '5' => 300, '6' => 300 },
                   }].freeze

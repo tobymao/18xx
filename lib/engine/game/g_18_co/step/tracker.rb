@@ -38,7 +38,7 @@ module Engine
           return if @game.loading || !entity.operator?
           return true if pending_token(entity)
 
-          super(entity, old_tile, new_tile)
+          super
 
           return if new_tile.color == :yellow # not an upgrade
           return if old_tile.city_towns.any? # not plain track

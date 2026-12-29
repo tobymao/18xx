@@ -4,6 +4,7 @@ require_relative 'meta'
 require_relative '../base'
 require_relative 'round/operating'
 require_relative '../cities_plus_towns_route_distance_str'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -15,14 +16,7 @@ module Engine
         include CitiesPlusTownsRouteDistanceStr
         include Entities
         include Map
-
-        register_colors(black: '#37383a',
-                        orange: '#f48221',
-                        brightGreen: '#76a042',
-                        red: '#d81e3e',
-                        turquoise: '#00a993',
-                        blue: '#0189d1',
-                        brown: '#7b352a')
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -158,7 +152,7 @@ module Engine
                 price: 600,
               },
             ],
-            num: 7,
+            num: 'unlimited',
             events: [{ 'type' => 'hurricane' }],
           },
         ].freeze
@@ -166,6 +160,13 @@ module Engine
         HOME_TOKEN_TIMING = :operating_round
         SELL_BUY_ORDER = :sell_buy
         SELL_MOVEMENT = :left_block
+        DIVIDEND_PRICE_MOVEMENTS = [
+          ['Dividend 0 or withheld', '1 ←'],
+          ['Dividend < share price', 'none'],
+          ['Dividend ≥ share price', '1 →'],
+          ['Dividend ≥ 2x share price', '2 →'],
+          ['Dividend paid by a 5-share corporation at its maximum price', 'none'],
+        ].freeze
         SELL_AFTER = :operate
         EBUY_FROM_OTHERS = :value
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = false
@@ -235,12 +236,16 @@ module Engine
           @tile_company ||= company_by_id('TR')
         end
 
+        def compute_stops(route)
+          route.visited_stops
+        end
+
         def revenue_for(route, stops)
           revenue = super
 
           raise GameError, 'Route visits same hex twice' if route.hexes.size != route.hexes.uniq.size
 
-          raise GameError, '3E must visit at least two paying revenue centers' if route.train.variant['name'] == '3E' &&
+          raise GameError, '3E must visit at least two paying revenue centers' if route.train.variant[:name] == '3E' &&
              stops.count { |h| !h.town? } <= 1
 
           revenue += 20 if route.corporation.assigned?(steamboat.id) && stops.find { |s| s.hex.assigned?(steamboat.id) }
@@ -248,7 +253,7 @@ module Engine
           hotels = stops.count { |h| h.tile.icons.any? { |i| i.name == route.corporation.id } }
 
           # 3E doesn't count hotels.
-          route.train.variant['name'] == '3E' ? revenue : revenue + (hotels * hotel_value)
+          route.train.variant[:name] == '3E' ? revenue : revenue + (hotels * hotel_value)
         end
 
         def setup
@@ -312,7 +317,7 @@ module Engine
         # 5 => 10 share conversion logic
         def event_forced_conversions!
           @log << '-- Event: All 5 share corporations must convert to 10 share corporations immediately --'
-          @corporations.select { |c| c.type == :five_share }.each { |c| convert(c, funding: c.share_price) }
+          @corporations.select { |c| c.type == :five_share }.each { |c| convert(c, funding: c.floated?) }
         end
 
         def process_convert(action)

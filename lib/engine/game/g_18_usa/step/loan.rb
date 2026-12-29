@@ -9,6 +9,7 @@ module Engine
       module Step
         class Loan < G1817::Step::Loan
           include ScrapTrainModule
+
           def actions(entity)
             actions = super
             actions << 'scrap_train' if entity == current_entity && can_scrap_train?(current_entity)

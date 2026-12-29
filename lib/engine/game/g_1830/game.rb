@@ -4,6 +4,7 @@ require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -12,15 +13,8 @@ module Engine
         include_meta(G1830::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
-        register_colors(red: '#d1232a',
-                        orange: '#f58121',
-                        black: '#110a0c',
-                        blue: '#025aaa',
-                        lightBlue: '#8dd7f6',
-                        yellow: '#ffe600',
-                        green: '#32763f',
-                        brightGreen: '#6ec037')
         TRACK_RESTRICTION = :permissive
         SELL_BUY_ORDER = :sell_buy_sell
         TILE_RESERVATION_BLOCKS_OTHERS = :always
@@ -169,7 +163,7 @@ module Engine
                     name: 'D',
                     distance: 999,
                     price: 1100,
-                    num: 20,
+                    num: 'unlimited',
                     available_on: '6',
                     discount: { '4' => 300, '5' => 300, '6' => 300 },
                   }].freeze
@@ -211,12 +205,13 @@ module Engine
         end
 
         def num_trains(train)
+          return super if train[:num] == 'unlimited'
           return train[:num] unless train[:name] == '6'
 
-          optional_6_train ? 3 : 2
+          optional_6_train? ? 3 : 2
         end
 
-        def optional_6_train
+        def optional_6_train?
           @optional_rules&.include?(:optional_6_train)
         end
       end

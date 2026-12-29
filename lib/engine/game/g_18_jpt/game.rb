@@ -2,6 +2,7 @@
 
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -12,18 +13,7 @@ module Engine
         include_meta(G18JPT::Meta)
         include Entities
         include Map
-
-        register_colors(lightGreen: '#84BF48',
-                        darkgreen: '#00984C',
-                        grey: '#949595',
-                        red: '#D72A33',
-                        lightBlue: '#00A1D8',
-                        darkBlue: '#292A74',
-                        yellow: '#FFF234',
-                        orange: '#EA8D3B',
-                        pink: '#E591B4',
-                        brown: '#5E4E35',
-                        purple: '#572979')
+        include PriceMovementChart
 
         TRACK_RESTRICTION = :permissive
         SELL_BUY_ORDER = :sell_buy_sell
@@ -128,7 +118,7 @@ module Engine
             name: 'D',
             distance: 999,
             price: 1100,
-            num: 99,
+            num: 'unlimited',
             available_on: '6',
           },
         ].freeze
