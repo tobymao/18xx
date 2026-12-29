@@ -72,7 +72,7 @@ module Engine
 
           def face_up_cards_buyable?
             return false unless @game.bank_cards_face_up?
-            return true if [nil, :face_up].include?(@round.purchase_mode)
+            return true if [nil, :face_up, :discard].include?(@round.purchase_mode)
 
             @round.purchase_mode == :deck && @round.deck_card.nil? &&
               @round.deck_purchases < @game.class::MAX_DECK_PURCHASES

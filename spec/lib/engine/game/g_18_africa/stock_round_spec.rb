@@ -107,6 +107,25 @@ module Engine
             expect(game.bank_deck + game.bank_discard).to eq([face_up.last])
           end
 
+          it 'lets a player buying from the Bank Discard go on with the cards turned face up' do
+            reach_first_stock_round
+            advance while game.turn == 1
+            player = current
+            game.bank.spend(2000, player)
+            game.bank_deck.replace(game.bank_deck.first(4))
+            game.bank_discard.replace(game.bank_deck.shift(2))
+
+            top = game.top_of_discard
+            process('buy_company', player, company: top.id, price: top.value)
+            expect(game.bank_cards_face_up?).to be(true)
+            expect(current).to eq(player)
+
+            deck_card = game.bank_deck.first
+            expect(step.can_buy_company?(player, deck_card)).to be(true)
+            process('buy_company', player, company: deck_card.id, price: deck_card.value)
+            expect(game.bank_deck).not_to include(deck_card)
+          end
+
           it 'shows every face-up card, even one the current player cannot buy' do
             reach_first_stock_round
             advance while game.turn == 1
