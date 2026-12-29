@@ -70,3 +70,22 @@ jobs:
     - name: RSpec
       run: |
         bundle exec rake spec_parallel
+  preprinted_tile_ids:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 2
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: ${{ env.CI_RUBY_VERSION }}
+        bundler-cache: true
+    - name: Compare preprinted tile ids with the base branch
+      run: |
+        git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+        bundle exec ruby scripts/preprinted_tile_ids.rb "$RUNNER_TEMP/base" > "$RUNNER_TEMP/base.txt"
+        bundle exec ruby scripts/preprinted_tile_ids.rb . > "$RUNNER_TEMP/pr.txt"
+        bundle exec ruby scripts/preprinted_tile_ids.rb --compare "$RUNNER_TEMP/base.txt" "$RUNNER_TEMP/pr.txt"
