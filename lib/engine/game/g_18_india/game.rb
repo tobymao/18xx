@@ -504,7 +504,7 @@ module Engine
             G18India::Step::SpecialTrack, # used by P2 & P3 (track lay & track upgrade)
             Engine::Step::SpecialToken, # use for P5
             G18India::Step::Track,
-            Engine::Step::Token,
+            G18India::Step::Token,
             G18India::Step::Route,
             G18India::Step::Dividend,
             G18India::Step::SellBuyTrain,
@@ -708,7 +708,7 @@ module Engine
         end
 
         def open_city_hexes
-          @cities.reject { |c| c.available_slots.zero? }
+          @cities.reject { |c| c.available_slots.zero? || c.tile.token_blocked_by_reservation?(gipr) }
                  .map { |c| c.tile.hex }
                  .compact
                  .uniq
@@ -732,21 +732,38 @@ module Engine
         def place_home_token(corporation)
           return if corporation.tokens.first&.used
           return place_gipr_home_token(corporation) if corporation == gipr
-          return super unless self.class::OO_HOME_HEXES.include?(corporation.coordinates)
-          return if @round.pending_tokens.any? { |p| p[:token].corporation == corporation }
-          return super unless hex_by_id(corporation.coordinates).tile.paths.empty?
 
-          place_white_oo_home_token(corporation)
+          hex = hex_by_id(corporation.coordinates)
+          return super unless oo_home_hex?(hex)
+          return if @round.pending_tokens.any? { |p| p[:token].corporation == corporation }
+          return super unless hex.tile.paths.empty?
+
+          place_oo_token!(corporation.find_token_by_type, oo_cities_for(corporation, hex).first)
         end
 
-        def place_white_oo_home_token(corporation)
-          hex = hex_by_id(corporation.coordinates)
-          city = hex.tile.cities.find { |c| !c.tokened? }
-          raise GameError, "#{corporation.name} has no open city slot at #{hex.name}" unless city
+        def oo_home_hex?(hex)
+          self.class::OO_HOME_HEXES.include?(hex.id)
+        end
 
-          @log << "#{corporation.name} places a token on #{hex.name}"
-          city.place_token(corporation, corporation.find_token_by_type, free: true)
+        def oo_cities_for(corporation, hex)
+          cities = hex.tile.cities
+          open_cities = cities.select { |city| open_slot?(city) }
+          return open_cities unless open_cities.empty?
+          return cities unless corporation.coordinates == hex.id
+
+          partner = @corporations.find { |c| c != corporation && c.coordinates == hex.id }
+          cities.one? ? cities : cities.reject { |city| city.tokened_by?(partner) }
+        end
+
+        def place_oo_token!(token, city)
+          corporation = token.corporation
+          city.place_token(corporation, token, free: true, check_tokenable: false, cheater: !open_slot?(city))
+          @log << "#{corporation.name} places a token on #{city.hex.name} (#{city.hex.location_name})"
           clear_graph_for_entity(corporation)
+        end
+
+        def open_slot?(city)
+          city.tokens.include?(nil)
         end
 
         def place_gipr_home_token(corporation)

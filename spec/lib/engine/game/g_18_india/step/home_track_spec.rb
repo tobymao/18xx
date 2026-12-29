@@ -169,6 +169,95 @@ describe Engine::Game::G18India::Game do
           expect(game.round.pending_tokens).to eq([])
         end
       end
+
+      context 'with a P5 station' do
+        let(:ncr) { game.corporation_by_id('NCR') }
+
+        def place_displaced(city)
+          tokener = game.round.pending_tokens.first[:token].corporation
+          game.process_action(Engine::Action::PlaceToken.new(nwr, city: city, tokener: tokener)).maybe_raise!
+        end
+
+        def corporations_by_city
+          delhi.tile.cities.map { |c| c.tokens.compact.map(&:corporation) }
+        end
+
+        def place_p5_station
+          delhi.tile.cities.last.place_token(ncr, ncr.find_token_by_type, free: true, cheater: 1)
+        end
+
+        it 'still places the home token of SPD on the white tile' do
+          place_p5_station
+          game.place_home_token(spd)
+
+          expect(corporations_by_city).to contain_exactly([nwr], [ncr, spd])
+        end
+
+        it 'places both displaced tokens while SPD has not floated' do
+          place_p5_station
+          lay_yellow_oo(nwr)
+          expect(delhi.tile.cities.map(&:slots)).to eq([1, 1])
+
+          place_displaced(delhi.tile.cities.last)
+          game.process_action(step.auto_actions(nwr).first).maybe_raise!
+
+          expect(corporations_by_city).to eq([[ncr], [nwr]])
+          expect(game.round.pending_tokens).to be_empty
+        end
+
+        it 'keeps SPD out of the city of NWR when it floats on the yellow tile' do
+          place_p5_station
+          lay_yellow_oo(nwr)
+          place_displaced(delhi.tile.cities.last)
+          game.process_action(step.auto_actions(nwr).first).maybe_raise!
+          game.place_home_token(spd)
+
+          expect(step.available_city?(spd, delhi.tile.cities.last)).to be(false)
+          expect(step.auto_actions(spd).map(&:city)).to eq([delhi.tile.cities.first])
+          game.process_action(step.auto_actions(spd).first).maybe_raise!
+
+          expect(corporations_by_city).to eq([[ncr, spd], [nwr]])
+        end
+
+        it 'lets the tile layer choose either full city for a displaced P5 station' do
+          game.place_home_token(spd)
+          place_p5_station
+          lay_yellow_oo(nwr)
+          expect(delhi.tile.cities.map(&:slots)).to eq([1, 1])
+
+          place_displaced(delhi.tile.cities.first)
+          place_displaced(delhi.tile.cities.last)
+
+          expect(step.auto_actions(nwr)).to be_nil
+          delhi.tile.cities.each { |c| expect(step.can_replace_token?(nwr, c.tokens.first)).to be(true) }
+          place_displaced(delhi.tile.cities.first)
+
+          expect(corporations_by_city).to eq([[nwr, ncr], [spd]])
+          expect(game.round.pending_tokens).to be_empty
+        end
+      end
+    end
+
+    context 'when neither Delhi corporation has floated' do
+      let(:game) { fixture_at_action(10, clear_cache: true) }
+
+      it 'does not offer reserved Delhi to GIPR as a home' do
+        expect(delhi.tile.token_blocked_by_reservation?(game.gipr)).to be(true)
+        expect(game.home_token_locations(game.gipr)).not_to include(delhi)
+      end
+    end
+  end
+
+  describe 'Nationalization-Exchange-Token' do
+    let(:game) { fixture_at_action(45, clear_cache: true) }
+
+    it 'keeps the token step open for the owner of P5 when no normal token can be placed' do
+      p5 = game.company_by_id('P5')
+
+      expect(p5.owner).to eq(game.current_entity.owner)
+      expect(game.token_graph_for_entity(game.current_entity).can_token?(game.current_entity)).to be_falsey
+      expect(game.round.active_step).to be_a(Engine::Game::G18India::Step::Token)
+      expect(game.round.actions_for(p5)).to include('place_token')
     end
   end
 end

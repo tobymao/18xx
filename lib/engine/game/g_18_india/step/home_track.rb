@@ -45,6 +45,31 @@ module Engine
             "Lay home token in open city or upgrade town for #{pending_entity.name}"
           end
 
+          def placing_oo_token?
+            hexes = pending_token[:hexes]
+            hexes&.one? && @game.oo_home_hex?(hexes.first) && !placing_gipr_home?
+          end
+
+          def available_city?(_entity, city)
+            !placing_oo_token? || @game.oo_cities_for(token.corporation, city.hex).include?(city)
+          end
+
+          def can_replace_token?(entity, slot_token)
+            placing_oo_token? && available_city?(entity, slot_token.city)
+          end
+
+          def process_place_token(action)
+            return super unless placing_oo_token?
+
+            city = action.city
+            if !available_hex(action.entity, city.hex) || !available_city?(action.entity, city)
+              raise GameError, "Cannot place token on #{city.hex.name} city #{city.index}"
+            end
+
+            @game.place_oo_token!(token, city)
+            @round.pending_tokens.shift
+          end
+
           def process_lay_tile(action)
             lay_tile(action)
 
@@ -60,10 +85,9 @@ module Engine
           end
 
           def auto_actions(entity)
-            hexes = pending_token[:hexes]
-            return unless hexes.one?
+            return unless placing_oo_token?
 
-            cities = hexes.first.tile.cities.reject(&:tokened?)
+            cities = @game.oo_cities_for(token.corporation, pending_token[:hexes].first)
             return unless cities.one?
 
             [Engine::Action::PlaceToken.new(entity, city: cities.first, tokener: token.corporation)]
@@ -86,7 +110,7 @@ module Engine
           end
 
           def potential_tiles(_entity_or_entities, hex)
-            return if @game.class::OO_HOME_HEXES.include?(hex.name)
+            return if @game.oo_home_hex?(hex)
 
             @game.tiles.select { |t| %w[13 12 206 205].include?(t.name) }.uniq(&:name)
           end
