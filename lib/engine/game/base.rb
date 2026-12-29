@@ -2861,7 +2861,7 @@ module Engine
       end
 
       def market_par_rows
-        return [] if respond_to?(:par_chart) && par_chart
+        return [] if self.class::CAPITALIZATION != :full || (respond_to?(:par_chart) && par_chart)
 
         fixed_par = @corporations.select { |c| !c.always_market_price && !c.hide_shares? && c.type != :bank }
         return [] if fixed_par.all? { |c| %i[minor national].include?(c.type) }

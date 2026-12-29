@@ -466,6 +466,10 @@ module Engine
           end
         end
 
+        def market_par_rows
+          []
+        end
+
         def setup
           @straight_city ||= @all_tiles.find { |t| t.name == '57' }
           @sharp_city ||= @all_tiles.find { |t| t.name == '5' }

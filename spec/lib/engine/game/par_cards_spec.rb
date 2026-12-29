@@ -37,6 +37,10 @@ describe 'Market par price cards' do
     titles.each { |title| expect(new_game(title).market_par_rows).to be_empty, title }
   end
 
+  it 'is off for titles that pay the railroad for its IPO shares' do
+    %w[1835 1856].each { |title| expect(new_game(title).market_par_rows).to be_empty, title }
+  end
+
   it 'is off for titles that already draw a par chart' do
     %w[1837 1880].each { |title| expect(new_game(title).market_par_rows).to be_empty, title }
     expect(new_game('1880 Romania', %w[a b c]).market_par_rows).to be_empty
@@ -72,14 +76,5 @@ describe 'Market par price cards' do
 
     expect(game.corporations.flat_map(&:ipo_shares)).to be_empty
     expect(parred_at(game, price.price)).to eq(game.corporations)
-  end
-
-  it 'shows CGR on a 110 card' do
-    game = new_game('1856')
-    cgr = game.corporation_by_id('CGR')
-    price = game.stock_market.market.flatten.compact.find { |cell| cell.price == 110 && cell.types.empty? }
-    par!(game, cgr, price)
-
-    expect(parred_at(game, 110)).to eq([cgr])
   end
 end
