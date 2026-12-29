@@ -106,7 +106,7 @@ module Engine
                                { 'nodes' => ['town'], 'pay' => 99, 'visit' => 99 }],
                     price: 500,
                     num: 99,
-                    # events: [{ 'type' => 'convert_2r_trains' }],
+                    events: [{ 'type' => 'ferry_closes' }],
                   },
                   # The 2R trains are reserved for corps which buy in Minors 4-9
                   {
@@ -131,6 +131,11 @@ module Engine
         SCRANTON_MARKER_ICON = 'mine'
         SCRANTON_MARKER_COST = 40
         DOUBLING_TOKEN_CORPS = %w[B&A ERIE PRR].freeze
+        FERRY_HEXES = %w[H23 H25 G26].freeze
+
+        EVENTS_TEXT = Base::EVENTS_TEXT.merge(
+          'ferry_closes' => ['Fall River ferry closes', 'The Fall River ferry can no longer be used'],
+        ).freeze
 
         def new_auction_round
           Engine::Round::Auction.new(self, [
@@ -270,6 +275,38 @@ module Engine
 
           revenue = routes_revenue(routes)
           "#{format_currency(revenue + bonus)} (#{format_currency(revenue)} routes + #{format_currency(bonus)} Scranton)"
+        end
+
+        def ferry_open?
+          !@phase.available?('5') && hex_by_id('H23').tile.name == '9'
+        end
+
+        def graph_skip_paths(_entity)
+          return {} if ferry_open?
+
+          FERRY_HEXES.flat_map { |id| hex_by_id(id).tile.paths }.to_h { |path| [path, true] }
+        end
+
+        def event_ferry_closes!
+          hex = hex_by_id('H23')
+          if hex.tile != hex.original_tile
+            @tiles << hex.tile unless hex.tile.unlimited
+            hex.lay_downgrade(hex.original_tile)
+          end
+          @graph.clear_graph_for_all
+          @log << '-- The Fall River ferry closes --'
+        end
+
+        def check_other(route)
+          super
+          return unless route.hexes.any? { |hex| hex.id == 'H25' }
+
+          raise GameError, 'The Fall River ferry is closed' unless ferry_open?
+
+          stop_hexes = route.visited_stops.map { |stop| stop.hex.id }
+          return if stop_hexes.include?('H21') && stop_hexes.include?('F27')
+
+          raise GameError, 'A ferry route must include Islip and Providence'
         end
       end
     end

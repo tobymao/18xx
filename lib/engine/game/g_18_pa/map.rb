@@ -274,8 +274,8 @@ module Engine
             ['K10'] => 'city=revenue:30;path=a:0,b:_0;path=a:1,b:_0;path=a:4,b:_0;label=BAL',
           },
           blue: {
-            ['G26'] => 'path=a:0,b:3,track:narrow;border=edge:1,type:impassable',
-            ['H25'] => 'town=revenue:yellow_20|green_10|brown_0;path=a:1,b:_0,track:narrow;path=a:3,b:_0,track:narrow;'\
+            ['G26'] => 'path=a:0,b:3;border=edge:1,type:impassable',
+            ['H25'] => 'town=revenue:yellow_20|green_10|brown_0;path=a:1,b:_0;path=a:3,b:_0;'\
                        'border=edge:2,type:impassable',
           },
         }.freeze

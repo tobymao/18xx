@@ -13,18 +13,25 @@ module Engine
           end
 
           def tracker_available_hex(entity, hex)
+            return if hex.id == 'H23' && !ferry_builder?(entity)
             return if entity.minor? && terrain_cost?(hex)
 
             super
           end
 
           def legal_tile_rotation?(entity_or_entities, hex, tile)
-            return false if Array(entity_or_entities).first.minor? && costly_track?(hex, tile.exits)
+            entity = Array(entity_or_entities).first
+            return false if hex.id == 'H23' && (!ferry_builder?(entity) || tile.name != '9')
+            return false if entity.minor? && costly_track?(hex, tile.exits)
 
             super
           end
 
           def process_lay_tile(action)
+            if action.hex.id == 'H23' && (!ferry_builder?(action.entity) || action.tile.name != '9')
+              raise GameError, 'Only private company 5 may open the ferry by laying tile 9 in H23 before phase 5'
+            end
+
             if action.entity.minor?
               hex = action.hex
               tile = action.tile
@@ -40,6 +47,10 @@ module Engine
           end
 
           private
+
+          def ferry_builder?(entity)
+            entity.minor? && entity.id == '5' && !@game.phase.available?('5')
+          end
 
           def terrain_cost?(hex)
             hex.tile.upgrades.any? { |upgrade| upgrade.cost.positive? }
