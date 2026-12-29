@@ -198,8 +198,8 @@ module Engine
           ], round_num: round_num)
         end
 
-        def price_movement_chart
-          [*super, ['Corporation floats', '1 ↑']]
+        def other_price_movements
+          [['Corporation floats', '1 ↑']]
         end
 
         def float_corporation(corporation)

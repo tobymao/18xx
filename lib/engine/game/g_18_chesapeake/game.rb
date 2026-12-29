@@ -151,10 +151,10 @@ module Engine
           end
         end
 
-        def sold_out_price_movement
+        def sold_out_label
           return super unless two_player?
 
-          ['Floated corporation with no shares in the market at end of SR', '1 ↑']
+          'Floated corporation with no shares in the market at end of SR'
         end
 
         def stock_round

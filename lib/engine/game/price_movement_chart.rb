@@ -14,6 +14,8 @@ module Engine
         ['Dividend ≥ share price', '1 →'],
       ].freeze
 
+      SOLD_OUT_LABEL = 'Corporation sold out at end of SR'
+
       def price_movement_chart
         raise NotImplementedError unless self.class::POOL_SHARE_DROP == :none
 
@@ -22,6 +24,7 @@ module Engine
           *dividend_price_movements,
           share_sale_price_movement,
           sold_out_price_movement,
+          *other_price_movements,
           *top_row_price_movements,
           *market_edge_price_movements,
         ]
@@ -43,7 +46,15 @@ module Engine
       end
 
       def sold_out_price_movement
-        ['Corporation sold out at end of SR', self.class::SOLD_OUT_INCREASE ? '1 ↑' : 'none']
+        [sold_out_label, self.class::SOLD_OUT_INCREASE ? '1 ↑' : 'none']
+      end
+
+      def sold_out_label
+        self.class::SOLD_OUT_LABEL
+      end
+
+      def other_price_movements
+        []
       end
 
       def top_row_price_movements

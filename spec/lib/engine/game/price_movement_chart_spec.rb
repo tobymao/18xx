@@ -14,10 +14,11 @@ module Engine
       'Dividend ≥ share price' => 1,
       'Dividend ≥ 2x share price' => 2,
     }
-    separately_tested_dividends = {
-      '18FL' => ['Dividend paid by a 5-share corporation at its maximum price'],
-      '18TN' => ['Civil War affects a corporation with one train'],
-    }
+    separately_tested_dividends = [
+      'Dividend paid by a 5-share corporation at its maximum price',
+      'Civil War affects a corporation with one train',
+    ]
+    separately_tested_sold_out_rules = ['18Chesapeake', '18Chesapeake: Off the Rails', '18VA']
 
     def new_game(game_class, player_count = game_class.meta::PLAYER_RANGE.max)
       game_class.new(Array.new(player_count) { |index| "Player #{index + 1}" })
@@ -64,10 +65,6 @@ module Engine
       game.send(:stock_round).send(:finish_round)
     end
 
-    def charts_own_sold_out_rule?(game_class)
-      game_class.instance_method(:sold_out_price_movement).owner != described_class
-    end
-
     it 'charts the titles that opt in' do
       expect(charted_classes.map(&:title)).to include('1830', '1889', '18FL')
     end
@@ -86,32 +83,26 @@ module Engine
           end
         end
 
-        it 'only has dividend rows that are tested' do
-          labels = game.dividend_price_movements.map(&:first)
-
-          expect(labels - dividend_rates.keys).to eq(separately_tested_dividends.fetch(game_class.title, []))
-        end
-
         game_class::DIVIDEND_PRICE_MOVEMENTS.each do |label, change|
-          next unless (rate = dividend_rates[label])
+          next if separately_tested_dividends.include?(label)
 
           it "charts '#{label}' as it moves the price" do
             corporation = start_corporation(game)
-            revenue = (corporation.share_price.price * rate).to_i
+            revenue = (corporation.share_price.price * dividend_rates.fetch(label)).to_i
 
             expect(dividend_movement(game, corporation, revenue)).to eq(charted_movement(change))
           end
         end
 
         it 'only generates stock round rows for the core stock round rules' do
-          own_rules = charts_own_sold_out_rule?(game_class) ? %i[sold_out?] : []
           game_rules = %i[sell_movement sell_shares_and_change_price share_price_changed
                           sold_out? sold_out_increase? sold_out_stock_movement]
-          round_rules = %i[finish_round corporations_to_move_price sold_out? sold_out_stock_movement]
+          round_rules = %i[finish_round corporations_to_move_price sold_out_stock_movement]
+          round_rules << :sold_out? unless separately_tested_sold_out_rules.include?(game_class.title)
           stock_round = game.send(:stock_round)
 
-          (game_rules - own_rules).each { |name| expect(game.method(name).owner).to eq(Game::Base) }
-          (round_rules - own_rules).each { |name| expect(stock_round.method(name).owner).to eq(Round::Stock) }
+          game_rules.each { |name| expect(game.method(name).owner).to eq(Game::Base) }
+          round_rules.each { |name| expect(stock_round.method(name).owner).to eq(Round::Stock) }
         end
 
         it 'uses a market the generated arrows describe' do
@@ -175,9 +166,8 @@ module Engine
 
     it 'charts a 5-share 18FL corporation at its maximum price' do
       game = new_game(Engine.game_by_title('18FL'))
-      corporation = start_corporation(game)
       max_price = game.stock_market.share_prices_with_types(%i[max_price]).first
-      game.stock_market.move(corporation, max_price.coordinates, force: true)
+      corporation = start_corporation(game, max_price)
       change = game.dividend_price_movements.to_h.fetch('Dividend paid by a 5-share corporation at its maximum price')
 
       expect(corporation.type).to eq(:five_share)
@@ -197,9 +187,8 @@ module Engine
 
     it 'charts corporations sold out in the top row in 18Neb' do
       game = new_game(Engine.game_by_title('18Neb'))
-      corporation = start_corporation(game)
+      corporation = start_corporation(game, game.stock_market.market[0][5])
       give_shares(game, corporation, game.players.last, corporation.ipo_shares.size)
-      game.stock_market.move(corporation, [0, 5], force: true)
 
       expect(movement(corporation) { finish_stock_round(game) })
         .to eq(charted_movement(game.top_row_price_movements.to_h.fetch('↑ from the top row')))
@@ -211,7 +200,7 @@ module Engine
       game.bank.spend(1000, corporation)
 
       expect(movement(corporation) { game.float_corporation(corporation) })
-        .to eq(charted_movement(game.price_movement_chart.to_h.fetch('Corporation floats')))
+        .to eq(charted_movement(game.other_price_movements.to_h.fetch('Corporation floats')))
     end
 
     it 'only charts 10-share corporations as sold out in 18VA' do
@@ -220,7 +209,7 @@ module Engine
       game.par_corporation(corporation, middle_price(game))
       give_shares(game, corporation, game.players.first, corporation.ipo_shares.size)
 
-      expect(corporation.player_share_holders.values.sum).to eq(100)
+      expect(game.sold_out?(corporation)).to be(true)
       expect(movement(corporation) { finish_stock_round(game) }).to be_empty
       expect(game.sold_out_price_movement.first).to start_with('10-share corporation')
     end
@@ -234,7 +223,7 @@ module Engine
 
         expect(label).to eq('Floated corporation with no shares in the market at end of SR')
         expect(corporation).to be_floated
-        expect(corporation.player_share_holders.values.sum).to be < 100
+        expect(game.sold_out?(corporation)).to be(false)
         expect(movement(corporation) { finish_stock_round(game) }).to eq(charted_movement(change))
 
         give_shares(game, corporation, game.share_pool, 1)

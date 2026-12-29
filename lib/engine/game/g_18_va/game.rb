@@ -28,6 +28,7 @@ module Engine
         MUST_SELL_IN_BLOCKS = true
 
         DIVIDEND_PRICE_MOVEMENTS = PriceMovementChart::SHARE_PRICE_DIVIDEND_MOVEMENTS
+        SOLD_OUT_LABEL = '10-share corporation sold out at end of SR'
 
         MARKET = [
           %w[82 90 100 110 122 135 150 165 180 200 220 245 270 300 330 360 400],
@@ -262,10 +263,6 @@ module Engine
               true
             end
           end
-        end
-
-        def sold_out_price_movement
-          ['10-share corporation sold out at end of SR', '1 ↑']
         end
 
         def stock_round
