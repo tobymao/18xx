@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'engine/auto_router'
 
 describe Engine::Game::G1822PNW::Game do
   describe 165_580 do
@@ -257,6 +258,17 @@ describe Engine::Game::G1822PNW::Game do
         expect(portland.available_slots).to eq(0)
         expect(portland.slots(all: true)).to eq(5)
         expect(portland.tokened_by?(sps)).to eq(true)
+      end
+    end
+
+    context 'Paper Mill' do
+      it 'does not double the bonus for an E-train' do
+        game = fixture_at_action(1200, clear_cache: true)
+        cpr = game.corporation_by_id('CPR')
+        etrain = cpr.trains.find { |train| game.train_type(train) == :etrain }
+        route = Engine::AutoRouter.new(game).path([etrain], cpr).first[etrain].first
+
+        expect(route.revenue).to eq(430)
       end
     end
   end

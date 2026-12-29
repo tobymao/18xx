@@ -291,7 +291,7 @@ module Engine
                   'connected to an adjacent Timber hex. The Paper Mill '\
                   'token adds $10 to a single train starting in phase 3 and '\
                   '$30 starting in phase 5. Can be used with E-train and '\
-                  'Mail Contract.',
+                  'Mail Contract. E-trains do not double the bonus.',
             abilities: [
               {
                 type: 'assign_hexes',
