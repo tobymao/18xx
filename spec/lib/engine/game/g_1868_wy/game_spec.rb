@@ -24,6 +24,35 @@ describe Engine::Game::G1868WY::Game do
     end
   end
 
+  describe '#max_combination_bonuses' do
+    let(:game) { described_class.new(%w[a b c]) }
+    let(:train_a) { double('train') }
+    let(:train_b) { double('train') }
+    let(:route_a) { instance_double(Engine::Route, train: train_a, visited_stops: []) }
+    let(:route_b) { instance_double(Engine::Route, train: train_b, visited_stops: []) }
+
+    before do
+      allow(game).to receive(:spike_complete?).and_return(false)
+      allow(game).to receive(:potential_new_end_tile_bonus).and_return({ revenue: 40 })
+    end
+
+    it 'gives the new tile bonus only when another train completes a spike' do
+      allow(game).to receive(:spike_route?) { |_spike, route| route == route_b }
+      bonuses = game.max_combination_bonuses([route_a, route_b])
+
+      expect(bonuses[route_a]).to eq(40)
+      expect(bonuses[route_b]).to eq(0)
+    end
+
+    it 'gives no new tile bonus when no other train completes a spike' do
+      allow(game).to receive(:spike_route?).and_return(false)
+      bonuses = game.max_combination_bonuses([route_a, route_b])
+
+      expect(bonuses[route_a]).to eq(0)
+      expect(bonuses[route_b]).to eq(0)
+    end
+  end
+
   describe '#event_close_pure_oil!' do
     let(:game) { described_class.new(%w[a b c]) }
     let(:hex) { game.hex_by_id('K5') }

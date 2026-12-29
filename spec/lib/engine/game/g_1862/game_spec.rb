@@ -251,6 +251,8 @@ describe Engine::Game::G1862::Game do
 
         expect(combined).to be > alone
         expect(alone + routes.sum { |route| game.max_combination_bonus(route) }).to be >= combined
+        bonuses = game.max_combination_bonuses(routes)
+        expect(alone + routes.sum { |route| bonuses[route] }).to be >= combined
       end
     end
 

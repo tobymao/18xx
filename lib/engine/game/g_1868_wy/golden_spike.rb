@@ -208,6 +208,47 @@ module Engine
           SPIKE.keys.map { |spike| potential_new_end_tile_bonus(spike, route, route.visited_stops)[:revenue] }.max
         end
 
+        def max_combination_bonuses(routes)
+          bonuses = Hash.new(0)
+          return bonuses if routes.size < 2
+
+          first_train = routes[0].train
+          index = 1
+          other_train = false
+          while index < routes.size
+            if routes[index].train != first_train
+              other_train = true
+              break
+            end
+            index += 1
+          end
+          return bonuses unless other_train
+
+          spikes = SPIKE.keys.reject { |spike| spike_complete?(spike) }
+          return bonuses if spikes.empty?
+
+          completers = {}
+          spikes.each { |spike| completers[spike] = [] }
+          routes.each do |route|
+            spikes.each { |spike| completers[spike] << route.train if spike_route?(spike, route) }
+          end
+          spikes.each { |spike| completers[spike].uniq! }
+          spikes.select! { |spike| !completers[spike].empty? }
+          return bonuses if spikes.empty?
+
+          routes.each do |route|
+            best = 0
+            spikes.each do |spike|
+              next unless completers[spike].any? { |train| train != route.train }
+
+              revenue = potential_new_end_tile_bonus(spike, route, route.visited_stops)[:revenue]
+              best = revenue if revenue > best
+            end
+            bonuses[route] = best if best.positive?
+          end
+          bonuses
+        end
+
         def potential_new_end_tile_bonus(spike, route, stops)
           return { revenue: 0 } if spike_complete?(spike)
 

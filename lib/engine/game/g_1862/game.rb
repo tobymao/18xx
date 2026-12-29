@@ -1804,6 +1804,64 @@ module Engine
           (distance * (PORT_FREIGHT_BONUS - freight_bonus(ends))) + joins
         end
 
+        def max_combination_bonuses(routes)
+          freights = routes.select { |r| train_type(r.train) == :freight && !r.chains.empty? }
+          freight_trains = freights.map(&:train).uniq
+          bonuses = Hash.new(0)
+          return bonuses if freight_trains.size < 2
+
+          if freight_trains.size != 2 || freights.size > 300
+            freights.each do |route|
+              ends = [route.visited_stops.first, route.visited_stops.last]
+              bonus = ends.sum do |stop|
+                [(PORT_FREIGHT_BONUS / 2) - game_route_revenue(stop, route.phase, route.train), 0].max
+              end
+              bonus += hex_crow_distance([route], *ends) * (PORT_FREIGHT_BONUS - freight_bonus(ends))
+              bonuses[route] = bonus
+            end
+            return bonuses
+          end
+
+          types = {}
+          type_by_route = {}
+          by_stop = Hash.new { |hash, stop| hash[stop] = [] }
+          freights.each do |route|
+            ends = [route.visited_stops.first, route.visited_stops.last]
+            key = "#{route.train.object_id}:#{ends[0].object_id}:#{ends[1].object_id}"
+            type = types[key]
+            unless type
+              type = [route, ends, hex_crow_distance([route], *ends), freight_bonus(ends)]
+              types[key] = type
+              by_stop[ends[0]] << type
+              by_stop[ends[1]] << type
+            end
+            type_by_route[route] = type
+          end
+
+          type_bonus = {}
+          types.each_value do |type|
+            route, ends, distance, bonus = type
+            best = 0
+            (by_stop[ends[0]] + by_stop[ends[1]]).each do |other_type|
+              other, other_ends, other_distance, other_bonus = other_type
+              next if other.train == route.train
+
+              shared = ends & other_ends
+              next if shared.size != 1 || (ends - shared).size != 1 || (other_ends - shared).size != 1
+
+              outer = (ends - shared) + (other_ends - shared)
+              pair_extra = (hex_crow_distance([route, other], *outer) * freight_bonus(outer)) -
+                           (distance * bonus) - (other_distance * other_bonus) -
+                           (2 * game_route_revenue(shared[0], route.phase, route.train))
+              best = pair_extra if pair_extra > best
+            end
+            type_bonus[type] = (best.to_f / 2).ceil
+          end
+
+          freights.each { |route| bonuses[route] = type_bonus[type_by_route[route]] }
+          bonuses
+        end
+
         # freight trains only count set ends, but add in hex distance bonus - allocate to first train in set
         def freight_revenue(route, stops)
           return 0 if route.chains.empty?
