@@ -116,4 +116,49 @@ describe Engine::Game::G1822Africa::Game do
       expect(game.game_end_reason).to eq(:stock_market)
     end
   end
+
+  describe 'P6 recycled train' do
+    let(:game) { described_class.new(%w[a b c], seed: 1) }
+    let(:p6) { game.company_by_id('P6') }
+    let(:minor_4) { game.corporation_by_id('4') }
+    let(:minor_6) { game.corporation_by_id('6') }
+
+    before do
+      [minor_4, minor_6].each_with_index do |minor, index|
+        minor.owner = game.players[index]
+        minor.ipoed = true
+        minor.floated = true
+        minor.share_price = game.stock_market.par_prices.find { |price| price.price == 50 }
+        game.bank.spend(500, minor)
+      end
+
+      p6.owner = minor_6
+      minor_6.companies << p6
+
+      rusted_train = game.depot.trains.find { |train| train.name == 'L' }
+      rusted_train.variant = '2'
+      rusted_train.owner = minor_4
+      minor_4.trains << rusted_train
+      game.rust(rusted_train)
+
+      game.phase.next! until game.phase.name == '3'
+    end
+
+    def buy_train_step
+      game.instance_variable_set(:@round, game.send(:new_operating_round, 1))
+      game.round.steps.find { |step| step.is_a?(Engine::Game::G1822Africa::Step::BuyTrain) }
+    end
+
+    it 'can be bought by another corporation after P6 buys it' do
+      expect(game.company_choices(p6, :buy_train)).to include('2' => 'Buy 2 for A100')
+
+      game.company_made_choice(p6, '2', :buy_train)
+
+      train = minor_6.trains.find { |train| train.name == '2R' }
+
+      expect(train.buyable).to be(true)
+      expect(game.depot.other_trains(minor_4)).to include(train)
+      expect(buy_train_step.buyable_trains(minor_4)).to include(train)
+    end
+  end
 end

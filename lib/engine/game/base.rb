@@ -2385,6 +2385,16 @@ module Engine
         @_shares.values.select { |share| share.corporation == corporation }
       end
 
+      def can_buy_treasury_shares?
+        false
+      end
+
+      def buyable_treasury_shares(corporation)
+        return [] if corporation.ipo_is_treasury? || !can_buy_treasury_shares?
+
+        corporation.treasury_shares.select(&:buyable)
+      end
+
       def reset_corporation(corporation)
         @_shares.reject! do |_, share|
           next if share.corporation != corporation
@@ -2840,6 +2850,25 @@ module Engine
 
       def market_share_limit(_corporation = nil)
         self.class::MARKET_SHARE_LIMIT
+      end
+
+      def market_corporations(price)
+        price.corporations
+      end
+
+      def market_types(price)
+        price.types
+      end
+
+      def market_par_rows
+        return [] if self.class::CAPITALIZATION != :full || (respond_to?(:par_chart) && par_chart)
+
+        fixed_par = @corporations.select { |c| !c.always_market_price && !c.hide_shares? && c.type != :bank }
+        return [] if fixed_par.all? { |c| %i[minor national].include?(c.type) }
+
+        parred = fixed_par.select { |c| c.ipoed && c.par_price }
+        prices = (@stock_market.par_prices + parred.map(&:par_price)).uniq(&:price).sort_by(&:price)
+        [prices.map { |price| [price, parred.select { |c| c.par_price.price == price.price }] }]
       end
 
       def cert_limit(_player = nil)
@@ -3322,7 +3351,9 @@ module Engine
               reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
               revisitable_nodes: self.class::REVISITABLE_NODES,
               unlimited: val['count'] == 'unlimited',
-              hidden: hidden
+              hidden: hidden,
+              location_name_locs: val['location_name_locs'],
+              upgrade_locs: val['upgrade_locs']
             )
           end
         end

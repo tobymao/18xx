@@ -22,12 +22,8 @@ module View
         @ipo_shares = @corporation.ipo_shares.select(&:buyable).group_by(&:percent).values
           .map(&:first).sort_by(&:percent).reverse
 
-        @treasury_shares = if @corporation.ipo_is_treasury?
-                             []
-                           else
-                             @corporation.treasury_shares.select(&:buyable).group_by(&:percent).values
-                               .map(&:first).sort_by(&:percent).reverse
-                           end
+        @treasury_shares = @game.buyable_treasury_shares(@corporation).group_by(&:percent).values
+          .map(&:first).sort_by(&:percent).reverse
 
         @pool_shares = if @step.respond_to?(:pool_shares)
                          @step.pool_shares(@corporation)

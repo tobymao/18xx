@@ -217,6 +217,13 @@ class Api
         # POST '/api/game'
         r.is do
           title = r.params['title']
+          halt(400, 'Invalid title') unless (meta = Engine::GAME_META_BY_TITLE[title])
+
+          min_players = r.params['min_players'].to_i
+          max_players = r.params['max_players'].to_i
+          range = meta::PLAYER_RANGE
+          valid_counts = range.first <= min_players && min_players <= max_players && max_players <= range.last
+          halt(400, 'Invalid player count') unless valid_counts
 
           seed = r.params['seed']
           if seed
@@ -227,8 +234,8 @@ class Api
           params = {
             user: user,
             description: r.params['description'],
-            min_players: r.params['min_players'],
-            max_players: r.params['max_players'],
+            min_players: min_players,
+            max_players: max_players,
             settings: {
               seed: (seed || Random.new_seed) % (2**31),
               player_order: r.params['player_order'],

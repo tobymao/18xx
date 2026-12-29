@@ -385,6 +385,46 @@ describe 'Assets' do
       expect(gray[icon_position, 1]).to eq('-35 -60.62')
     end
 
+    it 'keeps Montréal location names and upgrade costs clear on 1822CA tiles' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_1822'
+        require_tree 'engine/game/g_1822_ca'
+        game = Engine::Game::G1822CA::Game.new(%w[P1 P2 P3 P4], id: 1, seed: 1)
+        preprinted = game.hex_by_id('AF12')
+        preprinted.x = 0
+        preprinted.y = 0
+        [[nil, 0], ['M1', 0], ['M1', 5], ['M2', 0], ['M2', 5], ['M4', 0], ['M4', 5]].map do |name, rotation|
+          if name
+            tile = game.tiles.find { |t| t.name == name }
+            tile.rotate!(rotation)
+            hex = Engine::Hex.new('AF12', layout: :flat, location_name: 'Montréal', tile: tile)
+            hex.x = 0
+            hex.y = 0
+          else
+            hex = preprinted
+          end
+          View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+        end
+      RUBY
+      preprinted, *tiles = subject.context(['1822CA']).eval(Opal.compile(script))
+
+      expect(preprinted).to include('<g transform="translate(-47.63 -27.5)"><text class="number" fill="black">$20</text>')
+
+      {
+        'M1' => '$40',
+        'M2' => '$60',
+        'M4' => '$80',
+      }.each_with_index do |(_, cost), index|
+        rotation0 = tiles[index * 2]
+        rotation5 = tiles[(index * 2) + 1]
+
+        expect(rotation0).to include('<g class="tile__text" transform="scale(1.1) translate(0 0)"')
+        expect(rotation0).to include(%(<g transform="translate(47.63 -27.5)"><text class="number" fill="black">#{cost}</text>))
+        expect(rotation5).to include('<g class="tile__text" transform="scale(1.1) translate(0 -61)"')
+        expect(rotation5).to include(%(<g transform="translate(0 0)"><text class="number" fill="black">#{cost}</text>))
+      end
+    end
+
     it 'renders both C9 terrain costs separately on the 1868 Wyoming map' do
       script = <<~RUBY
         require_tree 'engine/game/g_1868_wy'
@@ -423,6 +463,75 @@ describe 'Assets' do
     it 'renders the 18OE map and market with a supported player count' do
       expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
+    end
+
+    it 'shows 18OE paired par cards and keeps regional logos off the stock market grid' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+
+        game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+        player = game.players.first
+        game.bank.spend(5000, player)
+        regional = game.corporation_by_id('LNWR')
+        game.par_corporation(regional, game.stock_market.par_prices.find { |sp| sp.price == 60 })
+        game.share_pool.buy_shares(player, regional.shares.first)
+        game.place_home_token(regional)
+        game.minor_regional_order << regional
+        major = game.corporation_by_id('GWR')
+        game.bank.spend(5000, player)
+        game.par_corporation(major, game.stock_market.par_prices.find { |sp| sp.price == 75 })
+        game.share_pool.buy_shares(player, major.shares.first)
+        game.place_home_token(major)
+        game.minor_regional_order << major
+        Engine::Game::G18OE::Step::BuySellParShares.new(game, []).float_major(major)
+
+        html = View::Game::StockMarket.html(game: game, explain_colors: true)
+        par_html = html[/id="par_prices".*/m] || ''
+        [html, par_html, html.scan('/logos/18_oe/LNWR.svg').size, html.scan('/logos/18_oe/GWR.svg').size]
+      RUBY
+      html, par_html, lnwr_logos, gwr_logos = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(html).to include('Par Prices', 'Regional par values', 'Major par values')
+      expect(par_html).to include('>60</span>', '>100</span>', 'title="LNWR"', 'title="GWR"', 'left: 2px')
+      expect(par_html.scan('/logos/18_oe/LNWR.svg').size).to eq(1)
+      expect(par_html.scan('/logos/18_oe/GWR.svg').size).to eq(1)
+      expect(lnwr_logos).to eq(1)
+      expect(gwr_logos).to eq(2)
+    end
+
+    it 'keeps the par chart, without par cards, on 1837 and 1880' do
+      %w[1837 1880].each do |title|
+        expect(render(titles: [title], app_route: "/market/#{title}")).not_to include('Loading game', 'Par Prices')
+      end
+    end
+
+    it 'keeps par cards fixed size and overlaps crowded logos evenly' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_1830'
+
+        game = Engine::Game::G1830::Game.new(%w[Alice Bob Carl Dana], id: 1, seed: 1)
+        price = game.stock_market.par_prices.find { |sp| sp.price == 67 }
+        corporations = game.corporations
+        corporations.first(4).each do |corp|
+          game.par_corporation(corp, price)
+          corp.ipoed = true
+        end
+        html4 = View::Game::StockMarket.html(game: game, explain_colors: true)
+        corporations.drop(4).each do |corp|
+          game.par_corporation(corp, price)
+          corp.ipoed = true
+        end
+        html8 = View::Game::StockMarket.html(game: game, explain_colors: true)
+        [html4, html8]
+      RUBY
+      html4, html8 = assets_for(['1830']).context(['1830']).eval(Opal.compile(script))
+
+      par4 = html4[/id="par_prices".*/m] || ''
+      expect(par4).to include('width: 150px; height: 48px; box-sizing: border-box')
+      expect(par4.scan(/left: ([\d.]+)px/).flatten.map(&:to_f)).to eq([2.0, 30.0, 58.0, 86.0])
+
+      par8 = html8[/id="par_prices".*/m] || ''
+      expect(par8.scan(/left: ([\d.]+)px/).flatten.map(&:to_f)).to eq([2.0, 14.0, 26.0, 38.0, 50.0, 62.0, 74.0, 86.0])
     end
 
     it 'renders the 18OE Russia-Austria-Hungary-Italy map with the Russia-Austria-Hungary title it builds on' do

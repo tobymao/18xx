@@ -2487,6 +2487,10 @@ module Engine
           true
         end
 
+        def can_buy_treasury_shares?
+          true
+        end
+
         def decorate_marker(icon)
           return nil if !(corporation = icon.owner) || !icon.owner.corporation?
 

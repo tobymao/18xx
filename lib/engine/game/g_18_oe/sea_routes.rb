@@ -421,6 +421,31 @@ module Engine
           end
         end
 
+        def check_sea_track_reuse(route)
+          used = {}
+          route.connection_data.each_with_index do |connection, index|
+            next unless (chain = connection[:chain])
+
+            crossing = chain[:crossing]
+            ferry = crossing ? crossing.kind == :ferry : chain[:paths].any? { |path| ferry_track?(path) }
+            paths = crossing ? crossing_tracks(crossing) : chain[:paths].select { |path| sea_traffic?(path) }
+            paths.each do |path|
+              visit = connection[:right] == path.nodes.first ? index + 1 : index
+              if used[path] && used[path] != [visit, !ferry]
+                raise GameError, "Route cannot use the same port or ferry track twice at #{location_name(path.hex.id)}"
+              end
+
+              used[path] ||= [visit, ferry]
+            end
+          end
+        end
+
+        def crossing_tracks(crossing)
+          [crossing.from, crossing.to].zip(crossing.nodes).filter_map do |anchor, node|
+            node.paths.find { |path| path.exits.include?(anchor[1]) } unless anchor[1] == :offshore
+          end
+        end
+
         def crosses_land_hex_side?(paths)
           paths.each_cons(2).any? do |before, after|
             before.hex != after.hex && !ferry_track?(before) && !ferry_track?(after)

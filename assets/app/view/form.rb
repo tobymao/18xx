@@ -122,7 +122,7 @@ module View
     end
 
     # rubocop:disable Layout/LineLength
-    def render_input(label, id:, placeholder: '', el: 'input', type: 'text', attrs: {}, on: {}, container_style: {}, label_style: {}, input_style: {}, children: [], siblings: [], inputs: nil)
+    def render_input(label, id:, placeholder: '', el: 'input', type: 'text', attrs: {}, on: {}, container_style: {}, label_style: {}, input_style: {}, children: [], siblings: [], inputs: nil, key: nil)
       # rubocop:enable Layout/LineLength
       label_props = {
         style: {
@@ -140,6 +140,7 @@ module View
         },
         on: { **on },
       }
+      input_props[:key] = key if key
       input_props[:attrs][:placeholder] = placeholder if placeholder != ''
       if (small_input_elm = %w[radio checkbox].include?(type))
         label_props[:style][:verticalAlign] = 'middle'
