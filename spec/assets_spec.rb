@@ -617,6 +617,25 @@ describe 'Assets' do
       expect(later).to match(/<input[^>]*id="max_players"[^>]*value="7"/)
     end
 
+    it 'opens System18 with the default map and its player counts' do
+      script = <<~RUBY
+        `globalThis.window = { history: { replaceState() {} }, scroll() {}, requestAnimationFrame() {} }`
+        form = View::CreateGame.new(nil, {})
+        form.define_singleton_method(:store_app_route) {}
+        form.html
+        form.select_game(Engine.meta_by_title('System18'))
+        form.html
+      RUBY
+      html = subject.context([]).eval(Opal.compile(script))
+
+      expect(html).to match(/<input[^>]*id="min_players"[^>]*value="2"/)
+      expect(html).to match(/<input[^>]*id="max_players"[^>]*value="4"/)
+      expect(html).to include('Min Players (2)', 'Max Players (4)')
+      expect(html).to match(/<input[^>]*id="map_France"[^>]*checked="true"[^>]*disabled="false"/)
+      expect(html).to match(/<input[^>]*id="map_NEUS"[^>]*disabled="false"/)
+      expect(html).to match(/<input[^>]*id="map_Britain"[^>]*disabled="true"/)
+    end
+
     it 'creates a hotseat game with fewer players than the hidden minimum' do
       script = <<~RUBY
         `globalThis.window = { history: { replaceState() {} }, scroll() {}, requestAnimationFrame() {} }`

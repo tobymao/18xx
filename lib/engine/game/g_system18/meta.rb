@@ -106,6 +106,22 @@ module Engine
           },
         ].freeze
 
+        def self.min_players(optional_rules, _num_players)
+          player_range(optional_rules).first
+        end
+
+        def self.max_players(optional_rules, _num_players)
+          player_range(optional_rules).last
+        end
+
+        def self.player_range(optional_rules)
+          rules = (optional_rules || []).map(&:to_sym)
+          map_sym = rules.find { |rule| rule.to_s.include?('map_') }
+          map = OPTIONAL_RULES.find { |rule| rule[:sym] == map_sym } ||
+                OPTIONAL_RULES.find { |rule| rule[:default] }
+          map[:players].minmax
+        end
+
         MUTEX_RULES = [OPTIONAL_RULES.map { |r| r[:sym] }].freeze
       end
     end
