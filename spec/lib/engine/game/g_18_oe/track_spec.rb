@@ -458,17 +458,11 @@ describe 'G18OE lay track (§11.1)' do
       expect(scenario.upgrade_cost(hex.tile, hex, regional, regional)).to eq(45)
     end
 
-    it 'lists the terrain and zone discounts separately and explains their combined rate' do
+    it 'states the terrain discount and the extra yellow tile point' do
       %w[E F].each do |id|
-        description = game.corporation_by_id(id).abilities.first.description
+        text = game.corporation_by_id(id).abilities.map(&:description).join(' ')
 
-        expect(description).to include('Terrain discount: 33%', 'Track-rights zone discount: 20%',
-                                       'combine to give a 50% discount', 'down to whole pounds')
-        if id == 'E'
-          expect(description).to include('Each OR, 1 extra tile point for a yellow lay on blue terrain')
-        else
-          expect(description).to include('Each OR, 1 extra tile point for a yellow lay on green terrain')
-        end
+        expect(text).to include('33% off', '+1 tile point: yellow on')
       end
     end
 

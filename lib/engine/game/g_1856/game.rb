@@ -23,7 +23,7 @@ module Engine
 
         STARTING_CASH = { 3 => 500, 4 => 375, 5 => 300, 6 => 250 }.freeze
 
-        CAPITALIZATION = :full
+        CAPITALIZATION = :escrow
 
         MUST_SELL_IN_BLOCKS = true
 

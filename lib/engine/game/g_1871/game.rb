@@ -181,6 +181,10 @@ module Engine
           @log << "Union Bank Share: #{random_corporation.full_name} (#{random_corporation.name})"
         end
 
+        def market_par_rows
+          []
+        end
+
         def setup
           # Set concession action names
           abilities(company_by_id('ML'), :close, time: 'operated') do |ability|

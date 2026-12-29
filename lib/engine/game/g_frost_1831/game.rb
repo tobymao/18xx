@@ -218,7 +218,7 @@ module Engine
             price: 1100,
             num: 'unlimited',
             available_on: '6',
-            discount: { '4' => 300, '5' => 300, '6' => 300, '4◆' => 300, '5◆' => 300, '6◆' => 300 },
+            discount: { '4' => 300, '5' => 300, '6' => 300 },
             events: [{ 'type' => 'turmoil' }],
           },
         ].freeze
@@ -230,12 +230,6 @@ module Engine
           '5' => 'The Queen',
           '6' => 'Nightmare',
           'D' => 'Silver Bullet',
-          '2◆' => 'Hope ◆',
-          '3◆' => 'Long John ◆',
-          '4◆' => 'Ice Breaker ◆',
-          '5◆' => 'The Queen ◆',
-          '6◆' => 'Nightmare ◆',
-          'D◆' => 'Silver Bullet ◆',
         }.freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
@@ -290,6 +284,9 @@ module Engine
         EAST_ICON = 'E'
         NORTH_SOUTH_BONUS = 50
         EAST_BONUS = 70
+        SUPPORTER_BYPASS_MARK = '◆'
+
+        SUPPORTER_BYPASS_CHOICE = 'diamond'
 
         BLIZZARD_SURVIVING_COLORS = %i[green brown gray].freeze
 
@@ -364,6 +361,11 @@ module Engine
           @bank_broken_trigger ||= true if after == :full_or && @bank.broken?
 
           super
+        end
+
+        def info_train_name(train)
+          thematic = self.class::TRAIN_NAMES[train.name]
+          thematic ? "#{super} (#{thematic})" : super
         end
 
         def game_end_check_custom?
@@ -448,6 +450,98 @@ module Engine
             @log << "#{faction.name} gains 1 Influence from #{self.class::INFLUENCE_REASONS[reason]} (#{place})"
           end
           move_government(faction.id)
+        end
+
+        def supporter_bypass?(train)
+          @supporter_bypass_trains.key?(train.id)
+        end
+
+        def supporter_bypass_options(corporation)
+          factions = corporation_factions(corporation).select { |f| corporation_influence_for(corporation, f).positive? }
+          corporation.trains.reject { |train| supporter_bypass?(train) }.uniq(&:name).product(factions)
+        end
+
+        def supporter_bypass_choice(train, faction_sym)
+          "#{self.class::SUPPORTER_BYPASS_CHOICE}_#{train.id}_#{faction_sym}"
+        end
+
+        def supporter_bypass_label(faction_sym)
+          "Influence by #{faction_display_name(faction_sym)}"
+        end
+
+        def supporter_bypass_choices(corporation)
+          supporter_bypass_options(corporation).to_h do |train, faction_sym|
+            [supporter_bypass_choice(train, faction_sym),
+             "#{train.name} → #{train.name}#{self.class::SUPPORTER_BYPASS_MARK}: #{supporter_bypass_label(faction_sym)}"]
+          end
+        end
+
+        def move_influence_to_train!(corporation, choice)
+          available = supporter_bypass_choices(corporation).key?(choice)
+          raise GameError, "#{corporation.name} cannot use that Supporter Bypass" unless available
+
+          _, train_id, faction_sym = choice.split('_')
+          train = corporation.trains.find { |t| t.id == train_id }
+          @corporation_influence[corporation.id][faction_sym] -= 1
+          @supporter_bypass_trains[train.id] = faction_sym
+          @log << "#{corporation.name} moves 1 #{faction_display_name(faction_sym)} Influence onto a #{train.name}-train "\
+                  '(Supporter Bypass)'
+        end
+
+        def trains_str(corporation)
+          return super if corporation.trains.none? { |train| supporter_bypass?(train) }
+
+          [corporation.trains.map { |train| supporter_bypass_name(train) }.join(' ')]
+        end
+
+        def supporter_bypass_name(train)
+          supporter_bypass?(train) ? "#{train.name}#{self.class::SUPPORTER_BYPASS_MARK}" : train.name
+        end
+
+        def check_connected(route, corporation)
+          return super unless supporter_bypass?(route.train)
+
+          factions = corporation_factions(corporation)
+          connected = route.ordered_paths.each_cons(2).all? do |a, b|
+            a.connects_to?(b, corporation) || bypasses_supporter_city?(a, b, factions)
+          end
+          raise GameError, 'Route is not connected' unless connected
+        end
+
+        def bypasses_supporter_city?(path, next_path, factions)
+          [path.a, path.b].any? do |part|
+            part.city? && next_path.nodes.include?(part) &&
+              part.tokens.any? { |token| token && factions.include?(token.corporation.id) }
+          end
+        end
+
+        def graph_for_entity(entity)
+          return super unless supporter_bypass_routes?(entity)
+
+          @supporter_bypass_graph ||= Graph.new(self, no_blocking: true)
+        end
+
+        def supporter_bypass_routes?(entity)
+          return false if @finding_route_step || !entity.corporation? || entity.trains.none? { |t| supporter_bypass?(t) }
+
+          route_step_active?
+        end
+
+        def route_step_active?
+          @finding_route_step = true
+          @round.active_step.is_a?(Engine::Step::Route)
+        ensure
+          @finding_route_step = false
+        end
+
+        def clear_graph
+          super
+          @supporter_bypass_graph&.clear
+        end
+
+        def clear_graph_for_entity(entity)
+          super
+          @supporter_bypass_graph&.clear
         end
 
         def check_other(route)
@@ -569,6 +663,7 @@ module Engine
           @corporations_removed = 0
           @favors_used = Hash.new(0)
           @favors_this_or = Hash.new(0)
+          @supporter_bypass_trains = {}
 
           setup_use_influence
           setup_favor

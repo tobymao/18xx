@@ -4,6 +4,29 @@ module Engine
   module Game
     module G18OE
       module Entities
+        MINOR_POWERS = {
+          'A' => ['Merger: bank pays 1 share value'],
+          'B' => ['Non-city upgrades: 1 tile point'],
+          'C' => ['May operate first or last in group'],
+          'D' => ['City token: +£20 (Phase 5: +£40)'],
+          'E' => ['Water terrain: 33% off', '+1 tile point: yellow on water'],
+          'F' => ['Mountain/hill terrain: 33% off', '+1 tile point: yellow on mtn/hill'],
+          'G' => ['+2 tile points per OR'],
+          'H' => ['Ignores 1 sea zone (Phase 7: 2)'],
+          'J' => ['10% off trains and Pullmans'],
+          'K' => ['Mail: £20/40/50/60 by phase'],
+          'L' => ['One train: +1 city, +1 town'],
+          'M' => ['Free Pullman in Phase 4', '£15 per Pullman sold'],
+        }.freeze
+
+        MINOR_PRIVATE_DESCS = MINOR_POWERS.to_h do |sym, lines|
+          [sym, ["Floats Minor #{sym}.", *lines].join("\n")]
+        end.freeze
+
+        MINOR_ABILITIES = MINOR_POWERS.transform_values do |lines|
+          lines.map { |line| { type: 'description', description: line } }
+        end.freeze
+
         COMPANIES = [
           # -----------------------------------------------------------------------
           # Row 1 — £20 privates (no special abilities)
@@ -254,8 +277,7 @@ module Engine
             sym: 'C',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor C charter. '\
-                  'Exchange this private during a Stock Round to float Minor C.',
+            desc: MINOR_PRIVATE_DESCS['C'],
             auction_row: 5,
             abilities: [
               {
@@ -271,8 +293,7 @@ module Engine
             sym: 'H',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor H charter. '\
-                  'Exchange this private during a Stock Round to float Minor H.',
+            desc: MINOR_PRIVATE_DESCS['H'],
             auction_row: 7,
             abilities: [
               {
@@ -288,8 +309,7 @@ module Engine
             sym: 'K',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor K charter. '\
-                  'Exchange this private during a Stock Round to float Minor K.',
+            desc: MINOR_PRIVATE_DESCS['K'],
             auction_row: 7,
             abilities: [
               {
@@ -305,8 +325,7 @@ module Engine
             sym: 'M',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor M charter. '\
-                  'Exchange this private during a Stock Round to float Minor M.',
+            desc: MINOR_PRIVATE_DESCS['M'],
             auction_row: 7,
             abilities: [
               {
@@ -322,8 +341,7 @@ module Engine
             sym: 'A',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor A charter. '\
-                  'Exchange this private during a Stock Round to float Minor A.',
+            desc: MINOR_PRIVATE_DESCS['A'],
             auction_row: 5,
             abilities: [
               {
@@ -339,8 +357,7 @@ module Engine
             sym: 'B',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor B charter. '\
-                  'Exchange this private during a Stock Round to float Minor B.',
+            desc: MINOR_PRIVATE_DESCS['B'],
             auction_row: 5,
             abilities: [
               {
@@ -356,13 +373,7 @@ module Engine
             sym: 'D',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor D charter. '\
-                  'Exchange this private during a Stock Round to float Minor D; it then stays with the minor, '\
-                  'and with the major the minor merges into. The president may place its token in any '\
-                  'non-metropolis, non-red-zone city on the map (even unreachable) during the RR\'s lay track '\
-                  'step. Trains run to or through that city earn a +£20 bonus (Phase 2–4). At Phase 5 start, '\
-                  'the +£20 token is removed; the president may place a new token in the same or a different '\
-                  'eligible city for a +£40 bonus (Phase 5+).',
+            desc: MINOR_PRIVATE_DESCS['D'],
             auction_row: 6,
             abilities: [
               {
@@ -385,8 +396,7 @@ module Engine
             sym: 'E',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor E charter. '\
-                  'Exchange this private during a Stock Round to float Minor E.',
+            desc: MINOR_PRIVATE_DESCS['E'],
             auction_row: 6,
             abilities: [
               {
@@ -402,8 +412,7 @@ module Engine
             sym: 'F',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor F charter. '\
-                  'Exchange this private during a Stock Round to float Minor F.',
+            desc: MINOR_PRIVATE_DESCS['F'],
             auction_row: 6,
             abilities: [
               {
@@ -419,8 +428,7 @@ module Engine
             sym: 'G',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor G charter. '\
-                  'Exchange this private during a Stock Round to float Minor G.',
+            desc: MINOR_PRIVATE_DESCS['G'],
             auction_row: 6,
             abilities: [
               {
@@ -436,8 +444,7 @@ module Engine
             sym: 'J',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor J charter. '\
-                  'Exchange this private during a Stock Round to float Minor J.',
+            desc: MINOR_PRIVATE_DESCS['J'],
             auction_row: 7,
             abilities: [
               {
@@ -453,8 +460,7 @@ module Engine
             sym: 'L',
             value: 120,
             revenue: 0,
-            desc: 'Purchased in the auction to acquire the Minor L charter. '\
-                  'Exchange this private during a Stock Round to float Minor L.',
+            desc: MINOR_PRIVATE_DESCS['L'],
             auction_row: 7,
             abilities: [
               {
@@ -595,14 +601,7 @@ module Engine
             float_percent: 100,
             max_ownership_percent: 100,
             color: '#666666',
-            abilities: [
-              {
-                type: 'description',
-                description: 'When merged into a major, the bank pays cash into the major\'s treasury '\
-                             'equal to the major\'s current share value at the time of merger. '\
-                             'The cash is never part of the minor\'s own treasury.',
-              },
-            ],
+            abilities: MINOR_ABILITIES['A'],
           },
           {
             name: 'Orange Scroll Surveyors',
@@ -615,13 +614,7 @@ module Engine
             max_ownership_percent: 100,
             color: '#F08080',
             text_color: 'black',
-            abilities: [
-              {
-                type: 'description',
-                description: 'All track upgrades cost only 1 tile point, including tiles with towns — '\
-                             'but not cities, grand cities, or metropolises.',
-              },
-            ],
+            abilities: MINOR_ABILITIES['B'],
           },
           {
             name: 'Golden Bell Marketplace',
@@ -634,14 +627,7 @@ module Engine
             max_ownership_percent: 100,
             color: '#66CDAA',
             text_color: 'black',
-            abilities: [
-              {
-                type: 'description',
-                description: 'At the start of each OR, the president may choose this minor\'s or its acquiring major\'s '\
-                             'operating position: first, last, or normal within its operating group. '\
-                             'The choice is announced before any RR operates that OR.',
-              },
-            ],
+            abilities: MINOR_ABILITIES['C'],
           },
           {
             name: 'Green Junction Mercantile',
@@ -654,6 +640,7 @@ module Engine
             max_ownership_percent: 100,
             color: '#3CB371',
             text_color: 'black',
+            abilities: MINOR_ABILITIES['D'],
           },
           {
             name: 'Blue Coast Bridge Construction Company',
@@ -667,17 +654,8 @@ module Engine
             color: '#6495ED',
             text_color: 'black',
             abilities: [
-              {
-                type: 'description',
-                count_per_or: 1,
-                description: 'Terrain discount: 33% off blue (water/coast, river and lake) construction costs. '\
-                             'Track-rights zone discount: 20% off construction within Spain/Portugal, Italy, '\
-                             'Sweden/Norway/Denmark, Russia or the Balkans when the RR has track rights there. '\
-                             'When both apply, they combine to give a 50% discount. '\
-                             'Round the final construction cost down to whole pounds. '\
-                             'Each OR, 1 extra tile point for a yellow lay on blue terrain, '\
-                             'including 1 point toward a metropolis.',
-              },
+              MINOR_ABILITIES['E'].first.merge(count_per_or: 1),
+              *MINOR_ABILITIES['E'].drop(1),
             ],
           },
           {
@@ -692,17 +670,8 @@ module Engine
             text_color: 'black',
             max_ownership_percent: 100,
             abilities: [
-              {
-                type: 'description',
-                count_per_or: 1,
-                description: 'Terrain discount: 33% off green (mountain, hill and rough) construction costs. '\
-                             'Track-rights zone discount: 20% off construction within Spain/Portugal, Italy, '\
-                             'Sweden/Norway/Denmark, Russia or the Balkans when the RR has track rights there. '\
-                             'When both apply, they combine to give a 50% discount. '\
-                             'Round the final construction cost down to whole pounds. '\
-                             'Each OR, 1 extra tile point for a yellow lay on green terrain, '\
-                             'including 1 point toward a metropolis.',
-              },
+              MINOR_ABILITIES['F'].first.merge(count_per_or: 1),
+              *MINOR_ABILITIES['F'].drop(1),
             ],
           },
           {
@@ -716,12 +685,7 @@ module Engine
             color: '#9370DB',
             text_color: 'black',
             max_ownership_percent: 100,
-            abilities: [
-              {
-                type: 'description',
-                description: 'Receives 2 extra tile points to use during its lay track step every OR.',
-              },
-            ],
+            abilities: MINOR_ABILITIES['G'],
           },
           {
             name: 'Great Western Steamship Company',
@@ -734,13 +698,7 @@ module Engine
             max_ownership_percent: 100,
             color: '#5F9EA0',
             text_color: 'black',
-            abilities: [
-              {
-                type: 'description',
-                description: 'Reduces the number of sea zones that count towards trains\' city limits '\
-                             'by 1 during Train Phases 1–6, and by 2 during Train Phases 7–8.',
-              },
-            ],
+            abilities: MINOR_ABILITIES['H'],
           },
           {
             name: 'Grey Locomotive Works',
@@ -759,9 +717,7 @@ module Engine
                 discount: 0.1,
                 trains: [],
                 round_up: true,
-                description: '10% discount on the purchase price of all trains (including Pullman cars). '\
-                             'Minor M still receives the full £15 royalty on Pullman purchases '\
-                             'even when this discount applies.',
+                description: MINOR_POWERS['J'].first,
               },
             ],
           },
@@ -775,6 +731,7 @@ module Engine
             float_percent: 100,
             max_ownership_percent: 100,
             color: '#CD5C5C',
+            abilities: MINOR_ABILITIES['K'],
           },
           {
             name: 'Krasnaya Strela',
@@ -787,15 +744,7 @@ module Engine
             max_ownership_percent: 100,
             color: '#FA8072',
             text_color: 'black',
-            abilities: [
-              {
-                type: 'description',
-                description: '+1+1 marker: assigned to one train at the start of the run trains step each OR. '\
-                             'Increases that train\'s city limit and town count each by 1 '\
-                             '(e.g. a 2+2 runs as a 3+3). For D trains, the extra city does not double. '\
-                             'Does not affect Pullman car revenue calculation.',
-              },
-            ],
+            abilities: MINOR_ABILITIES['L'],
           },
           {
             name: 'Compagnie Internationale des Wagons-Lits',
@@ -808,15 +757,7 @@ module Engine
             max_ownership_percent: 100,
             color: '#87CEFA',
             text_color: 'black',
-            abilities: [
-              {
-                type: 'description',
-                description: 'Receives one free Pullman at the start of Train Phase 4. '\
-                             'Other RRs may purchase a Pullman for £150; bank pays £15 royalty to Minor M '\
-                             'or its owning major (no royalty if purchased from the Open Market). '\
-                             'Minor J\'s 10% discount applies to the price but not to the royalty.',
-              },
-            ],
+            abilities: MINOR_ABILITIES['M'],
           },
           # -----------------------------------------------------------------------
           # Regionals — United Kingdom (UK)

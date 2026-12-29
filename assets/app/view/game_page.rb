@@ -143,7 +143,7 @@ module View
         "Done rendering game view: #{Time.now - @_logger[:render]} seconds"
       end
 
-      @connection = nil if @game_data[:mode] == :hotseat || cursor
+      @connection = nil if @game_data[:mode] == :hotseat
 
       unless @connected
         @connection&.subscribe(game_path) do |data|

@@ -159,6 +159,10 @@ module Engine
           'Supporter'
         end
 
+        def market_par_rows
+          []
+        end
+
         def setup
           @sik = @corporations.find { |c| c.name == 'SIK' }
           @skev = @corporations.find { |c| c.name == 'SKEV' }
