@@ -82,6 +82,33 @@ module Engine
       expect(programs).to be_empty
     end
 
+    context 'when enabled after the corporation has already run this round' do
+      let(:game) { Game.load(data, at_action: 218) }
+
+      it 'waits for the next operating turn instead of skipping the train purchase' do
+        expect(game.current_entity).to eq(corporation)
+        expect(game.round.active_step).to be_a(Step::BuyTrain)
+
+        enable(until_condition: 'turn')
+
+        expect(game.raw_actions.last['auto_actions']).to be_nil
+        expect(game.round.active_step).to be_a(Step::BuyTrain)
+        expect(programs.size).to eq(1)
+      end
+    end
+
+    it 'does nothing once the game has ended' do
+      game.process_action(program)
+      allow(game).to receive(:finished).and_return(true)
+
+      expect(game.round.auto_actions.to_a).to be_empty
+    end
+
+    it 'is only offered by titles that allow it' do
+      expect(game.available_programmed_actions).to include(described_class)
+      expect(Game::G1862::Game.new(%w[a b c]).available_programmed_actions).not_to include(described_class)
+    end
+
     it 'can only be enabled by the president' do
       other = game.corporations.find { |c| game.players.include?(c.owner) && c.owner != president }
       enable(target: other)
@@ -121,6 +148,13 @@ module Engine
     describe '#disable?' do
       it 'keeps the program until the end of the game' do
         expect(program(until_condition: 'end', phase: '2').disable?(game)).to be(false)
+      end
+
+      it 'drops the program once the player loses the presidency' do
+        enabled = program
+        corporation.owner = game.players.find { |player| player != president }
+
+        expect(enabled.disable?(game)).to be(true)
       end
 
       it 'drops the program once the phase changes' do

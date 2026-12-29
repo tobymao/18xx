@@ -24,8 +24,7 @@ module View
       def render_content
         children = [
           h(:h2, 'What are Auto Actions?'),
-          h(:p, "You can pre-program share purchases and passes during #{@game.stock_round_name}s, "\
-                'and repeat your corporations\' runs during operating rounds.'),
+          h(:p, "You can pre-program share purchases and passes during #{@game.stock_round_name}s."),
           h(:p, 'Deactivates when players take actions that may affect you (e.g. shares are sold).'),
           h('p.bold', 'Your Auto Actions are not secret from other players.'),
           h(:p, render_wiki),

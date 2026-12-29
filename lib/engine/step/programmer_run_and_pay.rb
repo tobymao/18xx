@@ -7,12 +7,18 @@ module Engine
   module Step
     module ProgrammerRunAndPay
       def activate_program_run_and_pay(entity, program)
+        return if @game.finished
         return unless program.corporation == entity
+        return if enabled_after_operating?(program)
 
         reason = run_and_pay_disable_reason(entity, program)
         return [disable_run_and_pay(program, reason)] if reason
 
         run_and_pay_actions(entity, program)
+      end
+
+      def enabled_after_operating?(program)
+        program.last_operated == [@game.turn, @round.round_num]
       end
 
       def run_and_pay_actions(entity, _program)

@@ -25,6 +25,9 @@ module Engine
         EBUY_CAN_SELL_SHARES = true # true if a player can sell shares for ebuy
 
         HOME_TOKEN_TIMING = :par
+
+        ALLOW_RUN_AND_PAY = true
+
         MIN_BID_INCREMENT = 5
         MUST_BID_INCREMENT_MULTIPLE = true
         TOKENS_FEE = 100

@@ -46,6 +46,9 @@ module Engine
         SELL_AFTER = :operate
 
         MUST_BUY_TRAIN = :always
+
+        ALLOW_RUN_AND_PAY = true
+
         MUST_EMERGENCY_ISSUE_BEFORE_EBUY = true
         EBUY_SELL_MORE_THAN_NEEDED = false
         EBUY_FROM_OTHERS = :never

@@ -50,7 +50,11 @@ module Engine
       end
 
       def disable?(game)
-        phase_ended?(game) || ran_once?
+        presidency_lost? || phase_ended?(game) || ran_once?
+      end
+
+      def presidency_lost?
+        @corporation.owner != @entity
       end
 
       def phase_ended?(game)

@@ -24,6 +24,8 @@ module Engine
 
         STARTING_CASH = { 2 => 1200, 3 => 800, 4 => 600, 5 => 480, 6 => 400 }.freeze
 
+        ALLOW_RUN_AND_PAY = true
+
         MARKET = [
           %w[60y
              67

@@ -31,6 +31,8 @@ module Engine
 
         MUST_SELL_IN_BLOCKS = false
 
+        ALLOW_RUN_AND_PAY = true
+
         FIRST_OR_TILE_LAYS = [{ lay: true, upgrade: true }, { lay: true, upgrade: :not_if_upgraded }].freeze
 
         MARKET = [

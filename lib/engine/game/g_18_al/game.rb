@@ -28,6 +28,8 @@ module Engine
 
         MUST_SELL_IN_BLOCKS = false
 
+        ALLOW_RUN_AND_PAY = true
+
         MARKET = [
           %w[60
              65

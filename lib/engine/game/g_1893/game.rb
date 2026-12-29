@@ -25,6 +25,8 @@ module Engine
 
         MUST_SELL_IN_BLOCKS = false
 
+        ALLOW_RUN_AND_PAY = true
+
         GAME_END_CHECK = { bankrupt: :immediate, bank: :full_or }.freeze
 
         # Move down one step for a whole block, not per share
