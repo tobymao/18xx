@@ -60,6 +60,11 @@ module Engine
             @game.corporations.any? { |c| c.owner == player && !corporate_actions(c).empty? }
           end
 
+          def issue_par(corporation)
+            nearest = @game.reissue_prices.min_by { |price| ((0.75 * corporation.share_price.price) + 1 - price.price).abs }
+            [nearest, corporation.par_price].max_by(&:price)
+          end
+
           def redeemable_shares(entity)
             return [] if !entity.corporation? || entity.share_price.price > @round.redeem_cash[entity]
 

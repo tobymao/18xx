@@ -59,6 +59,9 @@ module Engine
         MIAMI_HEX_ID = 'N16'
         FECR_COMPANY_ID = 'FECR'
 
+        REISSUE_MIN_PAR = 68
+        REISSUE_MAX_PAR = 200
+
         TILE_LAYS = [{ lay: true, upgrade: true }, { lay: :not_if_upgraded, upgrade: false }].freeze
         SYSTEM_TILE_LAYS = [{ lay: true, upgrade: true },
                             { lay: :not_if_upgraded, upgrade: false },
@@ -712,6 +715,12 @@ module Engine
           end
 
           upgrades
+        end
+
+        def reissue_prices
+          @reissue_prices ||= stock_market.market[0].select do |share_price|
+            share_price.price >= self.class::REISSUE_MIN_PAR && share_price.price <= self.class::REISSUE_MAX_PAR
+          end
         end
 
         def reissued?(corporation)
