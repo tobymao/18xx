@@ -421,7 +421,7 @@ module Engine
               share_pool.buy_shares(player, share, exchange: :free)
               @bank.spend(corporation.par_price.price * share.percent / 10, corporation) unless corporation == lfk
             end
-            ability.use! unless ability.shares.any?(&:president)
+            ability.use!
           end
 
           # PLP company is only a temporary holder for the L presidency

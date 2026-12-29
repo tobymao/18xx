@@ -1197,7 +1197,7 @@ module Engine
             end
             share_pool.buy_shares(player, share, exchange: :free)
           end
-          ability.use! unless ability.shares.any?(&:president)
+          ability.use!
         end
         abilities(company, :acquire_company) do |ability|
           acquired_company = company_by_id(ability.company)
