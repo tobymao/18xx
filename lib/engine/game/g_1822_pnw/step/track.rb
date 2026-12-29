@@ -12,11 +12,27 @@ module Engine
             entities = Array(entity_or_entities)
             entity, *_combo_entities = entities
 
-            return nil if @game.tokencity?(hex) && (!get_tile_lay(entity) & [:upgrade])
-            return true if @game.can_hold_builder_cubes?(hex.tile) && @game.graph.connected_hexes(entity)[hex]
+            tile_lay = get_tile_lay(entity)
+            return nil if @game.tokencity?(hex) && (!tile_lay & [:upgrade])
+            if tile_lay&.[](:lay) && @game.can_hold_builder_cubes?(hex.tile) && @game.graph.connected_hexes(entity)[hex]
+              return true
+            end
+
             return nil if hex.tile.icons.any? { |i| i.name.start_with?('mountain') }
 
             super
+          end
+
+          def tile_lay_abilities_should_block?(entity)
+            abilities = [type, 'owning_player_track'].flat_map do |time|
+              Array(abilities(entity, time: time, passive_ok: false))
+            end
+            abilities.any? do |ability|
+              next false if ability.consume_tile_lay
+              next true unless @game.port_company?(ability.owner)
+
+              ability.hexes.any? { |hex_id| @game.port_hex_layable?(@game.hex_by_id(hex_id)) }
+            end
           end
 
           def potential_tiles(entity, hex)
