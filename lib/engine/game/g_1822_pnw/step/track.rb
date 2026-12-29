@@ -23,18 +23,6 @@ module Engine
             super
           end
 
-          def tile_lay_abilities_should_block?(entity)
-            abilities = [type, 'owning_player_track'].flat_map do |time|
-              Array(abilities(entity, time: time, passive_ok: false))
-            end
-            abilities.any? do |ability|
-              next false if ability.consume_tile_lay
-              next true unless @game.port_company?(ability.owner)
-
-              ability.hexes.any? { |hex_id| @game.port_hex_layable?(@game.hex_by_id(hex_id)) }
-            end
-          end
-
           def potential_tiles(entity, hex)
             tiles = super
             tiles << @game.cube_tile if @game.can_hold_builder_cubes?(hex.tile)

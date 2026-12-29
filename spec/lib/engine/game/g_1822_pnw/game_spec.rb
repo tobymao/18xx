@@ -29,16 +29,6 @@ describe Engine::Game::G1822PNW::Game do
 
       expect(hexes).to contain_exactly('B7', 'D9', 'E8', 'I10')
     end
-
-    it 'ends the track step when P12 has no legal hex' do
-      game = fixture_at_action(594, clear_cache: true)
-      p12 = game.company_by_id('P12')
-      p12.all_abilities.find { |ability| ability.type == :tile_lay }.hexes = ['N9']
-
-      game.process_to_action(595)
-
-      expect(game.active_step).to be_a(Engine::Game::G1822::Step::DestinationToken)
-    end
   end
 
   describe '1822PNW_game_end_stock_market' do
