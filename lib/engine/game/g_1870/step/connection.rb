@@ -26,7 +26,22 @@ module Engine
           end
 
           def active?
+            prune_blocked_connection_runs! if @game.station_wars?
             !@round.connection_runs.empty? && !passed?
+          end
+
+          private
+
+          def prune_blocked_connection_runs!
+            loop do
+              corporation, destination = @round.connection_runs.first
+              break unless corporation
+              break unless destination.assigned?(corporation)
+
+              break if @game.connected_to_destination?(corporation)
+
+              @round.connection_runs.delete(corporation)
+            end
           end
         end
       end

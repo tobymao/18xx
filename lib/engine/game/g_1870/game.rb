@@ -453,6 +453,21 @@ module Engine
           hexes.find { |h| h.name == ability.hexes.first } if ability
         end
 
+        def connected_to_destination?(corporation)
+          return false unless (destination = destination_hex(corporation))
+          return false unless destination.assigned?(corporation)
+          return false unless (home = home_hex(corporation))
+          return false if corporation.trains.empty?
+
+          home_node = home.tile.cities.first # Each tile with a city has exactly one node
+          max_nodes = corporation.trains.map(&:distance).max
+          destination.tile.nodes.first&.walk(corporation: corporation) do |path, _, visited|
+            return true if path.nodes.include?(home_node) && visited.size < max_nodes
+          end
+
+          false
+        end
+
         def revenue_for(route, stops)
           revenue = super
 
