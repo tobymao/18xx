@@ -2852,6 +2852,25 @@ module Engine
         self.class::MARKET_SHARE_LIMIT
       end
 
+      def market_corporations(price)
+        price.corporations
+      end
+
+      def market_types(price)
+        price.types
+      end
+
+      def market_par_rows
+        return [] if self.class::CAPITALIZATION != :full || (respond_to?(:par_chart) && par_chart)
+
+        fixed_par = @corporations.select { |c| !c.always_market_price && !c.hide_shares? && c.type != :bank }
+        return [] if fixed_par.all? { |c| %i[minor national].include?(c.type) }
+
+        parred = fixed_par.select { |c| c.ipoed && c.par_price }
+        prices = (@stock_market.par_prices + parred.map(&:par_price)).uniq(&:price).sort_by(&:price)
+        [prices.map { |price| [price, parred.select { |c| c.par_price.price == price.price }] }]
+      end
+
       def cert_limit(_player = nil)
         @cert_limit
       end
