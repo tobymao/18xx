@@ -16,6 +16,7 @@ module Engine
 
             actions = []
             actions << 'pass' if can_pass?(entity)
+            actions << 'choose' if choice_available?(entity)
             actions << 'buy_shares' if can_merge?(entity)
 
             actions
@@ -62,6 +63,33 @@ module Engine
             end
 
             super
+          end
+
+          def process_choose(action)
+            entity = action.entity
+            minor = @game.minors.find { |m| m.id == action.choice && m.owner == entity }
+            raise GameError, "#{entity.name} does not own Minor #{action.choice}" unless minor
+            raise GameError, "Minor #{minor.name} cannot be discarded" unless can_discard?(minor)
+
+            @log << "#{entity.name} discards Minor #{minor.name}"
+            merge_minor!(minor, nil, @game.bank)
+            pass!
+          end
+
+          def choices
+            discardable_minors(current_entity).to_h { |minor| [minor.id, minor.name] }
+          end
+
+          def choice_available?(entity)
+            entity == current_entity && discardable_minors(entity).any?
+          end
+
+          def choice_name
+            'Discard Minor'
+          end
+
+          def discardable_minors(entity)
+            @game.minors.select { |minor| minor.owner == entity && can_discard?(minor) }
           end
 
           def exchange_minor(minor, bundle)

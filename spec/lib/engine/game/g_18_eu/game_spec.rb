@@ -132,12 +132,45 @@ module Engine
 
         expect(game.exchange_corporations(ability)).to be_empty
         expect(round.active_step.can_discard?(minor)).to be true
-        expect(round.actions_for(player)).to include('pass')
+        expect(round.actions_for(player)).to include('choose')
 
-        game.process_action(Engine::Action::Pass.new(player))
+        game.process_action(Engine::Action::Choose.new(player, choice: minor.id))
 
         expect(game.exception).to be_nil
         expect(minor).to be_closed
+      end
+
+      it 'lets a player discard an unconnected minor before exchanging connected minors' do
+        game = fixture_at_action(502, clear_cache: true)
+        round = game.round
+        player = game.current_entity
+        minor = game.minor_by_id('13')
+
+        expect(round.actions_for(player)).to include('choose')
+        expect(round.active_step.choices.keys).to contain_exactly('13')
+
+        game.process_action(Engine::Action::Choose.new(player, choice: minor.id))
+
+        expect(game.exception).to be_nil
+        expect(minor).to be_closed
+        expect(game.minors.select { |m| m.owner == player && !m.closed? }.map(&:name)).to contain_exactly('3', '14')
+        expect(round.current_entity).not_to eq(player)
+      end
+
+      it 'discards only the chosen minor' do
+        game = fixture_at_action(502, clear_cache: true)
+        game.corporations.each { |corporation| corporation.tokens.each(&:remove!) }
+        round = game.round
+        player = game.current_entity
+        minor = game.minor_by_id('13')
+
+        expect(round.active_step.choices.keys).to contain_exactly('3', '13', '14')
+
+        game.process_action(Engine::Action::Choose.new(player, choice: minor.id))
+
+        expect(game.exception).to be_nil
+        expect(minor).to be_closed
+        expect(game.minors.select { |m| m.owner == player && !m.closed? }.map(&:name)).to contain_exactly('3', '14')
       end
     end
   end
