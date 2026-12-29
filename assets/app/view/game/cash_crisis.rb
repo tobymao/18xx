@@ -10,6 +10,7 @@ module View
     class CashCrisis < Snabberb::Component
       include Actionable
       include EmergencyMoney
+
       needs :selected_corporation, default: nil, store: true
 
       def render

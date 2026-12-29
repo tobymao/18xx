@@ -31,9 +31,15 @@ module View
             @round.entities
           end.dup
 
-        entities.unshift(@round.current_entity) if @round.current_entity && !entities.include?(@round.current_entity)
+        current = @round.current_entity
+        entities.unshift(current) if current && !entities.include?(current)
 
-        children << h(EntityList, round: @round, entities: entities, acting_entity: @round.current_entity)
+        acting_index = @round.entity_index if entities == @round.entities &&
+                                              entities[@round.entity_index] == current &&
+                                              entities.count(current) > 1
+
+        children << h(EntityList, round: @round, entities: entities, acting_entity: current,
+                                  acting_index: acting_index)
         h(:div, children)
       end
     end

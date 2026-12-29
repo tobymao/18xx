@@ -60,31 +60,6 @@ module View
         h(:div, hexes)
       end
 
-      def calc_angle_rotation(left, right, top, bottom)
-        # calculate angle of tile fan(s)
-        angle = case [left, right, top, bottom].count(true)
-                when 0 # center
-                  rotation = 0
-                  FULL_CIRCLE
-                when 1 # side
-                  180
-                else # corner
-                  90
-                end
-        # rotate tile fan(s) in corners and on sides to center of viewport
-        rotation ||= if left && !bottom
-                       -90
-                     elsif !left && top
-                       -180
-                     elsif right && !top
-                       -270
-                     else
-                       0
-                     end
-
-        [angle, rotation]
-      end
-
       def coordinates_for(hexes)
         n_hexes = hexes.size
 
@@ -92,7 +67,7 @@ module View
           # prevent overflow: distribute into 2 fans (inner fan max: 5 in corner / 7 on sides), revise for 13+ upgrades
           cutoff = [@angle / MIN_ANGLE, (n_hexes + 1) / 3].max
           hexes1 = hexes[0..cutoff]
-          hexes2 = hexes[cutoff + 1..-1]
+          hexes2 = hexes[(cutoff + 1)..-1]
           angle = [((hexes2.size * MIN_ANGLE) / 2) + (ADDITIONAL_ANGLE / DISTANCE_SCALE_OUTER_FAN), 105].min
           rotation = @rotation + ((@angle - angle) / 2)
 

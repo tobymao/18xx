@@ -8,6 +8,7 @@ module Engine
       attr_reader :color, :color2
 
       def initialize(color, color2 = nil)
+        super()
         @color = color
         @color2 = color2
       end

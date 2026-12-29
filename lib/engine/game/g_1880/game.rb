@@ -42,7 +42,7 @@ module Engine
         EBUY_CAN_TAKE_PLAYER_LOAN = true
         MARKET_SHARE_LIMIT = 80 # percent
 
-        BANK_CASH = 37_860
+        BANK_CASH = :unlimited
 
         CERT_LIMIT = { 3 => 20, 4 => 16, 5 => 14, 6 => 12, 7 => 11 }.freeze
 
@@ -55,7 +55,9 @@ module Engine
           'P5' => '/icons/1880/D.svg',
         }.freeze
 
-        TRAINS_NOT_TRIGGERING_SR = %w[2P 8E 10].freeze
+        TRAINS_NOT_TRIGGERING_SR = %w[2R 8E 10].freeze
+
+        ROCKET_TRAIN = '4'
 
         GAME_END_REASONS_TEXT = {
           final_train: 'Last 8 train sold',
@@ -234,8 +236,8 @@ module Engine
                     price: 900,
                     num: 2,
                   },
-                  { name: '10', distance: 10, price: 1000, num: 10 },
-                  { name: '2P', distance: 2, price: 250, num: 10, available_on: 'C2' }].freeze
+                  { name: '10', distance: 10, price: 1000, num: 'unlimited' },
+                  { name: '2R', distance: 2, price: 250, num: 10, available_on: 'C2' }].freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
           'float_30' => ['30% to Float', "Corporation's President must own 30% or corporation sold out to float"],
@@ -257,17 +259,17 @@ module Engine
         ).freeze
 
         def event_float_30!
-          @log << "-- Event: #{EVENTS_TEXT['float_30'][1]} --"
+          @log << "-- Event: #{self.class::EVENTS_TEXT['float_30'][1]} --"
           update_float_percent(30)
         end
 
         def event_float_40!
-          @log << "-- Event: #{EVENTS_TEXT['float_40'][1]} --"
+          @log << "-- Event: #{self.class::EVENTS_TEXT['float_40'][1]} --"
           update_float_percent(40)
         end
 
         def event_float_60!
-          @log << "-- Event: #{EVENTS_TEXT['float_60'][1]} --"
+          @log << "-- Event: #{self.class::EVENTS_TEXT['float_60'][1]} --"
           update_float_percent(60)
         end
 
@@ -340,7 +342,7 @@ module Engine
         end
 
         def event_signal_end_game!
-          @log << "-- Event: #{EVENTS_TEXT['signal_end_game'][1]} --"
+          @log << "-- Event: #{self.class::EVENTS_TEXT['signal_end_game'][1]} --"
           @end_game_triggered = true
           @final_operating_rounds = @round.round_num + 3
           game_end_check
@@ -351,14 +353,18 @@ module Engine
           @can_cross_buy = true
         end
 
+        def rocket_train_name
+          self.class::ROCKET_TRAIN
+        end
+
         def force_exchange_rocket
-          return if rocket.closed?
+          return if rocket.nil? || rocket.closed?
 
           player_corps = @corporations.select { |c| c.owner == rocket.owner }
 
           if player_corps.empty?
-            @log << "Rocket of China's owner, #{rocket.owner} owns no corporations. '\
-                    'The rocket is exchanged for a 4 train, train is discarded."
+            @log << "#{rocket.name}'s owner, #{rocket.owner}, owns no corporations. "\
+                    "#{rocket.name} is closed, and its associated train is discarded."
             rocket.close!
             @depot.export!
           else
@@ -586,8 +592,8 @@ module Engine
           tile_lays
         end
 
-        def upgrades_to_correct_label?(from, _to)
-          return true if from.color == :white && from.cities.size == 2
+        def upgrades_to_correct_label?(from, to)
+          return true if from.color == :white && from.cities.size == 2 && to.label.to_s == 'OO'
 
           super
         end
@@ -615,18 +621,39 @@ module Engine
           @minors.select { |m| m.owner == player }
         end
 
-        def routes_revenue(routes)
-          revenue = super
-          revenue += stock_market_bonus(@round.current_operator) unless revenue.zero?
-          revenue
+        def stop_type(stop, _train = nil)
+          return 'town' if stop.hex.tile.color == :blue
+
+          super
         end
 
         def revenue_for(route, stops)
           revenue = super
-          revenue -= 10 * (route.all_hexes & ferry_hexes).size unless route.corporation.owner == ferry_company.owner
+          unless route.corporation.owner == ferry_company&.owner
+            # ferry penalty for each ferry hex used
+            ferry_count = 0
+            all_hexes = route.all_hexes
+            hex_index = 0
+            ferries = ferry_hexes
+            while hex_index < all_hexes.size
+              ferry_count += 1 if ferries.include?(all_hexes[hex_index])
+              hex_index += 1
+            end
+            revenue -= 10 * ferry_count
+          end
 
-          stop_hexes = stops.map(&:hex)
-          revenue += 20 if route.corporation.owner == taiwan_company.owner && stop_hexes.include?(taiwan_hex)
+          if route.corporation.owner == taiwan_company&.owner
+            taiwan = taiwan_hex
+            stop_index = 0
+            while stop_index < stops.size
+              if stops[stop_index].hex == taiwan
+                revenue += 20
+                break
+              end
+              stop_index += 1
+            end
+          end
+
           revenue += 50 if trans_siberian_bonus?(stops)
 
           revenue
@@ -684,8 +711,24 @@ module Engine
         end
 
         def trans_siberian_bonus?(stops)
-          stop_hexes = stops.map(&:hex)
-          trans_siberian_hexes.all? { |hex| stop_hexes.include?(hex) }
+          required = trans_siberian_hexes
+          required_index = 0
+          while required_index < required.size
+            hex = required[required_index]
+            found = false
+            stop_index = 0
+            while stop_index < stops.size
+              if stops[stop_index].hex == hex
+                found = true
+                break
+              end
+              stop_index += 1
+            end
+            return false unless found
+
+            required_index += 1
+          end
+          true
         end
 
         def stock_market_bonus(corporation)
@@ -725,7 +768,7 @@ module Engine
           description
         end
 
-        def check_for_foreign_investor_connection(fi)
+        def check_for_foreign_investor_connection?(fi)
           return false unless fi&.shares&.first
 
           corporation = fi.shares.first.corporation
@@ -742,7 +785,8 @@ module Engine
         def after_buying_train(train, source)
           return unless trigger_sr?(train, source)
 
-          if train.name == '4' && !rocket.closed? && @depot.upcoming.first.name != train.name
+          if train.name == rocket_train_name && rocket && !rocket.closed? &&
+             @depot.upcoming.first.name != train.name
             @rocket_train = train
             return
           end
@@ -772,7 +816,7 @@ module Engine
         end
 
         def must_buy_train?(entity)
-          entity.trains.reject { |t| t.name == '2P' }.empty?
+          entity.trains.reject { |t| t.name == '2R' }.empty?
         end
 
         def additional_ending_after_text
@@ -780,7 +824,7 @@ module Engine
         end
 
         def trains_not_triggering_sr?(train_name)
-          TRAINS_NOT_TRIGGERING_SR.include?(train_name)
+          self.class::TRAINS_NOT_TRIGGERING_SR.include?(train_name)
         end
 
         def forced_exchange_rocket?

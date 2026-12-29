@@ -16,10 +16,12 @@ module View
         button_style = {
           display: 'inline-block',
           cursor: 'pointer',
-          fontSize: '35px',
+          fontSize: "#{35 * @zoom}px",
           color: '#FFFFFF',
-          filter: 'drop-shadow(3px 3px 2px #888)',
-          padding: '6px 2px 8px 2px',
+          filter: "drop-shadow(#{3 * @zoom}px #{3 * @zoom}px #{2 * @zoom}px #888)",
+          padding: "#{6 * @zoom}px #{2 * @zoom}px #{8 * @zoom}px #{2 * @zoom}px",
+          lineHeight: "#{@zoom}rem",
+          borderRadius: "#{5 * @zoom}px",
         }
 
         confirm = {
@@ -44,9 +46,9 @@ module View
           style: {
             display: 'grid',
             gridAutoFlow: 'column',
-            gridGap: '5px',
+            gridGap: "#{5 * @zoom}px",
             position: 'absolute',
-            left: '-38px',
+            left: "#{-38 * @zoom}px",
             top: "#{-68 * @zoom}px",
           },
         }
@@ -72,6 +74,10 @@ module View
           next unless @game.hex_blocked_by_ability?(entity, ability, hex, tile)
 
           players << company.owner
+        end
+
+        if (consenter = @game.consenter_for_lay_tile(entity, hex, tile))
+          blocking_players << consenter
         end
 
         if blocking_players.empty?

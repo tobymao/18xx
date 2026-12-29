@@ -21,8 +21,8 @@ module Engine
             return 'A train may only be surrendered in order to buy a new train' unless scrappable_trains(current_entity).empty?
 
             if current_entity.trains.empty? && must_buy_train?(current_entity)
-              help_text = 'When a corporation is trainless and required to buy a train, the president may contribute' \
-                          ' in order to buy a higher cost train from the depot'
+              help_text = 'When a corporation is trainless and required to buy a train, the president may contribute ' \
+                          'in order to buy a higher cost train from the depot'
               help_text += ' or buy a train from another corporation at any price' if @game.can_buy_train_from_others?
               help_text += '.'
               return help_text
@@ -116,8 +116,8 @@ module Engine
             train = action.train
             raise GameError, 'Can only scrap trains owned by the corporation' if entity != train.owner
 
-            @log << "#{entity.name} spends #{@game.format_currency(surrender_cost(train))} to surrender" \
-                    " a #{train.name} train to the bank"
+            @log << "#{entity.name} spends #{@game.format_currency(surrender_cost(train))} to surrender " \
+                    "a #{train.name} train to the bank"
             entity.spend(surrender_cost(train), @game.bank)
             @game.depot.reclaim_train(train)
             @must_buy_replacement = true

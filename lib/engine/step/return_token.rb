@@ -31,7 +31,7 @@ module Engine
         hex = selected_city.hex
 
         city_string = hex.tile.cities.size > 1 ? " city #{selected_city.index}" : ''
-        unless available_city(corporation, selected_city)
+        unless available_city?(corporation, selected_city)
           raise GameError, "Cannot return token from #{hex.name}#{city_string} to #{corporation.name}"
         end
 
@@ -52,12 +52,12 @@ module Engine
 
         @log <<
           "#{corporation.name} returns the token from #{hex.name}#{city_string} using #{company.name}"\
-          "#{return_ability.reimburse ? " and is reimbursed #{@game.format_currency(last_used_token.price)}" : ''}"
+          "#{" and is reimbursed #{@game.format_currency(last_used_token.price)}" if return_ability.reimburse}"
       end
 
       def can_replace_token?(company, token)
         corporation = company.owner
-        return unless corporation.corporation?
+        return false unless corporation.corporation?
 
         available_tokens(corporation).any? && corporation.tokens.find { |t| t.city == token.city }
       end
@@ -69,8 +69,8 @@ module Engine
         corporation.tokens.map { |t| t.city&.hex }.include?(hex)
       end
 
-      def available_city(corporation, city)
-        return unless corporation.corporation?
+      def available_city?(corporation, city)
+        return false unless corporation.corporation?
 
         corporation.tokens.map(&:city).include?(city)
       end

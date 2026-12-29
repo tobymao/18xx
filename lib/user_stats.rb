@@ -10,7 +10,7 @@ module UserStats
   BATCH_SIZE = 1000
 
   def self.calculate_stats
-    user_stats = Hash.new { |hash, key| hash[key] = Hash.new([1200, 0]) }
+    user_stats = Hash.new { |hash, key| hash[key] = Hash.new([1200, 0].freeze) }
     on_or_after = Date.today - (365.25 * YEARS_INCLUDED)
 
     Game.eager(:players).where(status: %w[finished archived], manually_ended: false)

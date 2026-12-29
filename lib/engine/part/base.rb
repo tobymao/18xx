@@ -7,7 +7,7 @@ module Engine
     class Base
       include Helper::Type
 
-      attr_accessor :index, :tile, :loc
+      attr_accessor :index, :tile, :loc, :hidden
 
       def id
         @id ||= "#{tile.id}-#{index}"
@@ -78,6 +78,14 @@ module Engine
       end
 
       def town?
+        false
+      end
+
+      def double_town?
+        false
+      end
+
+      def overrides_tile_revenue?
         false
       end
 

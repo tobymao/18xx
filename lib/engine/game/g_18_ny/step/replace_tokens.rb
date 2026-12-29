@@ -42,7 +42,7 @@ module Engine
           end
 
           def remaining_tokens?
-            !corporation.tokens.reject(&:used).empty? && !acquired_corporation.tokens.select(&:used).empty?
+            !corporation.tokens.reject(&:used).empty? && acquired_corporation.tokens.any?(&:used)
           end
 
           def available_hex(entity, hex)

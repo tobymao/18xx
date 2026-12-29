@@ -8,6 +8,7 @@ module Engine
       attr_reader :edge, :track
 
       def initialize(edge, track = :broad)
+        super()
         @edge = edge
         @track = track
       end

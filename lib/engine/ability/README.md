@@ -358,6 +358,8 @@ discount can be used.
   Default false.
 - `discount`: Discount amount. If > 1 this is an absolute amount.
   If 0 < amount < 1 it is the fraction, e.g. 0.75 is a 75% discount.
+- `round_up`: If true, a fractional discount is rounded up, in the buyer's
+  favour. Default false, which rounds it down.
 - `trains`: An array of all train names that the discount applies to.
 
 ## train_limit

@@ -58,13 +58,13 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle
+            return false unless bundle
 
             # can't buy from own IPO
-            return if entity == bundle.corporation && bundle.owner == bundle.corporation.ipo_owner
+            return false if entity == bundle.corporation && bundle.owner == bundle.corporation.ipo_owner
 
             # can't buy from other corporations
-            return if bundle.owner.corporation?
+            return false if bundle.owner.corporation?
 
             super
           end
@@ -118,8 +118,8 @@ module Engine
             floated = corp.floated?
             old_price = corp.share_price
 
-            @log << "#{corp.name} issues #{share_str(bundle)} of #{corp.name} to the market"\
-                    " and receives #{@game.format_currency(bundle.price)}"
+            @log << "#{corp.name} issues #{share_str(bundle)} of #{corp.name} to the market "\
+                    "and receives #{@game.format_currency(bundle.price)}"
             @game.share_pool.transfer_shares(bundle,
                                              @game.share_pool,
                                              spender: @game.bank,

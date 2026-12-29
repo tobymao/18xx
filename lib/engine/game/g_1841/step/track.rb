@@ -94,7 +94,7 @@ module Engine
             @unused_railheads[entity] ||= calc_unused_railheads(entity)
           end
 
-          def railhead_connected(entity, hex)
+          def railhead_connected?(entity, hex)
             unused_railheads(entity).each do |t|
               return true if @game.graph_for_entity(entity).connected_hexes_by_token(entity, t.city)[hex]
             end
@@ -102,7 +102,7 @@ module Engine
           end
 
           def tracker_available_hex(entity, hex)
-            connected = railhead_connected(entity, hex)
+            connected = railhead_connected?(entity, hex)
             return nil unless connected
 
             tile_lay = get_tile_lay(entity)

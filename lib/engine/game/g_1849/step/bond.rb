@@ -61,8 +61,8 @@ module Engine
 
             initial_sp = entity.share_price.price
             @game.stock_market.move_left(entity)
-            @log << "#{entity.name}'s share price changes from" \
-                    " #{@game.format_currency(initial_sp)} to #{@game.format_currency(entity.share_price.price)}"
+            @log << "#{entity.name}'s share price changes from " \
+                    "#{@game.format_currency(initial_sp)} to #{@game.format_currency(entity.share_price.price)}"
           end
 
           def can_take_loan?(entity)
@@ -100,8 +100,8 @@ module Engine
 
             initial_sp = entity.share_price.price
             @game.stock_market.move_right(entity)
-            @log << "#{entity.name}'s share price changes from" \
-                    " #{@game.format_currency(initial_sp)} to #{@game.format_currency(entity.share_price.price)}"
+            @log << "#{entity.name}'s share price changes from " \
+                    "#{@game.format_currency(initial_sp)} to #{@game.format_currency(entity.share_price.price)}"
           end
         end
       end

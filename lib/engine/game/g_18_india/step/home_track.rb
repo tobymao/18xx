@@ -9,6 +9,7 @@ module Engine
       module Step
         class HomeTrack < Engine::Step::HomeToken
           include Engine::Step::Tracker
+
           ACTIONS = %w[lay_tile place_token].freeze
 
           def actions(entity)

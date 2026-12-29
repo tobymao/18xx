@@ -12,6 +12,10 @@ module Engine
         url: 'https://boardgamegeek.com/boardgamepublisher/4192/deep-thought-games-llc',
         hidden: true,
       },
+      dice: {
+        name: 'Designs In Creative Entertainment, LLC.',
+        url: 'https://www.designsice.com/',
+      },
       gmt_games: {
         name: 'GMT Games',
         url: 'https://www.gmtgames.com/',
@@ -74,6 +78,7 @@ module Engine
       wood_18: {
         name: '18Wood',
         url: 'https://www.etsy.com/shop/18WOOD',
+        hidden: true,
       },
       zman_games: {
         name: 'Z-MAN Games',

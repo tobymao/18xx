@@ -27,7 +27,7 @@ module Engine
             []
           end
 
-          def show_map
+          def show_map?
             true
           end
 

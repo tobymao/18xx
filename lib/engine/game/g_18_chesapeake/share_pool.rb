@@ -21,7 +21,7 @@ module Engine
           transfer_shares(share_to_remove.to_bundle, @game.bank)
           @log << "#{entity.name} removes a 10% share of #{corporation.name} from the game"
 
-          return super unless bundle.shares.first == share_to_remove
+          super unless bundle.shares.first == share_to_remove
         end
       end
     end

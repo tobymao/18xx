@@ -22,10 +22,10 @@ module Engine
           end
 
           def destination?(corporation)
-            return unless (destination = @game.destination_hex(corporation))
-            return unless destination.assigned?(corporation)
-            return unless corporation.tokens.first.city&.hex
-            return if corporation.trains.empty?
+            return false unless (destination = @game.destination_hex(corporation))
+            return false unless destination.assigned?(corporation)
+            return false unless corporation.tokens.first.city&.hex
+            return false if corporation.trains.empty?
 
             home_node = corporation.tokens.first.city
             max_nodes = corporation.trains.map(&:distance).max

@@ -4,6 +4,7 @@ require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -12,12 +13,8 @@ module Engine
         include_meta(G1850Jr::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
-        register_colors(orange: '#f58121',
-                        black: '#110a0c',
-                        blue: '#025aaa',
-                        yellow: '#ffe600',
-                        green: '#32763f')
         TRACK_RESTRICTION = :permissive
         SELL_BUY_ORDER = :sell_buy_sell
         TILE_RESERVATION_BLOCKS_OTHERS = :always

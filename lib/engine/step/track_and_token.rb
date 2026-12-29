@@ -7,6 +7,7 @@ module Engine
   module Step
     class TrackAndToken < Track
       include Tokener
+
       ACTIONS = %w[lay_tile place_token pass].freeze
 
       def actions(entity)

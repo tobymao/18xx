@@ -59,8 +59,8 @@ module Engine
           # If a player has sold shares they cannot buy in many 18xx games
           # Some 18xx games can only buy one share per turn.
           def can_buy?(entity, bundle)
-            return unless bundle&.buyable
-            return unless bundle.owner.corporation?
+            return false unless bundle&.buyable
+            return false unless bundle.owner.corporation?
 
             corporation = bundle.corporation
             entity.cash >= bundle.price &&

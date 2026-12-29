@@ -3,6 +3,14 @@
 source 'https://rubygems.org'
 
 gem 'argon2'
+# These stopped being default gems in ruby 3.4 (logger is on the same path for
+# 4.0), so they have to be declared or the gems that require them fail to load:
+# base64 -> opal's source map builder, bigdecimal -> sequel, logger -> newrelic.
+gem 'base64'
+gem 'bigdecimal'
+# rubocop also needs json. Without this, dev and test would load json 3 while production loads ruby 3.4's 2.9.
+gem 'json', '~> 2.9.1'
+gem 'logger'
 gem 'message_bus'
 gem 'mini_racer'
 gem 'newrelic_rpm'

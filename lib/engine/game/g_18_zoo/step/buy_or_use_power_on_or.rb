@@ -42,7 +42,7 @@ module Engine
             entity = @game.current_entity
             return false if entity.player?
 
-            return true if can_choose_ability_on_any_step(entity, company)
+            return true if can_choose_ability_on_any_step?(entity, company)
 
             false
           end

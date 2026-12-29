@@ -17,8 +17,8 @@ module Engine
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity || attempt_ndm_action_on_unavailable?(bundle)
-            return if bundle.owner&.player?
+            return false if !bundle || !entity || attempt_ndm_action_on_unavailable?(bundle)
+            return false if bundle.owner&.player?
 
             bundle.corporation.holding_ok?(entity, bundle.percent) && (exchange || room_to_gain?(entity, bundle))
           end
@@ -31,7 +31,7 @@ module Engine
             # If all we can do is swap, ensure we're given the opportunity for it
             ndm = @game.ndm
             valid_pool_shares = @game.share_pool.shares_by_corporation[ndm].select { |s| s.percent == 10 }
-            return true if !valid_pool_shares.empty? && swap_buy(entity, ndm, valid_pool_shares[0])
+            true if !valid_pool_shares.empty? && swap_buy(entity, ndm, valid_pool_shares[0])
           end
 
           private

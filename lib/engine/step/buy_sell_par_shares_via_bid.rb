@@ -72,7 +72,7 @@ module Engine
           @log << "#{player.name} auctions #{entity.name} for #{@game.format_currency(price)}"
           @game.place_home_token(entity) if (@game.class::HOME_TOKEN_TIMING == :par) && !entity.company?
         end
-        super(action)
+        super
 
         resolve_bids
       end

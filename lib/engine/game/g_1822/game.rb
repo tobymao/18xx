@@ -14,18 +14,6 @@ module Engine
         include G1822::Entities
         include G1822::Map
 
-        register_colors(lnwrBlack: '#000',
-                        gwrGreen: '#165016',
-                        lbscrYellow: '#cccc00',
-                        secrOrange: '#ff7f2a',
-                        crBlue: '#5555ff',
-                        mrRed: '#ff2a2a',
-                        lyrPurple: '#5a2ca0',
-                        nbrBrown: '#a05a2c',
-                        swrGray: '#999999',
-                        nerGreen: '#aade87',
-                        black: '#000',
-                        white: '#ffffff')
         PRIVATE_RED = '#FF7276'
         PRIVATE_GREEN = '#90EE90'
         PRIVATE_BLUE = '#89CFF0'
@@ -232,7 +220,7 @@ module Engine
           {
             name: '7',
             distance: 7,
-            num: 20,
+            num: 'unlimited',
             price: 750,
             variants: [
               {
@@ -250,12 +238,14 @@ module Engine
           },
           {
             name: '2P',
+            extra: true,
             distance: 2,
             num: 2,
             price: 0,
           },
           {
             name: 'LP',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -279,6 +269,7 @@ module Engine
           },
           {
             name: 'P+',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -356,12 +347,12 @@ module Engine
         TWO_HOME_CORPORATION = 'LNWR'
 
         BIDDING_TOKENS = {
-          '2': 8,
-          '3': 6,
-          '4': 5,
-          '5': 4,
-          '6': 3,
-          '7': 3,
+          '2' => 8,
+          '3' => 6,
+          '4' => 5,
+          '5' => 4,
+          '6' => 3,
+          '7' => 3,
         }.freeze
 
         BIDDING_TOKENS_PER_ACTION = 3
@@ -383,9 +374,6 @@ module Engine
           'NER' => 3,
         }.freeze
 
-        # These trains don't count against train limit, they also don't count as a train
-        # against the mandatory train ownership. They cant the bought by another corporation.
-        EXTRA_TRAINS = %w[2P P+ LP].freeze
         EXTRA_TRAIN_PULLMAN = 'P+'
         EXTRA_TRAIN_PERMANENTS = %w[2P LP].freeze
         LOCAL_TRAINS = %w[L LP].freeze
@@ -557,6 +545,7 @@ module Engine
         UPGRADEABLE_S_HEX_NAME = 'D35'
 
         UPGRADE_COST_L_TO_2 = 80
+        UPGRADE_COST_L_TO_2_PHASE_2 = 80
 
         attr_reader :minor_14_city_exit, :tax_haven
         attr_accessor :bidding_token_per_player
@@ -576,11 +565,12 @@ module Engine
           entity.trains.any? { |t| self.class::LOCAL_TRAINS.include?(t.name) } || super
         end
 
-        def check_distance(route, visits)
-          raise GameError, 'Cannot run Pullman train' if pullman_train?(route.train)
+        def check_distance(route, visits, train = nil)
+          train ||= route.train
+          raise GameError, 'Cannot run Pullman train' if pullman_train?(train)
 
           if (english_channel_visits = english_channel_visit(visits)).positive?
-            if self.class::LOCAL_TRAINS.include?(route.train.name)
+            if self.class::LOCAL_TRAINS.include?(train.name)
               raise GameError, 'LP train cannot have a route over the English Channel'
             end
 
@@ -594,7 +584,7 @@ module Engine
             end
           end
 
-          if train_type(route.train) == :etrain
+          if train_type(train) == :etrain
             tokened_city = ->(visit) { visit.city? && visit.tokened_by?(route.corporation, types: %i[normal destination]) }
 
             tokens_visited = visits.count(&tokened_city)
@@ -686,7 +676,7 @@ module Engine
           on_acquired_train(company, entity) if self.class::PRIVATE_TRAINS.include?(company.id)
           on_acquired_remove_revenue(company) if self.class::PRIVATE_REMOVE_REVENUE.include?(company.id)
           on_acquired_phase_revenue(company) if self.class::PRIVATE_PHASE_REVENUE.include?(company.id)
-          on_acquired_double_cash(company) if self.class::COMPANY_DOUBLE_CASH == company.id
+          on_acquired_double_cash(company) if company.id == self.class::COMPANY_DOUBLE_CASH
         end
 
         def company_status_str(company)
@@ -713,7 +703,7 @@ module Engine
             return "(#{format_currency(@phase_revenue[company.sym].cash)})"
           end
 
-          if company.sym == self.class::COMPANY_OSTH && company.owner&.player? && @tax_haven.value.positive?
+          if company.sym == self.class::COMPANY_OSTH && company.owner&.player? && player_value(@tax_haven).positive?
             cash = format_currency(@tax_haven.cash)
             shares = @tax_haven.shares.map { |s| s.corporation.name }.join(',')
             return "(#{cash},#{shares})"
@@ -816,8 +806,7 @@ module Engine
         end
 
         def crowded_corp?(corp)
-          trains = corp.trains.count { |t| !extra_train?(t) }
-          crowded = trains > train_limit(corp)
+          crowded = num_corp_trains(corp) > train_limit(corp)
           crowded |= extra_train_permanent_count(corp) > 1
           crowded |= pullman_train_count(corp) > 1
           crowded
@@ -826,8 +815,13 @@ module Engine
         def discountable_trains_for(corporation)
           discount_info = super
 
+          upgrade_cost = if @phase.name.to_i < 2
+                           self.class::UPGRADE_COST_L_TO_2
+                         else
+                           self.class::UPGRADE_COST_L_TO_2_PHASE_2
+                         end
           corporation.trains.select { |t| t.name == 'L' }.each do |train|
-            discount_info << [train, train, '2', self.class::UPGRADE_COST_L_TO_2]
+            discount_info << [train, train, '2', upgrade_cost]
           end
           discount_info
         end
@@ -837,13 +831,12 @@ module Engine
 
           return 0 unless company
           return 0 if company.owner != player
-          return 0 unless @tax_haven.value.positive?
 
-          @tax_haven.value
+          [player_value(@tax_haven), 0].max
         end
 
         def company_value(company)
-          company.id == self.class::COMPANY_OSTH ? @tax_haven.value : company.value
+          company.id == self.class::COMPANY_OSTH ? player_value(@tax_haven) : company.value
         end
 
         def entity_can_use_company?(entity, company)
@@ -1072,11 +1065,6 @@ module Engine
           end
         end
 
-        def must_buy_train?(entity)
-          entity.trains.none? { |t| !extra_train?(t) } &&
-          !depot.depot_trains.empty?
-        end
-
         # TODO: [1822] Make include with 1861, 1867
         def operating_order
           minors, majors = @corporations.select(&:floated?).sort.partition { |c| c.type == :minor }
@@ -1148,7 +1136,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value + tax_haven_value(player)
+          super + tax_haven_value(player)
         end
 
         def purchasable_companies(entity = nil)
@@ -1376,14 +1364,14 @@ module Engine
           end
         end
 
-        def upgrades_to?(from, to, _special = false, selected_company: nil)
+        def upgrades_to?(from, to, special = false, selected_company: nil)
           # This is needed because the S tile upgrade removes the town in yellow
-          if self.class::UPGRADEABLE_S_HEX_NAME == from.hex&.name && from.color == :white
-            return self.class::UPGRADEABLE_S_YELLOW_CITY_TILE == to.name
+          if from.hex&.name == self.class::UPGRADEABLE_S_HEX_NAME && from.color == :white
+            return to.name == self.class::UPGRADEABLE_S_YELLOW_CITY_TILE
           end
 
           # Special case for P2 Middleton Railway where we remove a town from a tile
-          if self.class::TRACK_TOWN.include?(from.name) && self.class::TRACK_PLAIN.include?(to.name)
+          if special && self.class::TRACK_TOWN.include?(from.name) && self.class::TRACK_PLAIN.include?(to.name)
             return Engine::Tile::COLORS.index(to.color) == (Engine::Tile::COLORS.index(from.color) + 1)
           end
 
@@ -1622,7 +1610,7 @@ module Engine
         end
 
         def company_choices_osth(company, time)
-          return {} if @tax_haven.value.positive? && !company_tax_haven_can_own_multiple?
+          return {} if player_value(@tax_haven).positive? && !company_tax_haven_can_own_multiple?
           return {} if !company.owner&.player? || time != :stock_round || @round.tax_haven_bought
 
           choices = {}
@@ -1740,7 +1728,7 @@ module Engine
         end
 
         def tax_haven_spender(company)
-          return company.owner if !company_tax_haven_can_own_multiple? || @tax_haven.value.zero?
+          return company.owner if !company_tax_haven_can_own_multiple? || player_value(@tax_haven).zero?
 
           @tax_haven
         end
@@ -1753,7 +1741,7 @@ module Engine
         end
 
         def company_tax_haven_payout(entity, per_share)
-          return unless @tax_haven.value.positive?
+          return unless player_value(@tax_haven).positive?
 
           amount = @tax_haven.num_shares_of(entity) * per_share
           return unless amount.positive?
@@ -1772,7 +1760,7 @@ module Engine
           # If multiple routes gets destination bonus, get the biggest one. If we got E trains
           # this is bigger then normal train.
           destination_bonus = routes.map { |r| calculate_destination_bonus(r) }.compact
-          destination_bonus.sort_by { |v| v[:revenue] }.reverse&.first
+          destination_bonus.reverse.max_by { |v| v[:revenue] }
         end
 
         def english_channel_visit(visits)
@@ -1793,10 +1781,6 @@ module Engine
           return 0 unless ability
 
           ability.count
-        end
-
-        def extra_train?(train)
-          self.class::EXTRA_TRAINS.include?(train.name)
         end
 
         def extra_train_permanent?(train)
@@ -1834,7 +1818,7 @@ module Engine
 
           mail_bonuses = routes.map do |r|
             stops = r.visited_stops
-            next if stops.size.zero?
+            next if stops.empty?
 
             # LP does not work with Mail Contract, even if it stops at a
             # town. An exception for 1822PNW is made via
@@ -2088,6 +2072,12 @@ module Engine
                 token.price = self.class::TOKEN_PRICE
               end
             end
+
+            next unless corp_tokens_with_count.any? { |_, tc| tc.last > 1 }
+
+            # A token has been removed. Make sure we don't have an extra slot
+            # that was created for the destination token.
+            remove_cheater_slot!(city)
           end
         end
 
@@ -2105,6 +2095,13 @@ module Engine
           else
             @players
           end
+        end
+
+        def route_distance_str(route)
+          return pullman_route_distance_str(route) if route.train.name[-1] == '+'
+          return e_route_distance_str(route) if route.train.name == 'E'
+
+          super
         end
 
         private
@@ -2145,9 +2142,9 @@ module Engine
           # If have have activated 1822+, 3 companies will be removed from the game
           if optional_plus_expansion? && !optional_plus_expansion_no_removals?
             # Make sure we have correct order of the bidboxes
-            bid_box_1 = privates.map { |c| c if self.class::PLUS_EXPANSION_BIDBOX_1.include?(c.id) }.compact
-            bid_box_2 = privates.map { |c| c if self.class::PLUS_EXPANSION_BIDBOX_2.include?(c.id) }.compact
-            bid_box_3 = privates.map { |c| c if self.class::PLUS_EXPANSION_BIDBOX_3.include?(c.id) }.compact
+            bid_box_1 = privates.select { |c| self.class::PLUS_EXPANSION_BIDBOX_1.include?(c.id) }
+            bid_box_2 = privates.select { |c| self.class::PLUS_EXPANSION_BIDBOX_2.include?(c.id) }
+            bid_box_3 = privates.select { |c| self.class::PLUS_EXPANSION_BIDBOX_3.include?(c.id) }
             privates = bid_box_1 + bid_box_2 + bid_box_3
 
             # Remove one of the bidbox 2 privates, except London, Chatham and Dover Railway
@@ -2239,6 +2236,21 @@ module Engine
           "Destination: #{dest_hex.location_name} (#{dest_hex.name})"
         end
 
+        # TODO: move this to City class
+        # If a city has had a slot added to accommodate a cheater token, and
+        # there is now an empty and unreserved slot in the city, move the
+        # cheater token to the empty slot and remove the extra slot.
+        def remove_cheater_slot!(city)
+          return unless city.slots > city.normal_slots
+
+          empty_slot = city.tokens.zip(city.reservations).index(&:none?)
+          return unless empty_slot
+
+          raise GameError, 'Cheater token not found' unless city.tokens.last.cheater
+
+          city.tokens[empty_slot] = city.tokens.pop
+        end
+
         def setup_exchange_tokens
           self.class::EXCHANGE_TOKENS.each do |corp, token_count|
             ability = Ability::Base.new(
@@ -2279,13 +2291,6 @@ module Engine
           total_laid_tokens = corp.tokens.count { |t| t.used && %i[normal destination].include?(t.type) }
           paying_stops = route.visited_stops.count { |stop| stop.tokened_by?(corp, types: %i[normal destination]) }
           "#{paying_stops}/#{total_laid_tokens}"
-        end
-
-        def route_distance_str(route)
-          return pullman_route_distance_str(route) if route.train.name[-1] == '+'
-          return e_route_distance_str(route) if route.train.name == 'E'
-
-          super(route)
         end
       end
     end

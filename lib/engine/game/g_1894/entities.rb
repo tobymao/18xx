@@ -10,9 +10,9 @@ module Engine
             sym: 'LRC',
             value: 20,
             revenue: 5,
-            desc: 'Once per game the owning corporation may pay 60 F to lay a yellow track.'\
-                  ' This is in addition to the corporation\'s regular track actions.'\
-                  ' Blocks I14 while owned by a player.',
+            desc: 'Once per game the owning corporation may pay 60 F to lay a yellow track. '\
+                  'This is in addition to the corporation\'s regular track actions. '\
+                  'Blocks I14 while owned by a player.',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: ['I14'] },
                         {
                           type: 'tile_lay',
@@ -41,11 +41,11 @@ module Engine
             sym: 'GLG',
             value: 50,
             revenue: 10,
-            desc: 'Owning corporation may lay a or upgrade a yellow tile in Liège'\
-                  ' (H17), even if not connected. If it does, it may then'\
-                  ' optionally place a token for free there.'\
-                  ' This counts as one of the corporation\'s tile builds and token laying'\
-                  ' (if token was placed). Blocks H17 while owned by a player.',
+            desc: 'Owning corporation may lay a or upgrade a yellow tile in Liège '\
+                  '(H17), even if not connected. If it does, it may then '\
+                  'optionally place a token for free there. '\
+                  'This counts as one of the corporation\'s tile builds and token laying '\
+                  '(if token was placed). Blocks H17 while owned by a player.',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: ['H17'] },
                         {
                           type: 'teleport',
@@ -60,11 +60,11 @@ module Engine
             sym: 'SAC',
             value: 50,
             revenue: 10,
-            desc: 'Owning corporation may lay or upgrade a yellow tile in Antwerpen'\
-                  ' (D17), even if not connected. If it does, it may then '\
-                  ' optionally place a token for free there.'\
-                  ' This counts as one of the corporation\'s tile builds and token laying'\
-                  ' (if token was placed). Blocks D17 while owned by a player.',
+            desc: 'Owning corporation may lay or upgrade a yellow tile in Antwerpen '\
+                  '(D17), even if not connected. If it does, it may then  '\
+                  'optionally place a token for free there. '\
+                  'This counts as one of the corporation\'s tile builds and token laying '\
+                  '(if token was placed). Blocks D17 while owned by a player.',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: ['D17'] },
                         {
                           type: 'teleport',
@@ -79,9 +79,9 @@ module Engine
             sym: 'SQG',
             value: 70,
             revenue: 0,
-            desc: 'Revenue is equal to 70 F if Saint-Quentin (G10) is green, to 100 F if'\
-                  ' Saint-Quentin is brown and to 0 F otherwise.'\
-                  ' Closes in purple phase. May not be sold to corporation in red and gray phase.',
+            desc: 'Revenue is equal to 70 F if Saint-Quentin (G10) is green, to 100 F if '\
+                  'Saint-Quentin is brown and to 0 F otherwise. '\
+                  'Closes in purple phase. May not be sold to corporation in red and gray phase.',
             abilities: [{ type: 'close', on_phase: 'Purple' }],
             color: '#d9d9d9',
           },
@@ -90,10 +90,10 @@ module Engine
             sym: 'LS',
             value: 90,
             revenue: 15,
-            desc: 'Owning corporation pays 40 F for ferry marker.'\
-                  ' Owning corporation may place its cheapest available token for free in A12.'\
-                  ' The value of London (A10) is increased, for this corporation only,'\
-                  ' by the largest non-London, non-Luxembourg revenue on the route.',
+            desc: 'Owning corporation pays 40 F for ferry marker. '\
+                  'Owning corporation may place its cheapest available token for free in A12. '\
+                  'The value of London (A10) is increased, for this corporation only, '\
+                  'by the largest non-London, non-Luxembourg revenue on the route.',
             abilities: [{
               type: 'token',
               when: 'owning_corp_or_turn',
@@ -120,10 +120,10 @@ module Engine
             sym: 'PLMMS',
             value: 180,
             revenue: 40,
-            desc: 'Owning player immediately receives the President\'s certificate of the'\
-                  ' PLM without further payment. This private company may not be sold to any corporation, and does'\
-                  ' not exchange hands if the owning player loses the Presidency of the PLM.'\
-                  ' Closes when the PLM operates.',
+            desc: 'Owning player immediately receives the President\'s certificate of the '\
+                  'PLM without further payment. This private company may not be sold to any corporation, and does '\
+                  'not exchange hands if the owning player loses the Presidency of the PLM. '\
+                  'Closes when the PLM operates.',
             abilities: [{ type: 'close', when: 'operated', corporation: 'PLM' },
                         { type: 'no_buy' },
                         { type: 'shares', shares: 'PLM_0' }],
@@ -134,10 +134,10 @@ module Engine
             sym: 'OMMS',
             value: 180,
             revenue: 40,
-            desc: 'Owning player immediately receives the President\'s certificate of the'\
-                  ' Ouest without further payment. This private company may not be sold to any corporation, and does'\
-                  ' not exchange hands if the owning player loses the Presidency of the Ouest.'\
-                  ' Closes when the Ouest operates.',
+            desc: 'Owning player immediately receives the President\'s certificate of the '\
+                  'Ouest without further payment. This private company may not be sold to any corporation, and does '\
+                  'not exchange hands if the owning player loses the Presidency of the Ouest. '\
+                  'Closes when the Ouest operates.',
             abilities: [{ type: 'close', when: 'operated', corporation: 'Ouest' },
                         { type: 'no_buy' },
                         { type: 'shares', shares: 'Ouest_0' }],
@@ -148,10 +148,10 @@ module Engine
             sym: 'NMS',
             value: 180,
             revenue: 40,
-            desc: 'Owning player immediately receives the President\'s certificate of the'\
-                  ' Nord without further payment. This private company may not be sold to any corporation, and does'\
-                  ' not exchange hands if the owning player loses the Presidency of the Nord.'\
-                  ' Closes when the Nord operates.',
+            desc: 'Owning player immediately receives the President\'s certificate of the '\
+                  'Nord without further payment. This private company may not be sold to any corporation, and does '\
+                  'not exchange hands if the owning player loses the Presidency of the Nord. '\
+                  'Closes when the Nord operates.',
             abilities: [{ type: 'close', when: 'operated', corporation: 'Nord' },
                         { type: 'no_buy' },
                         { type: 'shares', shares: 'Nord_0' }],
@@ -162,10 +162,10 @@ module Engine
             sym: 'CMS',
             value: 180,
             revenue: 40,
-            desc: 'Owning player immediately receives the President\'s certificate of the'\
-                  ' CFOR without further payment. This private company may not be sold to any corporation, and does'\
-                  ' not exchange hands if the owning player loses the Presidency of the CFOR.'\
-                  ' Closes when the CFOR operates.',
+            desc: 'Owning player immediately receives the President\'s certificate of the '\
+                  'CFOR without further payment. This private company may not be sold to any corporation, and does '\
+                  'not exchange hands if the owning player loses the Presidency of the CFOR. '\
+                  'Closes when the CFOR operates.',
             abilities: [{ type: 'close', when: 'operated', corporation: 'CFOR' },
                         { type: 'no_buy' },
                         { type: 'shares', shares: 'CFOR_0' }],
@@ -177,10 +177,10 @@ module Engine
             sym: 'EMS',
             value: 180,
             revenue: 40,
-            desc: 'Owning player immediately receives the President\'s certificate of the'\
-                  ' Est without further payment. This private company may not be sold to any corporation, and does'\
-                  ' not exchange hands if the owning player loses the Presidency of the Est.'\
-                  ' Closes when the Est operates.',
+            desc: 'Owning player immediately receives the President\'s certificate of the '\
+                  'Est without further payment. This private company may not be sold to any corporation, and does '\
+                  'not exchange hands if the owning player loses the Presidency of the Est. '\
+                  'Closes when the Est operates.',
             abilities: [{ type: 'close', when: 'operated', corporation: 'Est' },
                         { type: 'no_buy' },
                         { type: 'shares', shares: 'Est_0' }],
@@ -191,10 +191,10 @@ module Engine
             sym: 'BMS',
             value: 200,
             revenue: 60,
-            desc: 'Owning player immediately receives the President\'s certificate of the'\
-                  ' Belge without further payment. This private company may not be sold to any corporation, and does'\
-                  ' not exchange hands if the owning player loses the Presidency of the Belge.'\
-                  ' Closes when the Belge operates.',
+            desc: 'Owning player immediately receives the President\'s certificate of the '\
+                  'Belge without further payment. This private company may not be sold to any corporation, and does '\
+                  'not exchange hands if the owning player loses the Presidency of the Belge. '\
+                  'Closes when the Belge operates.',
             abilities: [{ type: 'close', when: 'operated', corporation: 'Belge' },
                         { type: 'no_buy' },
                         { type: 'shares', shares: 'Belge_0' }],

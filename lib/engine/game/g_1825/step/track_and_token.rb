@@ -117,11 +117,11 @@ module Engine
             end
 
             @log << "#{spender.name}"\
-                    "#{spender == entity || !entity.company? ? '' : " (#{entity.sym})"}"\
-                    "#{cost.zero? ? '' : " spends #{@game.format_currency(cost)} and"}"\
-                    " lays tile ##{tile.name}"\
-                    " with rotation #{rotation} on #{hex.name}"\
-                    "#{tile.location_name.to_s.empty? ? '' : " (#{tile.location_name})"}"
+                    "#{" (#{entity.sym})" if spender != entity && entity.company?}"\
+                    "#{" spends #{@game.format_currency(cost)} and" unless cost.zero?} "\
+                    "lays tile ##{tile.name} "\
+                    "with rotation #{rotation} on #{hex.name}"\
+                    "#{" (#{tile.location_name})" unless tile.location_name.to_s.empty?}"
           end
 
           def buying_power(entity, **)
@@ -130,7 +130,6 @@ module Engine
 
           def place_token(entity, city, token, connected: true, extra_action: false,
                           special_ability: nil, check_tokenable: true, spender: nil)
-
             return super unless entity.receivership?
 
             hex = city.hex
@@ -199,7 +198,7 @@ module Engine
             multi_city_upgrade = new_ctedges.size > 1 && old_ctedges.size > 1
 
             new_exits.all? { |edge| hex.neighbors[edge] } &&
-              !(new_exits & hex_neighbors(entity, hex)).empty? &&
+              new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
               # substituted path check:
               old_paths.all? { |path| new_paths.any? { |p| path_subset?(p, path) } } &&
               (!multi_city_upgrade || old_ctedges.all? { |oldct| new_ctedges.one? { |newct| (oldct & newct) == oldct } })

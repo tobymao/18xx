@@ -28,8 +28,8 @@ module Engine
           end
 
           def must_close?(entity)
-            return unless entity.player?
-            return if entity.companies.empty?
+            return false unless entity.player?
+            return false if entity.companies.empty?
 
             (entity.cash + entity.companies.sum { |c| @game.company_income(c) }).negative?
           end
@@ -37,14 +37,14 @@ module Engine
           # is there a company that a corporation run by this player can afford and isn't
           # currently in a proposal?
           def can_close_any?(entity)
-            return unless can_pass?(entity)
+            return false unless can_pass?(entity)
 
             !entity.companies.empty? || @game.corporations.any? { |c| c.owner == entity && c.companies.size > 1 }
           end
 
           def can_close?(entity, company)
-            return unless company
-            return unless entity.player?
+            return false unless company
+            return false unless entity.player?
             return true if entity.companies.include?(company)
 
             @game.corporations.each do |corp|

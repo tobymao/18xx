@@ -3,12 +3,11 @@
 require 'spec_helper'
 
 describe Engine::Game::G1822Africa::Game do
-  # This fixture has the game end triggered by the bid boxes being empty, but
-  # then the end of the game is brought forward by a company entering the end
-  # zone of the stock market.
+  # Both triggers fire: bid boxes empty first, then a company hits max stock value.
+  # Game ends at conclusion of the current OR (stock market takes precedence).
   describe '1822Africa_game_end_both' do
     it 'game end has not been triggered' do
-      game = fixture_at_action(572)
+      game = fixture_at_action(208)
 
       expect(game.bidbox.length).to be >= 3
       expect(game.stock_market.max_reached?).to be_falsy
@@ -19,34 +18,147 @@ describe Engine::Game::G1822Africa::Game do
     end
 
     it 'game end triggered by empty bid box' do
-      game = fixture_at_action(573)
+      game = fixture_at_action(209)
 
       expect(game.bidbox.length).to be < 3
       expect(game.stock_market.max_reached?).to be_falsy
       expect(game.game_end_trigger).to eq(%i[bid_boxes full_or])
-      expect(game.game_ending_description).to eq(' : Game Ends at conclusion of OR 6.2')
+      expect(game.game_ending_description).to eq('Cannot refill bid boxes : Game Ends at conclusion of OR 5.2')
       expect(game.finished).to be false
       expect(game.game_end_reason).to be_nil
     end
 
     it 'game end triggered by stock market price' do
-      game = fixture_at_action(585)
+      game = fixture_at_action(237)
 
       expect(game.stock_market.max_reached?).to be true
       expect(game.game_end_trigger).to eq(%i[stock_market current_or])
-      expect(game.game_ending_description).to eq('Company hit max stock value : Game Ends at conclusion of this OR (6.1)')
+      expect(game.game_ending_description).to eq('Company hit max stock value : Game Ends at conclusion of this OR (5.2)')
       expect(game.finished).to be false
       expect(game.game_end_reason).to be_nil
     end
 
     it 'game finished and @game_end_reason is :stock_market' do
-      game = fixture_at_action(606)
+      game = fixture_at_action(246)
 
       expect(game.stock_market.max_reached?).to be true
       expect(game.game_end_trigger).to eq(%i[stock_market current_or])
       expect(game.game_ending_description).to eq('Company hit max stock value')
       expect(game.finished).to be true
       expect(game.game_end_reason).to eq(:stock_market)
+    end
+  end
+
+  # Only the bid boxes trigger fires; the game runs to the end of the scheduled OR.
+  describe '1822Africa_game_end_bid_boxes' do
+    it 'game end has not been triggered' do
+      game = fixture_at_action(208)
+
+      expect(game.bidbox.length).to be >= 3
+      expect(game.stock_market.max_reached?).to be_falsy
+      expect(game.game_end_trigger).to be_nil
+      expect(game.game_ending_description).to be_nil
+      expect(game.finished).to be false
+      expect(game.game_end_reason).to be_nil
+    end
+
+    it 'game end triggered by empty bid box' do
+      game = fixture_at_action(209)
+
+      expect(game.bidbox.length).to be < 3
+      expect(game.stock_market.max_reached?).to be_falsy
+      expect(game.game_end_trigger).to eq(%i[bid_boxes full_or])
+      expect(game.game_ending_description).to eq('Cannot refill bid boxes : Game Ends at conclusion of OR 5.2')
+      expect(game.finished).to be false
+      expect(game.game_end_reason).to be_nil
+    end
+
+    it 'game finished and @game_end_reason is :bid_boxes' do
+      game = fixture_at_action(243)
+
+      expect(game.game_end_trigger).to eq(%i[bid_boxes full_or])
+      expect(game.game_ending_description).to eq('Cannot refill bid boxes')
+      expect(game.finished).to be true
+      expect(game.game_end_reason).to eq(:bid_boxes)
+    end
+  end
+
+  # Only the stock market trigger fires; no bid box shortage occurs.
+  describe '1822Africa_game_end_stock_market' do
+    it 'game end has not been triggered' do
+      game = fixture_at_action(237)
+
+      expect(game.bidbox.length).to be >= 3
+      expect(game.stock_market.max_reached?).to be_falsy
+      expect(game.game_end_trigger).to be_nil
+      expect(game.game_ending_description).to be_nil
+      expect(game.finished).to be false
+      expect(game.game_end_reason).to be_nil
+    end
+
+    it 'game end triggered by stock market price' do
+      game = fixture_at_action(238)
+
+      expect(game.stock_market.max_reached?).to be true
+      expect(game.game_end_trigger).to eq(%i[stock_market current_or])
+      expect(game.game_ending_description).to eq('Company hit max stock value : Game Ends at conclusion of this OR (5.2)')
+      expect(game.finished).to be false
+      expect(game.game_end_reason).to be_nil
+    end
+
+    it 'game finished and @game_end_reason is :stock_market' do
+      game = fixture_at_action(245)
+
+      expect(game.stock_market.max_reached?).to be true
+      expect(game.game_end_trigger).to eq(%i[stock_market current_or])
+      expect(game.game_ending_description).to eq('Company hit max stock value')
+      expect(game.finished).to be true
+      expect(game.game_end_reason).to eq(:stock_market)
+    end
+  end
+
+  describe 'P6 recycled train' do
+    let(:game) { described_class.new(%w[a b c], seed: 1) }
+    let(:p6) { game.company_by_id('P6') }
+    let(:minor_4) { game.corporation_by_id('4') }
+    let(:minor_6) { game.corporation_by_id('6') }
+
+    before do
+      [minor_4, minor_6].each_with_index do |minor, index|
+        minor.owner = game.players[index]
+        minor.ipoed = true
+        minor.floated = true
+        minor.share_price = game.stock_market.par_prices.find { |price| price.price == 50 }
+        game.bank.spend(500, minor)
+      end
+
+      p6.owner = minor_6
+      minor_6.companies << p6
+
+      rusted_train = game.depot.trains.find { |train| train.name == 'L' }
+      rusted_train.variant = '2'
+      rusted_train.owner = minor_4
+      minor_4.trains << rusted_train
+      game.rust(rusted_train)
+
+      game.phase.next! until game.phase.name == '3'
+    end
+
+    def buy_train_step
+      game.instance_variable_set(:@round, game.send(:new_operating_round, 1))
+      game.round.steps.find { |step| step.is_a?(Engine::Game::G1822Africa::Step::BuyTrain) }
+    end
+
+    it 'can be bought by another corporation after P6 buys it' do
+      expect(game.company_choices(p6, :buy_train)).to include('2' => 'Buy 2 for A100')
+
+      game.company_made_choice(p6, '2', :buy_train)
+
+      train = minor_6.trains.find { |train| train.name == '2R' }
+
+      expect(train.buyable).to be(true)
+      expect(game.depot.other_trains(minor_4)).to include(train)
+      expect(buy_train_step.buyable_trains(minor_4)).to include(train)
     end
   end
 end

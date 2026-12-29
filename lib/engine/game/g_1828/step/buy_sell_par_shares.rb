@@ -28,7 +28,7 @@ module Engine
 
           def player_can_exchange?(entity)
             return false unless entity.player?
-            return unless (company = entity.companies.find { |c| c.id == 'M&H' })
+            return false unless (company = entity.companies.find { |c| c.id == 'M&H' })
 
             step = @round.steps.find { |r| r.is_a?(Engine::Game::G1828::Step::Exchange) }
             step&.can_exchange?(company)
