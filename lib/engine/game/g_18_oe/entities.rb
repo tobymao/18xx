@@ -5,35 +5,22 @@ module Engine
     module G18OE
       module Entities
         MINOR_POWERS = {
-          'A' => ['On merger, the bank pays the', 'major its share value in cash.'],
-          'B' => ['Upgrades of tiles without a city', 'cost only 1 tile point.'],
-          'C' => ['Each OR, may operate first or last', 'within its operating group.'],
-          'D' => [
-            'Token any city, even unreachable,',
-            'except a metropolis or red zone.',
-            'That city pays its trains £20 more.',
-            'Phase 5: place a new £40 token.',
-          ],
-          'E' => [
-            'Blue (water) terrain: 33% off,',
-            'or 50% with a 20% zone discount.',
-            '+1 tile point/OR: yellow on blue.',
-          ],
-          'F' => [
-            'Green (mountain/hill): 33% off,',
-            'or 50% with a 20% zone discount.',
-            '+1 tile point/OR: yellow on green.',
-          ],
-          'G' => ['+2 tile points every OR.'],
-          'H' => ['Each OR, ignore 1 sea zone for', 'city limits (2 in Phases 7-8).'],
-          'J' => ['10% off trains and Pullmans.'],
-          'K' => ['Mail Contract: each OR, treasury', 'gets £20/40/50/60 in phases', '2/3-4/5-6/7-8.'],
-          'L' => ['One train gets +1 city, +1 town.'],
-          'M' => ['Free Pullman when Phase 4 starts.', '£15 for each Pullman it sells.'],
+          'A' => ['Merger: bank pays 1 share value'],
+          'B' => ['Non-city upgrades: 1 tile point'],
+          'C' => ['May operate first or last in group'],
+          'D' => ['City token: +£20 (Phase 5: +£40)'],
+          'E' => ['Water terrain: 33% off', '+1 tile point: yellow on water'],
+          'F' => ['Mountain/hill terrain: 33% off', '+1 tile point: yellow on mtn/hill'],
+          'G' => ['+2 tile points per OR'],
+          'H' => ['Ignores 1 sea zone (Phase 7: 2)'],
+          'J' => ['10% off trains and Pullmans'],
+          'K' => ['Mail: £20/40/50/60 by phase'],
+          'L' => ['One train: +1 city, +1 town'],
+          'M' => ['Free Pullman in Phase 4', '£15 per Pullman sold'],
         }.freeze
 
         MINOR_PRIVATE_DESCS = MINOR_POWERS.to_h do |sym, lines|
-          [sym, "Exchange in a Stock Round to float Minor #{sym}.\n#{lines.join(' ')}"]
+          [sym, ["Floats Minor #{sym}.", *lines].join("\n")]
         end.freeze
 
         MINOR_ABILITIES = MINOR_POWERS.transform_values do |lines|

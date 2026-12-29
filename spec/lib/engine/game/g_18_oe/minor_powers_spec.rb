@@ -15,7 +15,7 @@ describe 'G18OE minor powers (§15)' do
     minors.each do |minor|
       lines = minor.all_abilities.filter_map(&:description)
       expect(lines).not_to be_empty, "Minor #{minor.id} has no charter text"
-      expect(game.company_by_id(minor.id).desc).to include(lines.join(' '))
+      expect(game.company_by_id(minor.id).desc).to include(lines.join("\n"))
     end
   end
 end
