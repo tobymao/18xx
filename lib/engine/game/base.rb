@@ -1815,6 +1815,10 @@ module Engine
         0
       end
 
+      def max_combination_bonuses(routes)
+        routes.to_h { |route| [route, max_combination_bonus(route)] }
+      end
+
       def max_combination_bonus(_route)
         0
       end

@@ -1537,6 +1537,27 @@ describe 'Assets' do
       end
     end
 
+    it 'reports an error from the game while it prepares the route combinations, and stops' do
+      result = run_autorouter_script(<<~RUBY)
+        result = `{ flashes: null, running: null, routes: null }`
+        `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+        game.define_singleton_method(:max_combination_bonuses) { |_| raise ArgumentError, 'broken bonus' }
+
+        flashes = []
+        router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+        router.compute(corp, callback: lambda { |routes|
+          `result.flashes = \#{flashes}`
+          `result.running = \#{router.running}`
+          `result.routes = \#{routes.size}`
+        })
+        result
+      RUBY
+
+      expect(result['flashes']).to contain_exactly(match(/\AAuto route selection failed to complete \(.*broken bonus\)\z/))
+      expect(result['running']).to be(false)
+      expect(result['routes']).to eq(0)
+    end
+
     it 'stops walking between frames once stopped mid-walk' do
       walks_before_stop, walks_after_stop, routed = run_autorouter_script(<<~RUBY)
         walked_nodes = slow_down_start_nodes(graph)
