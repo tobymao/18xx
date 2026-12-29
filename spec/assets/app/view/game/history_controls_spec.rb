@@ -21,11 +21,11 @@ describe View::Game::HistoryControls do
     ]
   end
 
-  def links(user_id: 1, cursor: nil)
+  def links(user_id: 1, cursor: nil, current: game)
     allow(Lib::Params).to receive(:[]).with('action').and_return(cursor&.to_s)
     component = described_class.new(
       nil,
-      game: game,
+      game: current,
       game_data: game_data,
       user: user_id && { 'id' => user_id },
       app_route: '/game/1',
@@ -75,6 +75,11 @@ describe View::Game::HistoryControls do
       expect(links(cursor: 1)['<']).to eq(0)
     end
 
+    it 'includes moves submitted by an owner who is not playing' do
+      actions[3]['user'] = 3
+      expect(links(user_id: 3)['My <']).to eq(4)
+    end
+
     it 'is hidden from spectators, visitors and hotseat games' do
       expect(links(user_id: 3, cursor: 4)).not_to include('My <', 'My >')
       expect(links(user_id: nil, cursor: 4)).not_to include('My <', 'My >')
@@ -97,14 +102,12 @@ describe View::Game::HistoryControls do
     it 'includes them, also after an undo' do
       played = game
       4.times { played = play(played, Engine::Action::Pass.new(played.current_entity)) }
-      allow(self).to receive(:game).and_return(played)
       expect(actions.map { |action| action['user'] }).to eq([1, 2, 1, 2])
-      expect(links).to include('<' => 3, 'My <' => 3)
+      expect(links(current: played)).to include('<' => 3, 'My <' => 3)
 
       undone = play(played, Engine::Action::Undo.new(played.current_entity))
-      allow(self).to receive(:game).and_return(undone)
-      expect(links).to include('<' => 2, 'My <' => 1)
-      expect(links(user_id: 2)).to include('My <' => 2)
+      expect(links(current: undone)).to include('<' => 2, 'My <' => 1)
+      expect(links(current: undone, user_id: 2)).to include('My <' => 2)
     end
   end
 end

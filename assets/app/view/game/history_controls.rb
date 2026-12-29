@@ -33,20 +33,20 @@ module View
             if @game.exception
               @game.last_processed_action
             else
-              previous_action_id(action_ids, current_id) || 0
+              previous_action_id(game_actions, current_id) || 0
             end
           divs << history_link('<', 'Previous Action', prev_action,
                                { gridColumnStart: '4', **style_extra }, true, 'ArrowLeft')
-          if (my_previous_action = previous_action_id(my_action_ids, current_id))
+          if (my_previous_action = previous_action_id(my_actions, current_id))
             divs << history_link('My <', 'My Previous Action', my_previous_action,
                                  { gridColumnStart: '3', **my_action_style }, true, 'Shift+ArrowLeft')
           end
         end
 
         if cursor && !@game.exception
-          divs << history_link('>', 'Next Action', live_action_id(next_action_id(action_ids, cursor)),
+          divs << history_link('>', 'Next Action', live_action_id(next_action_id(game_actions, cursor)),
                                { gridColumnStart: '5', **style_extra }, true, 'ArrowRight')
-          if (my_next_action = next_action_id(my_action_ids, cursor))
+          if (my_next_action = next_action_id(my_actions, cursor))
             divs << history_link('My >', 'My Next Action', live_action_id(my_next_action),
                                  { gridColumnStart: '5', **my_action_style }, true, 'Shift+ArrowRight')
           end
@@ -72,29 +72,22 @@ module View
 
       private
 
-      def previous_action_id(ids, current_id)
-        ids.reverse.find { |id| id < current_id }
+      def previous_action_id(actions, current_id)
+        actions.reverse.find { |action| action['id'] < current_id }&.fetch('id')
       end
 
-      def next_action_id(ids, current_id)
-        ids.find { |id| id > current_id }
+      def next_action_id(actions, current_id)
+        actions.find { |action| action['id'] > current_id }&.fetch('id')
       end
 
       def live_action_id(action_id)
         action_id unless action_id == @last_action_id
       end
 
-      def action_ids
-        @action_ids ||= game_actions.map { |action| action['id'] }
-      end
+      def my_actions
+        return [] if hotseat? || !@user
 
-      def my_action_ids
-        @my_action_ids ||=
-          if !hotseat? && @user && @game.player_by_id(@user['id'])
-            game_actions.select { |action| action['user'] == @user['id'] }.map { |action| action['id'] }
-          else
-            []
-          end
+        game_actions.select { |action| action['user'] == @user['id'] }
       end
 
       def game_actions
