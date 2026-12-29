@@ -460,6 +460,41 @@ describe 'Assets' do
       expect(htmls.last).to include('translate(-13 -13)"><g transform="translate(60 0)">')
     end
 
+    it 'keeps the 18ESP mine symbols clear of revenue and track' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_esp'
+        game = Engine::Game::G18ESP::Game.new(%w[Alice Bob Carol], id: 1, seed: 1)
+        %w[L89 L90 L92 L93 L95 L96 L98 L99].flat_map do |name|
+          (0..5).map do |rotation|
+            tile = game.tile_by_id("\#{name}-0").dup
+            tile.rotate!(rotation)
+            hex = Engine::Hex.new('A1', layout: :flat, tile: tile)
+            hex.x = 0
+            hex.y = 0
+            View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+          end
+        end
+      RUBY
+      htmls = subject.context(['18ESP']).eval(Opal.compile(script))
+      symbol = /translate\(([^)]+)\)"><g transform="rotate\(([^)]+)\)"><g transform="translate\(38 0\) rotate\(0\)">/
+      expected = {
+        'L89' => [['0 0', '300'], ['0 0', '0'], ['0 0', '60'], ['0 0', '120'], ['0 0', '180'], ['0 0', '240']],
+        'L90' => [['0 0', '240'], ['0 0', '300'], ['0 0', '0'], ['0 0', '60'], ['0 0', '120'], ['0 0', '180']],
+        'L92' => [['0 0', '300'], ['0 0', '0'], ['0 0', '60'], ['0 0', '120'], ['0 0', '180'], ['0 0', '240']],
+        'L93' => [['0 0', '240'], ['0 0', '300'], ['0 0', '0'], ['0 0', '60'], ['0 0', '120'], ['0 0', '180']],
+        'L95' => [['0 0', '300'], ['0 0', '0'], ['0 0', '60'], ['0 0', '120'], ['0 0', '180'], ['0 0', '240']],
+        'L96' => [['20.09 11.6', '390'], ['0 23.2', '450'], ['-20.09 11.6', '150'], ['-20.09 -11.6', '210'],
+                  ['0 -23.2', '270'], ['20.09 -11.6', '330']],
+        'L98' => [['0 0', '300'], ['0 0', '0'], ['0 0', '60'], ['0 0', '120'], ['0 0', '180'], ['0 0', '240']],
+        'L99' => [['20.09 11.6', '390'], ['0 23.2', '450'], ['-20.09 11.6', '150'], ['-20.09 -11.6', '210'],
+                  ['0 -23.2', '270'], ['20.09 -11.6', '330']],
+      }
+      htmls.each_with_index do |html, index|
+        name = expected.keys[index / 6]
+        expect(html.match(symbol).captures).to eq(expected[name][index % 6])
+      end
+    end
+
     it 'renders the 18OE map and market with a supported player count' do
       expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
