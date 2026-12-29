@@ -120,13 +120,13 @@ module Engine
         def floated?
           return false unless @floatable
 
-          @floated ||= percent_to_float.zero?
+          @floated ||= percent_sold >= @float_percent
         end
 
         def percent_to_float
-          return 0 if @floated
+          return 0 if floated?
 
-          [@float_percent - percent_sold, 0].max
+          [@float_percent - percent_sold, share_percent].max
         end
 
         def percent_sold

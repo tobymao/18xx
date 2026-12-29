@@ -75,6 +75,7 @@ describe Engine::Game::G18India::Game do
       corporation.floated = true
       game.float_corporation(corporation)
       start_round(game.send(:new_operating_round))
+      yield if block_given?
       until game.round.active_step.is_a?(Engine::Game::G18India::Step::CorporateBuySharesCompany)
         game.round.process_action(Engine::Action::Pass.new(corporation))
       end
@@ -197,6 +198,70 @@ describe Engine::Game::G18India::Game do
 
       expect(gipr.share_price.corporations.count(gipr)).to eq(1)
       expect(game.round.pending_tokens).to be_empty
+    end
+
+    it 'lets a player auto-buy the share that floats it after corporations own 30%' do
+      start_stock_round
+      convert_unmanaged_bonds(3)
+      share = gipr.ipo_shares.find { |ipo_share| ipo_share.buyable && !ipo_share.president }
+      game.share_pool.transfer_shares(share.to_bundle, game.share_pool)
+      program = Engine::Action::ProgramBuyShares.new(
+        player, corporation: gipr, until_condition: 'float', from_market: true
+      )
+
+      expect(gipr.percent_to_float).to eq(10)
+
+      action = game.round.active_step.activate_program_buy_shares(player, program).first
+      expect(action).to be_a(Engine::Action::BuyShares)
+
+      game.round.process_action(action)
+      expect_floated_with_home_token_pending
+      expect(program.goal_met?(player)).to be(true)
+    end
+
+    it 'does not give its home tile the unused French EIC discount of the converting corporation' do
+      sell_from_ipo(other_player, 2)
+      french_eic = game.company_by_id('P4')
+      start_corporate_purchases do
+        french_eic.owner = corporation
+        corporation.companies << french_eic
+        game.round.process_action(Engine::Action::ChooseAbility.new(french_eic, choice: 'use'))
+      end
+      convert_bond(corporation)
+      hex = game.town_to_green_city_hexes.find { |town| town.tile.upgrades.sum(&:cost).positive? }
+      terrain_cost = hex.tile.upgrades.sum(&:cost)
+      tile = game.round.active_step.upgradeable_tiles(gipr, hex).first
+
+      expect(french_eic).to be_closed
+      expect do
+        game.round.process_action(Engine::Action::LayTile.new(gipr, tile: tile, hex: hex, rotation: tile.rotation))
+      end.to change(gipr, :cash).by(-terrain_cost)
+    end
+
+    describe 'after it has closed' do
+      def close_gipr
+        start_corporate_purchases do
+          sell_from_ipo(other_player, 3)
+          game.float_corporation(gipr)
+          game.close_corporation(gipr)
+        end
+      end
+
+      it 'does not offer corporations a bond conversion' do
+        close_gipr
+        give_bond(corporation)
+
+        expect(gipr).to be_closed
+        expect(game.round.active_step.choice_available?(corporation)).to be(false)
+      end
+
+      it 'does not offer players a bond conversion' do
+        close_gipr
+        start_stock_round
+        give_bond(player)
+
+        expect(game.round.active_step.choice_available?(player)).to be(false)
+      end
     end
   end
 end

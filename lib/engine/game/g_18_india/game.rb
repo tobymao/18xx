@@ -756,7 +756,8 @@ module Engine
         end
 
         def float_if_ready!(corporation)
-          return if !corporation.floated? || corporation.share_price.corporations.include?(corporation)
+          return if corporation.closed? || !corporation.floated?
+          return if corporation.share_price.corporations.include?(corporation)
 
           float_corporation(corporation)
           place_home_token(corporation)
@@ -780,6 +781,10 @@ module Engine
 
         def gipr_may_operate?
           !@phase.status.include?('gipr_may_not_operate') && gipr.floated?
+        end
+
+        def can_convert_bonds?
+          @phase.status.include?('convert_bonds') && !gipr.closed?
         end
 
         def convert_bond_to_gipr(entity, bond)
