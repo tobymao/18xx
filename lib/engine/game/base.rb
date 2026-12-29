@@ -1320,6 +1320,7 @@ module Engine
         when Action::BuyShares
           check_repeated_shares!(action.bundle)
           check_partial_purchase!(action)
+          check_purchase_swap!(action)
         end
       end
 
@@ -1338,6 +1339,29 @@ module Engine
                   !matching_bundles(bundle, step.flexible_bundles(action.entity, bundle.owner, bundle.corporation)).empty?
 
         raise GameError, "Cannot buy #{bundle.percent}% of #{bundle.corporation.name} with those shares"
+      end
+
+      def check_purchase_swap!(action)
+        bundle = action.bundle
+        swap = action.swap
+        return unless swap
+
+        offer = offered_purchase_swap(action)
+        return if offer && !matching_bundles(swap.to_bundle, [offer.to_bundle]).empty?
+
+        raise GameError, "Cannot buy #{bundle.percent}% of #{bundle.corporation.name} "\
+                         "with a swap of #{swap.percent}% of #{swap.corporation.name}"
+      end
+
+      def offered_purchase_swap(action)
+        entity = action.entity
+        bundle = action.bundle
+        return if action.purchase_for || !bundle.shares.one?
+
+        step = @round.step_for(entity, action.type)
+        return unless step.respond_to?(:swap_buy)
+
+        step.swap_buy(entity, bundle.corporation, bundle.shares.first)
       end
 
       def check_sale_price!(action)
