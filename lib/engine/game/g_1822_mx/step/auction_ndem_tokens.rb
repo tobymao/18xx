@@ -117,19 +117,16 @@ module Engine
           def available_hex(entity, hex)
             return false unless entity == @game.ndem
 
-            player = @remaining_choosers[0]
-            return false unless player
-
-            @game.ndem.tokens.any? do |t|
-              t.city && t.city.hex == hex && player_can_purchase_token?(player, t)
+            @game.ndem.tokens.each do |t|
+              return true if t.city && t.city.hex == hex
             end
+            false
           end
 
           def can_replace_token?(_entity, token)
             return false unless token
 
-            player = @remaining_choosers[0]
-            player && @game.ndem.tokens.include?(token) && player_can_purchase_token?(player, token)
+            @game.ndem.tokens.include?(token)
           end
 
           def process_pass_remove_token
