@@ -257,15 +257,19 @@ module Engine
             expect(game.share_pool.shares_of(mf).size).to eq(1)
           end
 
-          it 'cannot be exchanged with a holder who would only tie the seller' do
+          it 'stays with the Director when a sale leaves another holder tied with them' do
             seller = current
             buyer = game.players.find { |p| p != seller }
             game.buy_share_from_card(seller, director_share)
             game.buy_share_from_card(seller, ordinary[0])
             ordinary[1..2].each { |share| game.buy_share_from_card(buyer, share) }
 
-            expect(game.director_exchange_target(seller, mf, 1)).to be_nil
-            expect(game.director_exchange_target(seller, mf, 2)).to eq(buyer)
+            bundle = game.bundles_for_corporation(seller, mf).find { |b| !b.presidents_share && b.percent == 10 }
+            process('sell_shares', seller, shares: bundle.shares.map(&:id), percent: 10)
+
+            expect(seller.num_shares_of(mf)).to eq(buyer.num_shares_of(mf))
+            expect(mf.presidents_share.owner).to eq(seller)
+            expect(mf.owner).to eq(seller)
           end
 
           it 'cannot be sold if nobody could take it over' do
