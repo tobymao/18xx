@@ -17,6 +17,26 @@ module Engine
       end
     end
 
+    describe '#paths' do
+      let(:tile) { game.tile_by_id('15-0') }
+
+      it 'is kept until the tile or its paths change' do
+        changes = [
+          -> { subject.lay(tile) },
+          -> { tile.rotate!(1) },
+          -> { tile.ignore_gauge_walk = true },
+          -> { tile.ignore_gauge_compare = true },
+        ]
+
+        changes.each do |change|
+          expect(subject.paths).to equal(subject.paths)
+          change.call
+          expected = tile.exits.to_h { |exit| [exit, tile.paths.select { |path| path.exits.include?(exit) }] }
+          expect(subject.paths).to eq(expected)
+        end
+      end
+    end
+
     describe '#lay' do
       let(:green_tile) { game.tile_by_id('15-0') }
       let(:brown_tile) { game.tile_by_id('611-0') }

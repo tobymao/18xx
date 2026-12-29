@@ -7,7 +7,7 @@ module Engine
         TT_TC_COST = 25
         TT_TC_UPGRADE_TILES = %w[14 15 619].freeze
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_twisting_tracks_game_tiles(tiles)
           tiles.delete('1')
           tiles.delete('2')
@@ -91,7 +91,6 @@ module Engine
 
           tiles
         end
-        # rubocop:enable Layout/LineLength
 
         def map_twisting_tracks_layout
           :pointy

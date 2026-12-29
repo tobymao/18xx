@@ -51,12 +51,22 @@ describe 'G18OE ending the game (§13)' do
     expect(game.round).to be_a(Engine::Round::Stock)
   end
 
+  it 'adds the remainder cash to the bank during the event without changing the starting cash' do
+    bank_starting_cash = game.bank_starting_cash
+
+    expect(bank_starting_cash).to eq(54_000)
+    expect { game.event_remainder_cash_added! }
+      .to change { game.bank.cash }.by(game.class::REMAINDER_CASH)
+      .and change { game.bank.added_cash }.by(game.class::REMAINDER_CASH)
+    expect(game.bank_starting_cash).to eq(bank_starting_cash)
+  end
+
   it 'adds the remainder cash once, on the first level 8 train' do
     bank = game.bank.cash
     2.times { game.event_remainder_cash_added! }
 
     expect(game.bank.cash - bank).to eq(100_000)
-    expect(game.depot.upcoming.find { |t| t.name == '8+8' }.events).to eq([{ 'type' => 'remainder_cash_added' }])
+    expect(game.depot.upcoming.find { |t| t.name == '8+8' }.events).to include({ 'type' => 'remainder_cash_added' })
   end
 
   it 'ends after the current OR on a bank break and after the next full OR set on level 8, never on bankruptcy' do
@@ -182,6 +192,14 @@ describe 'G18OE ending the game (§13)' do
       round
     end
 
+    it 'can be asked for the actions of a private in the abbreviated final OR' do
+      give_train!(game, major)
+      final_turn!
+      round = operate!(game, 2)
+
+      expect { round.actions_for(game.companies.first) }.not_to raise_error
+    end
+
     it 'offers no track, token, train buying or share actions in the abbreviated final OR' do
       give_train!(game, major)
       final_turn!
@@ -220,6 +238,55 @@ describe 'G18OE ending the game (§13)' do
       lines = game.log.size
 
       no_track_or_buying_steps.each { |klass| round_step(round, klass).log_skip(major) }
+
+      expect(game.log.size).to eq(lines)
+    end
+
+    def special_step_entities
+      {
+        step_classes::BuyPortAuthority => major,
+        step_classes::SpecialChoose => game.company_by_id('SML'),
+        step_classes::SpecialTrack => game.brandt_private,
+      }
+    end
+
+    def set_up_special_actions!
+      give_train!(game, major)
+      2.times { game.buy_train(major, game.depot.upcoming.find { |train| train.name == '2+2' }, :free) }
+      game.rust_trains!(game.depot.upcoming.find { |train| train.name == '4' }, major)
+      fund!(game, major, 500)
+      give_company!(president, game.company_by_id('SML'))
+      give_company!(president, game.brandt_private)
+      game.phase.next! until game.phase.available?('4')
+      allow(game).to receive(:can_buy_port_authority?).and_return(true)
+      allow(game).to receive(:brandt_token_placeable?).and_return(true)
+      final_turn!
+    end
+
+    it 'offers the port authority, Swift Metropolitan Line and Brandt & Brandau actions in the first final OR' do
+      set_up_special_actions!
+      round = operate!(game, 1)
+
+      special_step_entities.each do |klass, entity|
+        expect(round_step(round, klass).actions(entity)).not_to eq([]), klass.name
+      end
+    end
+
+    it 'offers no port authority, Swift Metropolitan Line or Brandt & Brandau action in the abbreviated final OR' do
+      set_up_special_actions!
+      round = operate!(game, 2)
+
+      special_step_entities.each do |klass, entity|
+        expect(round_step(round, klass).actions(entity)).to eq([]), klass.name
+      end
+    end
+
+    it 'does not log skipped port authority, Swift Metropolitan Line or Brandt & Brandau steps in the abbreviated final OR' do
+      set_up_special_actions!
+      round = operate!(game, 2)
+      lines = game.log.size
+
+      special_step_entities.each_key { |klass| round_step(round, klass).log_skip(major) }
 
       expect(game.log.size).to eq(lines)
     end
@@ -264,6 +331,25 @@ describe 'G18OE ending the game (§13)' do
       enter_round!(game, game.operating_round(2)).setup
 
       expect(major.cash - cash).to eq(100)
+      expect(major.operating_history[[3, 2]].dividend_kind).to eq('withhold')
+    end
+
+    it 'repeats for a RR that owns a train it did not run' do
+      ran, spare = game.depot.upcoming.first(2)
+      game.buy_train(major, ran, :free)
+      game.buy_train(major, spare, :free)
+      final_turn!
+      round = operate!(game, 1)
+      run = Struct.new(:train, :connection_hexes, :halts, :node_signatures, :revenue).new(ran, [], 0, [], 100)
+      round.routes = [run]
+      round_step(round, step_classes::Dividend).process_dividend(Engine::Action::Dividend.new(major, kind: 'withhold'))
+
+      final_round = operate!(game, 2)
+
+      expect(game.repeat_last_revenue?(major)).to be(true)
+      expect(round_step(final_round, step_classes::Route).actions(major)).to eq([])
+      expect(round_step(final_round, step_classes::Dividend).actions(major)).to eq([])
+      expect(major.operating_history[[3, 2]].revenue).to eq(100)
       expect(major.operating_history[[3, 2]].dividend_kind).to eq('withhold')
     end
 
@@ -351,18 +437,6 @@ describe 'G18OE ending the game (§13)' do
 
       expect(game.repeat_last_revenue?(seller)).to be(false)
       expect(game.repeat_last_revenue?(buyer)).to be(false)
-    end
-
-    it 'repeats for a RR whose Orient Express run combined its trains' do
-      first, second = game.depot.upcoming.first(2)
-      game.buy_train(major, first, :free)
-      game.buy_train(major, second, :free)
-      combined = Engine::Train.new(name: [first, second].map(&:id).sort.join('_'), distance: first.distance, price: 0)
-      final_turn!
-      record_revenue!(major, 100, 'payout', trains: [combined])
-      operate!(game, 2)
-
-      expect(game.repeat_last_revenue?(major)).to be(true)
     end
 
     it 'repeats for a RR that owns a Pullman alongside the train that ran' do

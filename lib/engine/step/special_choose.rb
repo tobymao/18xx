@@ -25,8 +25,8 @@ module Engine
         abilities(entity).choices
       end
 
-      def abilities(entity, **kwargs, &block)
-        @game.abilities(entity, :choose_ability, **kwargs, &block)
+      def abilities(entity, **, &block)
+        @game.abilities(entity, :choose_ability, **, &block)
       end
 
       def description

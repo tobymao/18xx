@@ -179,7 +179,7 @@ module Engine
         }.freeze
 
         ASSIGNMENT_TOKENS = {
-          CNM: '/icons/1849/cnm_token.svg',
+          'CNM' => '/icons/1849/cnm_token.svg',
         }.freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
@@ -207,41 +207,41 @@ module Engine
 
         GRAY_REVENUE_CENTERS =
           {
-            C1:
+            'C1' =>
               {
-                '4H': 20,
-                '6H': 20,
-                '8H': 30,
-                '10H': 30,
-                '12H': 40,
-                '16H': 40,
+                '4H' => 20,
+                '6H' => 20,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 40,
+                '16H' => 40,
               },
-            E1:
+            'E1' =>
               {
-                '4H': 20,
-                '6H': 20,
-                '8H': 30,
-                '10H': 30,
-                '12H': 40,
-                '16H': 40,
+                '4H' => 20,
+                '6H' => 20,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 40,
+                '16H' => 40,
               },
-            C15:
+            'C15' =>
               {
-                '4H': 10,
-                '6H': 10,
-                '8H': 30,
-                '10H': 30,
-                '12H': 90,
-                '16H': 90,
+                '4H' => 10,
+                '6H' => 10,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 90,
+                '16H' => 90,
               },
-            M9:
+            'M9' =>
               {
-                '4H': 20,
-                '6H': 20,
-                '8H': 30,
-                '10H': 30,
-                '12H': 40,
-                '16H': 40,
+                '4H' => 20,
+                '6H' => 20,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 40,
+                '16H' => 40,
               },
           }.freeze
 
@@ -560,7 +560,7 @@ module Engine
 
         def check_other(route)
           check_e_train_track_type(route)
-          return unless (route.stops.map(&:hex).map(&:id) & PORT_HEXES).any?
+          return unless route.stops.map { |stop| stop.hex.id }.intersect?(PORT_HEXES)
 
           raise GameError, 'Route must include two non-port stops.' unless route.stops.size > 2
         end
@@ -630,7 +630,7 @@ module Engine
             .reject { |bundle| bundle.shares.size > 1 || entity.cash < bundle.price || !last_cert_last?(bundle) }
         end
 
-        def dumpable_on(bundle, would_be_pres)
+        def dumpable_on?(bundle, would_be_pres)
           return true unless bundle.presidents_share
           return false unless would_be_pres
 
@@ -665,7 +665,7 @@ module Engine
         def bundles_for_corporation(share_holder, corporation, shares: nil)
           return [] unless corporation.ipoed
 
-          shares = (shares || share_holder.shares_of(corporation))
+          shares ||= share_holder.shares_of(corporation)
 
           bundles = (1..shares.size).flat_map do |n|
             shares.combination(n).to_a.map { |ss| Engine::ShareBundle.new(ss) }
@@ -680,7 +680,7 @@ module Engine
           (if corporation.president?(share_holder)
              bundles << Engine::ShareBundle.new(corporation.presidents_share, 10)
              would_be_pres = find_would_be_pres(share_holder, corporation)
-             bundles.select { |b| dumpable_on(b, would_be_pres) }
+             bundles.select { |b| dumpable_on?(b, would_be_pres) }
            else
              bundles
            end).sort_by(&:percent)
@@ -806,7 +806,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value - player.shares_by_corporation.sum do |corp, _|
+          super - player.shares_by_corporation.sum do |corp, _|
             player.num_shares_of(corp) * corp.loans.size * 100
           end
         end
@@ -919,7 +919,7 @@ module Engine
 
         def init_train_handler
           trains = game_trains.flat_map do |train|
-            Array.new((train[:num] || num_trains(train))) do |index|
+            Array.new(train[:num] || num_trains(train)) do |index|
               Train.new(**train, index: index)
             end
           end

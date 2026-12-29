@@ -36,7 +36,7 @@ module Engine
           end
 
           def choice_view
-            :faction_support
+            'GFrost1831::InfluenceArena'
           end
 
           def description
@@ -111,7 +111,7 @@ module Engine
 
             corporation = pending_choice[:corporation]
             others = @game.corporations.select do |c|
-              c.type != :faction && c.owner == corporation.owner && c.floated? && c != corporation
+              !@game.faction?(c) && c.owner == corporation.owner && c.floated? && c != corporation
             end
             others.size == 1 ? @game.corporation_factions(others.first) : []
           end

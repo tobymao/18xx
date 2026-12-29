@@ -156,11 +156,11 @@ describe 'G18OE consolidation (§5.1.5, §10.6)' do
     end
 
     it 'keeps Merge reachable over the certificate limit (§10.6)' do
-      own_major!
+      major = own_major!
       allow(game).to receive(:cert_limit).and_return(0)
-      expect(step.can_merge?(owner, minor)).to be(true)
-      act!(round, Engine::Action::Choose.new(owner, choice: minor.id))
-      expect(round.merge_minor).to eq(minor)
+      expect(step.can_merge?(owner, major)).to be(true)
+      act!(round, Engine::Action::Choose.new(owner, choice: major.id))
+      expect(round.merge_target).to eq(major)
     end
 
     it 'makes an owner over the certificate limit sell first when they can (§4.1)' do
@@ -171,17 +171,23 @@ describe 'G18OE consolidation (§5.1.5, §10.6)' do
       expect(step.actions(owner)).not_to include('choose')
     end
 
-    it 'shows Merge and Offer when the owner can merge and a major can be asked (§10.6)' do
+    it 'offers no Offer for a minor the owner can merge (§10.6)' do
       own_major!
       rival_major!
-      expect(step.can_merge?(owner, minor)).to be(true)
-      expect(step.entity_choices(minor)).to eq('offer_or_merge' => 'Offer')
+      expect(step.entity_choices(minor)).to eq({})
+      expect { offer!('offer_or_merge') }.to raise_error(Engine::GameError, /Cannot merge into offer_or_merge/)
     end
 
-    it 'shows only Merge when the owner can merge and nobody is left to ask' do
+    it 'clears the must-merge block once a cross-player merger is made' do
       own_major!
-      expect(step.can_merge?(owner, minor)).to be(true)
-      expect(step.entity_choices(minor)).to eq({})
+      major = rival_major!
+      act!(round, Engine::Action::Choose.new(owner, choice: major.id))
+      act!(round, Engine::Action::Merge.new(owner, corporation: minor))
+      act!(round, Engine::Action::Pass.new(round.active_step.current_entity)) until round.active_step.is_a?(step.class)
+      expect(game.merged_minors[major]).to include(minor)
+      expect(game.corporations.select { |c| c.type == :minor && c.owner == owner }).to be_empty
+      act!(round, Engine::Action::Pass.new(round.current_entity)) until round.current_entity == owner
+      expect(round.active_step.actions(owner)).to include('pass')
     end
 
     it 'shows Offer when the owner cannot merge, even with nobody to ask' do
@@ -194,7 +200,7 @@ describe 'G18OE consolidation (§5.1.5, §10.6)' do
     end
 
     it 'shows no Offer once the owner has acted' do
-      round.current_actions << Engine::Action::Choose.new(owner, choice: 'offer_or_merge', target: minor)
+      round.current_actions << Engine::Action::Choose.new(owner, choice: 'offer_or_abandon', target: minor)
       expect(step.entity_choices(minor)).to eq({})
     end
 
@@ -222,10 +228,6 @@ describe 'G18OE consolidation (§5.1.5, §10.6)' do
         offer!('offer_or_abandon')
         expect(game.abandoned_minor?(minor)).to be(true)
       end
-    end
-
-    it 'rejects a plain Offer when the owner cannot merge' do
-      expect { offer!('offer_or_merge') }.to raise_error(Engine::GameError, /Cannot offer/)
     end
 
     it 'rejects an offer_or_abandon when the owner can merge' do

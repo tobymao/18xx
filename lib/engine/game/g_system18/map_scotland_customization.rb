@@ -7,7 +7,7 @@ module Engine
         GLASGOW_HEX = 'C5'
         ABERDEEN_HEX = 'A11'
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_scotland_game_tiles(tiles)
           tiles.delete('12')
           tiles.delete('13')
@@ -42,7 +42,6 @@ module Engine
 
           tiles
         end
-        # rubocop:enable Layout/LineLength
 
         def map_scotland_layout
           :pointy
@@ -181,7 +180,7 @@ module Engine
         end
 
         def map_scotland_post_game_phases(phases)
-          (1..phases.size - 1).each { |i| phases[i][:status] = %w[can_buy_companies] }
+          (1..(phases.size - 1)).each { |i| phases[i][:status] = %w[can_buy_companies] }
           phases
         end
 

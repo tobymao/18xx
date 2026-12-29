@@ -4,6 +4,7 @@ require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -12,6 +13,7 @@ module Engine
         include_meta(G1830::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         TRACK_RESTRICTION = :permissive
         SELL_BUY_ORDER = :sell_buy_sell
@@ -206,10 +208,10 @@ module Engine
           return super if train[:num] == 'unlimited'
           return train[:num] unless train[:name] == '6'
 
-          optional_6_train ? 3 : 2
+          optional_6_train? ? 3 : 2
         end
 
-        def optional_6_train
+        def optional_6_train?
           @optional_rules&.include?(:optional_6_train)
         end
       end

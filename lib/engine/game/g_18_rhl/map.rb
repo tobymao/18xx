@@ -364,9 +364,9 @@ module Engine
         end
 
         def optional_tiles
-          remove_tiles(%w[Essen-0 949-0 950-0 932V-0 932V-1]) unless optional_promotion_tiles
-          remove_tiles(%w[932-0 932-1]) if optional_promotion_tiles
-          remove_tiles(%w[1910-0 1911-0]) unless optional_ratingen_variant
+          remove_tiles(%w[Essen-0 949-0 950-0 932V-0 932V-1]) unless optional_promotion_tiles?
+          remove_tiles(%w[932-0 932-1]) if optional_promotion_tiles?
+          remove_tiles(%w[1910-0 1911-0]) unless optional_ratingen_variant?
         end
 
         def remove_tiles(tiles)
@@ -379,7 +379,7 @@ module Engine
         def base_map
           e10_configuration = 'border=edge:1,type:impassable,color:blue'
           e12_configuration = 'town=revenue:0;town=revenue:0;upgrade=cost:30,terrain:mountain'
-          if optional_ratingen_variant
+          if optional_ratingen_variant?
             e10_configuration += ';stub=edge:0;stub=edge:2;city=revenue:0'
             e12_configuration += ';stub=edge:1;icon=image:1893/green_hex;label=R;'\
                                  'icon=image:18_rhl/white_wooden_cube,sticky:1'

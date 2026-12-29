@@ -35,8 +35,8 @@ module Engine
       @events = (opts[:events] || []).select { |e| @index == (e['when'] || 1) - 1 }
       @reserved = opts[:reserved] || false
       @extra = opts[:extra] || false
-      @requires_token = opts[:requires_token].nil? ? true : opts[:requires_token]
-      @unlimited = opts[:num] == 'unlimited'
+      @requires_token = opts[:requires_token].nil? || opts[:requires_token]
+      @unlimited = opts[:unlimited]
       @opts = opts
       init_variants(opts[:variants])
     end
@@ -47,8 +47,8 @@ module Engine
       # If there are multiple variants of this rank of train we need to clone
       # the base variant, which is always at the head of the @variants array.
       base = @variants.values.first
-      Train.new(name: base[:name], distance: base[:distance],
-                price: base[:price], index: index, **@opts)
+      self.class.new(name: base[:name], distance: base[:distance],
+                     price: base[:price], index: index, **@opts)
     end
 
     def operated=(value)
@@ -72,9 +72,7 @@ module Engine
       }
 
       # Primary variant should be at the head of the list.
-      @variants = Array([@variant, *variants])
-                       .group_by { |v| v[:name] }
-                       .transform_values(&:first)
+      @variants = [@variant, *variants].group_by { |v| v[:name] }.transform_values(&:first)
     end
 
     def variant=(new_variant)

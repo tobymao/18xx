@@ -57,7 +57,7 @@ module Engine
           def must_buy_train?(entity)
             return false unless buyable_depot_trains?(entity)
 
-            scrappable_trains(entity).size.zero?
+            scrappable_trains(entity).empty?
           end
 
           def log_skip(entity)

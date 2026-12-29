@@ -115,6 +115,71 @@ describe 'G18OE auction (§7)' do
     expect(game.current_entity).to eq(low)
   end
 
+  it 'starts a multi-bid auction left of the highest bidder in player order (§7)' do
+    a, b, c = game.players
+    bid!('WS', 40)
+    bid!('WS', 45)
+    bid!('WS', 50)
+    buy!('RSC')
+    act!(game, Engine::Action::Bid.new(b, company: company('WS'), price: 55))
+    buy!('PeC')
+
+    expect(step.auctioning).to eq(company('WS'))
+    expect(step.bids[company('WS')].to_h { |bid| [bid.entity, bid.price] }).to eq(a => 40, b => 55, c => 50)
+    expect(game.current_entity).to eq(c)
+    expect(step.actions(a)).to eq([])
+    expect(step.actions(c)).to eq(%w[bid pass])
+  end
+
+  it 'starts a two-bidder auction with the other bidder (§7)' do
+    a, b = game.players
+    act!(game, Engine::Action::Bid.new(a, company: company('WS'), price: 45))
+    act!(game, Engine::Action::Bid.new(b, company: company('WS'), price: 50))
+    buy!('RSC')
+    buy!('PeC')
+
+    expect(step.auctioning).to eq(company('WS'))
+    expect(game.current_entity).to eq(a)
+  end
+
+  it 'continues a multi-bid auction in player order, skipping passers (§7)' do
+    a, b, c = game.players
+    bid!('WS', 40)
+    bid!('WS', 45)
+    bid!('WS', 50)
+    buy!('RSC')
+    act!(game, Engine::Action::Bid.new(b, company: company('WS'), price: 55))
+    buy!('PeC')
+
+    expect(game.current_entity).to eq(c)
+    act!(game, Engine::Action::Bid.new(c, company: company('WS'), price: 60))
+    expect(game.current_entity).to eq(a)
+    act!(game, Engine::Action::Pass.new(a))
+    expect(game.current_entity).to eq(b)
+    act!(game, Engine::Action::Bid.new(b, company: company('WS'), price: 65))
+    expect(game.current_entity).to eq(c)
+    act!(game, Engine::Action::Pass.new(c))
+
+    expect(company('WS').owner).to eq(b)
+  end
+
+  it 'awards a multi-bid auction to the highest bidder once the others pass (§7)' do
+    a, b, c = game.players
+    bid!('WS', 40)
+    bid!('WS', 45)
+    bid!('WS', 50)
+    buy!('RSC')
+    act!(game, Engine::Action::Bid.new(b, company: company('WS'), price: 55))
+    buy!('PeC')
+
+    act!(game, Engine::Action::Pass.new(c))
+    expect(game.current_entity).to eq(a)
+    act!(game, Engine::Action::Pass.new(a))
+
+    expect(company('WS').owner).to eq(b)
+    expect(b.cash).to eq(1745)
+  end
+
   it 'requires a raise of £5 over the high bid when a topmost private has several bids (§7)' do
     a, b = game.players
     act!(game, Engine::Action::Bid.new(a, company: company('WS'), price: 45))
@@ -321,5 +386,15 @@ describe 'G18OE auction (§7)' do
     bid!('A', 150)
 
     expect(company('A').owner).to eq(a)
+  end
+
+  it 'gives a top-row minor reduced to £0 to the next player with an empty treasury (§7.1)' do
+    expose_minor_row!
+    first = game.current_entity
+    company('A').discount = company('A').value
+    pass_all!
+
+    expect(game.exception).to be_nil
+    expect([company('A').owner, game.corporation_by_id('A').cash]).to eq([first, 0])
   end
 end

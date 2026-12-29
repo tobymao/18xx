@@ -3,6 +3,7 @@
 require 'lib/hex'
 require 'lib/settings'
 require 'lib/tile_selector'
+require 'lib/hex_choice_selector'
 require 'view/game/actionable'
 require 'view/game/runnable'
 require 'view/game/tile'
@@ -23,6 +24,8 @@ module View
 
       HIGHLIGHT_STROKE_WIDTH = 6
       HIGHLIGHT_POINTS = Lib::Hex.points(scale: 1 - (((HIGHLIGHT_STROKE_WIDTH + 1) / 2) / Lib::Hex::Y_B)).freeze
+      FADED_FILL = '#e0e0e0'
+      FADED_STROKE = '#bdbdbd'
 
       LAYOUT = {
         flat: [SIZE * 3 / 2, SIZE * Math.sqrt(3) / 2],
@@ -42,14 +45,16 @@ module View
       needs :routes, default: []
       needs :start_pos, default: [1, 1]
       needs :highlight, default: false
+      needs :faded, default: false
 
       def render
         return '' if @hex.empty
 
-        @selected = @hex == @tile_selector&.hex || @selected_route&.last_node&.hex == @hex
+        @selected = !@faded && (@hex == @tile_selector&.hex || @selected_route&.last_node&.hex == @hex)
+        tile_selector = @tile_selector if @tile_selector.is_a?(Lib::TileSelector)
         @tile =
-          if @selected && @actions.include?('lay_tile') && @tile_selector&.tile
-            @tile_selector.tile
+          if @selected && @actions.include?('lay_tile') && tile_selector&.tile
+            tile_selector.tile
           else
             @hex.tile
           end
@@ -91,7 +96,7 @@ module View
         end
 
         if @tile
-          children << h(
+          tile = h(
             Tile,
             tile: @tile,
             show_coords: setting_for(:show_coords, @game) && (@role == :map),
@@ -99,6 +104,11 @@ module View
             routes: @routes,
             game: @game
           )
+          children << if @faded
+                        h(:g, { attrs: { opacity: 0.55 }, style: { filter: 'grayscale(1)' } }, [tile])
+                      else
+                        tile
+                      end
         end
         children << h(TriangularGrid) if Lib::Params['grid']
         children << h(TileUnavailable, unavailable: @unavailable, layout: @hex.layout) if @unavailable
@@ -107,15 +117,15 @@ module View
           key: @hex.id,
           attrs: {
             transform: transform,
-            fill: color_for(@tile&.color) || (Lib::Hex::COLOR[@tile&.color || 'white']),
-            stroke: 'black',
+            fill: @faded ? FADED_FILL : (color_for(@tile&.color) || Lib::Hex::COLOR[@tile&.color || 'white']),
+            stroke: @faded ? FADED_STROKE : 'black',
           },
         }
 
-        props[:attrs][:opacity] = @opacity if @opacity
+        props[:attrs][:opacity] = @opacity if @opacity && !@faded
         props[:attrs][:cursor] = 'pointer' if @clickable
 
-        props[:on] = { click: ->(e) { on_hex_click(e) } }
+        props[:on] = { click: ->(e) { on_hex_click(e) } } unless @faded
         props[:attrs]['stroke-width'] = 5 if @selected
 
         h(:g, props, children)
@@ -172,21 +182,27 @@ module View
       end
 
       def transform
-        "#{translation}#{@hex.layout == :pointy ? ' rotate(30)' : ''}"
+        "#{translation}#{' rotate(30)' if @hex.layout == :pointy}"
       end
 
       def on_hex_click
         return if @actions.empty? && @role != :tile_page
 
-        if !@clickable || (@hex == @tile_selector&.hex && !(@tile_selector.respond_to?(:tile) && @tile_selector.tile))
+        if !@clickable || (@hex == @tile_selector&.hex && !(@tile_selector.is_a?(Lib::TileSelector) && @tile_selector.tile))
           return store(:tile_selector, nil)
         end
 
         nodes = @hex.tile.nodes
 
         if @actions.include?('run_routes')
+          if nodes.empty? && @game.respond_to?(:port_hex_nodes)
+            nodes = @game.port_hex_nodes(@hex, @entity)
+            touch_node(nodes[0]) if nodes.one?
+            disambiguate_node(nodes) if nodes.size > 1
+            return
+          end
           touch_node(nodes[0]) if nodes.one?
-          disambiguate_node(nodes) if nodes.count(&:offboard?) > 1
+          disambiguate_node(nodes.select(&:offboard?)) if nodes.count(&:offboard?) > 1
           return
         end
 
@@ -229,15 +245,21 @@ module View
               token_type: next_token
             ))
           end
-          if @actions.include?('choose') && step.choices.include?(@hex.id)
-            return process_action(Engine::Action::Choose.new(
-                @entity,
-                choice: @hex.id,
-              ))
+          if @actions.include?('choose')
+            if step.respond_to?(:hex_choices) && @entity && (choices = step.hex_choices(@entity, @hex))
+              return store(:tile_selector, Lib::HexChoiceSelector.new(@hex, choices, coordinates, @entity))
+            end
+
+            if step.choices.include?(@hex.id)
+              return process_action(Engine::Action::Choose.new(
+                  @entity,
+                  choice: @hex.id,
+                ))
+            end
           end
           return unless @actions.include?('lay_tile')
 
-          if @selected && (tile = @tile_selector&.tile)
+          if @selected && @tile_selector.is_a?(Lib::TileSelector) && (tile = @tile_selector.tile)
             @tile_selector.rotate! if tile.hex != @hex
           else
             store(:tile_selector, Lib::TileSelector.new(@hex, @tile, coordinates, root, @entity, @role))

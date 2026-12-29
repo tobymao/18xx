@@ -35,6 +35,17 @@ module Engine
       end
     end
 
+    describe '#process_action' do
+      it 'rejects buying a share of a corporation that has not been parred' do
+        game.par_corporation(corp_0, market.market[2][4])
+        game.share_pool.buy_shares(player_1, corp_0.shares[0])
+        action = Action::BuyShares.new(player_0, shares: corp_1.shares[1], percent: 10)
+
+        expect { subject.process_action(action) }.to raise_error(GameError, "Cannot buy a share of #{corp_1.name}")
+        expect(player_0.shares_of(corp_1)).to be_empty
+      end
+    end
+
     describe '#can_buy?' do
       it 'can buy yellow at limit' do
         player_0.set_cash(10_000, game.bank)

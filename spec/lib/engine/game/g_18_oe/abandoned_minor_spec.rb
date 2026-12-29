@@ -38,6 +38,26 @@ describe 'G18OE abandoning a minor (§9.5)' do
       expect(minor.placed_tokens).to be_empty
     end
 
+    it 'removes the private token it placed from the Map' do
+      cctc = give_company!(player, game.company_by_id('CCTC'))
+      target = game.hexes.find { |hex| hex != city.hex && game.pass_through_hex?(cctc, hex) }.tile.cities.first
+      game.minor_regional_order.delete(minor)
+      game.minor_regional_order.unshift(minor)
+      round = enter_round!(game, game.operating_round(1))
+      round.setup
+      round_step(round, Engine::Step::Track).pass!
+      act!(round, Engine::Action::PlaceToken.new(cctc, city: target, tokener: minor))
+      expect(target.extra_tokens.map(&:corporation)).to eq([minor])
+
+      game.abandon_minor!(minor)
+
+      expect(target.extra_tokens).to be_empty
+      expect(game.pass_through_cities(minor)).to be_empty
+      hex = target.hex
+      removal = "The #{cctc.name} token on #{hex.name} (#{hex.location_name}) is removed from the game"
+      expect(game.log.map(&:message)).to include(removal)
+    end
+
     it 'sends its cash to the bank' do
       expect { game.abandon_minor!(minor) }.to change { game.bank.cash }.by(minor.cash)
       expect(minor.cash).to eq(0)
@@ -365,21 +385,12 @@ describe 'G18OE abandoning a minor (§9.5)' do
 
     before { round }
 
-    def own_major!
-      start_major!(game, 'PLM', player)
-    end
-
     def offer!
-      own_major!
-      act!(round, Engine::Action::Choose.new(player, choice: 'offer_or_merge', target: minor))
-    end
-
-    def offer_or_abandon!
       act!(round, Engine::Action::Choose.new(player, choice: 'offer_or_abandon', target: minor))
     end
 
     def accept!(president)
-      act!(round, Engine::Action::Choose.new(president, choice: 'merge_offer'))
+      act!(round, Engine::Action::Choose.new(president, choice: round.active_step.choices.keys.first))
     end
 
     def decline_all!
@@ -396,26 +407,27 @@ describe 'G18OE abandoning a minor (§9.5)' do
       expect(round.active_step.current_entity).to eq(third)
     end
 
+    it 'refuses a repeated offer for a major that is no longer being asked' do
+      start_major!(game, 'PLM', rival)
+      offer!
+      accept!(rival)
+      expect { act!(round, Engine::Action::Choose.new(rival, choice: rival_major.id)) }
+        .to raise_error(Engine::GameError, /not being asked/)
+    end
+
     it 'abandons after the last decline when the owner cannot merge' do
-      offer_or_abandon!
+      offer!
       decline_all!
       expect(game.abandoned_minor?(minor)).to be(true)
       expect(round.current_actions).to be_empty
     end
 
     it 'abandons at once when nobody can be asked' do
-      round.merged_majors.concat([rival_major, third_major])
-      offer_or_abandon!
+      round.merged_majors.push(rival_major, third_major)
+      offer!
       expect(game.abandoned_minor?(minor)).to be(true)
       expect(round.merge_offer).to be_nil
       expect(round.current_actions).to be_empty
-    end
-
-    it 'goes straight to the owner merge choice after declines, with no pass' do
-      offer!
-      decline_all!
-      expect(round.merge_minor).to eq(minor)
-      expect(round.active_step.actions(minor.owner)).to eq(['merge'])
     end
 
     it 'merges a single offer without asking the owner' do
@@ -423,16 +435,7 @@ describe 'G18OE abandoning a minor (§9.5)' do
       accept!(rival)
       decline_all!
       expect(round.pending_acquisition[:corporation]).to eq(rival_major)
-      expect(round.merge_minor).to be_nil
-    end
-
-    it 'merges a single offer even when the owner could merge it' do
-      own = own_major!
-      act!(round, Engine::Action::Choose.new(player, choice: 'offer_or_merge', target: minor))
-      accept!(rival)
-      decline_all!
-      expect(game.merged_minors[rival_major]).to eq([minor])
-      expect(game.merged_minors[own]).to be_empty
+      expect(round.merge_target).to be_nil
     end
 
     it 'lets the owner choose among several offers, with no pass' do
@@ -518,7 +521,7 @@ describe 'G18OE abandoning a minor (§9.5)' do
     end
 
     it 'ends the round with no minors left' do
-      offer_or_abandon!
+      offer!
       decline_all!
       act!(game, Engine::Action::Pass.new(game.round.current_entity)) while game.round.is_a?(Engine::Round::G18OE::Consolidation)
       expect(game.round).to be_a(Engine::Round::G18OE::Operating)

@@ -14,7 +14,6 @@
 .tags
 .DS_STORE
 *.swp
-/Gemfile.lock
 
 # rspec failure tracking
 .rspec_status
@@ -43,3 +42,6 @@ validate/
 MAINLINE 1864 Forty-Niner Rules.pdf
 /map/
 /cards/
+
+# Claude Code local settings
+.claude/settings.local.json

@@ -93,7 +93,6 @@ module View
           displacement = 38
           x = render_location[:x]
           y = render_location[:y]
-          reverse_side = false
           regions = []
 
           edges = normalized_edges(@edge, @town.exits)
@@ -101,11 +100,15 @@ module View
           if @town.exits.size == 2
             if center_town?(@tile, @town)
               angle = town_rotation_angles(@tile, @town, edges)[0]
-              reverse_side = town_track_type(edges) == :sharp
-
-              # for gentle and straight, exact regions vary, but it's always in
-              # CENTER; close enough to always use CENTER and not worry about rotations
               regions = CENTER
+              track_type = town_track_type(edges)
+              if track_type == :sharp
+                angle += 180
+              elsif @edge
+                flipped = center_town_revenue_angle(angle)
+                regions += EDGE_TOWN_REGIONS[(min_edge(edges) + 1) % 6] if flipped != angle && track_type == :gentle
+                angle = flipped
+              end
             else
               angle = DOUBLE_DIT_REVENUE_ANGLES[@edge]
               displacement = 35
@@ -123,8 +126,6 @@ module View
 
           increment_weight_for_regions(regions)
 
-          angle += 180 if reverse_side
-
           h(:g, { key: "#{@town.id}-r", attrs: { transform: "translate(#{x.round(2)} #{y.round(2)})" } }, [
             h(:g, { attrs: { transform: "rotate(#{angle})" } }, [
               h(:g, { attrs: { transform: "translate(#{displacement} 0) #{rotation_for_layout}" } }, [
@@ -136,6 +137,18 @@ module View
               ]),
             ]),
           ])
+        end
+
+        def center_town_revenue_angle(angle)
+          radians = angle * Math::PI / 180
+          dx = Math.cos(radians)
+          dy = Math.sin(radians)
+          direction = @tile.city_towns.sum do |stop|
+            edges = normalized_edges(@tile.preferred_city_town_edges[stop], stop.exits)
+            _, x, y = town_position(@tile, stop, edges).first
+            (dx * (x - render_location[:x])) + (dy * (y - render_location[:y]))
+          end
+          direction.positive? ? angle + 180 : angle
         end
       end
     end

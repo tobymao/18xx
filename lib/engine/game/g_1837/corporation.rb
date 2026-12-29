@@ -10,7 +10,7 @@ module Engine
           ipo_shares = opts[:ipo_shares] || []
           reserved_shares = opts[:reserved_shares] || []
           opts[:shares] = ipo_shares + reserved_shares if !ipo_shares.empty? || !reserved_shares.empty?
-          super(sym: sym, name: name, **opts)
+          super
 
           @percent_total_ipo_shares = 100 - reserved_shares.sum
           reserved_shares.each do |share_percent|

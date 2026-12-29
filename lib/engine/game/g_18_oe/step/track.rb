@@ -2,7 +2,7 @@
 
 require_relative '../../../step/track'
 require_relative 'skip_abbreviated_round'
-require_relative 'tracker'
+require_relative 'tile_points'
 
 module Engine
   module Game
@@ -10,7 +10,7 @@ module Engine
       module Step
         class Track < Engine::Step::Track
           include SkipAbbreviatedRound
-          include Tracker
+          include TilePoints
 
           def actions(entity)
             actions = super
@@ -91,13 +91,11 @@ module Engine
 
           def help
             entity = current_entity
-            tile_lay = remaining_tile_points(entity)
-            text = "#{tile_lay} track points"
-            abilities = @game.terrain_point_abilities(entity)
-            return text if abilities.empty?
-
-            points = abilities.keys.map { |color| "1 #{color}-terrain point" }.join(' + ')
-            "#{text} + #{points} (yellow lays only)"
+            lines = [used_track_points_text(entity), track_point_costs_text(entity)]
+            lines << 'Right-of-Way green lay: all remaining points' if right_of_way_available?(entity)
+            red_zones = @game.national?(entity) ? @game.national_red_zones(entity) : []
+            lines << "Red zones: #{red_zones.join(', ')}" unless red_zones.empty?
+            lines
           end
 
           def tile_points_cost(operator, action)
@@ -105,6 +103,26 @@ module Engine
             raise GameError, 'Right-of-Way is not available' unless right_of_way?(operator, action.hex)
 
             remaining_tile_points(operator)
+          end
+
+          private
+
+          def used_track_points_text(entity)
+            text = "Used #{@round.tile_points_used}/#{get_tile_lay(entity)} track points"
+            abilities = @game.terrain_point_abilities(entity)
+            return text if abilities.empty?
+
+            points = abilities.keys.map { |color| "1 #{color}-terrain point" }.join(' + ')
+            "#{text} + #{points} (yellow lays only)"
+          end
+
+          def track_point_costs_text(entity)
+            costs = @game.tile_point_costs(entity)
+            entries = ["Yellow #{costs[:yellow]}", "Upgrade #{costs[:upgrade]}"]
+            entries << "Upgrade without cities #{costs[:upgrade_without_cities]}" if costs[:upgrade_without_cities]
+            entries << "Metropolis yellow #{costs[:metropolis_yellow]}"
+            entries << "Metropolis upgrade #{costs[:metropolis_upgrade]}"
+            entries.join('; ')
           end
         end
       end

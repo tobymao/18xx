@@ -108,15 +108,48 @@ describe 'G18OE Nationals' do
       expect(player.shares_by_corporation[major]).to eq(player_shares)
     end
 
-    it 'moves its Pullman to the Open Market' do
+    it 'moves its bought Pullman to the Open Market when it does not hold M and keeps only the pre-printed one (§9.4)' do
       game.event_pullmans_available!
       pullman = game.depot.upcoming.find { |train| game.pullman?(train) }
       game.buy_train(major, pullman, :free)
 
       game.form_national!(major)
 
-      expect(game.pullman(major)).to be_nil
       expect(game.depot.discarded).to include(pullman)
+      expect(major.trains.select { |train| game.pullman?(train) }).to eq([game.pullman(major)])
+      expect(game.pullman(major)).not_to equal(pullman)
+    end
+
+    it 'gives the national its pre-printed Pullman for nothing (§9.4, §11.3.10)' do
+      bank_pullmans = game.depot.trains.count { |train| game.pullman?(train) }
+
+      game.form_national!(major)
+
+      pullman = game.pullman(major)
+      expect([pullman.extra, pullman.price, pullman.owner]).to eq([true, 0, major])
+      expect(game.depot.trains).not_to include(pullman)
+      expect(game.depot.trains.count { |train| game.pullman?(train) }).to eq(bank_pullmans)
+    end
+
+    it 'gives each national its own Pullman' do
+      other = start_major!(game, 'GWR', game.players[1])
+
+      game.form_national!(major)
+      game.form_national!(other)
+
+      expect(game.pullman(major).id).not_to eq(game.pullman(other).id)
+      expect(game.depot.trains.map(&:id)).not_to include(game.pullman(major).id, game.pullman(other).id)
+    end
+
+    it 'gives the national an id distinct from the extra Pullmans of the Extended Full Game' do
+      extended = new_game(optional_rules: %i[extended_full_game])
+      national = start_major!(extended, 'LNWR', extended.players[0])
+
+      extended.form_national!(national)
+
+      depot_ids = extended.depot.trains.map(&:id)
+      expect(depot_ids.count { |id| id.start_with?('P-') }).to eq(extended.extended_pullman_count)
+      expect(depot_ids).not_to include(extended.pullman(national).id)
     end
 
     it 'removes all its tokens' do
@@ -157,8 +190,10 @@ describe 'G18OE Nationals' do
       game.form_national!(major)
 
       expect(city.extra_tokens).to be_empty
-      expect(game.pass_through_token_lines(major)).to be_empty
-      expect(shtc.owner).to eq(player)
+      expect(game.pass_through_cities(major)).to be_empty
+      hex = city.hex
+      removal = "The #{shtc.name} token on #{hex.name} (#{hex.location_name}) is removed from the game"
+      expect(game.log.map(&:message)).to include(removal)
     end
 
     it 'keeps its trains and the trains that just rusted' do
@@ -240,7 +275,7 @@ describe 'G18OE Nationals' do
     end
 
     it 'sends it to the Locomotive Works, where majors cannot buy it' do
-      round = enter_round!(game, game.operating_round(1))
+      round = operate_as!(enter_round!(game, game.operating_round(1)), major)
       step = round_step(round, Engine::Step::DiscardTrain)
 
       step.process_discard_train(Engine::Action::DiscardTrain.new(major, train: train))
@@ -328,6 +363,24 @@ describe 'G18OE Nationals' do
       expect(game.merged_minors[major]).to be_empty
     end
 
+    it "returns M's Pullman to M's abandoned charter" do
+      m = start_minor!(game, 'M', player, 'RU')
+      game.event_pullmans_available!
+      held = game.pullman(m)
+      game.minor_regional_order.delete(m)
+      game.add_minor_charter!(m, major)
+      game.close_corporation(m, quiet: true)
+
+      game.form_national!(major)
+
+      expect(game.pullman(m)).to equal(held)
+      expect(major.trains.count { |train| game.pullman?(train) }).to eq(1)
+      expect(game.pullman(major)).not_to equal(held)
+      expect(game.depot.discarded).not_to include(held)
+      expect(game.abandoned_minor?(m)).to be(true)
+      expect(game.log.map(&:message)).to include("M's Pullman returns to M's charter")
+    end
+
     it 'a major can buy the abandoned minor afterwards' do
       game.form_national!(major)
       buyer = start_major!(game, 'GWR', game.players[2])
@@ -398,7 +451,7 @@ describe 'G18OE Nationals' do
       game.phase.next! until game.phase.available?('3')
       national
 
-      expect(game.merge_candidates(game.players[1], minor)).not_to include(national)
+      expect(game.merge_targets(game.players[1], minor)).not_to include(national)
       expect(game.merge_offer_majors(minor)).not_to include(national)
     end
 
@@ -441,34 +494,95 @@ describe 'G18OE Nationals' do
 
       round = nil
       expect { round = operate!(national) }.not_to raise_error
-      act!(round, Engine::Action::Pass.new(national))
+      action = Engine::Action::Pass.new(national)
+      game.process_action(action, add_auto_actions: true).maybe_raise!
 
       expect(round).to be_finished
+      expect(action.auto_actions.map(&:to_h)).to match([include(
+        'type' => 'run_routes',
+        'routes' => [],
+        'extra_revenue' => {
+          'linked_cities' => 0,
+          'unlinked_cities' => 0,
+          'city_revenue' => 0,
+          'linked_towns' => 0,
+          'unlinked_towns' => 0,
+          'town_revenue' => 0,
+          'pullman_revenue' => 0,
+        }
+      )])
+      expect(game.log.map(&:message)).to include(
+        'LNWR runs as a national (capacity 0 cities, 0 doubled, 0 towns): '\
+        'cities £0 (0 linked, 0 unlinked, 0 at £60), towns £0 (0 linked, 0 unlinked, 0 at £10), Pullman £0'
+      )
       expect(national.cash).to eq(cash)
       expect(national.placed_tokens).to be_empty
       expect(national.share_price.price).to be < price.price
       expect(national.share_price.coordinates.last).to be < price.coordinates.last
     end
 
-    it 'takes a whole operating turn with trains, paying out its national revenue without a route step' do
+    it 'takes a whole operating turn with trains, saving its national revenue and paying it out' do
       national
       game.national_formation_done!(game.national_formation_player) while game.national_formation_player
       game.stock_market.move(national, cell(game, 100).coordinates)
       cash = national.owner.cash
 
-      round = nil
-      expect { round = operate!(national) }.not_to raise_error
-      act!(round, Engine::Action::Pass.new(national))
+      round = operate!(national)
+      action = Engine::Action::Pass.new(national)
+      game.process_action(action, add_auto_actions: true).maybe_raise!
 
-      messages = game.log.map(&:message)
       expect(round).to be_finished
-      expect(messages.grep(/LNWR runs as a national/).size).to eq(1)
-      expect(messages.grep(/skips run routes/i)).to be_empty
+      expect(action.auto_actions.map(&:to_h)).to match([include(
+        'type' => 'run_routes',
+        'routes' => [],
+        'extra_revenue' => {
+          'linked_cities' => 3,
+          'unlinked_cities' => 0,
+          'city_revenue' => 80,
+          'linked_towns' => 0,
+          'unlinked_towns' => 0,
+          'town_revenue' => 0,
+          'pullman_revenue' => 30,
+        }
+      )])
+      expect(game.log.map(&:message)).to include(
+        'LNWR runs as a national (capacity 3 cities, 0 doubled, 0 towns): '\
+        'cities £80 (3 linked, 0 unlinked, 0 at £60), towns £0 (0 linked, 0 unlinked, 0 at £10), Pullman £30'
+      )
+      expect(game.log.map(&:message).grep(/additional revenue/)).to be_empty
       expect(national.operating_history[[game.turn, 1]].dividend.kind).to eq('payout')
-      expect(national.operating_history[[game.turn, 1]].revenue).to eq(game.national_revenue(national).total)
+      expect(national.operating_history[[game.turn, 1]].revenue).to eq(110)
       expect(national.owner.cash).to be > cash
-      expect(game.national_revenue(national).total).to be >= 100
       expect(national.share_price.price).to be > 100
+    end
+
+    it 'pays the revenue saved in its Run Routes action when a game is loaded' do
+      national
+      game.national_formation_done!(game.national_formation_player) while game.national_formation_player
+      operate!(national)
+      action = Engine::Action::Pass.new(national)
+      action.auto_actions = [Engine::Action::RunRoutes.new(
+        national,
+        routes: [],
+        extra_revenue: {
+          'linked_cities' => 1,
+          'unlinked_cities' => 1,
+          'city_revenue' => 1200,
+          'linked_towns' => 0,
+          'unlinked_towns' => 0,
+          'town_revenue' => 0,
+          'pullman_revenue' => 30,
+        }
+      )]
+
+      expect(game).not_to receive(:national_zone_hexes)
+      game.process_action(action.to_h).maybe_raise!
+
+      expect(national.operating_history[[game.turn, 1]].revenue).to eq(1230)
+      expect(game.log.map(&:message)).to include(
+        'LNWR runs as a national (capacity 3 cities, 0 doubled, 0 towns): '\
+        'cities £1200 (1 linked, 1 unlinked, 1 at £60), towns £0 (0 linked, 0 unlinked, 0 at £10), Pullman £30'
+      )
     end
 
     it 'lays track only in its zone with 9 tile points' do
@@ -478,33 +592,66 @@ describe 'G18OE Nationals' do
     end
   end
 
-  describe 'national operating round (§11.3.10)' do
+  describe 'capacity line on the charter (§11.3.10)' do
     let(:national) do
-      major = fund!(game, start_major!(game, 'LNWR', player), 500)
+      major = start_major!(game, 'LNWR', player)
       game.form_national!(major)
       major
     end
-    let(:round) do
-      round = game.operating_round(1)
-      round.entities = [national]
-      round.instance_variable_set(:@current_operator, national)
-      enter_round!(game, round)
-    end
 
-    before do
-      train = game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
+    def give!(name, variant = nil)
+      train = game.trains.find { |t| t.name == name && !t.owner.is_a?(Engine::Corporation) }
       game.buy_train(national, train, :free)
+      train.variant = variant if variant
+      train
     end
 
-    it 'offers a national that owns trains no route actions' do
-      expect(round_step(round, Engine::Game::G18OE::Step::Route).actions(national)).to eq([])
+    def capacity_line
+      game.status_array(national).find { |line| line.first.start_with?('Capacity') }
     end
 
-    it 'skips the Route step without logging a skip' do
-      round_step(round, Engine::Game::G18OE::Step::Route).skip!
+    it 'sums the 4+4, 5 and 4D example with doubled cities' do
+      give!('4', '4+4')
+      give!('5')
+      give!('7+7', '4D')
 
-      expect(game.log.map(&:message).grep(/skips run routes/i)).to be_empty
-      expect(round.orient_express_revenue).to be_nil
+      expect(capacity_line).to eq(['Capacity: 13 cities (4 doubled), 4 towns'])
+    end
+
+    it 'follows the National line' do
+      lines = game.status_array(national)
+
+      expect(lines.index(['National (UK)']) + 1).to eq(lines.index(capacity_line))
+    end
+
+    it 'shows cities and towns of a 3+3 alone' do
+      give!('3', '3+3')
+
+      expect(capacity_line).to eq(['Capacity: 3 cities, 3 towns'])
+    end
+
+    it 'omits towns for a 5 alone' do
+      give!('5')
+
+      expect(capacity_line).to eq(['Capacity: 5 cities'])
+    end
+
+    it 'reads zero cities with no trains' do
+      expect(capacity_line).to eq(['Capacity: 0 cities'])
+    end
+
+    it 'is absent for a major' do
+      major = start_major!(game, 'GWR', game.players[1])
+
+      expect(game.status_array(major).to_a.flatten.grep(/Capacity/)).to be_empty
+    end
+  end
+
+  describe 'national service zones' do
+    it 'serves only the track rights zone in the full game' do
+      national = start_major!(game, 'LNWR', player)
+
+      expect(game.national_zones(national)).to eq(['UK'])
     end
   end
 end

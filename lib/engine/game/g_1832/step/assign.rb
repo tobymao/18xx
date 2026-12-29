@@ -28,7 +28,7 @@ module Engine
           end
 
           # City slots in Atlanta become clickable once it's been selected (pending)
-          def available_city(entity, _city, hex)
+          def available_city?(entity, _city, hex)
             pending_city_selection?(entity, hex)
           end
 

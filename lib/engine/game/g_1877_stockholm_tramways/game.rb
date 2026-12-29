@@ -370,7 +370,7 @@ module Engine
 
             other_stops = r.stops
             return true if other_stops.include?(stop)
-            return true unless (other_stops.flat_map(&:groups) & stop.groups).empty?
+            return true if other_stops.flat_map(&:groups).intersect?(stop.groups)
           end
           false
         end

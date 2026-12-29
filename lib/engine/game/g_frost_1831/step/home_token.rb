@@ -13,7 +13,7 @@ module Engine
 
           def process_place_token(action)
             super
-            action.city.hex.tile.icons.reject! { |icon| icon.name == 'faction_base' }
+            @game.remove_faction_base_icon!(action.city.hex)
           end
         end
       end

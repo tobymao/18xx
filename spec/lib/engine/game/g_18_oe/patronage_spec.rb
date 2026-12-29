@@ -40,6 +40,52 @@ describe 'G18OE patronage tiles (§2.9, §3.1, §9.1, §11.1.8)' do
     expect(tiles.values.map { |t| [t[:group], t[:zone]] }.tally).to eq([:yellow, 'F'] => 2, [:pink, 'U'] => 2)
   end
 
+  describe 'draws by zones (PB scenario patronage lines, Errata 16)' do
+    let(:white_tiles) { Engine::Game::G18OE::Map::PATRONAGE_TILES.select { |_id, data| data[:group] == :white } }
+
+    def game_with(draws, excluded: [])
+      klass = Class.new(Engine::Game::G18OE::Game) do
+        const_set(:PATRONAGE_DRAWS, draws)
+        const_set(:PATRONAGE_EXCLUDED, excluded)
+      end
+      new_game(klass: klass)
+    end
+
+    it 'draws only tiles in the listed zones' do
+      (1..5).each do |seed|
+        klass = Class.new(Engine::Game::G18OE::Game) do
+          const_set(:PATRONAGE_DRAWS,
+                    [{ group: :green, zones: %w[S], count: 4 }, { group: :green, zones: %w[N], count: 1 }].freeze)
+        end
+        tiles = drawn(klass.new(%w[a b c], seed: seed))
+
+        expect(tiles.values.map { |t| t[:zone] }.tally).to eq('S' => 4, 'N' => 1)
+      end
+    end
+
+    it 'never draws a hex in patronage_excluded_hexes' do
+      excluded = white_tiles.keys - [white_tiles.keys.first]
+      tiles = drawn(game_with([{ group: :white, count: 1 }].freeze, excluded: excluded))
+
+      expect(tiles.keys).to eq([white_tiles.keys.first])
+    end
+
+    it 'never draws a hex that is not on the map' do
+      off_map = white_tiles.keys.first
+      draw_count = white_tiles.size - 1
+      klass = Class.new(Engine::Game::G18OE::Game) do
+        const_set(:PATRONAGE_DRAWS, [{ group: :white, count: draw_count }].freeze)
+        define_method(:hex_by_id) { |id| id == off_map ? nil : super(id) }
+      end
+
+      (1..3).each do |seed|
+        tiles = drawn(klass.new(%w[a b c], seed: seed))
+        expect(tiles.keys).not_to include(off_map)
+        expect(tiles.size).to eq(draw_count)
+      end
+    end
+  end
+
   it 'assigns the payouts to the tile on its city' do
     game.place_patronage_tile!('V27')
 

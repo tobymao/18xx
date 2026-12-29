@@ -4,6 +4,8 @@ module Engine
   module Game
     module GFrost1831
       module Entities
+        FACTION_TYPE = :faction
+
         COMPANIES = [
           {
             name: 'Diggers',
@@ -185,7 +187,6 @@ module Engine
 
         ].freeze
 
-        # Rules 1.2
         USE_INFLUENCE_COMPANY = {
           sym: 'INF',
           name: 'Use Influence',
@@ -196,6 +197,26 @@ module Engine
           abilities: [{ type: 'choose_ability', owner_type: 'player', when: 'any', choices: %w[allocate_influence] },
                       { type: 'no_buy' },
                       { type: 'close', on_phase: 'never' }],
+        }.freeze
+
+        FAVOR_COMPANY = {
+          sym: 'FAV',
+          name: 'Favor',
+          value: 0,
+          revenue: 0,
+          desc: 'Request Faction Favor: receive £100, lose market value.',
+          abilities: [{ type: 'choose_ability', owner_type: 'corporation', when: 'owning_corp_or_turn', choices: %w[favor] },
+                      { type: 'no_buy' },
+                      { type: 'close', on_phase: 'never' }],
+        }.freeze
+
+        INTERVENTION_CARD_COMPANY = {
+          sym: 'INT',
+          name: 'Intervention Card',
+          value: 0,
+          revenue: 0,
+          desc: 'Counts as 1 certificate towards the certificate limit. It cannot be sold.',
+          abilities: [{ type: 'no_buy' }, { type: 'close', on_phase: 'never' }],
         }.freeze
 
         FACTIONS = [
@@ -209,7 +230,7 @@ module Engine
             tokens: [0],
             coordinates: nil,
             color: '#e8940a',
-            type: :faction,
+            type: FACTION_TYPE,
             always_market_price: true,
             desc: 'Path of Reason. Opposition: Guardians.',
           },
@@ -223,7 +244,7 @@ module Engine
             tokens: [0],
             coordinates: nil,
             color: '#e07868',
-            type: :faction,
+            type: FACTION_TYPE,
             always_market_price: true,
             desc: 'Path of Tradition. Opposition: Expansionists.',
           },
@@ -237,7 +258,7 @@ module Engine
             tokens: [0],
             coordinates: nil,
             color: '#b83421',
-            type: :faction,
+            type: FACTION_TYPE,
             always_market_price: true,
             desc: 'Path of Faith. Opposition: Technicians.',
           },
@@ -251,7 +272,7 @@ module Engine
             tokens: [0],
             coordinates: nil,
             color: '#f1d538',
-            type: :faction,
+            type: FACTION_TYPE,
             always_market_price: true,
             desc: 'Path of Progress. Opposition: Lords.',
           },

@@ -190,8 +190,6 @@ module Engine
       @tile.location_name = nil
 
       @tile = tile
-
-      @paths = nil
     end
 
     def lay_downgrade(tile)
@@ -201,16 +199,7 @@ module Engine
     end
 
     def paths
-      @paths =
-        begin
-          paths = Hash.new { |h, k| h[k] = [] }
-
-          @tile.paths.each do |path|
-            path.exits.each { |e| paths[e] << path }
-          end
-
-          paths
-        end
+      @tile.paths_by_exit
     end
 
     def neighbor_direction(other)
@@ -308,12 +297,6 @@ module Engine
         end
 
         tokens[new_city].concat(old_city.tokens.compact)
-      end
-
-      # sort cheater tokens to the end so the correct tokens (if any) are
-      # recognized as the cheaters on the new tile
-      city_tokens.transform_values do |tokens|
-        tokens.sort { |t1, t2| (t1.cheater ? 1 : 0) <=> (t2.cheater ? 1 : 0) }
       end
 
       # move normal and cheater tokens to new city

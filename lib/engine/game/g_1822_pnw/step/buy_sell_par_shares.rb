@@ -9,6 +9,7 @@ module Engine
       module Step
         class BuySellParShares < Engine::Game::G1822::Step::BuySellParShares
           include Conversion
+
           PURCHASE_ACTIONS = Engine::Step::BuySellParShares::PURCHASE_ACTIONS + [Action::Par]
 
           def actions(entity)
@@ -41,7 +42,7 @@ module Engine
             end
           end
 
-          def par_price_only(corporation, _share_price)
+          def par_price_only?(corporation, _share_price)
             minor = @game.associated_minor(corporation)
             minor&.floated
           end

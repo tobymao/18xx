@@ -3,6 +3,34 @@
 require 'spec_helper'
 
 describe Engine::Game::G1868WY::Game do
+  describe '#event_close_pure_oil!' do
+    let(:game) { described_class.new(%w[a b c]) }
+    let(:hex) { game.hex_by_id('K5') }
+
+    before { hex.location_name = described_class::GHOST_TOWN_NAME }
+
+    it 'leaves the hex alone if it already busted to a Ghost Town' do
+      hex.lay(game.tile_by_id('544g-0'))
+      game.instance_variable_set(:@pure_oil_hex, hex)
+
+      game.event_close_pure_oil!
+
+      expect(hex.tile.name).to eq('544g')
+      expect(game.pure_oil).to be_closed
+    end
+
+    it 'busts a camp that was placed on a Ghost Town' do
+      game.pure_oil.owner = game.dpr
+      hex.lay(game.tile_by_id('7-0'))
+      game.place_pure_oil(hex)
+      expect(hex.tile.name).to eq('5b')
+
+      game.event_close_pure_oil!
+
+      expect(hex.tile.name).to eq('7')
+    end
+  end
+
   describe 144_719 do
     it 'attaching the "Big Boy" locomotive token' do
       # OR 3.1
@@ -71,6 +99,49 @@ describe Engine::Game::G1868WY::Game do
       expect(hexes.reject { |hex| hex.tile.cities.empty? && hex.tile.towns.empty? }).to be_empty
       expect(assign_hexes.hexes).to include('K19')
       expect(assign_hexes.hexes).not_to include('B12', 'L20')
+    end
+  end
+
+  describe 144_719 do
+    describe 'Ames Brothers double share' do
+      def dump_up_presidency(game)
+        3.times { game.process_action(Engine::Action::Pass.new(game.current_entity)) }
+        president = game.current_entity
+        shares = %w[UP_0 UP_1 UP_3].map { |id| game.share_by_id(id) }
+        game.process_action(Engine::Action::SellShares.new(president, shares: shares, percent: 40))
+        game.maybe_raise!
+      end
+
+      it 'lets the double share holder buy shares and keep the Ames Brothers cert' do
+        game = fixture_at_action(490, clear_cache: true)
+        player = game.player_by_id(690)
+        dump_up_presidency(game)
+
+        expect(game.active_step.class).to eq(Engine::Game::G1868WY::Step::DoubleShareProtection)
+        expect(game.active_step.active_entities).to eq([player])
+
+        game.process_action(Engine::Action::Choose.new(player, choice: 1))
+        game.maybe_raise!
+
+        expect(game.union_pacific.owner).to eq(player)
+        expect(player.shares_of(game.union_pacific).map(&:id)).to contain_exactly('UP_7', 'UP_0')
+        expect(game.share_pool.shares_of(game.union_pacific).map(&:id))
+          .to contain_exactly('UP_6', 'UP_1', 'UP_3', 'UP_5')
+      end
+
+      it 'lets the double share holder swap the Ames Brothers cert for the presidency' do
+        game = fixture_at_action(490, clear_cache: true)
+        player = game.player_by_id(690)
+        dump_up_presidency(game)
+
+        game.process_action(Engine::Action::Choose.new(player, choice: 0))
+        game.maybe_raise!
+
+        expect(game.union_pacific.owner).to eq(player)
+        expect(player.shares_of(game.union_pacific).map(&:id)).to contain_exactly('UP_5', 'UP_0')
+        expect(game.share_pool.shares_of(game.union_pacific).map(&:id))
+          .to contain_exactly('UP_6', 'UP_1', 'UP_3', 'UP_7')
+      end
     end
   end
 

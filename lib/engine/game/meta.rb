@@ -33,6 +33,7 @@ module Engine
       GAME_RULES_URL = nil
       GAME_ALIASES = [].freeze
       GAME_VARIANTS = [].freeze
+      GAME_BASE_VARIANT = nil
       GAME_IS_VARIANT_OF = nil
 
       # rules data that needs to be known to the engine without loading in the
@@ -67,7 +68,7 @@ module Engine
         end
 
         def display_title
-          @display_title ||= (self::GAME_DISPLAY_TITLE || title)
+          @display_title ||= self::GAME_DISPLAY_TITLE || title
         end
 
         def full_title
@@ -96,7 +97,7 @@ module Engine
               parts = name.split('::')
               last = parts.last
               part = (%w[Game Meta].include?(last) ? parts[-2] : last)
-              part.sub(/^G/, 'g_').gsub(/(.)([A-Z]+)/, '\1_\2').sub(/__/, '_').downcase
+              part.sub(/^G/, 'g_').gsub(/(.)([A-Z]+)/, '\1_\2').sub('__', '_').downcase
             end
         end
 

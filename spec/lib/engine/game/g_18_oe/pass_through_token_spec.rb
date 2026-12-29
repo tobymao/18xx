@@ -50,7 +50,7 @@ describe 'G18OE Star Harbor and Central Circle pass-through tokens (§14.5, §14
         expect(special_token(round).actions(shtc)).to eq(['place_token'])
       end
 
-      it 'places the SHTC token in any port city for free in an extra slot without using the private (§14.5)' do
+      it 'places the SHTC token in any port city for free in an extra slot and removes the private (§6.1, §14.5)' do
         operator = start_major!(game, 'LNWR', owner)
         shtc
         round = token_step_round!(game, operator)
@@ -61,10 +61,29 @@ describe 'G18OE Star Harbor and Central Circle pass-through tokens (§14.5, §14
         expect(port_city.tokens).to eq(slots)
         expect(port_city.extra_tokens.map(&:corporation)).to eq([operator])
         expect(port_city.extra_tokens.map(&:type)).to eq([:pass_through])
-        expect(shtc.owner).to eq(owner)
-        expect(shtc).not_to be_closed
-        expect(shtc.revenue).to eq(15)
+        expect(shtc).to be_closed
+        expect(shtc.owner).to be_nil
         expect(special_token(round).actions(shtc)).to eq([])
+      end
+
+      it 'adds the SHTC token to the RR tokens (§14.5)' do
+        operator = start_major!(game, 'LNWR', owner)
+        shtc
+        round = token_step_round!(game, operator)
+
+        place!(round, shtc, operator, port_city)
+
+        token = operator.tokens.find { |t| t.type == :pass_through }
+        expect(token.city).to eq(port_city)
+        expect(game.pass_through_company(token)).to eq(game.company_by_id('SHTC'))
+      end
+
+      it 'leaves the pass-through token out of the charter token counter' do
+        operator = start_major!(game, 'LNWR', owner)
+        shtc
+        round = token_step_round!(game, operator)
+
+        expect { place!(round, shtc, operator, port_city) }.not_to(change { game.token_string(operator) })
       end
 
       it 'places the CCTC token in a non-port city, including Lille (§14.6)' do
@@ -104,6 +123,36 @@ describe 'G18OE Star Harbor and Central Circle pass-through tokens (§14.5, §14
         expect { place!(round, shtc, operator, plain_city) }.to raise_error(Engine::GameError)
       end
 
+      it 'rejects the SHTC token in a port metropolis, London (BGG 1168642)' do
+        operator = start_major!(game, 'LNWR', owner)
+        shtc
+        round = token_step_round!(game, operator)
+        london = game.hex_by_id('M28').tile.cities.first
+
+        expect { place!(round, shtc, operator, london) }.to raise_error(Engine::GameError)
+        expect(london.extra_tokens).to be_empty
+      end
+
+      it 'rejects the CCTC token in a non-port metropolis, Birmingham (BGG 1207409)' do
+        operator = start_major!(game, 'LNWR', owner)
+        cctc
+        round = token_step_round!(game, operator)
+        birmingham = game.hex_by_id('K26').tile.cities.first
+
+        expect { place!(round, cctc, operator, birmingham) }.to raise_error(Engine::GameError)
+        expect(birmingham.extra_tokens).to be_empty
+      end
+
+      it 'does not highlight a metropolis hex for either token' do
+        operator = start_major!(game, 'LNWR', owner)
+        shtc
+        cctc
+        round = token_step_round!(game, operator)
+
+        expect(special_token(round).available_hex(shtc, game.hex_by_id('M28'))).to be_falsey
+        expect(special_token(round).available_hex(cctc, game.hex_by_id('K26'))).to be_falsey
+      end
+
       it 'does not use the RR token placement, so a normal token can still be laid (§14.5)' do
         operator = start_major!(game, 'LNWR', owner)
         fund!(game, operator, 200)
@@ -115,7 +164,6 @@ describe 'G18OE Star Harbor and Central Circle pass-through tokens (§14.5, §14
 
         expect(round.tokened).to be(false)
         expect(step.actions(operator)).to eq(%w[place_token pass])
-        expect(operator.tokens).not_to include(port_city.extra_tokens.first)
 
         open_city = game.hexes.flat_map { |hex| hex.tile.cities }.find do |city|
           city.available_slots.positive? && !city.reserved_by?(operator) && !city.tokened_by?(operator)
@@ -142,7 +190,7 @@ describe 'G18OE Star Harbor and Central Circle pass-through tokens (§14.5, §14
         place!(round, shtc, operator, port_city)
         allow(game.token_graph_for_entity(operator)).to receive(:can_token?).and_return(false)
 
-        expect(token_step(round).actions(operator)).to eq([])
+        expect(token_step(round).actions(operator)).to eq(%w[skip])
       end
 
       it 'rejects a city where the RR already has a token' do
@@ -205,15 +253,52 @@ describe 'G18OE Star Harbor and Central Circle pass-through tokens (§14.5, §14
         expect(port_city.extra_tokens.map(&:corporation)).to eq([operator])
       end
 
-      it 'lists the token on the RR charter status' do
-        operator = start_major!(game, 'LNWR', owner)
-        shtc
-        round = token_step_round!(game, operator)
+      context 'with a national' do
+        let(:operator) do
+          national = start_major!(game, 'LNWR', owner)
+          game.form_national!(national)
+          national
+        end
 
-        place!(round, shtc, operator, port_city)
+        it 'does not offer SHTC or CCTC to the national (§11.2)' do
+          shtc
+          cctc
+          round = token_step_round!(game, operator)
 
-        line = "#{shtc.name} token: #{port_hex.name} (#{port_hex.location_name})"
-        expect(game.status_array(operator)).to include([line])
+          expect(round.actions_for(operator)).not_to include('place_token')
+          expect(special_token(round).actions(shtc)).to eq([])
+          expect(special_token(round).actions(cctc)).to eq([])
+          expect(special_token(round).available_hex(shtc, port_hex)).to be_falsey
+          expect(special_token(round).available_hex(cctc, plain_hex)).to be_falsey
+        end
+
+        it 'rejects a national placing a pass-through token' do
+          shtc
+          cctc
+          round = token_step_round!(game, operator)
+
+          expect { place!(round, shtc, operator, port_city) }.to raise_error(Engine::GameError)
+          expect { place!(round, cctc, operator, plain_city) }.to raise_error(Engine::GameError)
+          expect(port_city.extra_tokens).to be_empty
+          expect(plain_city.extra_tokens).to be_empty
+          expect(cctc).not_to be_closed
+        end
+
+        it 'still allows a controlled major or minor to place the token' do
+          shtc
+          cctc
+          major = start_major!(game, 'GWR', owner)
+          major_round = token_step_round!(game, major)
+          expect(special_token(major_round).actions(cctc)).to eq(['place_token'])
+          place!(major_round, cctc, major, plain_city)
+          expect(plain_city.extra_tokens.map(&:corporation)).to include(major)
+
+          minor = start_minor!(game, 'M', owner, 'UK')
+          minor_round = token_step_round!(game, minor)
+          expect(special_token(minor_round).actions(shtc)).to eq(['place_token'])
+          place!(minor_round, shtc, minor, port_city)
+          expect(port_city.extra_tokens.map(&:corporation)).to include(minor)
+        end
       end
     end
   end

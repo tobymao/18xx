@@ -8,8 +8,8 @@ module Engine
       module Step
         class Route < Engine::Step::Route
           def help
-            'Corporations must run for highest total revenue. It is illegal to run for less revenue' \
-              ' in order to activate a Mountain Railway or Tunnel Company.'
+            'Corporations must run for highest total revenue. It is illegal to run for less revenue ' \
+              'in order to activate a Mountain Railway or Tunnel Company.'
           end
 
           def process_run_routes(action)

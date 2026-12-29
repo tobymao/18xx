@@ -16,7 +16,7 @@ module Engine
             )
           end
 
-          def takeover_in_progress
+          def takeover_in_progress!
             return true if current_entity
             return false unless (pa = @round.pending_acquisition)
 

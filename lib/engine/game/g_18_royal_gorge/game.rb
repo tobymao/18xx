@@ -407,7 +407,7 @@ module Engine
               remove_when_used_up: true,
             )
             buyer.add_ability(ability)
-            @log << "#{buyer.name} receives #{num_cubes} Coal Cube#{num_cubes == 1 ? '' : 's'} "\
+            @log << "#{buyer.name} receives #{num_cubes} Coal Cube#{'s' unless num_cubes == 1} "\
                     "from #{company.name}"
             active_step.setup_choices if active_step.is_a?(G18RoyalGorge::Step::Route)
             check_for_both_coal_companies!(buyer)
@@ -1202,7 +1202,7 @@ module Engine
 
           return bonus if ghost_towns.zero?
 
-          { revenue: 10 * ghost_towns, description: " (Ghost Town#{ghost_towns == 1 ? '' : 's'})" }
+          { revenue: 10 * ghost_towns, description: " (Ghost Town#{'s' unless ghost_towns == 1})" }
         end
 
         def route_distance_str(route)
@@ -1294,7 +1294,7 @@ module Engine
           )
           company.add_ability(ability)
 
-          @log << "#{company.name} receives #{num_cubes} Coal Cube#{num_cubes == 1 ? '' : 's'} "\
+          @log << "#{company.name} receives #{num_cubes} Coal Cube#{'s' unless num_cubes == 1} "\
                   "for its winning bid of #{format_currency(price)}"
         end
 

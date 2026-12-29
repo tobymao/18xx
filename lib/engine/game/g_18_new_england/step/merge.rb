@@ -12,6 +12,7 @@ module Engine
         class Merge < Engine::Step::Base
           include Engine::Step::TokenMerger
           include Engine::Step::ProgrammerMergerPass
+
           CONVERT_PAR = 100
           REPLACE_TOKEN_PRICE = 40
 
@@ -233,7 +234,7 @@ module Engine
             end
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 

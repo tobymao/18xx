@@ -4,7 +4,6 @@ module Engine
   module Game
     module G18Africa
       module Entities
-        # Special abilities are added in a later stage; values and income are from rules [5].
         COMPANIES = [
           {
             name: 'Cape Wine Co.',
@@ -64,8 +63,6 @@ module Engine
           },
         ].freeze
 
-        # Director's certificate (20%) + 8 ordinary shares = 9 certificates per company [1.3].
-        # The first token is the home token; the market marker is not a token here.
         CORPORATIONS = [
           {
             sym: 'AR',
@@ -248,7 +245,6 @@ module Engine
           },
         ].freeze
 
-        # Printed share price of each company [6]; also its starting Market Value.
         CORPORATION_PRICES = {
           'AR' => 100,
           'CSAR' => 100,

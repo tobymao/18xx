@@ -99,11 +99,11 @@ module Engine
             # company is deleted from @companies when they are won, so we can't loop
             # through @companies instead of @bids.
             @bids.each do |company, bids|
-              resolve_bids_for_company(company, bids)
+              resolve_bids_for_company!(company, bids)
             end
           end
 
-          def resolve_bids_for_company(company, bids)
+          def resolve_bids_for_company!(company, bids)
             return if bids.empty?
 
             high_bid = highest_bid(company)
@@ -151,13 +151,6 @@ module Engine
 
           def max_bid(player, company)
             player.cash - committed_cash(player) + current_bid_amount(player, company)
-          end
-
-          def current_bid_amount(player, company)
-            # Cash is only committed to an auction if the player has made the
-            # currently winning bid. Return zero if they have been outbid.
-            bid = highest_bid(company)
-            bid&.entity == player ? bid.price : 0
           end
         end
       end

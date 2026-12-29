@@ -2,8 +2,11 @@
 
 require '../lib/storage'
 require '../lib/settings'
+require 'lib/hex_choice_selector'
 require 'view/game/axis'
 require 'view/game/hex'
+require 'view/game/hex_choice_selector'
+require 'view/game/map_gestures'
 require 'view/game/map_legend'
 require 'view/game/sea_crossings'
 require 'view/game/tile_confirmation'
@@ -14,6 +17,7 @@ module View
   module Game
     class Map < Snabberb::Component
       include Lib::Settings
+
       needs :game, store: true
       needs :tile_selector, default: nil, store: true
       needs :selected_route, default: nil, store: true
@@ -40,9 +44,11 @@ module View
       def render
         return h(:div, []) if (@layout = @game.layout) == :none
 
-        @hexes = @show_starting_map ? @game.clone([]).hexes : @game.hexes.dup
+        map_game = @show_starting_map ? @game.clone([]) : @game
+        @hexes = map_game.hexes.dup
+        @faded_hexes = map_game.map_faded_hexes
 
-        axes_hexes = @hexes.reject(&:ignore_for_axes)
+        axes_hexes = (@hexes + @faded_hexes).reject(&:ignore_for_axes)
         @cols = compute_axes(axes_hexes.map(&:x))
         @rows = compute_axes(axes_hexes.map(&:y))
 
@@ -82,6 +88,18 @@ module View
           )
         end
         @hexes.compact!
+        @faded_hexes = @faded_hexes.map do |hex|
+          h(
+            Hex,
+            hex: hex,
+            faded: true,
+            opacity: nil,
+            clickable: false,
+            actions: [],
+            routes: [],
+            start_pos: @start_pos,
+          )
+        end
 
         children = [render_map(routes)]
 
@@ -92,6 +110,13 @@ module View
             if @tile_selector.is_a?(Lib::TokenSelector)
               # 1882
               h(TokenSelector, zoom: map_zoom)
+            elsif @tile_selector.is_a?(Lib::HexChoiceSelector)
+              width, height = map_size
+              h(HexChoiceSelector, zoom: map_zoom,
+                                   near_left_edge: left < HexChoiceSelector::EDGE_MARGIN,
+                                   near_right_edge: width - left < HexChoiceSelector::EDGE_MARGIN,
+                                   near_top_edge: top < HexChoiceSelector::EDGE_MARGIN,
+                                   near_bottom_edge: height - top < HexChoiceSelector::BOTTOM_EDGE_MARGIN)
             elsif @tile_selector.role != :map
               # Tile selector not for the map
             elsif @tile_selector.hex.tile != @tile_selector.tile
@@ -143,12 +168,20 @@ module View
           children.unshift(h(:div, props, [selector]))
         end
 
+        commit_zoom = lambda do |zoom|
+          Lib::Storage['map_zoom'] = zoom
+          store(:map_zoom, zoom)
+        end
+
         props = {
+          key: 'map_viewport',
           style: {
             overflow: 'auto',
             margin: '0.5rem 0 0 0',
             position: 'relative',
+            touchAction: 'pan-x pan-y',
           },
+          hook: MapGestures.hooks(map_zoom, commit_zoom),
         }
 
         map_elements = [h(MapZoom, map_zoom: map_zoom), h(:div, props, children), h(MapControls)]
@@ -188,7 +221,7 @@ module View
 
         h(:svg, props, [
           h(:g, { attrs: { transform: "scale(#{@scale})" } }, [
-            h(:g, { attrs: { id: 'map-hexes', transform: "translate(#{map_x} #{map_y})" } }, @hexes),
+            h(:g, { attrs: { id: 'map-hexes', transform: "translate(#{map_x} #{map_y})" } }, @faded_hexes + @hexes),
             h(:g, { attrs: { id: 'map-sea-routes', transform: "translate(#{map_x} #{map_y})" } },
               [h(SeaCrossings, routes: routes, start_pos: @start_pos)]),
             h(Axis,

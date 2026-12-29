@@ -283,7 +283,7 @@ module Engine
           revenues = {}
 
           destination_bonus = routes.map { |r| calculate_shannon_revenue(r, revenues) }.compact
-          destination_bonus.sort_by { |v| v[:revenue] }.reverse&.first
+          destination_bonus.reverse.max_by { |v| v[:revenue] }
         end
 
         def narrow_gauge_revenue(route, stops)
@@ -325,9 +325,9 @@ module Engine
 
           # Bonus for assignments
           tasps = tasps_company&.id
-          revenue += 20 if route.corporation.assigned?(tasps) && (stops.map(&:hex).find { |hex| hex.assigned?(tasps) })
+          revenue += 20 if route.corporation.assigned?(tasps) && stops.map(&:hex).find { |hex| hex.assigned?(tasps) }
           cdspc = cdspc_company&.id
-          revenue += 10 if route.corporation.assigned?(cdspc) && (stops.map(&:hex).find { |hex| hex.assigned?(cdspc) })
+          revenue += 10 if route.corporation.assigned?(cdspc) && stops.map(&:hex).find { |hex| hex.assigned?(cdspc) }
 
           revenue
         end
@@ -344,8 +344,8 @@ module Engine
                   'Narrow gauge track is automatically added to connected revenue centers.']
 
           if shannon
-            help << "#{self.class::SHANNON_COMPANY} automatically adds the value (including Narrow Gauge) of"\
-                    ' Dromod or Limerick to the other city for one train.'
+            help << "#{self.class::SHANNON_COMPANY} automatically adds the value (including Narrow Gauge) of "\
+                    'Dromod or Limerick to the other city for one train.'
           end
           help
         end
@@ -560,8 +560,8 @@ module Engine
           super
           return if @extra_trains.empty?
 
-          @log << "-- Event: Rusted trains become #{@extra_trains.uniq.join(', ')},"\
-                  ' and are available from the bank pool'
+          @log << "-- Event: Rusted trains become #{@extra_trains.uniq.join(', ')}, "\
+                  'and are available from the bank pool'
         end
 
         def get_par_prices(entity, _corp)

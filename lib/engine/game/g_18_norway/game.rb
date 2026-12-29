@@ -301,7 +301,7 @@ module Engine
         end
 
         def routes_revenue(routes)
-          revenue = super(routes)
+          revenue = super
           return 0 if revenue.zero?
           return revenue if routes.empty?
           return revenue unless abilities(routes.first.train.owner, :mail_contract)
@@ -542,16 +542,12 @@ module Engine
           super(route, nil)
         end
 
+        def route_requires_token?(train)
+          !ship?(train)
+        end
+
         def check_route_token(route, token)
-          return if token
-
-          visited = route.visited_stops
-          token = if ship?(route.train)
-                    visited.find { |stop| harbor_token?(stop, route.corporation) || stop.tokened_by?(route.corporation) }
-                  else
-                    visited.find { |stop| stop.tokened_by?(route.corporation) }
-                  end
-
+          token ||= route.visited_stops.any? { |stop| harbor_token?(stop, route.corporation) } if ship?(route.train)
           raise NoToken, 'Route must contain token' unless token
         end
 
@@ -704,10 +700,10 @@ module Engine
           end
         end
 
-        def check_sale_timing(entity, bundle)
+        def check_sale_timing?(entity, bundle)
           return false if @turn <= 1 && !@round.operating?
 
-          super(entity, bundle)
+          super
         end
 
         def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)

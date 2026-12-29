@@ -550,7 +550,7 @@ module Engine
         end
 
         def setup
-          @cached_freight_sets = nil
+          @cached_freight_sets = @cached_freight_key = @cached_freight_ends = nil
           @global_stops = nil
           @deferred_rust = []
           @merging = nil
@@ -716,7 +716,7 @@ module Engine
 
               # sell shares of company until either debt is repaid, or out of those shares
               share_value = effective_price(corp)
-              shares = player.shares_of(corp).sort_by(&:percent)
+              shares = shares_sellable_for_fine(player, corp)
               share_revenue = 0
               while new_fine.positive? && !shares.empty?
                 share = shares.shift
@@ -744,8 +744,8 @@ module Engine
             end
 
             if remaining_fine.positive? && can_sell_any_shares?(player)
-              @log << "-- #{player.name} owes #{format_currency(remaining_fine)} on all obligations and is required"\
-                      ' to sell some or all assets --'
+              @log << "-- #{player.name} owes #{format_currency(remaining_fine)} on all obligations and is required "\
+                      'to sell some or all assets --'
               @round.pending_forced_sales << {
                 entity: player,
                 amount: remaining_fine,
@@ -759,8 +759,14 @@ module Engine
         def can_sell_any_shares?(entity)
           @corporations.any? do |corporation|
             bundles = bundles_for_corporation(entity, corporation)
-            bundles.any? { |bundle| can_dump_share?(entity, bundle) }
+            bundles.any? { |bundle| check_sale_timing?(entity, bundle) && can_dump_share?(entity, bundle) }
           end
+        end
+
+        def shares_sellable_for_fine(player, corporation)
+          held_before_round = player.percent_of(corporation) - @round.players_bought[player][corporation]
+          total = 0
+          player.shares_of(corporation).sort_by(&:percent).take_while { |share| (total += share.percent) <= held_before_round }
         end
 
         def can_dump_share?(entity, bundle)
@@ -845,7 +851,7 @@ module Engine
 
         def purchase_tokens!(corporation, count)
           (count - 2).times { corporation.tokens << Token.new(corporation, price: 0) }
-          corporation.spend((cost = UNCHARTERED_TOKEN_COST * count), @bank)
+          corporation.spend(cost = UNCHARTERED_TOKEN_COST * count, @bank)
           @log << "#{corporation.name} buys #{count} tokens for #{format_currency(cost)}"
         end
 
@@ -867,7 +873,7 @@ module Engine
           elsif upgrade_tokenable?(hex)
             # wait for upgrade
             @log << "#{corporation.name} must upgrade #{hex.name} in order to place home token"
-            @round.upgrade_before_token << corporation
+            @round.upgrade_before_token << corporation unless @round.upgrade_before_token.include?(corporation)
             @round.clear_cache!
           else
             # displace existing token
@@ -988,10 +994,10 @@ module Engine
 
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
-            G1862::Step::HomeUpgrade,
             G1862::Step::OptionShare,
             G1862::Step::RemoveTokens,
             G1862::Step::Merge,
+            G1862::Step::HomeUpgrade,
             G1862::Step::Track,
             G1862::Step::Token,
             G1862::Step::Route,
@@ -1134,7 +1140,7 @@ module Engine
           status << ["Par: #{format_currency(corp.original_par_price.price)}"] if corp.ipoed
           status << ["Phase available: #{start_phase}"] if !@phase.available?(start_phase) && !corp.ipoed
           status << ['Cannot start'] if @phase.available?(start_phase) && !legal_to_start?(corp) && !corp.ipoed
-          status << ["Permits: #{@permits[corp].map(&:to_s).join(',')}"]
+          status << ["Permits: #{@permits[corp].join(',')}"]
           status
         end
 
@@ -1260,7 +1266,7 @@ module Engine
             actual_routes.each_with_index do |s, is|
               next if ir == is
 
-              intersects[ir] << is if (r.visited_stops & s.visited_stops).any?
+              intersects[ir] << is if r.visited_stops.intersect?(s.visited_stops)
             end
             intersects[ir].uniq!
           end
@@ -1278,17 +1284,18 @@ module Engine
           train.distance[0]['pay'] != train.distance[0]['visit']
         end
 
-        def freight_revenue_stops(route, visits)
-          route_set = freight_sets(route.routes).find { |set| set.include?(route) }
-          freight_set_ends(route_set) & [visits.first, visits.last]
+        def freight_revenue_stops(route, visits, set_ends = nil)
+          set_ends ||= freight_set_ends(freight_sets(route.routes).find { |set| set.include?(route) })
+          set_ends & [visits.first, visits.last]
         end
 
         # returns list of combinations of stops
-        def revenue_stop_options(route)
+        def revenue_stop_options(route, ends = nil)
           visits = route.visited_stops
 
           if train_type(route.train) == :freight
-            [freight_revenue_stops(route, visits)]
+            set_ends = ends ? ends[route] || [] : nil
+            [freight_revenue_stops(route, visits, set_ends)]
           else
             # OK, since local trains won't have offboards
             all_stops = visits.select { |n| n.city? || n.offboard? }
@@ -1296,6 +1303,7 @@ module Engine
             length = [all_stops.size, route.train.distance[0]['pay']].min
             all_stops.combination(length) { |c| stop_options << c }
             stop_options = [[]] if stop_options.empty?
+            stop_options = stop_options.map { |stops| stops + visits.select(&:town?) } if train_type(route.train) == :local
             stop_options
           end
         end
@@ -1314,20 +1322,26 @@ module Engine
           stops.sum { |stop| game_route_revenue(stop, route.phase, route.train) }
         end
 
+        def unique_stops(stops)
+          seen = {}
+          stops.reject do |stop|
+            keys = stop.groups.empty? ? [stop] : stop.groups
+            duplicate = keys.any? { |key| seen[key] }
+            keys.each { |key| seen[key] = true }
+            duplicate
+          end
+        end
+
         # Brute force it. Theoretical max combos is 729, but realistic max is order of magnitude lower
-        def global_optimize(routes)
+        def global_optimize(routes, ends = nil)
           return [] if routes.empty?
 
-          route_stops = routes.map { |r| revenue_stop_options(r) }
-          possibilities = if routes.one?
-                            route_stops[0].product
-                          else
-                            route_stops[0].product(*route_stops[1..-1])
-                          end
+          route_stops = routes.map { |r| revenue_stop_options(r, ends) }
+          possibilities = route_stops[0].product(*route_stops[1..-1])
           max_rev = -1
           max_stops = nil
           possibilities.each do |p|
-            rev = stop_revenues(p.flatten.uniq, routes[0]) # any route will do here
+            rev = stop_revenues(unique_stops(p.flatten), routes[0]) # any route will do here
             if rev > max_rev && rev.positive?
               max_rev = rev
               max_stops = p
@@ -1336,7 +1350,7 @@ module Engine
           max_stops
         end
 
-        def optimize_stops(route, _num_pay, _total_stops)
+        def optimize_stops(route)
           return [] if route.routes.empty?
 
           @global_stops ||= global_optimize(route.routes)
@@ -1344,12 +1358,7 @@ module Engine
         end
 
         def compute_local_stops(route, visits)
-          if mn_train?(route.train)
-            towns = visits.select(&:town?)
-            optimize_stops(route) + towns
-          else
-            visits
-          end
+          mn_train?(route.train) ? optimize_stops(route) : visits
         end
 
         def compute_express_stops(route, visits)
@@ -1361,7 +1370,6 @@ module Engine
         end
 
         def compute_stops(route)
-          @cached_freight_sets = nil
           @global_stops = nil
           visits = route.visited_stops
           case train_type(route.train)
@@ -1433,7 +1441,160 @@ module Engine
         end
 
         def freight_sets(routes)
-          @cached_freight_sets ||= build_freight_sets(routes)
+          signature = routes.map { |r| [r.train.name, r.paths.map(&:object_id), r.visited_stops.map(&:object_id)] }
+          key = [routes.map(&:object_id), signature]
+          return @cached_freight_sets if @cached_freight_sets && @cached_freight_key == key
+
+          sets = choose_freight_sets(routes)
+          @cached_freight_key = key
+          @cached_freight_sets = sets
+        end
+
+        def choose_freight_sets(routes)
+          freights = routes.select { |r| train_type(r.train) == :freight && !r.chains.empty? }
+          if freights.empty?
+            @cached_freight_ends = {}
+            return build_freight_sets(routes)
+          end
+
+          groupings = legal_freight_groupings(routes, freights)
+          if groupings.empty?
+            ordered = freights.sort_by { |r| [r.train.name, r.hexes.map(&:id)] }
+            groupings = ordered.permutation.map { |ordered_freights| build_freight_sets(ordered_freights) }.uniq
+          end
+          best_rev = -1
+          best = nil
+          best_ends = nil
+          groupings.each do |grouping|
+            options = grouping.map { |set| freight_set_end_options(set) }
+            options[0].product(*options[1..-1]).each do |choices|
+              ends = {}
+              grouping.each_with_index { |set, index| set.each { |r| ends[r] = choices[index] } }
+              stops = global_optimize(routes, ends)
+              rev = stops ? stop_revenues(unique_stops(stops.flatten), routes[0]) : 0
+              rev += grouping.each_with_index.sum do |set, index|
+                hex_crow_distance(set, *choices[index]) * freight_bonus(choices[index])
+              end
+              next unless rev > best_rev
+
+              best_rev = rev
+              best = grouping
+              best_ends = ends
+            end
+          end
+          @cached_freight_ends = best_ends
+          best
+        end
+
+        def freight_set_end_options(set)
+          nodes = freight_nodes(set)
+          ends = nodes.keys.select { |node| nodes[node].one? }
+          raise GameError, 'Logic error: freight set with only one end' if ends.one?
+
+          ends.empty? ? nodes.keys.map { |node| [node, node] } : [ends]
+        end
+
+        def freight_nodes(set)
+          nodes = Hash.new { |h, k| h[k] = [] }
+          set.each do |r|
+            visits = r.visited_stops
+            nodes[visits.first] << r
+            nodes[visits.last] << r
+          end
+          nodes
+        end
+
+        def legal_freight_groupings(routes, freights)
+          nonpermanent = freights.select { |r| nonpermanent_freight?(r.train) }
+          forced_pairs = offboard_only_freight_pairs(routes, freights)
+          freight_partitions(freights).select do |grouping|
+            grouping.all? { |set| valid_freight_set?(set) } &&
+              nonpermanent_grouping_valid?(grouping, nonpermanent, freights.size > nonpermanent.size) &&
+              forced_pairs.all? { |a, b| grouping.any? { |set| set.include?(a) && set.include?(b) } }
+          end
+        end
+
+        def nonpermanent_grouping_valid?(grouping, nonpermanent, has_permanent)
+          return true if nonpermanent.empty?
+
+          sets = grouping.select { |set| set.any? { |r| nonpermanent.include?(r) } }
+          return false unless sets.one?
+
+          set = sets.first
+          nonpermanent.all? { |r| set.include?(r) } &&
+            (!has_permanent || set.any? { |r| !nonpermanent.include?(r) })
+        end
+
+        def offboard_only_freight_pairs(routes, freights)
+          city_stops = {}
+          routes.each { |r| city_stops[r] = r.visited_stops.select(&:city?) }
+          pairs = []
+          freights.combination(2) do |a, b|
+            visited_a = a.visited_stops
+            visited_b = b.visited_stops
+            next unless [visited_a.first, visited_a.last].intersect?([visited_b.first, visited_b.last])
+            next if visited_a.intersect?(visited_b.select(&:city?))
+            next if connected_through_stations?(city_stops, a, b)
+
+            pairs << [a, b]
+          end
+          pairs
+        end
+
+        def connected_through_stations?(city_stops, a, b)
+          visited = { a => true }
+          queue = [a]
+          until queue.empty?
+            route = queue.shift
+            return true if route == b
+
+            city_stops.each do |other, stops|
+              next if visited[other] || !city_stops[route].intersect?(stops)
+
+              visited[other] = true
+              queue << other
+            end
+          end
+          false
+        end
+
+        def freight_partitions(freights)
+          return [[]] if freights.empty?
+
+          first = freights.first
+          partitions = []
+          freight_partitions(freights[1..-1]).each do |partition|
+            partitions << (partition + [[first]])
+            partition.each_index do |index|
+              new_partition = partition.dup
+              new_partition[index] = [first] + partition[index]
+              partitions << new_partition
+            end
+          end
+          partitions
+        end
+
+        def valid_freight_set?(set)
+          return true if set.size <= 1
+
+          nodes = freight_nodes(set)
+          return false if nodes.any? { |_, routes| routes.size > 2 }
+
+          visited = { set.first => true }
+          queue = [set.first]
+          until queue.empty?
+            route = queue.shift
+            visits = route.visited_stops
+            [visits.first, visits.last].each do |node|
+              nodes[node].each do |other|
+                next if visited[other]
+
+                visited[other] = true
+                queue << other
+              end
+            end
+          end
+          visited.size == set.size
         end
 
         # return sets of end-to-end connected freight trains
@@ -1460,36 +1621,27 @@ module Engine
         def freight_set_ends(set)
           return [] unless set
 
-          ends = []
-          nodes = Hash.new { |h, k| h[k] = [] }
-          set.each do |r|
-            visits = r.visited_stops
-            nodes[visits.first] << r
-            nodes[visits.last] << r
-          end
-          nodes.keys.each { |n| ends << n if nodes[n].one? }
+          nodes = freight_nodes(set)
+          ends = nodes.keys.select { |node| nodes[node].one? }
           raise GameError, 'Logic error: freight set with only one end' if ends.one?
+          return ends unless ends.empty?
 
-          # if no ends, we have a loop: pick first node
-          # FIXME: pick the highest revenue node? Pathological case.
-          ends = [nodes.keys.first, nodes.keys.first] if ends.empty?
-          ends
+          @cached_freight_ends&.[](set.first) || [nodes.keys.first, nodes.keys.first]
         end
 
         # Every non-permanent freight train needs to share it's start and/or end
         # with another non-permanent freight trains and one permanent freight
         # train if it exists
         def check_freight_intersections(routes)
-          @cached_freight_sets = nil
-          freight_sets = freight_sets(routes)
+          sets = build_freight_sets(routes)
           # only one set can have non-perms
-          if freight_sets.count { |set| set.any? { |r| nonpermanent_freight?(r.train) } } > 1
+          if sets.count { |set| set.any? { |r| nonpermanent_freight?(r.train) } } > 1
             raise GameError, 'All non-permanent freight trains need to connect end-to-end'
           end
           # if a set has non-perms, it either must have perms too, or be the only set
-          if (nonperm_set = freight_sets.find { |set| set.any? { |r| nonpermanent_freight?(r.train) } }) &&
+          if (nonperm_set = sets.find { |set| set.any? { |r| nonpermanent_freight?(r.train) } }) &&
               nonperm_set.all? { |r| nonpermanent_freight?(r.train) } &&
-              freight_sets.size > 1
+              sets.size > 1
             raise GameError, 'Non-permanent freight trains must connect to permanent trains'
           end
         end
@@ -1589,7 +1741,7 @@ module Engine
 
             other_stops = r.stops
             return true if other_stops.include?(stop)
-            return true unless (other_stops.flat_map(&:groups) & stop.groups).empty?
+            return true if other_stops.flat_map(&:groups).intersect?(stop.groups)
           end
           false
         end
@@ -1603,8 +1755,9 @@ module Engine
           end_route = set.find { |r| r.visited_stops.include?(setend) }
           # find chain in route that has this end
           end_chain = end_route.chains.find { |c| c[:nodes].include?(setend) }
+          hexes = end_chain[:hexes] || end_chain[:paths].map(&:hex)
           # return previous hex in chain
-          end_chain[:hexes][0] == setend.hex ? end_chain[:hexes][1] : end_chain[:hexes][-2]
+          hexes[0] == setend.hex ? hexes[1] : hexes[-2]
         end
 
         # from https://www.redblobgames.com/grids/hexagons
@@ -1616,6 +1769,8 @@ module Engine
         # between ends. If an end is an offboard, calculate distance as if end
         # is last hex before offboard and add 1
         def hex_crow_distance(set, setend_a, setend_b)
+          return 0 if setend_a == setend_b
+
           hex_a = adjust_end(set, setend_a)
           hex_b = adjust_end(set, setend_b)
 
@@ -1635,12 +1790,8 @@ module Engine
           [0, distance].max
         end
 
-        def freight_bonus(set)
-          if freight_set_ends(set).any? { |n| n.tile.color == :blue }
-            PORT_FREIGHT_BONUS
-          else
-            FREIGHT_BONUS
-          end
+        def freight_bonus(ends)
+          ends.any? { |n| n.tile.color == :blue } ? PORT_FREIGHT_BONUS : FREIGHT_BONUS
         end
 
         # freight trains only count set ends, but add in hex distance bonus - allocate to first train in set
@@ -1657,7 +1808,7 @@ module Engine
           end
           return rev unless route == route_set&.first
 
-          rev + (hex_crow_distance(route_set, set_ends.first, set_ends.last) * freight_bonus(route_set))
+          rev + (hex_crow_distance(route_set, set_ends.first, set_ends.last) * freight_bonus(set_ends))
         end
 
         # only count revenue locations once
@@ -1693,7 +1844,7 @@ module Engine
         def missing_stop(route)
           @global_stops ||= global_optimize(route.routes)
 
-          used_stops = @global_stops[route.routes.index(route)]
+          used_stops = @global_stops[route.routes.index(route)].select { |n| n.city? || n.offboard? }
           all_stops = route.visited_stops.select { |n| n.city? || n.offboard? }
           (all_stops - used_stops).first if all_stops != used_stops
         end
@@ -1882,7 +2033,7 @@ module Engine
           end
 
           # 4. return half of shares, possibly offer to redeem or sell options (half-shares)
-          return if @merge_data[:holders].any? { |holder| return_half_and_swap(holder) }
+          return if @merge_data[:holders].any? { |holder| return_half_and_swap!(holder) }
 
           merge_post_shares # no need to ask player
         end
@@ -1890,7 +2041,7 @@ module Engine
         # called by step after player makes choice about option
         def continue_merge_option(entity)
           remaining_holders = @merge_data[:holders][(@merge_data[:holders].index(entity) + 1)..-1]
-          return if remaining_holders.any? { |holder| return_half_and_swap(holder) }
+          return if remaining_holders.any? { |holder| return_half_and_swap!(holder) }
 
           merge_post_shares # no need to ask player
         end
@@ -1930,7 +2081,7 @@ module Engine
         end
 
         # called only once per entity
-        def return_half_and_swap(entity)
+        def return_half_and_swap!(entity)
           #
           # Deal with directors with less than 60% across affected corps
           #
@@ -2191,7 +2342,7 @@ module Engine
           adjust_president(@merge_data[:corps].first, @merge_data[:holders])
 
           if @merge_data[:type] == :refinance
-            @bank.spend((payment = @merge_data[:corps].first.original_par_price.price * 10), @merge_data[:corps].first)
+            @bank.spend(payment = @merge_data[:corps].first.original_par_price.price * 10, @merge_data[:corps].first)
             @log << "#{@merge_data[:corps].first.name} is reorganized and receives #{format_currency(payment)}"
             return
           end
@@ -2314,6 +2465,7 @@ module Engine
           ns_placed.each { |t| swap_token(survivor, nonsurvivor, t) }
 
           # allow the nonsurvivor to restart later
+          @round.upgrade_before_token.delete(nonsurvivor)
           restart_corporation!(nonsurvivor)
 
           # finally done with Merge/Acquire step
@@ -2332,6 +2484,10 @@ module Engine
         end
 
         def separate_treasury?
+          true
+        end
+
+        def can_buy_treasury_shares?
           true
         end
 

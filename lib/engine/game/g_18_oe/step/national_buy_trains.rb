@@ -32,6 +32,18 @@ module Engine
             'Buy Trains'
           end
 
+          def help
+            return [] unless @game.national?(current_entity)
+
+            [
+              'First, nationals may claim rusted trains from the Locomotive Works, exchange a rusted train for ' \
+              'a higher-level one, or flip a rusted train from its express side to its local side, all for free.',
+              'Then a national may upgrade a rusted train with a non-rusted train from a floated major run by its president; ' \
+              "the bank pays that major half the train's price.",
+              'Claims, exchanges and flips close once a national upgrades a train; upgrades remain available.',
+            ]
+          end
+
           def pass_description
             @acted ? 'Done (Trains)' : 'Skip (Trains)'
           end
@@ -97,7 +109,9 @@ module Engine
             owned_rusted = exchange.owner == entity && exchange.rusted
             raise GameError, "#{exchange.name} is not a rusted train of #{entity.name}" unless owned_rusted
 
-            if train.rusted
+            if train == exchange
+              flip(entity, train, variant)
+            elsif train.rusted
               swap(entity, train, exchange, variant)
             else
               upgrade(entity, train, exchange, variant)
@@ -111,6 +125,15 @@ module Engine
             raise GameError, "#{variant} is not a variant of #{train.name}" unless train.variants.key?(variant)
 
             @game.national_swap_train!(entity, exchange, train, variant)
+          end
+
+          def flip(entity, train, variant)
+            raise GameError, 'Flips are closed after an upgrade' unless @game.national_swaps_open?
+
+            allowed = @game.national_flip_variants(train).include?(variant)
+            raise GameError, "#{train.name} cannot be flipped to #{variant}" unless allowed
+
+            @game.national_flip_train!(entity, train, variant)
           end
 
           def upgrade(entity, train, exchange, variant)

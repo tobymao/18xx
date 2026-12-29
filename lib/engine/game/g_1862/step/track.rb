@@ -122,8 +122,8 @@ module Engine
             num_cities = hex.tile.cities.size
             # allow adding towns to unconnected plain/town tiles
             connected = hex_neighbors(entity, hex) ||
-              (!normal && (color == :green && num_cities.zero? && num_towns < 2)) ||
-              (!normal && (color == :brown && num_cities.zero? && num_towns < 3))
+              (!normal && color == :green && num_cities.zero? && num_towns < 2) ||
+              (!normal && color == :brown && num_cities.zero? && num_towns < 3)
             return nil unless connected
 
             tile_lay = get_tile_lay(entity)

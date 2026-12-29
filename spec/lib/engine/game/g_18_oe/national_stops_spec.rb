@@ -51,6 +51,10 @@ describe 'G18OE national stops (§11.3.10)' do
     it 'keeps Nancy, Dresden and Jassy in their zones' do
       expect(%w[Q38 O52 S76].map { |id| game.region_for_hex(game.hex_by_id(id)) }).to eq(%w[FR PHS BRS])
     end
+
+    it 'puts Palma in Spain' do
+      expect(game.region_for_hex(game.hex_by_id('AB27'))).to eq('SP')
+    end
   end
 
   describe 'stops' do
@@ -176,6 +180,20 @@ describe 'G18OE national stops (§11.3.10)' do
       lay_code!('AD9', 'city=revenue:20;path=a:0,b:_0')
 
       expect(city_linked('AD9', 'SP')).to be(false)
+    end
+  end
+
+  describe 'a city whose only track runs to a junction' do
+    it 'is unlinked' do
+      lay_code!('E26', 'junction;path=a:2,b:_0;path=a:5,b:_0')
+
+      expect(city_linked('D25')).to be(false)
+    end
+  end
+
+  describe 'Alger for the French national' do
+    it 'is linked through a French port on the Sea of Sardinia' do
+      expect(city_linked('AF25', 'FR')).to be(true)
     end
   end
 

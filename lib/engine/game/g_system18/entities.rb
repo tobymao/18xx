@@ -83,8 +83,7 @@ module Engine
 
         def game_corporations
           # start with standard set of corps
-          corps = []
-          S18_CORPORATIONS.each { |c| corps << c.dup }
+          corps = S18_CORPORATIONS.map(&:dup)
 
           send("map_#{map_name}_game_corporations", corps)
         end

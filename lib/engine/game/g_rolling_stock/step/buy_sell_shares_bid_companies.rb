@@ -24,7 +24,7 @@ module Engine
           end
 
           def can_bid_any?(entity)
-            return unless @round.current_actions.empty?
+            return false unless @round.current_actions.empty?
 
             biddable = @game.biddable_companies
             !biddable.empty? && max_bid(entity) >= biddable.min_by(&:value).value
@@ -82,7 +82,7 @@ module Engine
                     else
                       "#{entity.name} auctions #{company.sym} for #{@game.format_currency(price)}"
                     end
-            super(action)
+            super
 
             resolve_bids
           end
@@ -127,8 +127,8 @@ module Engine
           end
 
           def can_buy_any?(entity)
-            return if @auctioning
-            return unless @round.current_actions.empty?
+            return false if @auctioning
+            return false unless @round.current_actions.empty?
 
             @game.share_pool.shares.group_by(&:corporation).each do |_, shares|
               return true if can_buy_shares?(entity, shares)
@@ -144,8 +144,8 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return if @auctioning
-            return unless bundle.owner.share_pool?
+            return false if @auctioning
+            return false unless bundle.owner.share_pool?
 
             entity.cash >= @game.next_price_to_right(bundle.corporation.share_price).price
           end
@@ -165,8 +165,8 @@ module Engine
           end
 
           def can_sell_any?(entity)
-            return if @auctioning
-            return unless @round.current_actions.empty?
+            return false if @auctioning
+            return false unless @round.current_actions.empty?
 
             @game.corporations.any? do |corporation|
               bundles = @game.bundles_for_corporation(entity, corporation)
@@ -175,8 +175,8 @@ module Engine
           end
 
           def can_sell?(entity, bundle)
-            return if @auctioning
-            return unless bundle
+            return false if @auctioning
+            return false unless bundle
             return false unless entity == bundle.owner
             return false unless bundle.shares.one?
 
@@ -194,8 +194,8 @@ module Engine
           end
 
           def can_bid_company?(entity, company)
-            return unless company
-            return if @auctioning && @auctioning != company
+            return false unless company
+            return false if @auctioning && @auctioning != company
 
             @game.biddable_companies.include?(company) && max_bid(entity) >= company.value
           end

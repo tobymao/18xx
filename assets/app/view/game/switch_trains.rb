@@ -41,9 +41,7 @@ module View
       def slots
         return if @slot_checkboxes.empty?
 
-        @slot_checkboxes.keys.map do |k|
-          k if Native(@slot_checkboxes[k]).elm.checked
-        end.compact
+        @slot_checkboxes.keys.select { |k| Native(@slot_checkboxes[k]).elm.checked }
       end
     end
   end

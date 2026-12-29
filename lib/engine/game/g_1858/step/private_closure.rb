@@ -98,7 +98,7 @@ module Engine
 
           def add_choice(choices, corporation, location, footnote)
             k = { 'corporation' => corporation.id, 'from' => location }
-            v = "#{corporation.id} #{location} share#{footnote ? '*' : ''}"
+            v = "#{corporation.id} #{location} share#{'*' if footnote}"
             choices[k] = v
           end
 

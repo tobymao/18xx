@@ -9,7 +9,7 @@ module Engine
       module Map
         LAYOUT = :flat
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def game_tiles
           tiles = {
             '1' => 1,
@@ -165,7 +165,6 @@ module Engine
 
           tiles
         end
-        # rubocop:enable Layout/LineLength
 
         NO_ROTATION_TILES = %w[
           601
@@ -173,66 +172,66 @@ module Engine
 
         def init_location_names
           location_names = {
-            E1: 'Lyon',
-            G1: 'Fréjus',
-            E3: 'Aosta',
-            M3: 'Cuneo',
-            a4: 'Lausanne & Lötschberg',
-            H4: 'Torino',
-            P4: 'Marseille',
-            A5: 'Simplon',
-            I5: 'Asti',
-            F6: 'Vercelli & Novara',
-            J6: 'Alessandria',
-            N6: 'Savona',
-            A7: 'Gotthard',
-            C7: 'Lugano',
-            E7: 'Busto Arsizio',
-            M7: 'Genova',
-            D8: 'Como',
-            F8: 'Milano',
-            H8: 'Pavia',
-            E9: 'Bergamo',
-            I9: 'Piacenza',
-            H10: 'Cremona',
-            P10: 'La Spezia',
-            A11: 'Tirano & Edolo',
-            E11: 'Brescia',
-            K11: 'Parma',
-            H12: 'Mantova',
-            L12: "Reggio nell'Emilia",
-            C13: 'Trento & Brennero',
-            G13: 'Verona',
-            K13: 'Modena',
-            F14: 'Vicenza',
-            L14: 'Bologna',
-            G15: 'Padova',
-            I15: 'Rovigo',
-            K15: 'Ferrara',
-            F16: 'Venezia',
-            D16: 'Treviso',
-            L16: 'Ravenna',
-            N16: 'Forli & Cesena',
-            E17: 'East',
-            O17: 'Adriatic Coast',
+            'E1' => 'Lyon',
+            'G1' => 'Fréjus',
+            'E3' => 'Aosta',
+            'M3' => 'Cuneo',
+            'a4' => 'Lausanne & Lötschberg',
+            'H4' => 'Torino',
+            'P4' => 'Marseille',
+            'A5' => 'Simplon',
+            'I5' => 'Asti',
+            'F6' => 'Vercelli & Novara',
+            'J6' => 'Alessandria',
+            'N6' => 'Savona',
+            'A7' => 'Gotthard',
+            'C7' => 'Lugano',
+            'E7' => 'Busto Arsizio',
+            'M7' => 'Genova',
+            'D8' => 'Como',
+            'F8' => 'Milano',
+            'H8' => 'Pavia',
+            'E9' => 'Bergamo',
+            'I9' => 'Piacenza',
+            'H10' => 'Cremona',
+            'P10' => 'La Spezia',
+            'A11' => 'Tirano & Edolo',
+            'E11' => 'Brescia',
+            'K11' => 'Parma',
+            'H12' => 'Mantova',
+            'L12' => "Reggio nell'Emilia",
+            'C13' => 'Trento & Brennero',
+            'G13' => 'Verona',
+            'K13' => 'Modena',
+            'F14' => 'Vicenza',
+            'L14' => 'Bologna',
+            'G15' => 'Padova',
+            'I15' => 'Rovigo',
+            'K15' => 'Ferrara',
+            'F16' => 'Venezia',
+            'D16' => 'Treviso',
+            'L16' => 'Ravenna',
+            'N16' => 'Forli & Cesena',
+            'E17' => 'East',
+            'O17' => 'Adriatic Coast',
           }
 
-          location_names[:O5] = 'Albenga' if version == 2
+          location_names['O5'] = 'Albenga' if version == 2
 
           unless lite?
             location_names.merge!(
-              S11: 'Livorno',
-              Q13: 'Pistoia & Prato',
-              Q11: 'Pisa',
-              P12: 'Lucca',
-              R14: 'Firenze',
-              S15: 'Arezzo',
-              T14: 'Siena',
-              U13: 'Roma',
+              'S11' => 'Livorno',
+              'Q13' => 'Pistoia & Prato',
+              'Q11' => 'Pisa',
+              'P12' => 'Lucca',
+              'R14' => 'Firenze',
+              'S15' => 'Arezzo',
+              'T14' => 'Siena',
+              'U13' => 'Roma',
             )
           end
 
-          location_names[:P12] = 'Tuscana - Roma' if lite?
+          location_names['P12'] = 'Tuscana - Roma' if lite?
 
           location_names
         end
@@ -245,7 +244,7 @@ module Engine
           game_location_names[coord]
         end
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def game_hexes
           if version == 1
             firenze = 'city=revenue:30,loc:0;city=revenue:30,loc:3;path=a:_0,b:1;path=a:_1,b:2;label=Y'
@@ -457,7 +456,6 @@ module Engine
 
           ghexes
         end
-        # rubocop:enable Layout/LineLength
 
         # just need the hex for one side - code will add the other
         def regions_by_phase

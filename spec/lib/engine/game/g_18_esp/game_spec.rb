@@ -71,7 +71,7 @@ describe Engine::Game::G18ESP::Game do
     describe 'destination connection short-circuits' do
       let(:game) { fixture_at_action(600) }
 
-      def by_graph(corp)
+      def by_graph?(corp)
         return false unless corp&.corporation?
         return true if corp.destination_connected?
 
@@ -82,7 +82,7 @@ describe Engine::Game::G18ESP::Game do
         minor = game.corporations.find { |c| !c.destination }
         expect(minor).not_to be_nil
         expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection(minor)).to be(false)
+        expect(game.check_for_destination_connection?(minor)).to be(false)
       end
 
       it 'answers false without walking while the destination has no track' do
@@ -91,7 +91,7 @@ describe Engine::Game::G18ESP::Game do
         end
         expect(corp).not_to be_nil
         expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection(corp)).to be(false)
+        expect(game.check_for_destination_connection?(corp)).to be(false)
       end
 
       it 'agrees with the graph walk for every corporation' do
@@ -99,7 +99,7 @@ describe Engine::Game::G18ESP::Game do
         game.corporations.each do |corp|
           destination = corp.destination && game.hex_by_id(corp.destination)
           walked += 1 if destination && !destination.tile.paths.empty? && !corp.destination_connected?
-          expect(game.check_for_destination_connection(corp)).to eq(by_graph(corp)), corp.id
+          expect(game.check_for_destination_connection?(corp)).to eq(by_graph?(corp)), corp.id
         end
         expect(walked).to be_positive
       end
@@ -112,7 +112,7 @@ describe Engine::Game::G18ESP::Game do
         gssr = game.corporation_by_id('GSSR')
         expect(game.hex_by_id(gssr.destination).tile.paths).to be_empty
         expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection(gssr)).to be(false)
+        expect(game.check_for_destination_connection?(gssr)).to be(false)
       end
     end
   end

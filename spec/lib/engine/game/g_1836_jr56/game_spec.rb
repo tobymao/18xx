@@ -3,6 +3,7 @@
 require 'spec_helper'
 
 require 'find'
+require 'json'
 
 module Engine
   describe Game::G1836Jr56::Game do
@@ -52,6 +53,31 @@ module Engine
         game.process_action(action, add_auto_actions: true).maybe_raise!
 
         expect(game.raw_actions.size).to be 13
+      end
+    end
+
+    context 'loan interest timing inherited from 1856' do
+      let(:data) { JSON.parse(File.read(File.join(FIXTURES_DIR, '1836jr56', 'hotseat003.json'))) }
+
+      it 'pays interest after skipping routes and before buying a train' do
+        game = Engine::Game.load(data, at_action: 14).maybe_raise!
+        b = game.corporation_by_id('B')
+        logs = game.log.select { |e| e.action_id == 14 }.map { |e| e.message.strip }
+        pay_index = logs.find_index { |log| log.match?(/B pays .*interest/) }
+        expect(pay_index).to be < logs.index('B does not run')
+        expect(b.cash).to eq(415)
+        expect(game.round.paid_interest[b]).to be(true)
+
+        reloaded = Engine::Game.load(
+          data.merge('actions' => JSON.parse(JSON.generate(game.raw_actions)))
+        ).maybe_raise!
+        expect(reloaded.corporation_by_id('B').cash).to eq(415)
+        expect(reloaded.log.to_a.map(&:message)).to eq(game.log.to_a.map(&:message))
+
+        game = Engine::Game.load(data, at_action: 15).maybe_raise!
+        expect(game.log.select { |e| e.action_id == 15 }.map(&:message))
+          .not_to include(a_string_matching(/interest/))
+        expect(game.corporation_by_id('B').cash).to eq(315)
       end
     end
   end

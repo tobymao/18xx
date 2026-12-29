@@ -2,6 +2,7 @@
 
 require 'lib/truncate'
 require 'view/game/actionable'
+require 'view/game/corporation'
 
 module View
   module Game
@@ -11,6 +12,7 @@ module View
       needs :show_other_abilities, default: false, store: true
       needs :combo_checkboxes, default: {}, store: false
       needs :combos_only, default: false
+      needs :selected_corporation, default: nil, store: true
 
       def render
         return render_ability_combos(@game.round.current_entity) if @combos_only
@@ -92,7 +94,7 @@ module View
         views << render_ability_combos(@selected_company) if actions.include?('lay_tile')
         views << h(Exchange) if actions.include?('buy_shares')
         views << h(Map, game: @game) if !@game.round.is_a?(Engine::Round::Operating) &&
-          (actions & %w[lay_tile place_token]).any?
+          actions.intersect?(%w[lay_tile place_token])
         if actions.include?('buy_train') && !@game.round.active_step.respond_to?(:buyable_trains)
           views << h(BuyTrains, show_other_players: false, corporation: @selected_company.owner)
         end
@@ -163,9 +165,26 @@ module View
 
       def render_ability_choice_buttons
         step = @game.round.step_for(@selected_company, 'choose_ability')
-        ability_choice_buttons = step.choices_ability(@selected_company).map do |choice, label|
+        return render_entity_ability_choices(step) if step.respond_to?(:entity_choices_ability)
+
+        render_ability_choices(step.choices_ability(@selected_company))
+      end
+
+      def render_entity_ability_choices(step)
+        cards = step.entity_choices_ability(@selected_company).map do |entity, choices|
+          children = [h(Corporation, corporation: entity)]
+          children << render_ability_choices(choices, column: true) if entity == @selected_corporation
+          h(:div, children)
+        end
+
+        h(:div, { style: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' } }, cards)
+      end
+
+      def render_ability_choices(choices, column: false)
+        ability_choice_buttons = choices.map do |choice, label|
           label ||= choice
           click = lambda do
+            store(:selected_corporation, nil, skip: true)
             process_action(Engine::Action::ChooseAbility.new(
               @selected_company,
               choice: choice,
@@ -178,9 +197,12 @@ module View
             },
             on: { click: click },
           }
+          props[:style][:width] = '100%' if column
           h('button', props, label)
         end
-        h(:div, [*ability_choice_buttons])
+        return h(:div, [*ability_choice_buttons]) unless column
+
+        h(:div, { style: { display: 'flex', flexDirection: 'column', marginTop: '4px' } }, ability_choice_buttons)
       end
 
       def render_ability_combos(entity)

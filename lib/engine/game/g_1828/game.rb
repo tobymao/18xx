@@ -304,8 +304,8 @@ module Engine
           'brown_par' => ['Brown phase pars',
                           '$120 par price is now available'],
           'remove_corporations' => ['Unparred corporations removed',
-                                    'All unparred corporations are removed at the beginning of next stock round.' \
-                                    ' Blocking tokens placed in home stations.']
+                                    'All unparred corporations are removed at the beginning of next stock round. ' \
+                                    'Blocking tokens placed in home stations.']
         ).freeze
 
         VA_COALFIELDS_HEX = 'K11'
@@ -671,10 +671,8 @@ module Engine
           super
         end
 
-        def check_route_token(route, token)
-          return true if route.corporation.id == 'C&P'
-
-          super
+        def route_requires_token?(train)
+          train_owner(train).id != 'C&P'
         end
 
         def city_tokened_by?(city, entity)
@@ -683,9 +681,12 @@ module Engine
           super
         end
 
-        def place_home_token(corporation)
-          if corporation.system? && !corporation.tokens.first&.used
-            corporation.corporations.each do |c|
+        def place_home_token(corporation, only = nil)
+          if corporation.system?
+            (only ? [only] : corporation.corporations).each do |c|
+              hex = hex_by_id(c.coordinates)
+              next if hex.tile.cities.any? { |city| city.tokened_by?(corporation) }
+
               token = Engine::Token.new(c)
               c.tokens << token
               place_home_token(c)
@@ -702,7 +703,7 @@ module Engine
               end
             end
           else
-            super
+            super(corporation)
           end
         end
 
@@ -741,7 +742,7 @@ module Engine
           end
         end
 
-        def remove_train(train)
+        def remove_train(train, exported: false)
           super
 
           train.owner.remove_train(train) if train.owner&.system?
@@ -755,6 +756,16 @@ module Engine
 
         def purchasable_companies(entity = nil)
           return [] if entity&.minor?
+
+          super
+        end
+
+        def check_connected(route, corporation)
+          if route_includes_coalfields?(route) && !coal_marker?(corporation)
+            raise GameError, 'route to Virginia Coalfields requires Coal Marker'
+          end
+
+          raise GameError, 'route must include laid tile' if corporation.id == 'C&P' && !route_uses_tile_lay?(route)
 
           super
         end
@@ -863,28 +874,18 @@ module Engine
           new_market_price
         end
 
-        def check_connected(route, corporation)
-          if route_includes_coalfields?(route) && !coal_marker?(corporation)
-            raise GameError, 'route to Virginia Coalfields requires Coal Marker'
-          end
-
-          raise GameError, 'route must include laid tile' if corporation.id == 'C&P' && !route_uses_tile_lay(route)
-
-          super
-        end
-
         def route_includes_coalfields?(route)
           route.connection_hex_ids.include?(self.class::VA_COALFIELDS_HEX)
         end
 
-        def route_uses_tile_lay(route)
+        def route_uses_tile_lay?(route)
           stops = route.visited_stops
           tile = @round.laid_hexes.first&.tile
 
-          return !(stops & tile.nodes).empty? unless tile.nodes.empty?
+          return stops.intersect?(tile.nodes) unless tile.nodes.empty?
 
           tile.paths.each do |path|
-            path.walk { |p| return true unless (stops & p.nodes).empty? }
+            path.walk { |p| return true if stops.intersect?(p.nodes) }
           end
 
           false

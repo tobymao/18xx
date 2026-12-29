@@ -26,7 +26,7 @@ module Engine
         end
 
         def city_tokened_by?(city, entity)
-          return true if national?(entity) && region_for_hex(city.hex) == entity_track_rights_zone(entity)
+          return true if national?(entity) && national_zones(entity).include?(region_for_hex(city.hex))
 
           super
         end
@@ -35,12 +35,7 @@ module Engine
           corporations.select { |corporation| corporation.floated? && corporation.type == :major && corporation.owner == player }
         end
 
-        def national_formation_phase?(name)
-          self.class::NATIONAL_FORMATION_PHASES.include?(name)
-        end
-
         def start_national_formation!(buyer)
-          clear_rusted_at_phase_change!
           order = @players.include?(buyer) ? @players.rotate(@players.index(buyer)) : @players
           @national_formation_queue = order.reject { |player| national_candidates(player).empty? }
         end
@@ -51,7 +46,12 @@ module Engine
 
         def national_formation_done!(player)
           @national_formation_queue.delete(player)
-          clear_rusted_at_phase_change! if @national_formation_queue.empty?
+          finish_national_formation! if @national_formation_queue.empty?
+        end
+
+        def finish_national_formation!
+          clear_rusted_at_phase_change!
+          remove_2_plus_2s_replaced_by_pullmans!
         end
 
         def forced_national_choice
@@ -61,8 +61,7 @@ module Engine
         def forced_national_conversion?(major)
           return false if major.type != :major || !major.floated? || !trainless?(major)
 
-          price = forced_train_price(major)
-          !price.nil? && major.cash + major.owner.cash < price
+          total_emr_buying_power(major.owner, major) < @depot.min_depot_price(major)
         end
 
         def force_national!(major)
@@ -77,21 +76,24 @@ module Engine
           @log << "#{major.name} forms a national (#{entity_track_rights_zone(major)})"
           major.spend(major.cash, @bank) if major.cash.positive?
           move_corporation_treasury_shares_to_open_market!(major)
-          discard_pullman!(major) if pullman(major)
+          discard_pullman!(major)
+          give_national_pullman!(major)
           remove_corporation_tokens!(major)
           remove_corporation_port_authorities!(major)
           remove_corporation_orient_express_marker!(major)
-          remove_corporation_pass_through_tokens!(major)
           abandon_corporation_merged_minors!(major)
           major.type = :national
-          nationalize_swift_metropolitan_train! if major.trains.include?(@swift_metropolitan_train)
+          remove_swift_metropolitan_marker! if major.trains.include?(@swift_metropolitan_train)
           return_corporation_rusted_trains!(major)
           clear_graph
         end
 
-        def nationalize_swift_metropolitan_train!
-          @swift_metropolitan_train.extra = false
-          @swift_metropolitan_train = nil
+        def give_national_pullman!(national)
+          index = extended_pullman_count + @corporations.count { |corporation| national?(corporation) }
+          train = G18OE::Train.new(name: self.class::PULLMAN, distance: 0, price: 0, index: index, extra: true)
+          train.owner = national
+          national.trains << train
+          @log << "#{national.name} takes its pre-printed Pullman"
         end
 
         def move_corporation_treasury_shares_to_open_market!(corporation)
@@ -105,12 +107,9 @@ module Engine
 
         def remove_corporation_tokens!(corporation)
           wcf_position = wcf_position_token?(corporation)
-          corporation.tokens.each(&:remove!)
+          corporation.tokens.dup.each { |token| remove_token_from_play!(token) }
           corporation.tokens.clear
-          return unless wcf_position
-
-          place_wcf_placeholder!
-          @log << "Lille's White Cliffs Ferry position is open again (§11.2.2)"
+          reopen_wcf_position! if wcf_position
         end
 
         def remove_corporation_port_authorities!(corporation)
@@ -119,14 +118,6 @@ module Engine
 
         def remove_corporation_orient_express_marker!(corporation)
           @orient_express_markers.delete(corporation)
-        end
-
-        def remove_corporation_pass_through_tokens!(corporation)
-          @pass_through_tokens.select { |_company, token| token.corporation == corporation }.each do |company, token|
-            token.remove!
-            @pass_through_tokens.delete(company)
-          end
-          @pass_through_city_cache = nil
         end
 
         def abandon_corporation_merged_minors!(corporation)
@@ -185,6 +176,36 @@ module Engine
           NationalRevenue.new(self, corporation)
         end
 
+        def national_capacity_text(corporation)
+          revenue = national_revenue(corporation)
+          cities = "#{revenue.city_capacity} cities"
+          cities += " (#{revenue.doubled_capacity} doubled)" if revenue.doubled_capacity.positive?
+          towns = revenue.town_capacity
+          text = "Capacity: #{cities}"
+          towns.positive? ? "#{text}, #{towns} towns" : text
+        end
+
+        def national_zones(corporation)
+          zone = entity_track_rights_zone(corporation)
+          [zone] + self.class::NATIONAL_SERVICE_ZONES.fetch(zone, [])
+        end
+
+        def national_zone_hexes(corporation)
+          zones = national_zones(corporation)
+          zones
+            .flat_map { |zone| self.class::NATIONAL_REGION_HEXES[zone] }
+            .uniq
+            .filter_map { |id| hex_by_id(id) }
+            .select { |hex| zones.include?(region_for_hex(hex)) }
+        end
+
+        def national_red_zones(corporation)
+          national_zone_hexes(corporation)
+            .select { |hex| hex.tile.color == :red }
+            .filter_map(&:location_name)
+            .uniq
+        end
+
         def national_filler_city_revenue
           self.class::NATIONAL_FILLER_CITY_REVENUE
         end
@@ -212,12 +233,18 @@ module Engine
           swaps = national_swaps_open? ? national_claimable_trains : []
           upgrades = national_upgrade_trains(national).uniq { |t| [t.owner, t.name] }
           owned.flat_map do |rusted|
+            flip_entries = (national_swaps_open? ? national_flip_variants(rusted) : [])
+              .map { |variant_name| [rusted, rusted, variant_name, 0] }
             swap_entries = swaps.select { |train| train.level > rusted.level }.flat_map do |train|
               train.variants.keys.map { |variant_name| [rusted, train, variant_name, 0] }
             end
             upgrade_entries = upgrades.map { |train| [rusted, train, train.name, 0] }
-            swap_entries + upgrade_entries
+            flip_entries + swap_entries + upgrade_entries
           end
+        end
+
+        def national_flip_variants(train)
+          train.variants.keys - [train.sym, train.name]
         end
 
         def national_claim_train!(national, train, variant)
@@ -231,6 +258,12 @@ module Engine
           train.variant = variant
           buy_train(national, train, :free)
           @log << "#{national.name} exchanges a rusted #{rusted.name} for a rusted #{train.name}"
+        end
+
+        def national_flip_train!(national, train, variant)
+          side = train.name
+          train.variant = variant
+          @log << "#{national.name} flips a rusted #{side} to #{train.name}"
         end
 
         def national_upgrade_train!(national, rusted, train)

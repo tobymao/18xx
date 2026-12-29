@@ -354,7 +354,7 @@ Only `Graph#compute` passes a pruner. Other callers of `walk` need every
 - `AutoRouter` and `Route#get_node_chains` build every possible chain of track
   between stops.
 - 1870's destination check looks for a route home that is short enough.
-- 1828's `route_uses_tile_lay` checks whether a route uses the tile just laid.
+- 1828's `route_uses_tile_lay?` checks whether a route uses the tile just laid.
 
 These callers leave `pruner` as `nil`, and the walk behaves as it did before.
 

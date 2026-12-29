@@ -13,7 +13,7 @@ module Engine
             return [] unless entity == current_entity
 
             minor_corps = @game.corporate_card_minors(entity)
-            if minor_corps.size.zero? ||
+            if minor_corps.empty? ||
               (minor_corps.size == 1 && !minor_corps.first.trains.empty? && entity.trains.empty?)
               return []
             end

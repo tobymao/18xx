@@ -14,8 +14,8 @@ module Engine
           '5' => 15,
           '6' => 25,
           '7' => 14,
-          '8' => 88,
-          '9' => 90,
+          '8' => 'unlimited',
+          '9' => 'unlimited',
           '12' => 10,
           '13' => 8,
           '57' => 19,
@@ -33,8 +33,8 @@ module Engine
           '147' => 13,
           '201' => 9,
           '202' => 18,
-          '205' => 17,
-          '206' => 17,
+          '205' => 18,
+          '206' => 18,
           '207' => 12,
           '208' => 9,
           '544' => 8,
@@ -203,7 +203,7 @@ module Engine
             {
               'count' => 1,
               'color' => 'brown',
-              'code' => 'city=revenue:80,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
+              'code' => 'city=revenue:90,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
                         'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=B',
             },
           'OE28' =>
@@ -239,7 +239,7 @@ module Engine
             },
           'OE33' =>
             {
-              'count' => 11,
+              'count' => 10,
               'color' => 'brown',
               'code' => 'city=revenue:60,slots:2;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
                         'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y',
@@ -281,7 +281,7 @@ module Engine
               'count' => 1,
               'color' => 'gray',
               'code' => 'city=revenue:100,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
-                        'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=B',
+                        'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=C',
             },
           'OE40' =>
             {
@@ -309,7 +309,7 @@ module Engine
             },
           'OE44' =>
             {
-              'count' => 11,
+              'count' => 10,
               'color' => 'gray',
               'code' => 'city=revenue:80,slots:2;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;'\
                         'path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y',
@@ -355,7 +355,7 @@ module Engine
           'P19' => 'Brest',
           'P29' => 'Rouen',
           'P33' => 'Reims',
-          'P37' => 'Luxembourg',
+          'P37' => 'Luxemburg',
           'Q26' => 'Le Mans',
           'Q30' => 'Paris',
           'Q38' => 'Nancy',
@@ -407,7 +407,7 @@ module Engine
           'AD13' => 'Almería',
           'AD15' => 'Lorca',
           'AD17' => 'Cartagena',
-          'U6' => 'A Coruña',
+          'U6' => 'A Coruña and Santiago',
           'AC6' => 'Jerez de la Frontera and Cádiz',
           # Scandinavia
           'C48' => 'Christiania',
@@ -568,7 +568,7 @@ module Engine
           'AA62' => 'Shkodër',
           'AA84' => 'Scutari',
           'AB69' => 'Salonica',
-          'AC64' => 'Ioannina',
+          'AC64' => 'Ioánnina',
           'AC68' => 'Larissa',
           # Turkey / Greece
           'AB83' => 'Bursa',
@@ -598,6 +598,35 @@ module Engine
           'AF25' => 'Alger',
           'AG40' => 'Tunis',
           'AH87' => 'Alexandria & Suez',
+        }.freeze
+
+        BALKAN_REGION_HEXES = {
+          'BRS' => %w[R75 S74 S76 T75 T77 U74 U76 U78 U80 V69 V71 V73 V75 V77 V79 W62 W64 W66 W68 W70 W72 W74 W76 W78
+                      X63 X65 X67 X69 X71 X73 X75 X77 Y60 Y64 Y66 Y68 Y70 Y72 Y74 Y76 Y78 Z61 Z65 Z67 Z69 Z71 Z73 Z75],
+          'OTT' => %w[Z63 Z65 Z67 Z73 Z75 Z77 Z79 AA62 AA64 AA66 AA68 AA70 AA72 AA74 AA76 AA78 AA80 AA82 AA84 AA86
+                      AB63 AB65 AB67 AB69 AB71 AB77 AB83 AB85 AC64 AC66 AC68 AC76 AC78 AC80 AC82 AC84 AC86
+                      AD65 AD79 AD81 AD83 AD85 AD87 AE80 AE82 AE84 AE86 AF81 AF83 AF85 AF87],
+          'GR' => %w[AC68 AD65 AD67 AD69 AD71 AE68 AE70 AE72 AF67 AF69 AG68 AG70],
+        }.freeze
+
+        MAP_BOARD_COLUMNS = { west: 0..46, east: 46..88 }.freeze
+
+        SCENARIO_RED_ZONE_TILES = {
+          'Paris' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'P' },
+          'London' => { revenue: 'yellow_30|green_60|brown_90|gray_120', label: 'L' },
+          'Wien' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'A' },
+          'Madrid' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'A' },
+          'Berlin' => { revenue: 'yellow_30|green_60|brown_90|gray_120', label: 'B' },
+          'Sankt-Peterburg' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'S' },
+          'Napoli' => { revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'N' },
+          'München' => {
+            color: :yellow,
+            code: 'city=revenue:30;path=a:0,b:_0;path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=Y;' \
+                  'border=edge:1,type:impassable,color:red;border=edge:2,type:impassable,color:red',
+          },
+          'Constantinople' => {
+            revenue: 'yellow_30|green_50|brown_80|gray_100', label: 'C', port: :public, sea_zones: 2
+          },
         }.freeze
 
         PATRONAGE_TILES = {
@@ -652,7 +681,7 @@ module Engine
           white: {
             %w[
               A66 A68 A70 B47 B49 B55 B57 B63 B65 B69 B79 C46 C54 C56 C78
-              C80 D45 D55 D71 D73 D79 D85 E42 E48 E58 E66 E68 E74 E76 E80
+              C80 D45 D55 D71 D73 D79 D85 E42 E58 E66 E68 E74 E76 E80
               E84 E86 F51 F55 F69 F71 F75 F81 F83 F85 G50 G52 G54 G56 G70
               G72 G76 G78 G80 G82 G86 H19 H27 H43 H45 H53 H65 H67 H69 H75
               H77 H79 H81 I18 I28 I68 I74 I78 I82 J75 J79 J81 J83 J85 J87
@@ -666,10 +695,10 @@ module Engine
               S80 S82 T25 T29 T31 T55 T57 T59 T63 T65 U8 U22 U26 U28 U54
               U58 U60 V7 V23 V25 V33 V43 V57 V59 V75 W10 W12 W14 W16 W26 W28
               W30 W34 W56 W58 W72 W78 X5 X9 X17 X21 X29 X43 X49 X75 X77 Y2
-              Y4 Y16 Y18 Y22 Y24 Y46 Y50 Y72 Y74 Y76 Z5 Z7 Z9 Z11 Z15 Z17
-              Z19 Z45 Z51 Z79 AA2 AA6 AA8 AA14 AA16 AA22 AA48 AA54 AA70 AA74
+              Y4 Y16 Y18 Y22 Y24 Y46 Y50 Y72 Y74 Z5 Z7 Z9 Z11 Z15 Z17
+              Z19 Z45 Z51 AA2 AA6 AA8 AA14 AA16 AA22 AA48 AA54 AA74
               AA76 AA78 AA80 AB1 AB5 AB11 AB17 AB41 AB63 AC18 AC38 AC78 AC80
-              AC82 AC86 AD5 AD11 AD67 AD69 AD85 AD87 AE86 AF67 AF81 AF85
+              AC82 AC86 AD5 AD11 AD69 AD85 AD87 AE86 AF67 AF81 AF85
               AG52 R53 R59 R67 S68
             ] => '',
 
@@ -677,7 +706,7 @@ module Engine
             ['O38'] => 'partition=a:0,b:3,type:province',
             # FR/PHS intra-hex
             ['N37'] => 'partition=a:2,b:5,type:province',
-            ['Q38'] => 'city=revenue:0;partition=a:0,b:3,type:province',
+            ['Q38'] => 'city=revenue:0,loc:1;partition=a:0,b:3,type:province',
             ['S36'] => 'border=edge:5,type:province',
             ['T35'] => 'border=edge:4,type:province',
             ['R39'] => 'upgrade=cost:30,terrain:hill;partition=a:2,b:5,type:province,length:0.5;' \
@@ -730,6 +759,8 @@ module Engine
             ['V67'] => 'upgrade=cost:60,terrain:mountain;border=edge:0,type:province',
             ['W64'] => 'city=revenue:0;border=edge:2,type:province;border=edge:3,type:province',
             ['W66'] => 'upgrade=cost:60,terrain:mountain;border=edge:2,type:province;border=edge:3,type:province',
+            ['W68'] => 'upgrade=cost:45,terrain:hill;partition=a:2,b:5,type:province,length:0.5;' \
+                       'partition=a:3,b:0,type:province,length:0.5',
             ['W60'] => 'border=edge:4,type:province',
             ['W62'] => 'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province;' \
                        'border=edge:3,type:province',
@@ -738,10 +769,11 @@ module Engine
             ['X63'] => 'upgrade=cost:45,terrain:hill;border=edge:0,type:province;border=edge:1,type:province',
             ['Y62'] => 'upgrade=cost:45,terrain:hill;border=edge:0,type:province;border=edge:3,type:province;' \
                        'border=edge:5,type:province',
-            ['Y64'] => 'town=revenue:0;upgrade=cost:45,terrain:hill;partition=a:2,b:5,type:province,length:0.5;' \
-                       'partition=a:1,b:4,type:province,length:0.5',
-            ['Z61'] => 'upgrade=cost:45,terrain:hill;border=edge:3,type:province',
-            ['Z63'] => 'upgrade=cost:30,terrain:hill;border=edge:2,type:province',
+            ['Y64'] => 'town=revenue:0,loc:1;upgrade=cost:45,terrain:hill;partition=a:2,b:5,type:province,length:0.5;' \
+                       'partition=a:1,b:4,type:province,length:0.5;border=edge:0,type:province',
+            ['Z61'] => 'upgrade=cost:45,terrain:hill;border=edge:3,type:province;border=edge:4,type:province',
+            ['Z63'] => 'upgrade=cost:30,terrain:hill;border=edge:1,type:province;border=edge:2,type:province;' \
+                       'border=edge:3,type:province',
             ['Y60'] => 'upgrade=cost:60,terrain:mountain;partition=a:0,b:3,type:province,length:0.5;' \
                        'partition=a:5,b:2,type:province,length:0.5',
             ['V69'] => 'upgrade=cost:45,terrain:hill;partition=a:1,b:4,type:province',
@@ -750,6 +782,22 @@ module Engine
                        'partition=a:2,b:5,type:province,length:0.5',
             ['S74'] => 'border=edge:2,type:province;partition=a:0,b:3,type:province,length:0.5;' \
                        'partition=a:2,b:5,type:province,length:0.5',
+            # Bulgaria/Romania/Serbia and Ottoman Empire border
+            ['Y76'] => 'border=edge:5,type:province',
+            ['Y78'] => 'upgrade=cost:30,terrain:water;border=edge:0,type:province;border=edge:5,type:province',
+            ['Z65'] => 'upgrade=cost:45,terrain:hill;partition=a:2,b:5,type:province,length:0.5;' \
+                       'partition=a:4,b:1,type:province,length:0.5',
+            ['Z67'] => 'upgrade=cost:60,terrain:mountain;partition=a:2,b:5,type:province',
+            ['Z69'] => 'upgrade=cost:30,terrain:hill;border=edge:0,type:province;border=edge:5,type:province',
+            ['Z71'] => 'upgrade=cost:45,terrain:hill;border=edge:0,type:province;border=edge:5,type:province',
+            ['Z73'] => 'town=revenue:0,loc:2.5;upgrade=cost:30,terrain:hill;' \
+                       'partition=a:1,b:4,type:province,length:0.5;partition=a:5,b:2,type:province,length:0.5',
+            ['Z75'] => 'upgrade=cost:30,terrain:hill;partition=a:1,b:4,type:province',
+            ['Z77'] => 'upgrade=cost:30,terrain:water;border=edge:2,type:province;border=edge:3,type:province',
+            ['Z79'] => 'border=edge:2,type:province',
+            ['AA68'] => 'upgrade=cost:30,terrain:hill;border=edge:3,type:province',
+            ['AA70'] => 'border=edge:2,type:province;border=edge:3,type:province',
+            ['AA72'] => 'upgrade=cost:45,terrain:hill;border=edge:2,type:province',
             # RU South border
             ['U78'] => 'town=revenue:0;upgrade=cost:45,terrain:river;partition=a:3,b:0,type:province,length:0.5;' \
                        'partition=a:5,b:2,type:province,length:0.5',
@@ -758,7 +806,8 @@ module Engine
             ['T79'] => 'upgrade=cost:45,terrain:river;border=edge:1,type:province',
             ['T77'] => 'upgrade=cost:45,terrain:river;border=edge:3,type:province;border=edge:4,type:province',
             ['S78'] => 'city=revenue:0;border=edge:0,type:province',
-            ['S76'] => 'city=revenue:0;partition=a:3,b:0,type:province,length:0.5;partition=a:5,b:2,type:province,length:0.5',
+            ['S76'] => 'city=revenue:0,loc:1;' \
+                       'partition=a:3,b:0,type:province,length:0.5;partition=a:5,b:2,type:province,length:0.5',
             ['R75'] => 'border=edge:1,type:province;partition=a:2,b:5,type:province',
             # Other
             ['I44'] => 'border=edge:5,type:province',
@@ -811,6 +860,10 @@ module Engine
                        'partition=a:3,b:0,type:province,length:0.5;partition=a:5,b:2,type:province,length:0.5',
             ['U48'] => 'border=edge:3,type:province;border=edge:4,type:province',
             ['U50'] => 'border=edge:1,type:province',
+            ['AC66'] => 'upgrade=cost:30,terrain:hill;border=edge:5,type:province',
+            ['AC68'] => 'town=revenue:0,loc:5.5;partition=a:1,b:4,type:province',
+            ['AD65'] => 'upgrade=cost:30,terrain:hill;partition=a:1,b:4,type:province',
+            ['AD67'] => 'border=edge:2,type:province',
             ['W20'] => 'upgrade=cost:45,terrain:hill;border=edge:3,type:province',
             ['X23'] => 'upgrade=cost:120,terrain:mountain;border=edge:3,type:province',
             ['Y26'] => 'border=edge:3,type:province',
@@ -853,6 +906,7 @@ module Engine
             ['K50'] => 'border=edge:2,type:impassable',
             # North Sea — Danish coast
             ['D47'] => 'town=revenue:0;border=edge:4,type:impassable;border=edge:5,type:impassable',
+            ['E48'] => 'border=edge:2,type:impassable',
             ['D49'] => 'border=edge:1,type:impassable',
             ['D51'] => 'town=revenue:0;border=edge:5,type:impassable;upgrade=cost:30,terrain:water',
             ['D53'] => 'town=revenue:0;border=edge:0,type:impassable;upgrade=cost:30,terrain:water',
@@ -873,7 +927,7 @@ module Engine
               AC10 AC12 AC20 AD15 L43 M48 M56 P43 Q56 Q72
               S40 T61 Q42 R57 R65 S66 U56 U62 X55 V45 Y44 AA52
               AB55 D69 D75 D83 E70 F73 G84 H71 H85 I80
-              K68 L79 L87 N65 N83 Q84 W70 AA84 AC68 AC84 AG68
+              K68 L79 L87 N65 N83 Q84 W70 AA84 AC84 AG68
               AF87 H51 AB39 X35 X37 C64 G46 H55 K60 P19 V47
             ] => 'town=revenue:0',
             # Towns — mountain terrain
@@ -881,7 +935,7 @@ module Engine
             ['I26'] => 'town=revenue:0;upgrade=cost:30,terrain:hill',
             %w[E26 E28] => 'town=revenue:0;upgrade=cost:45,terrain:hill',
             ['J23'] => 'town=revenue:0;upgrade=cost:45,terrain:hill',
-            ['X25'] => 'town=revenue:0;upgrade=cost:60,terrain:mountain;' \
+            ['X25'] => 'town=revenue:0,loc:3.5;upgrade=cost:60,terrain:mountain;' \
                        'partition=a:2,b:5,type:province',
             # Towns — water terrain
             ['L23'] => 'town=revenue:0;upgrade=cost:45,terrain:river',
@@ -890,8 +944,7 @@ module Engine
             %w[J29 M26 W32
                N41 Q46 U64 W46 AF53
                J77 P77 AC6 C58 U6] => 'double_town=revenue:0',
-            ['T37'] => 'double_town=revenue:0;upgrade=cost:45,terrain:hill;' \
-                       'partition=a:3,b:0,type:province,length:0.5;partition=a:5,b:2,type:province,length:0.5;' \
+            ['T37'] => 'double_town=revenue:0;upgrade=cost:45,terrain:hill;partition=a:1,b:5,type:province;' \
                        'border=edge:1,type:province;border=edge:2,type:province',
             # Cities — no label, no terrain
             %w[
@@ -922,7 +975,7 @@ module Engine
             ['U32'] => 'city=revenue:0;upgrade=cost:30,terrain:hill',
             ['AD9'] => 'city=revenue:0;upgrade=cost:30,terrain:hill',
             ['D57'] => 'city=revenue:0;upgrade=cost:30,terrain:water',
-            ['AA82'] => 'city=revenue:20;city=revenue:20;upgrade=cost:45,terrain:river;' \
+            ['AA82'] => 'city=revenue:20,routable:1;city=revenue:20,routable:1;upgrade=cost:45,terrain:river;' \
                         'label=C;path=a:2,b:_0;icon=image:18_oe/offshore_docks,sticky:1',
             ['U24'] => 'city=revenue:10,routable:1;icon=image:18_oe/offshore_docks,sticky:1',
             ['I20'] => 'city=revenue:10;path=a:4,b:_0',
@@ -968,7 +1021,7 @@ module Engine
                        'partition=a:1,b:4,type:province,length:0.5;partition=a:5,b:2,type:province,length:0.5',
             ['Q52'] => 'town=revenue:0;upgrade=cost:45,terrain:hill',
             ['S42'] => 'city=revenue:0;upgrade=cost:30,terrain:hill',
-            ['S46'] => 'town=revenue:0;upgrade=cost:60,terrain:mountain;' \
+            ['S46'] => 'town=revenue:0,loc:5.5;upgrade=cost:60,terrain:mountain;' \
                        'partition=a:1,b:4,type:province',
             ['S50'] => 'city=revenue:0;upgrade=cost:30,terrain:hill;border=edge:2,type:province',
             ['T39'] => 'town=revenue:0;upgrade=cost:120,terrain:mountain',
@@ -977,7 +1030,6 @@ module Engine
             ['X45'] => 'city=revenue:0;label=Y;upgrade=cost:30,terrain:hill',
             ['X59'] => 'town=revenue:0;upgrade=cost:30,terrain:hill',
             ['Y66'] => 'town=revenue:0;upgrade=cost:45,terrain:hill',
-            ['Z73'] => 'town=revenue:0;upgrade=cost:30,terrain:hill',
 
             # Terrain — water
             %w[G16 G20 I14] => 'upgrade=cost:30,terrain:water',
@@ -990,7 +1042,7 @@ module Engine
               C50 C52 E82 F77 F79 G64 G66 G74 H73 I70 I72
               L69 L71 L75 L77 M74 M76 M78 M80 N39 N69 N71 N73
               N75 N77 N79 P41 P83 P87 R87 V77 W76 X69 X71
-              X73 Y78 Z77 Z23 AE70
+              X73 Z23 AE70
             ] => 'upgrade=cost:30,terrain:water',
             %w[
               A72 A74 C42 C76 E50 E54 E72 G44 K44 N81 O82 Q20
@@ -1003,21 +1055,21 @@ module Engine
             # Terrain — mountain
             %w[
               B51 B53 H83 I84 I86 J71 K72 O46 P45 Q70 S62
-              S70 T33 U10 W54 X65 Z69 Z75 AA68 AB13 AB53 AC66
-              AD65 AF69 AG50
+              S70 T33 U10 W54 X65 AB13 AB53 AF69
+              AG50
             ] => 'upgrade=cost:30,terrain:hill',
             %w[
               A48 A50 A52 N45 O42 O44 Q60 Q62 Q64 Q68 R61
               R69 T67 T71 T73 U30 U66 V9 V13
-              V29 V35 W36 W42 W44 W68 X7 X15 X47 X57
-              X67 Y6 Y48 Y68 Z21 Z49 Z65 Z71
-              AA10 AA12 AA50 AA64 AA72 AB7 AB9 AB19 AB65 AB67 AC14
+              V29 V35 W36 W42 W44 X7 X15 X47 X57
+              X67 Y6 Y48 Y68 Z21 Z49
+              AA10 AA12 AA50 AA64 AB7 AB9 AB19 AB65 AB67 AC14
               AC54 AD55 AD81 AD83 AE80 AF83
             ] => 'upgrade=cost:45,terrain:hill',
             %w[
               A44 A46 C44 D43 R71 S52 S54 S72 T51 U36
               U68 V11 V31 W8 X19 Y8
-              Y10 Y12 Z67 AA66 AA86 AB15 AB85 AE82 AE84 AF51
+              Y10 Y12 AA66 AA86 AB15 AB85 AE82 AE84 AF51
               AA18
             ] => 'upgrade=cost:60,terrain:mountain',
             %w[
@@ -1046,28 +1098,28 @@ module Engine
             ['D25'] => 'offboard=revenue:yellow_20|green_40|brown_50|gray_50;path=a:0,b:_0;path=a:5,b:_0', # Scottish Highlands
             # North Sweden
             ['A56'] => 'city=revenue:yellow_30|green_50|brown_80|gray_100,slots:2;' \
-                       'path=a:1,b:_0;path=a:_0,b:0;path=a:_0,b:4;path=a:_0,b:5',
+                       'path=a:1,b:_0;path=a:_0,b:0;path=a:_0,b:4;path=a:_0,b:5;label=M',
             # Finland
             ['A64'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;' \
-                       'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:4',
+                       'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:4;label=Y',
             # Bergen
             ['B41'] => 'city=revenue:yellow_30|green_60|brown_80|gray_120,slots:2;' \
-                       'path=a:1,b:_0;path=a:_0,b:3;path=a:_0,b:4',
+                       'path=a:1,b:_0;path=a:_0,b:3;path=a:_0,b:4;label=M',
             ['B83'] => 'offboard=revenue:yellow_30|green_50|brown_60|gray_60;path=a:1,b:_0;' \
                        'path=a:0,b:_0', # Arkhangelsk
             # Moskva
             ['F87'] => 'city=revenue:yellow_30|green_50|brown_80|gray_100,slots:3;' \
-                       'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:2;path=a:_0,b:5',
+                       'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:2;path=a:_0,b:5;label=label:M,loc:3.5',
             ['N1'] => 'offboard=revenue:green_60|brown_100|gray_160;path=a:5,b:_0', # New York
             # Kharkov
             ['N87'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;' \
-                       'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:2;label=K',
+                       'path=a:0,b:_0;path=a:_0,b:1;path=a:_0,b:2;label=Y',
             # Sevastopol
             ['T87'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;' \
-                       'path=a:0,b:_0;path=a:_0,b:3;path=a:1,b:_0;border=edge:5,type:province',
+                       'path=a:_0,b:3;path=a:1,b:_0;label=Y;border=edge:5,type:province',
             # Lisboa (2 station slots; RCP home)
-            ['Z1'] => 'city=revenue:yellow_40|green_50|brown_60|gray_80,slots:2;path=a:_0,b:4;' \
-                      'path=a:_0,b:3;icon=image:18_oe/offshore_docks,sticky:1,loc:1.5',
+            ['Z1'] => 'city=revenue:yellow_30|green_40|brown_60|gray_80,slots:2;path=a:_0,b:4;' \
+                      'path=a:_0,b:3;label=Y;icon=image:18_oe/offshore_docks,sticky:1,loc:0.5',
             ['AB87'] => 'offboard=revenue:yellow_30|green_50|brown_80|gray_120;path=a:1,b:_0;path=a:2,b:_0', # Levant
             ['AD1'] => 'offboard=revenue:green_40|brown_80|gray_120;path=a:4,b:_0', # North Africa & The Americas
             ['AF5'] => 'offboard=revenue:yellow_30|green_40|brown_60|gray_80;path=a:3,b:_0', # Casablanca
@@ -1088,8 +1140,8 @@ module Engine
             C24 C26 C28 C30 C32 C34 C40 C60 D1
             D3 D5 D7 D9 D11 D13 D15 D17 D23 D27 D29 D31
             D33 D39 D63 E0 E2 E4 E6 E8 E10 E12 E14
-            E16 E22 E32 E34 E64 F1 F3 F5 F7
-            F9 F11 F13 F15 F17 F31 F33 F39 F41 F45 F47
+            E16 E18 E32 E34 E64 F1 F3 F5 F7
+            F9 F11 F13 F15 F17 F19 F31 F33 F39 F41 F45 F47
             F57 F65 G0 G2 G4 G6 G8 G10 G12 G14
             G58 H1 H3 H5 H7 H9 H11 H13
             H31 H33 H59 H61 I0 I2 I4 I6 I8
@@ -1131,7 +1183,7 @@ module Engine
             # Ferry routes (pre-printed track through sea hexes)
             ['N29'] => 'path=a:4,b:2,color:#0047AB;icon=image:18_oe/ferry_0,sticky:1,loc:e3;' \
                        'icon=image:18_oe/channel_passage_210,sticky:1,loc:3.5',
-            ['G22'] => 'path=a:0,b:4,color:#0047AB;border=edge:2,type:province;icon=image:18_oe/ferry_0,sticky:1,loc:e5',
+            ['G22'] => 'path=a:0,b:4,color:#0047AB;icon=image:18_oe/ferry_0,sticky:1,loc:e5',
             ['I22'] => 'path=a:1,b:5,color:#0047AB;path=a:1,b:4,color:#0047AB;' \
                        'icon=image:18_oe/private_port,sticky:1,loc:1.5;icon=image:18_oe/public_port,sticky:1,loc:5.5;' \
                        'icon=image:18_oe/ferry_1,sticky:1,loc:e3',
@@ -1204,29 +1256,38 @@ module Engine
             ['H23'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/public_port,sticky:1,loc:1.5',
             ['T85'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:3.5',
             ['AH85'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/public_port,sticky:1,loc:3.5',
-            ['AB73'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['AB73'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                        'icon=image:18_oe/offshore_arrow_0,sticky:1,loc:e4;' \
                         'icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['W4'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:3.5',
             ['O2'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/public_port,sticky:1,loc:2.5',
-            ['T21'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['T21'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:0.5',
-            ['X1'] => 'junction;path=a:3,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['X1'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                      'icon=image:18_oe/offshore_arrow_60,sticky:1,loc:e3;' \
                       'icon=image:18_oe/private_port,sticky:1,loc:1.5',
             ['I62'] => 'junction;path=a:3,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:2.5',
-            ['E46'] => 'junction;path=a:0,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['E46'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_240,sticky:1,loc:5.5;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:4.5',
-            ['H49'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['H49'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_120,sticky:1,loc:e2;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:1.5;' \
                        'icon=image:18_oe/channel_passage_120,sticky:1,loc:4.5',
-            ['J43'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['J43'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_120,sticky:1,loc:e2;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:3.5',
-            ['C70'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['C70'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['E30'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/dead_end,sticky:1,loc:1.5',
             ['Z39'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/dead_end,sticky:1,loc:4.5',
-            ['L21'] => 'junction;path=a:1,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['L21'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:1.5',
-            ['M32'] => 'junction;path=a:4,b:_0,terminal:1;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['M32'] => 'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_60,sticky:1,loc:e3;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:3.5;' \
                        'icon=image:18_oe/channel_passage_30,sticky:1,loc:0.5',
             ['AD41'] => 'junction;path=a:2,b:_0,terminal:1;icon=image:18_oe/private_port,sticky:1,loc:2.5',
@@ -1250,6 +1311,7 @@ module Engine
                        'icon=image:18_oe/public_port,sticky:1,loc:3.5',
             ['G30'] => 'junction;path=a:4,b:_0,terminal:1,color:#0047AB;' \
                        'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_60,sticky:1,loc:e3;' \
                        'icon=image:18_oe/private_port,sticky:1,loc:4.5',
             ['G32'] => 'path=a:1,b:4,color:#0047AB',
             ['G34'] => 'path=a:1,b:3,color:#0047AB',
@@ -1295,7 +1357,8 @@ module Engine
             ['AE24'] => 'junction;path=a:5,b:_0,terminal:1;border=edge:4,type:province;' \
                         'icon=image:18_oe/public_port,sticky:1,loc:5.5',
             ['AE26'] => 'path=a:3,b:0,color:#0047AB;' \
-                        'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province',
+                        'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province;' \
+                        'icon=image:18_oe/public_port,sticky:1,loc:5.5',
             ['AE36'] => 'border=edge:4,type:province;border=edge:5,type:province',
             ['AE38'] => 'border=edge:1,type:province;border=edge:2,type:province',
             ['AE62'] => 'border=edge:2,type:province;border=edge:3,type:province',
@@ -1336,26 +1399,26 @@ module Engine
             ['C20'] => 'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province',
             ['C36'] => 'border=edge:3,type:province;border=edge:4,type:province;border=edge:5,type:province',
             ['C38'] => 'path=a:0,b:3,color:#0047AB;border=edge:1,type:province',
-            ['D19'] => 'border=edge:3,type:province;border=edge:4,type:province;border=edge:5,type:province',
-            ['D21'] => 'border=edge:1,type:province',
+            ['D19'] => 'border=edge:3,type:province;border=edge:4,type:province',
+            ['D21'] => 'border=edge:0,type:province;border=edge:1,type:province',
             ['D35'] => 'border=edge:4,type:province',
             ['D37'] => 'path=a:0,b:3,color:#0047AB;' \
                        'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province;' \
                        'icon=image:18_oe/ferry_1,sticky:1,loc:e1',
             ['D59'] => 'path=a:1,b:4,color:#0047AB;border=edge:5,type:province;icon=image:18_oe/public_port,sticky:1,loc:0.5',
             ['D61'] => 'path=a:1,b:3,color:#0047AB;border=edge:0,type:province;icon=image:18_oe/ferry_1,sticky:1,loc:e2',
-            ['E18'] => 'border=edge:4,type:province',
-            ['E20'] => 'junction;path=a:1,b:_0,terminal:1;border=edge:0,type:province;border=edge:1,type:province;' \
-                       'border=edge:2,type:province;icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+            ['E20'] => 'border=edge:3,type:province;border=edge:4,type:province;' \
+                       'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_180,sticky:1,loc:e1;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:0.5',
+            ['E22'] => 'border=edge:0,type:province;border=edge:1,type:province',
             ['E36'] => 'path=a:0,b:3,color:#0047AB;' \
                        'border=edge:3,type:province;border=edge:4,type:province;border=edge:5,type:province',
             ['E38'] => 'border=edge:1,type:province',
             ['E60'] => 'border=edge:2,type:province;border=edge:3,type:province;border=edge:4,type:province;' \
                        'border=edge:5,type:province',
             ['E62'] => 'border=edge:1,type:province',
-            ['F19'] => 'border=edge:3,type:province;border=edge:4,type:province',
-            ['F21'] => 'border=edge:1,type:province;border=edge:5,type:province',
+            ['F21'] => 'border=edge:3,type:province',
             ['F35'] => 'path=a:0,b:3,color:#0047AB;border=edge:4,type:province',
             ['F37'] => 'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province',
             ['F59'] => 'border=edge:4,type:province',
@@ -1381,8 +1444,9 @@ module Engine
             ['K32'] => 'border=edge:4,type:province;border=edge:5,type:province',
             ['K34'] => 'border=edge:0,type:province;border=edge:1,type:province;border=edge:2,type:province;' \
                        'border=edge:5,type:province',
-            ['K36'] => 'junction;path=a:2,b:_0,terminal:1;border=edge:0,type:province;' \
+            ['K36'] => 'border=edge:0,type:province;' \
                        'icon=image:18_oe/offshore_terminal,sticky:1,loc:lower_center;' \
+                       'icon=image:18_oe/offshore_arrow_120,sticky:1,loc:e2;' \
                        'icon=image:18_oe/public_port,sticky:1,loc:1.5',
             ['K4'] => 'border=edge:0,type:province;border=edge:1,type:province',
             ['L3'] => 'border=edge:3,type:province;border=edge:4,type:province',
@@ -1451,8 +1515,8 @@ module Engine
               A2 A4 A6 A8 A10 A12 A14 A16 A18 B1 B3 B5
               B7 B9 B11 B13 B15 B17 B19 C2 C4 C6 C8 C10
               C12 C14 C16 C18 D1 D3 D5 D7 D9 D11 D13 D15
-              D17 D19 E2 E4 E6 E8 E10 E12 E14 E16 E18 F1
-              F3 F5 F7 F9 F11 F13 F15 F17 F19 G2 G4 G6
+              D17 D19 E2 E4 E6 E8 E10 E12 E14 E16 E18 E20 F1
+              F3 F5 F7 F9 F11 F13 F15 F17 F19 F21 G2 G4 G6
               G8 G10 G12 G14 G22 H1 H3 H5 H7 H9 H11 H13
               H23 I2 I4 I6 I8 I10 I12 I22 I24 J1 J3 J5
               J7 J9 J11 J21 K4 K6 K8 K10 K12 K14 K16 K18
@@ -1495,8 +1559,8 @@ module Engine
             hexes: %w[
               A20 A22 A24 A26 A28 A30 A32 A34 A36 B21 B23 B25
               B27 B29 B31 B33 B35 C20 C22 C24 C26 C28 C30 C32
-              C34 C36 D21 D23 D27 D29 D31 D33 D35 E20 E22 E30
-              E32 E34 E36 F21 F31 F33 F35 G30 G32 G34 G36 H31
+              C34 C36 D21 D23 D27 D29 D31 D33 D35 E22 E30
+              E32 E34 E36 F31 F33 F35 G30 G32 G34 G36 H31
               H33 H35 I30 I32 I34 J31 J33 K32
             ].freeze,
           },
@@ -1617,10 +1681,12 @@ module Engine
           'Q38' => 'FR',
           'O52' => 'PHS',
           'S76' => 'BRS',
+          'U78' => 'BRS',
           'R51' => 'AH',
           'S46' => 'AH',
           'T37' => 'PHS',
           'X25' => 'FR',
+          'Y64' => 'AH',
         }.freeze
 
         PORTS = {
@@ -1643,7 +1709,7 @@ module Engine
           },
           'AF25' => {
             2 => { port: :public },
-            3 => { ferries: [{ hex: 'AB27', exit: 0, distance: 1 }] },
+            3 => { port: :public, ferries: [{ hex: 'AB27', exit: 0, distance: 1 }] },
           },
           'Z27' => {
             0 => { port: :public, ferries: [{ hex: 'AB27', exit: 2, distance: 0 }] },

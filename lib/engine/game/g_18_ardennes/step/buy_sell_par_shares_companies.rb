@@ -52,7 +52,7 @@ module Engine
             else
               concession = player.companies
                                  .select { |c| c.type == :concession }
-                                 .min { |c| @game.min_concession_cost(c) }
+                                 .min_by { |c| @game.min_concession_cost(c) }
 
               "#{player.name} needs at least " \
                 "#{@game.format_currency(@game.min_concession_cost(concession))} " \

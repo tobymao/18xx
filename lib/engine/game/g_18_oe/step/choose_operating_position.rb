@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require_relative '../../../step/base'
+require_relative 'skip_abbreviated_round'
 
 module Engine
   module Game
     module G18OE
       module Step
         class ChooseOperatingPosition < Engine::Step::Base
+          prepend SkipAbbreviatedRound
+
           ACTIONS = %w[choose].freeze
 
           def actions(entity)

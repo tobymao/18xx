@@ -2,6 +2,7 @@
 
 require_relative '../../../step/token'
 require_relative 'skip_abbreviated_round'
+require_relative 'skip_auto_action'
 require_relative 'station_token_selection'
 require_relative 'track_rights_tokener'
 
@@ -10,15 +11,19 @@ module Engine
     module G18OE
       module Step
         class Token < Engine::Step::Token
+          include SkipAutoAction
           include SkipAbbreviatedRound
           include StationTokenSelection
           include TrackRightsTokener
 
           def actions(entity)
-            return [] if skip?
-            return ACTIONS if entity == current_entity && !@round.tokened && token_ability?(entity)
+            return [] if skip? || entity != current_entity || @round.tokened
+            return ACTIONS if token_ability?(entity)
+            return [] unless can_afford_token?(entity)
+            return ACTIONS + %w[skip] if @game.loading
+            return ACTIONS if @game.token_graph_for_entity(entity).can_token?(entity)
 
-            super
+            %w[skip]
           end
 
           def available_hex(entity, hex)
@@ -46,6 +51,11 @@ module Engine
 
           private
 
+          def can_afford_token?(entity)
+            tokens = available_tokens(entity)
+            !tokens.empty? && min_token_price(tokens) <= buying_power(entity)
+          end
+
           def station_token_fee(entity, city)
             @game.cross_water_token_fee(entity, city)
           end
@@ -62,6 +72,8 @@ module Engine
           end
 
           def pass_through_ability?(entity)
+            return false unless @game.pass_through_token_placeable?(entity)
+
             @game.abilities(entity, :token) { |ability| return true if @game.pass_through_token_company?(ability.owner) }
             false
           end

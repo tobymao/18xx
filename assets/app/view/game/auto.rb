@@ -105,8 +105,8 @@ module View
         text += ' (Enabled)' if settings
         children = [h(:h3, text)]
         children << h(:p,
-                      'This will pass converting/merging or offering your corporations automatically.'\
-                      ' It will not pass otherwise still allowing you to buy shares, bid etc.')
+                      'This will pass converting/merging or offering your corporations automatically. '\
+                      'It will not pass otherwise still allowing you to buy shares, bid etc.')
 
         rounds = @game.merge_rounds
 
@@ -208,9 +208,9 @@ module View
         text += ' (Enabled)' if settings
         children = [h(:h3, text)]
         children << h(:p,
-                      'Automatically skip independent mine actions.'\
-                      ' This will deactivate itself in the next SR, unless set to indefinite.'\
-                      ' It will also deactivate itself when a mine has negative income.')
+                      'Automatically skip independent mine actions. '\
+                      'This will deactivate itself in the next SR, unless set to indefinite. '\
+                      'It will also deactivate itself when a mine has negative income.')
 
         children << h(:div, [
           render_checkbox('Skip track lay', 'im_skip_track', form, settings ? settings.skip_track : true),
@@ -249,9 +249,9 @@ module View
         text += ' (Enabled)' if settings
         children = [h(:h3, text)]
         children << h(:p,
-                      'Automatically passes in the initial draft.'\
-                      ' It will deactivate itself when the specified premium is reached (unless no target).'\
-                      ' It will also deactivate itself when anyone buys something (unless you disable this).')
+                      'Automatically passes in the initial draft. '\
+                      'It will deactivate itself when the specified premium is reached (unless no target). '\
+                      'It will also deactivate itself when anyone buys something (unless you disable this).')
 
         children << h(:div, [
           render_input(

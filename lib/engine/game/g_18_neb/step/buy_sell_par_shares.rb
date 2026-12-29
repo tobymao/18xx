@@ -34,7 +34,7 @@ module Engine
 
           def issuable_shares(entity)
             return [] unless @round.current_actions.empty?
-            return [] unless @game.check_sale_timing(entity, Share.new(entity).to_bundle)
+            return [] unless @game.check_sale_timing?(entity, Share.new(entity).to_bundle)
 
             @game.issuable_shares(entity)
           end

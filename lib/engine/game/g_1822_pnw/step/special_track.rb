@@ -35,7 +35,7 @@ module Engine
               return @game.can_hold_builder_cubes?(hex.tile) && @game.graph.connected_hexes(entity.owner)[hex]
             end
             return available_hex_portage_company(entity, hex) if @game.portage_company?(entity)
-            return available_hex_boomtown_company(entity, hex) if @game.boomtown_company?(entity)
+            return available_hex_boomtown_company?(entity, hex) if @game.boomtown_company?(entity)
             return available_hex_coal_company(entity, hex) if @game.coal_company?(entity)
             return nil if hex.tile.icons.any? { |i| i.name.start_with?('mountain') }
 
@@ -73,7 +73,7 @@ module Engine
 
             return legal_tile_rotation_port_company?(entity, hex, tile) if @game.port_company?(entity)
             return true if tile == @game.cube_tile
-            return true if @game.legal_city_and_town_tile(hex, tile)
+            return true if @game.legal_city_and_town_tile?(hex, tile)
             return legal_tile_rotation_portage_company?(entity, hex, tile) if @game.portage_company?(entity)
             return legal_tile_rotation_boomtown_company?(entity, hex, tile) if @game.boomtown_company?(entity)
             return legal_tile_rotation_coal_company?(entity, hex, tile) if @game.coal_company?(entity)
@@ -104,7 +104,7 @@ module Engine
             tile.exits.none? { |exit| hex.all_neighbors[exit].id == 'H11' }
           end
 
-          def available_hex_boomtown_company(_entity, hex)
+          def available_hex_boomtown_company?(_entity, hex)
             %w[7 8 9].include?(hex.tile.name)
           end
 

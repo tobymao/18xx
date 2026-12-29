@@ -47,6 +47,10 @@ class User < Base
     settings.delete('webhook_url') if settings['webhook'] != 'custom'
   end
 
+  def reset_settings
+    (SETTINGS - %w[consent]).each { |key| settings.delete(key) }
+  end
+
   def self.canonical_email(email)
     EmailCanonical.normalize(email)
   end
@@ -93,7 +97,7 @@ class User < Base
   def password=(new_password)
     raise 'Password cannot be empty' if new_password.empty?
 
-    super Argon2::Password.create(new_password)
+    super(Argon2::Password.create(new_password))
   end
 
   def can_reset?
@@ -102,6 +106,10 @@ class User < Base
 
   def can_resend_verification?
     settings['last_verification_sent'].to_i < Time.now.to_i - VERIFY_RESEND_WINDOW
+  end
+
+  def record_turn_email!
+    this.update(settings: Sequel.pg_jsonb_op(:settings).concat('email_sent' => Time.now.to_i))
   end
 
   def to_h(for_user: false)
@@ -124,12 +132,16 @@ class User < Base
 
   def validate
     super
-    validates_unique(:name, :email, { message: 'is already registered' })
+    validates_unique(:name, :email, message: 'is already registered', where: method(:same_ignoring_case))
     validates_format(/^.+$/, :name, message: 'may not be empty')
     validates_format(/^[^\s].*$/, :name, message: 'may not start with a whitespace')
     validates_format(/\A[^@\s]+@[^@\s]+\.[^@\s]+\z/, :email)
 
     validate_webhook_user_id
+  end
+
+  def same_ignoring_case(dataset, user, columns)
+    dataset.where(columns.to_h { |column| [Sequel.function(:lower, column), Sequel.function(:lower, user[column])] })
   end
 
   def validate_webhook_user_id

@@ -19,6 +19,19 @@ module Engine
             super.merge(redeemed_percent: Hash.new(0))
           end
 
+          def can_gain?(entity, bundle, exchange: false)
+            return super unless exchange
+
+            @game.london_company.owner == entity &&
+              !bought? &&
+              @game.london_can_invest_in?(bundle.corporation) &&
+              super
+          end
+
+          def can_buy?(entity, bundle)
+            super && !@game.historical_order_blocks?(bundle)
+          end
+
           def actions(entity)
             return corporate_actions(entity) if entity.corporation? && entity.owned_by?(current_entity)
 
@@ -47,6 +60,11 @@ module Engine
             @game.corporations.any? { |c| c.owner == player && !corporate_actions(c).empty? }
           end
 
+          def issue_par(corporation)
+            nearest = @game.reissue_prices.min_by { |price| ((0.75 * corporation.share_price.price) + 1 - price.price).abs }
+            [nearest, corporation.par_price].max_by(&:price)
+          end
+
           def redeemable_shares(entity)
             return [] if !entity.corporation? || entity.share_price.price > @round.redeem_cash[entity]
 
@@ -54,7 +72,7 @@ module Engine
             bundles = if market_shares.empty?
                         redeemable_from_players(entity)
                       else
-                        share = redeemable_market_share(entity, market_shares)
+                        share = redeemable_market_share(market_shares)
                         share ? [ShareBundle.new(share)] : []
                       end
 
@@ -74,9 +92,9 @@ module Engine
 
           private
 
-          def redeemable_market_share(corporation, shares)
+          def redeemable_market_share(shares)
             certificates = shares.reject(&:president)
-            regular = certificates.reject { |share| corporation.vice_president_certs.include?(share) }
+            regular = certificates.reject(&:vice_president_cert?)
             (regular.empty? ? certificates : regular).min_by(&:percent)
           end
 
@@ -90,7 +108,7 @@ module Engine
 
           def redeemable_from_player(corporation, player, vice_president:)
             certificates = player.shares_of(corporation).reject(&:president)
-            share = certificates.select { |s| corporation.vice_president_certs.include?(s) == vice_president }.min_by(&:percent)
+            share = certificates.select { |s| s.vice_president_cert? == vice_president }.min_by(&:percent)
             return unless share
 
             bundle = ShareBundle.new(share)

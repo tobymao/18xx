@@ -10,6 +10,7 @@ module Engine
       module Step
         class Takeover < Engine::Step::Base
           include Engine::Step::Tokener
+
           ACTIONS = %w[place_token pass].freeze
 
           def actions(entity)
@@ -27,7 +28,7 @@ module Engine
           end
 
           def active?
-            takeover_in_progress
+            takeover_in_progress!
           end
 
           def active_entities
@@ -58,7 +59,7 @@ module Engine
             taken_entity.tokens.map(&:city).compact
           end
 
-          def available_city(_entity, city)
+          def available_city?(_entity, city)
             available_cities.include?(city)
           end
 
@@ -97,7 +98,7 @@ module Engine
             close_corporation(taken_entity)
           end
 
-          def takeover_in_progress
+          def takeover_in_progress!
             return true if current_entity
 
             @game.corporations.dup.each do |source|
@@ -180,8 +181,8 @@ module Engine
             source.trains.each { |train| train.operated = false } if source.operating_history[[@game.turn, @round.round_num]].nil?
             transferred = @game.transfer(:trains, source, destination)
 
-            @game.log << "#{destination.name} takes #{transferred.map(&:name).join(', ')}"\
-                         " train#{transferred.one? ? '' : 's'} from #{source.name}"
+            @game.log << "#{destination.name} takes #{transferred.map(&:name).join(', ')} "\
+                         "train#{'s' unless transferred.one?} from #{source.name}"
           end
 
           # The owned Corporation's Treasury, rounded down to the nearest $10
@@ -198,8 +199,8 @@ module Engine
             return unless remaining_cash.positive?
 
             source.spend(remaining_cash, destination)
-            @game.log << "#{destination.name} takes #{@game.format_currency(remaining_cash)}"\
-                         " from #{source.name} remaining cash"
+            @game.log << "#{destination.name} takes #{@game.format_currency(remaining_cash)} "\
+                         "from #{source.name} remaining cash"
           end
 
           def payout_shareholders(source, payout)
@@ -246,7 +247,7 @@ module Engine
           end
 
           def can_replace_token?(entity, token)
-            available_city(entity, token.city)
+            available_city?(entity, token.city)
           end
         end
       end

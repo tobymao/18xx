@@ -95,21 +95,21 @@ module Engine
               pending_title + "Perform another share purchase round for #{pending_corp.name}?"
             when :upgrade
               if pending_percent == 10
-                pending_title + "Decision for outgoing 10% share of #{pending_old_shares[0].corporation.name}"\
-                                " owned by #{pending_entity.name}"
+                pending_title + "Decision for outgoing 10% share of #{pending_old_shares[0].corporation.name} "\
+                                "owned by #{pending_entity.name}"
               elsif pending_percent == 20 && pending_old_shares[0].president
-                pending_title + "Decision for outgoing president share of #{pending_old_shares[0].corporation.name}"\
-                                " owned by #{pending_entity.name}"
+                pending_title + "Decision for outgoing president share of #{pending_old_shares[0].corporation.name} "\
+                                "owned by #{pending_entity.name}"
               elsif pending_percent == 20 && pending_old_shares[0].corporation == pending_old_shares[1].corporation
-                pending_title + "Decision for outgoing two 10% shares of #{pending_old_shares[0].corporation.name}"\
-                                " owned by #{pending_entity.name}"
+                pending_title + "Decision for outgoing two 10% shares of #{pending_old_shares[0].corporation.name} "\
+                                "owned by #{pending_entity.name}"
               elsif pending_percent == 20
-                pending_title + "Decision for outgoing 10% share of #{pending_old_shares[0].corporation.name} and"\
-                                " 10% share of #{pending_old_shares[1].corporation.name} both owned by #{pending_entity.name}"
+                pending_title + "Decision for outgoing 10% share of #{pending_old_shares[0].corporation.name} and "\
+                                "10% share of #{pending_old_shares[1].corporation.name} both owned by #{pending_entity.name}"
               else
                 # must be 30%
-                pending_title + "Decision for outgoing president share of #{pending_old_shares[0].corporation.name} and"\
-                                " 10% share of #{pending_old_shares[1].corporation.name} both owned by #{pending_entity.name}"
+                pending_title + "Decision for outgoing president share of #{pending_old_shares[0].corporation.name} and "\
+                                "10% share of #{pending_old_shares[1].corporation.name} both owned by #{pending_entity.name}"
               end
             else
               pending_title

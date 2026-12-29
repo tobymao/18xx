@@ -8,6 +8,7 @@ module Engine
       module Step
         class DiscardTrain < Engine::Step::DiscardTrain
           include ScrapTrainModule
+
           def actions(entity)
             actions = super.dup
             actions << 'scrap_train' if can_scrap_train?(entity)

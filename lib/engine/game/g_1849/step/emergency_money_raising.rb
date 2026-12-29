@@ -17,8 +17,8 @@ module Engine
             @active_entity = nil if @active_entity != cash_crisis_entity
             if !@active_entity && current == entity
               @active_entity = entity
-              @game.log << "#{@active_entity.name} enters #{description} and owes"\
-                           " the bank #{@game.format_currency(needed_cash(@active_entity))} in loan interest"
+              @game.log << "#{@active_entity.name} enters #{description} and owes "\
+                           "the bank #{@game.format_currency(needed_cash(@active_entity))} in loan interest"
             end
 
             actions = []

@@ -99,7 +99,7 @@ class Game < Base
       new_offset: opts['new'],
       active_offset: opts['active'],
       finished_offset: opts['finished'],
-    }.transform_values { |v| (v&.to_i || 0).clamp(0, offset_max) }
+    }.transform_values { |v| v.to_i.clamp(0, offset_max) }
 
     # Normalize titles to the valid, sorted set (an all-invalid request still
     # filters to nothing rather than falling back to every game).
@@ -165,6 +165,19 @@ class Game < Base
     finished_at&.to_i
   end
 
+  def acting_users(engine, users = ordered_players)
+    active_player_ids = engine.active_players_id
+    users.select { |u| active_player_ids.include?(u.id) }
+  end
+
+  def update_state_from_engine(engine, users = ordered_players)
+    acting = acting_users(engine, users)
+    self.round = engine.round.name
+    self.turn = engine.turn
+    self.acting = acting.map(&:id)
+    acting
+  end
+
   def archive!
     Action.where(game: self).delete
     settings.delete('pin')
@@ -223,13 +236,12 @@ class Game < Base
     actions.filter_map do |db_action|
       action = db_action.to_h
       if remove_messages && action['type'] == 'message'
-        # rubocop:disable Style/GuardClause
+        # rubocop:disable-next Style/GuardClause
         if undo_targets.include?(action['id']) || (action['auto_actions'] && !action['auto_actions'].empty?)
           action['message'] = ''
         else
           next
         end
-        # rubocop:enable Style/GuardClause
       end
       action
     end

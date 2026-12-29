@@ -93,7 +93,7 @@ module Engine
       # If a player has sold shares they cannot buy in many 18xx games
       # Some 18xx games can only buy one share per turn.
       def can_buy?(entity, bundle)
-        return unless bundle&.buyable
+        return false unless bundle&.buyable
         return false if entity == bundle.owner
 
         corporation = bundle.corporation
@@ -104,8 +104,7 @@ module Engine
       end
 
       def must_sell?(entity)
-        return false unless can_sell_any?(entity)
-        return true if @game.num_certs(entity) > @game.cert_limit(entity)
+        return can_sell_any?(entity) if @game.num_certs(entity) > @game.cert_limit(entity)
 
         !@game.can_hold_above_corp_limit?(entity) && !must_sell_corporations(entity).empty?
       end
@@ -115,12 +114,12 @@ module Engine
       end
 
       def can_sell?(entity, bundle)
-        return unless bundle
+        return false unless bundle
         return false if entity != bundle.owner
 
         corporation = bundle.corporation
 
-        timing = @game.check_sale_timing(entity, bundle)
+        timing = @game.check_sale_timing?(entity, bundle)
         timing &&
           !(@game.class::TURN_SELL_LIMIT && (bundle.percent + sold_this_turn(corporation)) > @game.class::TURN_SELL_LIMIT) &&
           !(@game.class::MUST_SELL_IN_BLOCKS && @round.players_sold[entity][corporation] == :now) &&
@@ -169,6 +168,9 @@ module Engine
       end
 
       def process_buy_shares(action)
+        corporation = action.bundle.corporation
+        raise GameError, "Cannot buy a share of #{corporation.name}" unless corporation.ipoed
+
         @round.players_bought[action.entity][action.bundle.corporation] += action.bundle.percent
         @round.bought_from_ipo = true if action.bundle.owner.corporation?
         buy_shares(action.purchase_for || action.entity, action.bundle,
@@ -250,13 +252,13 @@ module Engine
         end
 
         bundle = min_share&.to_bundle
-        return unless bundle
+        return false unless bundle
 
         available_cash(entity) >= modify_purchase_price(bundle) && can_gain?(entity, bundle)
       end
 
       def can_buy_any_from_market?(entity)
-        @game.share_pool.shares.group_by(&:corporation).each do |_, shares|
+        @game.share_pool.shares_by_corporation.each_value do |shares|
           return true if can_buy_shares?(entity, shares)
         end
 
@@ -273,15 +275,15 @@ module Engine
       end
 
       def can_buy_any_from_player?(entity)
-        return unless @game.class::BUY_SHARE_FROM_OTHER_PLAYER
+        return false unless @game.class::BUY_SHARE_FROM_OTHER_PLAYER
 
         @game.players.reject { |p| p == entity }.any? { |p| can_buy_shares?(entity, p.shares) }
       end
 
       def can_buy_any?(entity)
-        (can_buy_any_from_market?(entity) ||
+        can_buy_any_from_market?(entity) ||
         can_buy_any_from_ipo?(entity) ||
-        can_buy_any_from_player?(entity))
+        can_buy_any_from_player?(entity)
       end
 
       def can_ipo_any?(entity)
@@ -356,7 +358,7 @@ module Engine
         @log << if owner == @game.bank
                   "#{entity.name} buys #{company.name} from #{owner.name} for #{@game.format_currency(price)}"
                 else
-                  "#{owner ? '-- ' : ''}#{entity.name} buys #{company.name} from "\
+                  "#{'-- ' if owner}#{entity.name} buys #{company.name} from "\
                     "#{owner ? owner.name : 'the market'} for #{@game.format_currency(price)}"
                 end
         @game.after_buy_company(entity, company, price) if entity.player?
@@ -374,7 +376,7 @@ module Engine
       def corporation_secure?(corporation)
         # Can any other player steal the corporation?
 
-        (corporation.owner.percent_of(corporation)) >= corporation_secure_percent
+        corporation.owner.percent_of(corporation) >= corporation_secure_percent
       end
 
       def action_is_shenanigan?(entity, other_entity, action, corporation, share_to_buy)
@@ -386,7 +388,7 @@ module Engine
           # If the player can sell shares or they're passing
           # they may wish to manipulate share price
           "Corporation #{corporation.name} parred" if !corp_buying ||
-            @game.check_sale_timing(entity, Share.new(corporation).to_bundle)
+            @game.check_sale_timing?(entity, @game.class::SHARE_CLASS.new(corporation).to_bundle)
         when Action::BuyShares
           # Redeeming a share from a player is definitely shenanigans (equivalent to the player selling).
           # The code doesn't have access to where the share came from, so it could potentially be market,
@@ -394,7 +396,7 @@ module Engine
           return "#{corporation.name} redeemed a share." if action.entity == corporation
 
           if corporation.owner == entity
-            return if corporation_secure?(corporation) # Don't care...
+            return false if corporation_secure?(corporation) # Don't care...
 
             unless corporation == corp_buying
               return "#{other_entity.name} bought on corporation #{corporation.name} and is unsecure"
@@ -402,7 +404,7 @@ module Engine
 
             percentage = corporation.owner.percent_of(corporation) + share_to_buy.percent
             # If next share is bought, is the corp secure? Then it's safe to buy...
-            return if percentage > corporation_secure_percent
+            return false if percentage > corporation_secure_percent
 
             # 1849: Don't automatically buy if shares that could potentially be purchased
             # Owner has 20% and buys 10%, Other Entity 20% and could buy the 20% becoming president
@@ -473,44 +475,65 @@ module Engine
       def activate_program_buy_shares(entity, program)
         corporation = program.corporation
         # check if end condition met
-        finished_reason = if program.until_condition == 'float'
-                            "#{corporation.name} is floated" if corporation.floated? || corporation.percent_to_float.zero?
-                          elsif entity.num_shares_of(corporation, ceil: false) >= program.until_condition
-                            "#{program.until_condition} share(s) bought in #{corporation.name}, end condition met"
+        finished_reason = if program.goal_met?(entity)
+                            if program.until_condition == 'float'
+                              "#{corporation.name} is floated"
+                            else
+                              "#{program.until_condition} share(s) bought in #{corporation.name}, end condition met"
+                            end
                           end
         if finished_reason
           actions = [Action::ProgramDisable.new(entity, reason: finished_reason)]
-          actions << Action::ProgramSharePass.new(entity) if program.auto_pass_after
+          actions << Action::ProgramSharePass.new(entity) if program.auto_pass_after && !program.goal_met_at_set
           return actions
         end
 
         available_actions = actions(entity)
         if available_actions.include?('buy_shares')
-          shares_by_percent = if from_market?(program)
-                                source = 'market'
-                                @game.share_pool.shares_by_corporation[corporation]
-                              else
-                                source = @game.ipo_name(corporation)
-                                corporation.ipo_shares
-                              end.select { |share| can_buy?(entity, share.to_bundle) }.group_by(&:percent)
+          sources = program_sources(program)
+          share = nil
+          mixed_source = nil
+          sources.each do |candidate|
+            grouped = source_shares(corporation, candidate)
+                      .select { |share| can_buy?(entity, share.to_bundle) }
+                      .group_by(&:percent)
+            next if grouped.empty?
 
-          if shares_by_percent.empty?
-            return [Action::ProgramDisable.new(entity,
-                                               reason: "Cannot buy #{corporation.name} from #{source}")]
+            if grouped.size != 1
+              if program.sources
+                mixed_source ||= candidate
+                next
+              end
+
+              return [Action::ProgramDisable.new(entity,
+                                                 reason: 'Shares of different sizes exist, cannot auto buy '\
+                                                         "#{corporation.name} from #{source_name(corporation, candidate)}")]
+            end
+
+            share = grouped.values.first.first
+            break
           end
 
-          if shares_by_percent.size != 1
-            return [Action::ProgramDisable.new(entity,
-                                               reason: 'Shares of different sizes exist, cannot auto buy'\
-                                                       " #{corporation.name} from #{source}")]
-          end
+          unless share
+            if mixed_source
+              return [Action::ProgramDisable.new(entity,
+                                                 reason: 'Shares of different sizes exist, cannot auto buy '\
+                                                         "#{corporation.name} from #{source_name(corporation, mixed_source)}")]
+            end
 
-          share = shares_by_percent.values.first.first
+            labels = sources.map { |candidate| source_name(corporation, candidate) }
+            reason = if labels.empty?
+                       "Cannot buy #{corporation.name}: no source selected"
+                     else
+                       "Cannot buy #{corporation.name} from #{labels.join(' or ')}"
+                     end
+            return [Action::ProgramDisable.new(entity, reason: reason)]
+          end
 
           reason = should_stop_applying_program(entity, program, share)
           return [Action::ProgramDisable.new(entity, reason: reason)] if reason
 
-          [Action::BuyShares.new(entity, shares: share)]
+          [Action::BuyShares.new(entity, shares: share, share_price: modified_share_price(share.to_bundle))]
         elsif bought? && available_actions.include?('pass')
           # If the corporation has just been floated, don't pass
           # as some players like to sell the last share immediately
@@ -525,8 +548,46 @@ module Engine
         program.from_market
       end
 
+      def program_sources(program)
+        return [:market] if from_market?(program)
+        return program.sources.map(&:to_sym) if program.sources
+
+        [:ipo]
+      end
+
+      def source_shares(corporation, source)
+        case source
+        when :market
+          @game.share_pool.shares_by_corporation[corporation]
+        when :treasury
+          @game.buyable_treasury_shares(corporation)
+        when :ipo
+          corporation.ipo_shares
+        else
+          raise GameError, "Unknown share source: #{source}"
+        end
+      end
+
+      def source_name(corporation, source)
+        case source
+        when :market
+          'market'
+        when :treasury
+          'Treasury'
+        when :ipo
+          @game.ipo_name(corporation)
+        else
+          raise GameError, "Unknown share source: #{source}"
+        end
+      end
+
       def modify_purchase_price(bundle)
         bundle.price
+      end
+
+      def modified_share_price(bundle)
+        price = modify_purchase_price(bundle)
+        price / bundle.num_shares(ceil: false) if price != bundle.price
       end
 
       def allow_president_change?(_corporation)

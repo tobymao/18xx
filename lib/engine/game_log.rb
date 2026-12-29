@@ -9,7 +9,7 @@ module Engine
 
     def <<(message)
       message = Entry.new(message, @game.current_action_id) unless message.is_a?(Entry)
-      super(message)
+      super
     end
 
     class Entry

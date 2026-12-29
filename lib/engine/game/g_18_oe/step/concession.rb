@@ -24,7 +24,7 @@ module Engine
               must_par_only?(current_entity)
 
             text = "#{prefix}float a minor you own or a regional you can afford"
-            can_float_minor?(current_entity) ? "#{text}. #{super}" : text
+            can_float_minor?(current_entity) ? [text] + super : text
           end
 
           def must_par_only?(player)
@@ -38,7 +38,7 @@ module Engine
             super
           end
 
-          def par_price_only(corporation, _share_price)
+          def par_price_only?(corporation, _share_price)
             corporation.type == :regional && must_par_only?(current_entity)
           end
 
@@ -50,7 +50,7 @@ module Engine
               super
             end
             @log << "#{action.entity.name} executes the #{concession.name}"
-            concession.close!
+            @game.remove_private!(concession)
             pass!
           end
 
