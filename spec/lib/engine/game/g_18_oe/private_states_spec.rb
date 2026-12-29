@@ -92,68 +92,28 @@ describe 'G18OE private face-up, face-down, and removed states (§6.1, §14)' do
       round_step(@round, Engine::Step::Track).pass!
     end
 
-    it 'stays face up after placing the token, keeps the token valid, and keeps paying and counting a certificate' do
+    it 'is removed when its token is placed, which stays in play as a token of the RR' do
       shtc
       certs = game.num_certs(player)
 
       place_token!(@round)
 
-      expect(game.face_down_private?(shtc)).to be(false)
-      expect(shtc.owner).to eq(player)
-      expect(shtc.revenue).to eq(15)
-      expect(game.company_status_str(shtc)).to be_nil
-      expect(game.num_certs(player)).to eq(certs)
-      expect(game.abilities(shtc, :token)).to be_nil
-      expect { game.payout_companies }.to change { player.cash }.by(15)
-      expect(game.pass_through_cities(operator)).to include(city)
-    end
-
-    it 'keeps the token valid while face down and is removed when the token leaves play' do
-      place_token!(@round)
-      token = operator.tokens.find { |t| t.type == :pass_through }
-      certs = game.num_certs(player)
-
-      game.flip_private!(shtc)
-
-      expect(game.face_down_private?(shtc)).to be(true)
-      expect(shtc.owner).to eq(player)
-      expect(shtc.revenue).to eq(0)
-      expect(game.company_status_str(shtc)).to eq('Face down')
+      expect(shtc).to be_closed
+      expect(shtc.owner).to be_nil
+      expect(player.companies).not_to include(shtc)
       expect(game.num_certs(player)).to eq(certs - 1)
       expect { game.payout_companies }.not_to change(player, :cash)
+      expect(operator.tokens.map(&:type)).to include(:pass_through)
       expect(game.pass_through_cities(operator)).to include(city)
-
-      game.remove_token_from_play!(token)
-
-      expect(shtc).to be_closed
-      expect(shtc.owner).to be_nil
     end
 
-    it 'stays face up and keeps collecting income when its token leaves play' do
+    it 'can still place its token after being turned face down' do
+      game.flip_private!(shtc)
+
       place_token!(@round)
-      token = operator.tokens.find { |t| t.type == :pass_through }
-
-      game.remove_token_from_play!(token)
-
-      expect(shtc.closed?).to be(false)
-      expect(shtc.owner).to eq(player)
-      expect(shtc.revenue).to eq(15)
-      expect { game.payout_companies }.to change { player.cash }.by(15)
-    end
-
-    it 'removes the token from the board and corporation when the private is removed' do
-      place_token!(@round)
-      token = operator.tokens.find { |t| t.type == :pass_through }
-
-      game.remove_private!(shtc)
 
       expect(shtc).to be_closed
-      expect(shtc.owner).to be_nil
-      expect(shtc.abilities).to be_empty
-      expect(city.extra_tokens).not_to include(token)
-      expect(operator.tokens).not_to include(token)
-      expect(game.pass_through_cities(operator)).to be_empty
-      expect { game.payout_companies }.not_to change(player, :cash)
+      expect(game.pass_through_cities(operator)).to include(city)
     end
   end
 

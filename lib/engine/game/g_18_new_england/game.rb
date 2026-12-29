@@ -634,6 +634,10 @@ module Engine
           true
         end
 
+        def can_buy_treasury_shares?
+          true
+        end
+
         def train_name(train)
           return train.name unless (multiplier = revenue_multiplier(train)) > 1
 

@@ -214,8 +214,11 @@ module View
         end
 
         def render_part
+          attrs = { transform: 'scale(1.5)' }
+          attrs[:stroke] = 'none' if @label.to_s.include?("\uFE0F")
+
           h(:g, { attrs: { transform: "#{translate} #{rotation_for_layout}" } }, [
-            h('text.tile__text', { attrs: { transform: 'scale(1.5)' } }, @label.to_s),
+            h('text.tile__text', { attrs: attrs }, @label.to_s),
           ])
         end
       end

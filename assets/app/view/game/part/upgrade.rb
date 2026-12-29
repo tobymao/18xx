@@ -65,6 +65,12 @@ module View
         WATER_PATH = 'M -15 -7 Q -7.5 -15, 0 -7 S 7.5 1, 15 -7M -15 -2  Q -7.5 -10, 0 -2  S 7.5 6, 15 -2'
         TRIANGLE_PATH = '0,20 10,0 20,20'
 
+        def preferred_render_locations_by_loc
+          return [P_CENTER] if @loc == 'center'
+
+          super
+        end
+
         def preferred_render_locations
           if layout == :flat
             [

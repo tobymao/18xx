@@ -189,6 +189,7 @@ module Engine
             color: :brown,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -201,6 +202,7 @@ module Engine
             text_color: :black,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -212,6 +214,7 @@ module Engine
             color: :darkgreen,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -223,6 +226,7 @@ module Engine
             color: :orange,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -234,6 +238,7 @@ module Engine
             color: :lightblue,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -245,6 +250,7 @@ module Engine
             color: :red,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -256,6 +262,7 @@ module Engine
             color: :black,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -266,6 +273,7 @@ module Engine
             color: :purple,
             type: :major,
             capitalization: :incremental,
+            always_market_price: true,
           },
           {
             float_percent: 60,
@@ -290,6 +298,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :purple,
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
           {
@@ -301,6 +310,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :pink,
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
           {
@@ -312,6 +322,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :darkblue,
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
           {
@@ -323,6 +334,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :'#8B8000',
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
           {
@@ -334,6 +346,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :lightgreen,
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
           {
@@ -345,6 +358,7 @@ module Engine
             shares: [40, 20, 20, 20],
             color: :brown,
             type: :minor,
+            abilities: [{ type: 'token', hexes: [], cheater: true, price: 0 }],
             capitalization: :incremental,
           },
         ].freeze

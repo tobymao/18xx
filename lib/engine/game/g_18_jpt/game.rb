@@ -2,6 +2,7 @@
 
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -12,6 +13,7 @@ module Engine
         include_meta(G18JPT::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         TRACK_RESTRICTION = :permissive
         SELL_BUY_ORDER = :sell_buy_sell

@@ -823,6 +823,20 @@ describe 'G18OE saved route skips' do
       .to raise_error(Engine::GameError, /Blocking step Run Routes cannot process action skip/)
   end
 
+  it 'offers a railroad its routes when only a sea crossing links its station to another stop' do
+    scenario = Engine::Game::G18OEFRSP::Game.new(%w[a b], seed: 1)
+    regional = start_regional!(scenario, 'CHN', scenario.players.first)
+    tile = scenario.tiles.find { |t| t.color == :yellow && scenario.upgrades_to?(scenario.hex_by_id('Z27').tile, t) }
+    tile.rotate!((0..5).find { |rotation| tile.rotate!(rotation).exits.include?(0) })
+    scenario.hex_by_id('Z27').lay(tile)
+    scenario.clear_graph
+    expect(scenario.graph.route_info(regional)&.dig(:route_available)).to be_falsey
+
+    give_train!(scenario, regional)
+
+    expect(scenario.can_run_route?(regional)).to be(true)
+  end
+
   it 'trusts a saved route skip while loading even when the railroad can run a route' do
     major = start_major!(game, 'DSJ', player)
     give_train!(game, major)
@@ -866,7 +880,8 @@ describe 'G18OE consecutive saved skips' do
     allow(game).to receive(:token_graph_for_entity).with(national).and_return(double(can_token?: false))
     round = Engine::Round::Operating.new(
       game,
-      [Engine::Game::G18OE::Step::Track, Engine::Game::G18OE::Step::Token, Engine::Game::G18OE::Step::Route],
+      [Engine::Game::G18OE::Step::Track, Engine::Game::G18OE::Step::Token, Engine::Game::G18OE::Step::Route,
+       Engine::Game::G18OE::Step::Dividend],
       round_num: 1
     )
     round.entities = [minor, national]
@@ -876,7 +891,7 @@ describe 'G18OE consecutive saved skips' do
     game.process_action(action, add_auto_actions: true).maybe_raise!
 
     expect(action.auto_actions.map { |auto| [auto.type, auto.entity] })
-      .to eq([['skip', minor], ['skip', minor], ['skip', national]])
+      .to eq([['skip', minor], ['skip', minor], ['skip', national], ['run_routes', national]])
     messages = game.log.map(&:message)
     token_skip = messages.index("#{minor.name} skips place a token")
     route_skip = messages.index("#{minor.name} skips run routes")

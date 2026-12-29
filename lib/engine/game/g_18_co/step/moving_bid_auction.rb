@@ -201,15 +201,7 @@ module Engine
                     "with #{@bids[company].size > 1 ? 'a' : 'the only'} "\
                     "bid of #{@game.format_currency(price)}"
 
-            @game.abilities(company, :shares) do |ability|
-              ability.shares.each do |share|
-                if share.president
-                  @round.companies_pending_par << company
-                else
-                  @game.share_pool.buy_shares(player, share, exchange: :free)
-                end
-              end
-            end
+            @game.after_buy_company(player, company, price)
           end
 
           def add_bid(bid)

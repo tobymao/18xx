@@ -10,7 +10,6 @@ module Engine
             train_limit: 4,
             tiles: [:yellow],
             operating_rounds: 1,
-            status: %w[first_miami_run_is_zero],
           },
           {
             name: '3',
@@ -18,7 +17,7 @@ module Engine
             train_limit: 4,
             tiles: %i[yellow green],
             operating_rounds: 2,
-            status: %w[can_buy_companies can_place_miami_token first_miami_run_is_zero],
+            status: %w[can_buy_companies can_place_miami_token],
           },
           {
             name: '4',
@@ -26,7 +25,7 @@ module Engine
             train_limit: 3,
             tiles: %i[yellow green],
             operating_rounds: 2,
-            status: %w[can_buy_companies can_place_miami_token first_miami_run_is_zero mergers_allowed],
+            status: %w[can_buy_companies can_place_miami_token mergers_allowed],
           },
           {
             name: '5',

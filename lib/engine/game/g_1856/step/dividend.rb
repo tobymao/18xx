@@ -17,6 +17,10 @@ module Engine
             Engine::Step::Dividend::ACTIONS
           end
 
+          def blocking?
+            @round.cash_crisis_player&.cash&.negative? || super
+          end
+
           def dividend_options(entity)
             revenue = total_revenue
 

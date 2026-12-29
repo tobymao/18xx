@@ -389,6 +389,78 @@ describe 'G18OE Pullman cars (§11.6.2)' do
     end
   end
 
+  describe 'discarding in the buy trains step' do
+    let(:major) { start_major!(game, 'LNWR', player) }
+    let(:step) { round_step(@round, Engine::Game::G18OE::Step::BuyTrain) }
+
+    before do
+      advance_to_phase!(game, '4')
+      fund!(game, major, 2000)
+      give!(major, card('4'))
+      @pullman = give!(major, card('P'))
+      @round = operate_as!(enter_round!(game, game.operating_round(1)), major)
+      @round.steps.take_while { |s| s != step }.each(&:pass!)
+    end
+
+    it 'puts the Pullman in the Open Market without a refund' do
+      expect(step.actions(major)).to include('scrap_train')
+
+      expect { act!(@round, Engine::Action::ScrapTrain.new(major, train: @pullman)) }.not_to(change { major.cash })
+
+      expect(game.pullman(major)).to be_nil
+      expect(game.depot.discarded).to include(@pullman)
+      expect(step.actions(major)).to include('buy_train')
+      expect(step.actions(major)).not_to include('scrap_train')
+    end
+
+    it 'is not offered after a train purchase' do
+      train = step.buyable_trains(major).find { |t| t.from_depot? && !game.pullman?(t) }
+      act!(@round, Engine::Action::BuyTrain.new(major, train: train, price: train.price))
+
+      expect(step.actions(major)).not_to include('scrap_train')
+      expect { step.process_scrap_train(Engine::Action::ScrapTrain.new(major, train: @pullman)) }
+        .to raise_error(Engine::GameError, /cannot discard/)
+    end
+
+    it 'is offered with a pass at the train limit' do
+      give!(major, card('4')) while game.num_corp_trains(major) < game.train_limit(major)
+
+      expect(step.actions(major)).to contain_exactly('scrap_train', 'pass')
+    end
+
+    it 'is not offered to a railroad that is not acting' do
+      other = start_major!(game, 'GWR', player)
+      give!(other, card('P'))
+
+      expect(step.actions(other)).to be_empty
+    end
+
+    it 'is not offered to a national' do
+      allow(game).to receive(:national?).with(major).and_return(true)
+
+      expect(step.actions(major)).to be_empty
+    end
+
+    it 'is not offered in the abbreviated final operating round' do
+      allow(game).to receive(:abbreviated_operating_round?).and_return(true)
+
+      expect(step.actions(major)).to be_empty
+    end
+
+    it 'refuses to discard any other train' do
+      train = major.trains.find { |t| t.name == '4' }
+
+      expect { act!(@round, Engine::Action::ScrapTrain.new(major, train: train)) }
+        .to raise_error(Engine::GameError, /cannot discard/)
+    end
+
+    it "does not offer Minor M's own Pullman" do
+      game.instance_variable_set(:@minor_m_pullman, @pullman)
+
+      expect(step.actions(major)).not_to include('scrap_train')
+    end
+  end
+
   context 'merging and abandoning' do
     let(:m) { start_minor!(game, 'M', player, 'RU') }
     let(:major) { start_major!(game, 'LNWR', player) }

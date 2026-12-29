@@ -190,6 +190,8 @@ module Engine
           end
 
           def can_merge_any?(player)
+            return false unless @game.corporations.any? { |c| @game.merge_minor?(c) }
+
             @game.corporations.any? { |corporation| can_merge?(player, corporation) }
           end
 
@@ -577,16 +579,13 @@ module Engine
               return "#{current_entity.name} must purchase one share of #{@converted.name} to become president."
             end
 
-            can_float_minor = can_float_minor?(current_entity)
             first_stock_round = @game.turn == 1 && @round.instance_of?(Engine::Round::Stock)
-            return super if !first_stock_round && !can_float_minor
+            return super if !first_stock_round && !can_float_minor?(current_entity)
 
-            zones = "Available track rights zones: #{zones_display}."
-            zones += ' Home station placement determines which zone the minor receives.' if can_float_minor
-            return zones unless first_stock_round
+            lines = ['Track rights zones:'] + track_rights_zones_help
+            return lines if !first_stock_round || @game.removed_regionals.empty?
 
-            regionals = @game.removed_regionals.map(&:full_name)
-            [zones, "Removed regionals: #{regionals.empty? ? 'None' : regionals.join(', ')}."]
+            lines + ["Removed regionals: #{@game.removed_regionals.map(&:full_name).join(', ')}."]
           end
 
           def float_minor(action)
@@ -745,10 +744,10 @@ module Engine
             corporation.ipo_shares.any? { |share| can_buy?(entity, share.to_bundle) }
           end
 
-          def zones_display
-            return 'None' if @game.minor_available_regions.empty?
-
-            @game.minor_available_regions.map { |zone, count| "#{zone}(#{count})" }.join(', ')
+          def track_rights_zones_help
+            @game.minor_track_rights_zones.map do |zone|
+              "#{@game.track_rights_zone_name(zone)} (#{zone}): #{@game.minor_available_regions[zone].to_i} left"
+            end
           end
 
           def bought_corporation

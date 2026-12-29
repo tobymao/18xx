@@ -164,4 +164,133 @@ describe 'G18OE scenario framework' do
       expect(new_game(%w[a b c]).all_tiles.count { |tile| tile.name == 'OE5' }).to eq(1)
     end
   end
+
+  describe 'faded out-of-play land on scenario maps' do
+    def column_of(hex)
+      hex.id.match(/(\d+)/)[1].to_i
+    end
+
+    it 'draws out-of-play land on active boards from the real full map without adding it to gameplay' do
+      game = new_game(%w[a b], klass: Engine::Game::G18OERUAHIT::Game)
+      hexes_before = game.hexes.map(&:id)
+      cities_before = game.cities.size
+      ports_before = game.ports.keys.sort
+      tiles_before = game.all_tiles.map(&:name)
+
+      faded = game.map_faded_hexes
+      present = game.hexes.map(&:id)
+      london = faded.find { |hex| hex.id == 'M28' }
+      base = new_game(%w[a b c])
+
+      expect(faded.size).to eq(366)
+      expect(faded.map(&:id) & present).to be_empty
+      expect(faded.all? { |hex| %i[white yellow gray].include?(hex.tile.color) }).to be(true)
+      expect(faded.any? { |hex| column_of(hex) < 46 }).to be(true)
+      expect(faded.any? { |hex| column_of(hex) > 46 }).to be(true)
+      expect(london).not_to be_nil
+      expect(london.location_name).to eq('London')
+      expect(london.tile.cities).not_to be_empty
+      expect(london.tile.code).to eq(base.hex_by_id('M28').tile.code)
+      expect(london.tile.icons.select { |icon| icon.name == 'offshore_docks' }.all?(&:hidden)).to be(true)
+      expect(game.hex_by_id('M28')).to be_nil
+      expect(game.hexes.map(&:id)).to eq(hexes_before)
+      expect(game.cities.size).to eq(cities_before)
+      expect(game.ports.keys.sort).to eq(ports_before)
+      expect(game.all_tiles.map(&:name)).to eq(tiles_before)
+    end
+
+    it 'fades land only on the played board in one-board scenarios' do
+      {
+        Engine::Game::G18OEUKFR::Game => :west,
+        Engine::Game::G18OEUKSP::Game => :west,
+        Engine::Game::G18OEFRSP::Game => :west,
+        Engine::Game::G18OEUKFRSP::Game => :west,
+        Engine::Game::G18OERUAH::Game => :east,
+      }.each do |klass, board|
+        game = new_game(%w[a b], klass: klass)
+        range = Engine::Game::G18OE::Map::MAP_BOARD_COLUMNS.fetch(board)
+        columns = game.map_faded_hexes.map { |hex| column_of(hex) }
+
+        expect(klass::MAP_BOARDS).to eq([board])
+        expect(columns).not_to be_empty
+        expect(columns.min).to be >= range.min
+        expect(columns.max).to be <= range.max
+      end
+    end
+
+    it 'leaves the full game exactly as it is' do
+      base = new_game(%w[a b c])
+
+      expect(base.map_faded_hexes).to eq([])
+      expect(base.hexes.size).to eq(1492)
+      expect(base.game_hexes).to eq(Engine::Game::G18OE::Map::HEXES)
+      expect(base.hexes.none? do |hex|
+        hex.tile.icons.any?(&:hidden) || hex.tile.paths.any?(&:hidden)
+      end).to be(true)
+    end
+  end
+
+  describe 'out-of-play port and ferry graphics' do
+    def ferry_color
+      Engine::Game::G18OE::Map::FERRY_TRACK_COLOR
+    end
+
+    def hidden_names(hex)
+      hex.tile.icons.select(&:hidden).map(&:name)
+    end
+
+    def visible_names(hex)
+      hex.tile.icons.reject(&:hidden).map(&:name)
+    end
+
+    def ferry_paths(hex)
+      hex.tile.paths.select { |path| path.color == ferry_color }
+    end
+
+    it 'hides out-of-play port symbols, stubs and ferry lines in UK-France' do
+      game = new_game(%w[a b], klass: Engine::Game::G18OEUKFR::Game)
+      game.map_faded_hexes
+
+      expect(game.hex_by_id('AA20')).to be_nil
+      expect(hidden_names(game.hex_by_id('AB21'))).to include('private_port')
+      expect(ferry_paths(game.hex_by_id('AB21')).all?(&:hidden)).to be(true)
+      expect(game.hex_by_id('AE8').tile.paths.select(&:terminal).all?(&:hidden)).to be(true)
+
+      expect(visible_names(game.hex_by_id('I22'))).to include('private_port', 'public_port')
+      expect(ferry_paths(game.hex_by_id('I22')).none?(&:hidden)).to be(true)
+      expect(visible_names(game.hex_by_id('K16'))).to include('private_port')
+      expect(game.hex_by_id('K16').tile.paths.select(&:terminal).none?(&:hidden)).to be(true)
+    end
+
+    it 'hides an out-of-play ferry line and its ferry icons, but keeps an in-play one' do
+      game = new_game(%w[a b], klass: Engine::Game::G18OEUKFR::Game)
+      game.map_faded_hexes
+
+      expect(ferry_paths(game.hex_by_id('N29')).none?(&:hidden)).to be(true)
+      expect(visible_names(game.hex_by_id('N29'))).to include('ferry_0')
+      expect(ferry_paths(game.hex_by_id('AG42')).all?(&:hidden)).to be(true)
+      expect(hidden_names(game.hex_by_id('AG46'))).to include('ferry_1')
+    end
+
+    it 'hides offshore port graphics when the land port is out of play and keeps them when it is in play' do
+      spain_italy = new_game(%w[a b], klass: Engine::Game::G18OESPIT::Game)
+      spain_italy.map_faded_hexes
+      uk_france = new_game(%w[a b], klass: Engine::Game::G18OEUKFR::Game)
+      uk_france.map_faded_hexes
+
+      expect(spain_italy.hex_by_id('F25')).to be_nil
+      expect(hidden_names(spain_italy.hex_by_id('E20'))).to include('offshore_terminal', 'public_port')
+      expect(visible_names(uk_france.hex_by_id('M32'))).to include('offshore_terminal', 'public_port')
+    end
+
+    it 'keeps the sea-side graphics of a placed red-zone tile port that is still in play' do
+      france_spain = new_game(%w[a b], klass: Engine::Game::G18OEFRSP::Game)
+      france_spain.map_faded_hexes
+      russia_scandinavia = new_game(%w[a b], klass: Engine::Game::G18OERUSC::Game)
+      russia_scandinavia.map_faded_hexes
+
+      expect(visible_names(france_spain.hex_by_id('M32'))).to include('offshore_terminal', 'public_port')
+      expect(hidden_names(russia_scandinavia.hex_by_id('M32'))).to include('offshore_terminal', 'public_port')
+    end
+  end
 end

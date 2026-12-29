@@ -345,7 +345,9 @@ module Engine
           return [] unless minor_tile
 
           parts = graph.connected_nodes(exchange_ability.owner).keys
-          connected = parts.select(&:city?).flat_map { |city| city.tokens.compact.map(&:corporation) }
+          connected = parts.select(&:city?).flat_map do |city|
+            city.tokens.compact.reject { |token| token.type == :neutral }.map(&:corporation)
+          end
 
           colocated = corporations.select do |c|
             c.tokens.any? { |t| t.city&.tile == minor_tile }
@@ -377,10 +379,8 @@ module Engine
           raise GameError, "Pullman must reuse another route's city or off-board" unless matching_stop
         end
 
-        def check_route_token(route, token)
-          return if pullman?(route.train)
-
-          super
+        def route_requires_token?(train)
+          !pullman?(train)
         end
 
         def check_connected(route, corporation)

@@ -3,6 +3,34 @@
 require 'spec_helper'
 
 describe Engine::Game::G1868WY::Game do
+  describe '#event_close_pure_oil!' do
+    let(:game) { described_class.new(%w[a b c]) }
+    let(:hex) { game.hex_by_id('K5') }
+
+    before { hex.location_name = described_class::GHOST_TOWN_NAME }
+
+    it 'leaves the hex alone if it already busted to a Ghost Town' do
+      hex.lay(game.tile_by_id('544g-0'))
+      game.instance_variable_set(:@pure_oil_hex, hex)
+
+      game.event_close_pure_oil!
+
+      expect(hex.tile.name).to eq('544g')
+      expect(game.pure_oil).to be_closed
+    end
+
+    it 'busts a camp that was placed on a Ghost Town' do
+      game.pure_oil.owner = game.dpr
+      hex.lay(game.tile_by_id('7-0'))
+      game.place_pure_oil(hex)
+      expect(hex.tile.name).to eq('5b')
+
+      game.event_close_pure_oil!
+
+      expect(hex.tile.name).to eq('7')
+    end
+  end
+
   describe 144_719 do
     it 'attaching the "Big Boy" locomotive token' do
       # OR 3.1

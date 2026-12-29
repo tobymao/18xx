@@ -33,6 +33,7 @@ module Engine
         EBUY_FROM_OTHERS = :never
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = true
         EBUY_PRES_SWAP = false
+        SELL_AFTER = :operate
 
         DEPOT_CLASS = G18Cuba::Depot
 
@@ -119,6 +120,7 @@ module Engine
             Engine::Step::SpecialToken,
             G18Cuba::Step::BuyCompany,
             Engine::Step::HomeToken,
+            G18Cuba::Step::IssueShares,
             G18Cuba::Step::Track,
             G18Cuba::Step::Token,
             G18Cuba::Step::Route,
@@ -232,6 +234,22 @@ module Engine
           @share_pool.sell_shares(bundle, allow_president_change: false, swap: swap)
         end
 
+        def issuable_shares(entity)
+          return [] unless entity.type == :major
+
+          bundles_for_corporation(entity, entity)
+            .take(1)
+            .select { |bundle| @share_pool.fit_in_bank?(bundle) }
+        end
+
+        def redeemable_shares(entity)
+          return [] if entity.type != :major || trainless?(entity)
+
+          bundles_for_corporation(@share_pool, entity)
+            .take(1)
+            .reject { |bundle| entity.cash < bundle.price }
+        end
+
         def can_dump?(entity, bundle)
           bundle.corporation == @fc || super
         end
@@ -273,13 +291,8 @@ module Engine
           super
         end
 
-        def clear_graph_for_entity(entity)
-          if entity&.type == :minor
-            @minor_graph.clear
-          else
-            super
-            @fc_bypass_graph.clear
-          end
+        def clear_graph_for_entity(_entity)
+          clear_graph
         end
 
         def check_connected(route, corporation)
@@ -376,7 +389,7 @@ module Engine
             next false if hex.tile.labels.any? { |l| %w[Y H].include?(l.to_s) }
 
             hex.tile.cities.any? do |city|
-              next false unless city.tokenable?(corporation, free: true)
+              next false unless city.tokens.include?(nil)
 
               # no other minor may already be here
               city.tokens.none? { |t| t&.corporation&.type == :minor }

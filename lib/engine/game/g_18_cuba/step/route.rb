@@ -35,6 +35,12 @@ module Engine
             @game.pay_fc_rent!(action.entity, action.routes)
           end
 
+          def log_extra_revenue(entity, extra_revenue)
+            return unless extra_revenue&.nonzero?
+
+            @log << "#{entity.name} receives #{@game.format_revenue_currency(extra_revenue)} revenue from machines"
+          end
+
           def available_hex(entity, hex)
             return true if super
             return false if entity.type == :minor

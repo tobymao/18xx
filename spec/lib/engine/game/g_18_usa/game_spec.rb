@@ -66,5 +66,46 @@ describe Engine::Game::G18USA::Game do
         expect(game.round.active_step).not_to be_a(Engine::Game::G18USA::Step::Track)
       end
     end
+
+    context 'resource tile revenue' do
+      let(:game) { fixture_at_action(244, clear_cache: true) }
+
+      it 'shows the correct revenue for every resource tile' do
+        expected = {
+          %w[7oil 8oil 9oil 80oil 81oil 82oil 83oil 544oil 545oil 546oil] => [{ yellow: 10, brown: 20 }],
+          %w[60oil X17oil] => [20],
+          %w[7coaloil 8coaloil 9coaloil 80coaloil 81coaloil 82coaloil 83coaloil 544coaloil 545coaloil 546coaloil] =>
+            [{ yellow: 20, brown: 30 }],
+          %w[60coaloil X17coaloil] => [30],
+          %w[7coal 8coal 9coal 80coal 81coal 82coal 83coal 544coal 545coal 546coal 60coal X17coal] => [10],
+          %w[7ore10 8ore10 9ore10] => [10],
+          %w[7ore20 8ore20 9ore20] => [20],
+          %w[7coalore10 8coalore10 9coalore10] => [20],
+          %w[7coalore20 8coalore20 9coalore20] => [30],
+        }
+
+        aggregate_failures do
+          expected.each do |names, revenue|
+            names.each do |name|
+              expect(game.tile_by_name(name).revenue_to_render).to eq(revenue)
+            end
+          end
+        end
+      end
+
+      it 'pays only $10 for a brown oil tile before phase 5' do
+        expect(game.phase.tiles).not_to include(:brown)
+
+        hex = game.hex_by_id('H4')
+        hex.lay(game.tile_by_name('544oil').rotate!(1))
+        game.graph.clear
+        game.jump_graph.clear
+
+        train = game.corporation_by_id('NYC').trains.find { |t| t.name == '2' }
+        route = Engine::Route.new(game, game.phase, train, connection_hexes: [%w[H8 H6 H4 I5]])
+
+        expect(route.revenue).to eq(80)
+      end
+    end
   end
 end

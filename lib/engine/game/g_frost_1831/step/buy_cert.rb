@@ -127,6 +127,10 @@ module Engine
             affordable.empty? ? [prices.min_by(&:price)] : affordable
           end
 
+          def available_par_cash(entity, _corporation, share_price: nil)
+            entity.cash - (share_price ? share_price.price * 2 : 0)
+          end
+
           def min_increment
             MIN_BID_RAISE
           end
@@ -263,13 +267,8 @@ module Engine
             @game.par_corporation(corporation, share_price)
             corporation.ipoed = true
             price = [share_price.price * 2, player.cash].min
-            @game.share_pool.transfer_shares(
-              corporation.shares.first.to_bundle,
-              player,
-              spender: player,
-              receiver: @game.bank,
-              price: price
-            )
+            player.spend(price, @game.bank) if price.positive?
+            corporation.par_pending = false
             @log << "#{player.name} pars #{corporation.name} at #{@game.format_currency(share_price.price)} "\
                     "(pays #{@game.format_currency(price)})"
           end

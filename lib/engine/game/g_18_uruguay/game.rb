@@ -13,6 +13,7 @@ require_relative 'ability_ship'
 require_relative 'goods'
 require_relative 'step/route_rptla'
 require_relative 'nationalization'
+require_relative 'player_info'
 
 module Engine
   module Game
@@ -413,6 +414,15 @@ module Engine
 
         def or_round_finished
           corps_pay_interest unless nationalized?
+        end
+
+        def store_player_info
+          return if @round.is_a?(G18Uruguay::Round::Operating) && @nationalization_triggered
+          return unless @round.show_in_history?
+
+          @players.each do |p|
+            p.history << G18Uruguay::PlayerInfo.new(@round.class.short_name, turn, @round.round_num, player_value(p))
+          end
         end
 
         def last_or?

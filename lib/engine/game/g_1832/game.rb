@@ -7,6 +7,7 @@ require_relative 'market'
 require_relative 'meta'
 require_relative 'phases'
 require_relative 'share'
+require_relative 'share_pool'
 require_relative 'trains'
 require_relative '../base'
 
@@ -118,6 +119,7 @@ module Engine
         end
 
         def stock_round
+          refresh_miami_revenue_display
           G1870::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
             G1832::Step::Exchange,
@@ -127,6 +129,7 @@ module Engine
         end
 
         def operating_round(round_num)
+          refresh_miami_revenue_display
           G1832::Round::Operating.new(self, [
             G1832::Step::Bankrupt,
             G1832::Step::Exchange,
@@ -149,6 +152,10 @@ module Engine
                                  multiple_buy_types: self.class::MULTIPLE_BUY_TYPES)
         end
 
+        def init_share_pool
+          G1832::SharePool.new(self, allow_president_sale: self.class::PRESIDENT_SALES_TO_MARKET)
+        end
+
         def ipo_reserved_name(_entity = nil)
           'Treasury'
         end
@@ -157,7 +164,7 @@ module Engine
           @sell_queue = []
           @reissued = {}
           @coal_token_counter = 5
-          @miami_first_run_round = nil
+          @miami_pays_from_round = nil
           @p4_invested_in = nil
           @started_in_round = {}
           @final_merger_triggered = false
@@ -173,6 +180,8 @@ module Engine
           @tile_142 ||= @all_tiles.find { |t| t.name == '142' }
           @tile_143 ||= @all_tiles.find { |t| t.name == '143' }
           @tile_144 ||= @all_tiles.find { |t| t.name == '144' }
+
+          refresh_miami_revenue_display
         end
 
         def option_diesels?
@@ -389,29 +398,46 @@ module Engine
         end
 
         # Miami first-run rule: before phase 5, Miami is worth $0 to every corporation until the end of the
-        # operating round in which it is first reached, even if phase 5 starts during that round.
-        def miami_scores_zero?
-          return @miami_first_run_round == @round_counter if @miami_first_run_round
-
-          phase.status.include?('first_miami_run_is_zero')
+        # operating round in which it is first reached, even if phase 5 starts during that round. The round from
+        # which it pays its printed value is set by that first run, or by the first 5-train if Miami was not reached.
+        def miami_pays_printed_value?
+          !@miami_pays_from_round.nil? && @round_counter >= @miami_pays_from_round
         end
 
-        def miami_has_been_run?
-          !@miami_first_run_round.nil?
+        def miami_scores_zero?
+          !miami_pays_printed_value?
+        end
+
+        def miami_zero_rule_settled?
+          !@miami_pays_from_round.nil?
         end
 
         def record_miami_run!
-          return if miami_has_been_run? || !phase.status.include?('first_miami_run_is_zero')
+          return if miami_zero_rule_settled?
 
-          @miami_first_run_round = @round_counter
+          @miami_pays_from_round = @round_counter + 1
           @log << '-- Miami is included in a route for the first time and scores $0 for the rest of this operating round; ' \
                   'from the next operating round it pays its printed value --'
         end
 
-        def event_miami_pays_printed_value!
-          return if miami_has_been_run?
+        def refresh_miami_revenue_display
+          tile = miami_hex.tile
+          printed = tile.offboards.first.revenue_to_render
+          if miami_scores_zero?
+            scoring = phase.tiles.reverse.find { |color| printed.key?(color) }
+            tile.revenue_to_render = [printed.to_h { |color, revenue| [color, color == scoring ? 0 : revenue] }]
+          else
+            tile.revenue_changed
+          end
+        end
 
-          @log << '-- Event: Miami is no longer worth $0 on its first run and pays its printed value --'
+        def event_miami_pays_printed_value!
+          unless miami_zero_rule_settled?
+            @miami_pays_from_round = @round_counter
+            @log << '-- Event: Miami is no longer worth $0 on its first run and pays its printed value --'
+          end
+
+          refresh_miami_revenue_display
         end
 
         def miami_revenue(route, stops)
@@ -532,17 +558,85 @@ module Engine
           return super if !system?(corporation) || corporation.vice_president_certs.empty?
 
           shares ||= share_holder.shares_of(corporation)
-          vp_certs = shares.select { |s| corporation.vice_president_certs.include?(s) }
-          return super if vp_certs.empty?
+          vp_certs = shares.select(&:vice_president_cert?)
+          bundles = if vp_certs.empty?
+                      super
+                    else
+                      regular = shares - vp_certs
+                      bundles = regular.empty? ? [] : super(share_holder, corporation, shares: regular)
+                      without_president = bundles.reject { |bundle| bundle.shares.any?(&:president) }
+                      (1..vp_certs.size).flat_map { |n| vp_certs.combination(n).to_a }.each do |group|
+                        bundles << Engine::ShareBundle.new(group)
+                        without_president.each { |bundle| bundles << Engine::ShareBundle.new(group + bundle.shares) }
+                      end
+                      bundles = bundles.select { |bundle| hands_over_presidency?(share_holder, bundle) }
+                      bundles.sort_by { |bundle| [bundle.percent, bundle.shares.size] }
+                    end
+          bundles.select { |bundle| returns_change_after_swap?(share_holder, bundle) }
+        end
 
-          regular = shares - vp_certs
-          bundles = regular.empty? ? [] : super(share_holder, corporation, shares: regular)
-          without_president = bundles.reject { |bundle| bundle.shares.any?(&:president) }
-          (1..vp_certs.size).flat_map { |n| vp_certs.combination(n).to_a }.each do |group|
-            bundles << Engine::ShareBundle.new(group)
-            without_president.each { |bundle| bundles << Engine::ShareBundle.new(group + bundle.shares) }
+        def returns_change_after_swap?(holder, bundle)
+          return true if !bundle.presidents_share || !bundle.partial?
+
+          corporation = bundle.corporation
+          presidents_percent = bundle.presidents_share.percent
+          returned = bundle.shares.sum(&:percent) - bundle.percent
+          seller_keeps = holder.percent_of(corporation) - bundle.shares.sum(&:percent)
+          market = share_pool.shares_of(corporation).reject(&:president) + bundle.shares.reject(&:president)
+
+          successors(holder, bundle).all? do |successor|
+            incoming = successor.shares_of(corporation).reject(&:president)
+            moved = certificates_totalling(corporation, incoming, presidents_percent)
+            next false unless moved
+
+            market_after_swap = seller_keeps >= presidents_percent ? market : market + moved
+            !certificates_totalling(corporation, market_after_swap, returned).nil?
           end
-          bundles.sort_by { |bundle| [bundle.percent, bundle.shares.size] }
+        end
+
+        def successors(holder, bundle)
+          corporation = bundle.corporation
+          others = corporation.player_share_holders.reject { |other, _| other == holder }
+          top = others.values.max || 0
+          return [] if top < corporation.presidents_percent || top <= holder.percent_of(corporation) - bundle.percent
+
+          others.select { |_, percent| percent == top }.keys
+        end
+
+        def shares_for_presidency_swap(shares, num_shares)
+          corporation = shares.first&.corporation
+          return super if !corporation || !system?(corporation) || corporation.vice_president_certs.empty?
+
+          certificates_totalling!(corporation, shares.reject(&:president), num_shares * corporation.share_percent)
+        end
+
+        def certificates_totalling!(corporation, shares, percent)
+          certificates_totalling(corporation, shares, percent) ||
+            raise(GameError, "#{corporation.name} has no certificates totalling #{percent}% to move")
+        end
+
+        def certificates_totalling(corporation, shares, percent)
+          vp_certs, regular = shares.partition(&:vice_president_cert?)
+          share_percent = corporation.share_percent
+
+          (0..vp_certs.size).each do |count|
+            vp_taken = vp_certs.take(count)
+            remainder = percent - vp_taken.sum(&:percent)
+            next if remainder.negative? || (remainder % share_percent).positive?
+
+            regular_count = (remainder.to_f / share_percent).floor
+            return vp_taken + regular.take(regular_count) if regular_count <= regular.size
+          end
+
+          nil
+        end
+
+        def hands_over_presidency?(holder, bundle)
+          return true unless bundle.presidents_share
+
+          corporation = bundle.corporation
+          others = corporation.player_share_holders.reject { |other, _| other == holder }.values.max || 0
+          others > holder.percent_of(corporation) - bundle.percent
         end
 
         def num_certs(entity, price_protecting: false)
@@ -586,7 +680,7 @@ module Engine
           entity ||= current_entity
           return super unless @phase.name == '2'
 
-          coal_company.owner.player? ? [coal_company] : []
+          coal_company.owner&.player? ? [coal_company] : []
         end
 
         def after_sell_company(buyer, company, _price, _seller)
@@ -938,7 +1032,7 @@ module Engine
               next if holder == corp
 
               holder.shares_of(corp).dup.each do |share|
-                next if system.vice_president_certs.include?(share)
+                next if share.vice_president_cert?
                 next unless sys_idx < system_reg.size
 
                 share.transfer(@bank)

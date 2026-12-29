@@ -17,10 +17,12 @@ module Engine
             # Interest <--
             # Dividend/Withold
 
-            # Doing the token during route is fine, we can use paid interest as a way to gate this
+            # Doing the token during route is fine, we can use paid interest and skipped routes as a way to gate this
             # We also need to check that track has been done
-            return [] if (entity.company? && entity.owner.player?) ||
-              @round.paid_interest[entity&.owner] || !@round.after_track[entity&.owner]
+            owner = entity.owner
+            return [] if (entity.company? && owner.player?) ||
+              (@round.paid_interest[owner] && !@round.route_skipped[owner]) ||
+              !@round.after_track[owner]
 
             super
           end

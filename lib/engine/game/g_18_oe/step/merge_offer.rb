@@ -55,7 +55,7 @@ module Engine
           end
 
           def choices
-            return { 'merge_offer' => asked.name } if asking?
+            return { asked.id => asked.name } if asking?
 
             @round.merge_offer[:offers].to_h { |major| [major.id, major.name] }
           end
@@ -92,7 +92,7 @@ module Engine
 
           def process_choose(action)
             if asking?
-              raise GameError, 'Cannot make that offer' unless action.choice == 'merge_offer'
+              raise GameError, "#{action.choice} is not being asked to offer for #{minor.name}" unless action.choice == asked.id
 
               major = @round.merge_offer[:queue].shift
               @round.merge_offer[:offers] << major

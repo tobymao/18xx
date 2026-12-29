@@ -6,7 +6,7 @@ require 'assets'
 TEST_CASES = [
   ['1889',
    314,
-   [[6, 'stock_round', 'Pass (Share)'],
+   [[6, 'stock_round', ['Pass (Share)', 'Share Price Change', 'Each share sold']],
     [13, 'float', 'KO receives ¥700'],
     [21, 'lay_track', '1889: Phase 2 - Operating Round 1.1 (of 1) - Lay/Upgrade Track'],
     [23, 'buy_train',
@@ -281,6 +281,34 @@ describe 'Assets' do
     end
   end
 
+  describe 'pressing Back' do
+    def game_data_after_back(saved_state)
+      script = <<~RUBY
+        # backtick_javascript: true
+        require 'app'
+        connection = Object.new
+        connection.define_singleton_method(:get) { |*_args| nil }
+        app = App.new(nil, app_route: '/about', connection: connection, game_data: { id: 1, actions: [1, 2] })
+        app.html
+        `window.onpopstate({ state: #{saved_state.to_json} })`
+        app.store[:game_data].to_n
+      RUBY
+      assets_for([]).context([]).eval(Opal.compile(script))
+    end
+
+    it 'keeps the current data of the open game instead of the older saved copy' do
+      expect(game_data_after_back({ id: 1, actions: [1] })).to include('id' => 1, 'actions' => [1, 2])
+    end
+
+    it 'restores the saved copy of another game' do
+      expect(game_data_after_back({ id: 2, actions: [1] })).to eq('id' => 2, 'actions' => [1])
+    end
+
+    it 'clears the game when nothing was saved' do
+      expect(game_data_after_back(nil)).to eq({})
+    end
+  end
+
   describe '#html' do
     it 'renders logged out' do
       expect(render).to include('18xx.Games')
@@ -333,6 +361,105 @@ describe 'Assets' do
       expect(render(titles: ['18OE'], app_route: '/tiles/18OE/all')).to include('18OE Tile Manifest')
     end
 
+    it 'keeps the 1856 CPR destination marker clear of Toronto revenue' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_1856'
+
+        %w[original 120 122 124].map do |name|
+          game = Engine::Game::G1856::Game.new(Array.new(4) { |i| "P\#{i}" }, id: 1, seed: 1)
+          hex = game.hex_by_id('N11')
+          unless name == 'original'
+            tile = game.tiles.find { |t| t.name == name }
+            tile.rotate!(1)
+            hex.lay(tile)
+          end
+          View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+        end
+      RUBY
+      original, green, brown, gray = subject.context(['1856']).eval(Opal.compile(script))
+      icon_position = %r{translate\(-16 -16\)"><g transform="translate\(([^)]+)\)"><image href="/icons/\.\./logos/1856/CPR\.svg"}
+
+      expect(original[icon_position, 1]).to eq('-35 -60.62')
+      expect(green[icon_position, 1]).to eq('35 60.62')
+      expect(brown[icon_position, 1]).to eq('-35 -60.62')
+      expect(gray[icon_position, 1]).to eq('-35 -60.62')
+    end
+
+    it 'keeps Montréal location names and upgrade costs clear on 1822CA tiles' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_1822'
+        require_tree 'engine/game/g_1822_ca'
+        game = Engine::Game::G1822CA::Game.new(%w[P1 P2 P3 P4], id: 1, seed: 1)
+        preprinted = game.hex_by_id('AF12')
+        preprinted.x = 0
+        preprinted.y = 0
+        [[nil, 0], ['M1', 0], ['M1', 5], ['M2', 0], ['M2', 5], ['M4', 0], ['M4', 5]].map do |name, rotation|
+          if name
+            tile = game.tiles.find { |t| t.name == name }
+            tile.rotate!(rotation)
+            hex = Engine::Hex.new('AF12', layout: :flat, location_name: 'Montréal', tile: tile)
+            hex.x = 0
+            hex.y = 0
+          else
+            hex = preprinted
+          end
+          View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+        end
+      RUBY
+      preprinted, *tiles = subject.context(['1822CA']).eval(Opal.compile(script))
+
+      expect(preprinted).to include('<g transform="translate(-47.63 -27.5)"><text class="number" fill="black">$20</text>')
+
+      {
+        'M1' => '$40',
+        'M2' => '$60',
+        'M4' => '$80',
+      }.each_with_index do |(_, cost), index|
+        rotation0 = tiles[index * 2]
+        rotation5 = tiles[(index * 2) + 1]
+
+        expect(rotation0).to include('<g class="tile__text" transform="scale(1.1) translate(0 0)"')
+        expect(rotation0).to include(%(<g transform="translate(47.63 -27.5)"><text class="number" fill="black">#{cost}</text>))
+        expect(rotation5).to include('<g class="tile__text" transform="scale(1.1) translate(0 -61)"')
+        expect(rotation5).to include(%(<g transform="translate(0 0)"><text class="number" fill="black">#{cost}</text>))
+      end
+    end
+
+    it 'renders both C9 terrain costs separately on the 1868 Wyoming map' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_1868_wy'
+        game = Engine::Game::G1868WY::Game.new(%w[Alice Bob Carl Dana], id: 1, seed: 1)
+        View::Game::Hex.html(hex: game.hex_by_id('C9'), game: game, role: :tile_page)
+      RUBY
+      html = subject.context(['1868 Wyoming']).eval(Opal.compile(script))
+
+      expect(html.scan('class="number"').size).to eq(2)
+      expect(html).to include('translate(55 0)', 'translate(27.5 -47.63)')
+      expect(html.scan('/icons/cow_skull.svg').size).to eq(1)
+      expect(html.scan('class="tile__water"').size).to eq(1)
+      expect(html).to include('>C</text>', 'Cody')
+    end
+
+    it 'places the 18ESP future label at the fixed white position and normal laid position' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_esp'
+        game = Engine::Game::G18ESP::Game.new(%w[Alice Bob Carol], id: 1, seed: 1)
+        hexes = %w[D6 J20 C31].map { |coord| View::Game::Hex.html(hex: game.hex_by_id(coord), game: game, role: :tile_page) }
+        hex = game.hex_by_id('D6')
+        tile = game.tile_by_id('L132-0').dup
+        tile.rotate!(2)
+        hex.lay(tile)
+        hexes << View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+        hexes
+      RUBY
+      htmls = subject.context(['18ESP']).eval(Opal.compile(script))
+
+      htmls.first(3).each do |html|
+        expect(html).to include('translate(-13 -13)"><g transform="translate(-44 31)">')
+      end
+      expect(htmls.last).to include('translate(-13 -13)"><g transform="translate(60 0)">')
+    end
+
     it 'renders the 18OE map and market with a supported player count' do
       expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
@@ -341,6 +468,32 @@ describe 'Assets' do
     it 'renders the 18OE Russia-Austria-Hungary-Italy map with the Russia-Austria-Hungary title it builds on' do
       title = '18OE Russia-Austria-Hungary-Italy Scenario'
       expect(render(titles: [title], app_route: '/map/18OE%20Russia-Austria-Hungary-Italy%20Scenario')).to include('München')
+    end
+
+    it 'fades out-of-play land and hides out-of-play port and ferry graphics on the 18OE scenario map' do
+      title = '18OE Russia-Austria-Hungary-Italy Scenario'
+      html = render(titles: [title], app_route: '/map/18OE%20Russia-Austria-Hungary-Italy%20Scenario')
+
+      expect(html.scan('fill="#e0e0e0"').size).to eq(366)
+      expect(html.scan('grayscale(1)').size).to eq(366)
+      expect(html).to include('London')
+
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+        game = Engine::Game::G18OERUAHIT::Game.new({ 1 => 'Player 1', 2 => 'Player 2' }, id: 1, seed: 1)
+        game.map_faded_hexes
+        hidden_hex = View::Game::Hex.html(hex: game.hex_by_id('AB21'), game: game, clickable: false)
+        visible_hex = View::Game::Hex.html(hex: game.hex_by_id('AG46'), game: game, clickable: false)
+        faded_hex = game.map_faded_hexes.find { |hex| hex.id == 'M28' }
+        faded = View::Game::Hex.html(hex: faded_hex, faded: true, game: game)
+        [hidden_hex, visible_hex, faded]
+      RUBY
+      hidden_html, visible_html, faded_html = subject.context([title]).eval(Opal.compile(script))
+
+      expect(hidden_html).not_to include('private_port', Engine::Game::G18OE::Map::FERRY_TRACK_COLOR)
+      expect(visible_html).to include('ferry_1', Engine::Game::G18OE::Map::FERRY_TRACK_COLOR)
+      expect(faded_html).to include('fill="#e0e0e0"', 'grayscale(1)', 'London')
+      expect(faded_html).not_to include('offshore_docks')
     end
 
     it 'renders login' do
@@ -443,26 +596,44 @@ describe 'Assets' do
       expect(scenario).not_to include('Extended Full Game')
     end
 
-    it 'checks optional rules against the default player counts before they are edited' do
+    it 'opens with default player counts and the optional rules they allow' do
       script = <<~RUBY
         `globalThis.window = { history: { replaceState() {} }, scroll() {}, requestAnimationFrame() {} }`
         form = View::CreateGame.new(nil, {})
         form.define_singleton_method(:store_app_route) {}
         form.html
         form.select_game(Engine.meta_by_title('1888'))
-        [View::CreateGame.html(title: '18OE', mode: :hotseat), form.html]
+        g1888 = form.html
+        form.instance_variable_get(:@inputs)[:max_players] = `{ elm: { value: '6' } }`
+        form.select_game(Engine.meta_by_title('18OE'))
+        [View::CreateGame.html(title: '18OE', mode: :hotseat), g1888, form.html]
       RUBY
-      g18oe, g1888 = subject.context([]).eval(Opal.compile(script))
+      first, g1888, later = subject.context([]).eval(Opal.compile(script))
 
-      expect(g18oe).to match(/<input[^>]*id="fast_start"[^>]*disabled="true"/)
-      %w[medium_start aggressive_game extended_full_game].each do |rule|
-        expect(g18oe).to match(/<input[^>]*id="#{rule}"[^>]*disabled="false"/)
-      end
-      expect(g18oe).to match(%r{<button[^>]*disabled="true"[^>]*>Create</button>})
-      expect(g18oe).to include('Playing with 8 players requires Extended Full Game')
-
-      expect(g1888).to match(/<input[^>]*id="min_players"[^>]*value="3"/)
+      expect(first).to match(/<input[^>]*id="medium_start"[^>]*disabled="false"/)
+      expect(first).to match(%r{<button[^>]*disabled="false"[^>]*>Create</button>})
       expect(g1888).to match(/<input[^>]*id="north"[^>]*checked="true"[^>]*disabled="false"/)
+      expect(later).to include('Max Players (7)')
+      expect(later).to match(/<input[^>]*id="max_players"[^>]*value="7"/)
+    end
+
+    it 'creates a hotseat game with fewer players than the hidden minimum' do
+      script = <<~RUBY
+        `globalThis.window = { history: { replaceState() {} }, scroll() {}, requestAnimationFrame() {} }`
+        form = View::CreateGame.new(nil, { mode: :hotseat, title: '1825' })
+        form.html
+        created = nil
+        form.define_singleton_method(:params) do
+          { title: '1825', min_players: '4', max_players: '3', player_1: 'A', player_2: 'B', player_3: 'C' }
+        end
+        form.define_singleton_method(:create_hotseat) { |**opts| created = opts }
+        form.define_singleton_method(:store) { |*| }
+        form.submit
+        created ? [created[:title], created[:min_players], created[:players].size].join('|') : 'refused'
+      RUBY
+      result = subject.context([]).eval(Opal.compile(script))
+
+      expect(result).to eq('1825|3|3')
     end
 
     it 'shows game variants as cards with the standard game first' do
@@ -526,7 +697,7 @@ describe 'Assets' do
       expect(render(app_route: '/game/1#auto', **needs)).to include('Auto Actions')
     end
 
-    it 'shows remaining track rights chits and removed regionals in the first 18OE stock round' do
+    it 'shows remaining track rights and removed regionals in the first 18OE stock round' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'
         require_tree 'engine/game/g_18_oe_uk_fr'
@@ -558,14 +729,19 @@ describe 'Assets' do
       initial, after_claim, after_withdrawal, short_initial, short_after_removal, second_round =
         subject.context(['18OE', '18OE UK-France Scenario']).eval(Opal.compile(script))
 
-      expect(initial).to include('Available track rights zones: UK(2), PHS(2), FR(2), AH(2), IT(2), SP(2), SC(2), RU(2).',
-                                 'Removed regionals: None.')
-      expect(after_claim).to include('Available track rights zones: UK(1), PHS(2), FR(2),')
-      expect(after_withdrawal).to include('Available track rights zones: AH(2), IT(2), SP(2), SC(2), RU(2).')
-      expect(short_initial).to include('Available track rights zones: UK(2), FR(2).')
-      expect(short_after_removal).to include('Available track rights zones: None.',
+      expect(initial).to include('Track rights zones:', 'United Kingdom (UK): 2 left',
+                                 'Prussia, Holland, Switzerland (PHS)', 'France, Belgium (FR)',
+                                 'Austria-Hungary (AH)', 'Italy (IT)', 'Spain, Portugal (SP)',
+                                 'Sweden, Norway, Denmark (SC)', 'Russia (RU)')
+      expect(initial).not_to include('Home station placement', 'Removed regionals')
+      expect(after_claim).to include('United Kingdom (UK): 1 left', 'Prussia, Holland, Switzerland (PHS): 2 left')
+      expect(after_withdrawal).to include('United Kingdom (UK): 0 left', 'Prussia, Holland, Switzerland (PHS): 0 left',
+                                          'France, Belgium (FR): 0 left', 'Austria-Hungary (AH): 2 left')
+      expect(short_initial).to include('United Kingdom (UK): 2 left', 'France, Belgium (FR): 2 left')
+      expect(short_initial).not_to include('Austria-Hungary (AH)', 'Prussia, Holland, Switzerland (PHS)')
+      expect(short_after_removal).to include('United Kingdom (UK): 0 left', 'France, Belgium (FR): 0 left',
                                              'Removed regionals: London and North Western Railway.')
-      expect(second_round).not_to include('Available track rights zones:', 'Removed regionals:')
+      expect(second_round).not_to include('Track rights zones:', 'Removed regionals')
     end
 
     it 'renders the track-rights information table below the 18OE map' do
@@ -700,7 +876,8 @@ describe 'Assets' do
       RUBY
       html = subject.context(['18OE']).eval(Opal.compile(script))
 
-      expect(html).to include('Lay Track', '0 track points + 1 blue-terrain point (yellow lays only)',
+      expect(html).to include('Lay Track', 'Used 3/3 track points + 1 blue-terrain point (yellow lays only)',
+                              'Yellow 1', 'Upgrade 2', 'Metropolis yellow 2', 'Metropolis upgrade 4',
                               'Skip (Track)', '✔', '✖')
       expect(html).not_to include('cannot be continued')
     end
@@ -751,11 +928,38 @@ describe 'Assets' do
       RUBY
       minor_html, major_html = subject.context(['18OE']).eval(Opal.compile(script))
 
-      expect(minor_html).to include('Lay Track', '0 track points + 1 green-terrain point (yellow lays only)',
+      expect(minor_html).to include('Lay Track', 'Used 3/3 track points + 1 green-terrain point (yellow lays only)',
+                                    'Yellow 1', 'Upgrade 2', 'Metropolis yellow 2', 'Metropolis upgrade 4',
                                     'Skip (Track)', '✔', '✖')
-      expect(major_html).to include('0 track points + 1 blue-terrain point + 1 green-terrain point (yellow lays only)',
+      expect(major_html).to include('Used 6/6 track points + 1 blue-terrain point + 1 green-terrain point (yellow lays only)',
                                     'Skip (Track)')
       expect(minor_html + major_html).not_to include('cannot be continued')
+    end
+
+    it 'shows 18OE track point costs for an ordinary railroad and Minor B\'s owner' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+
+        game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+        major = game.corporation_by_id('LNWR')
+        major.type = :major
+        major.owner = game.players.first
+        major.tokens.first.city = game.hex_by_id('J27').tile.cities.first
+        round = Engine::Round::Operating.new(game, [Engine::Game::G18OE::Step::Track], round_num: 1)
+        round.entities = [major]
+        round.instance_variable_set(:@current_operator, major)
+        game.instance_variable_set(:@round, round)
+        ordinary = View::Game::Help.html(game: game)
+        game.add_minor_charter!(game.corporation_by_id('B'), major)
+        with_b = View::Game::Help.html(game: game)
+        [ordinary, with_b]
+      RUBY
+      ordinary, with_b = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(ordinary).to include('Used 0/6 track points', 'Yellow 1', 'Upgrade 2',
+                                  'Metropolis yellow 2', 'Metropolis upgrade 4')
+      expect(ordinary).not_to include('Upgrade without cities')
+      expect(with_b).to include('Used 0/6 track points', 'Upgrade without cities 1')
     end
 
     it 'renders the 18OE Minor D bonus tokens on the map' do
@@ -779,6 +983,29 @@ describe 'Assets' do
       expect(early_html).to include('href="/icons/18_oe/plus_twenty.svg"')
       expect(late_html).to include('href="/icons/18_oe/plus_forty.svg"')
       expect(late_html).not_to include('href="/icons/18_oe/plus_twenty.svg"')
+    end
+
+    it 'shows 18OE privates with rare actions after the corporations in a stock round' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+
+        game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+        game.instance_variable_set(:@round, game.stock_round)
+        player = game.round.current_entity
+        company = game.company_by_id('RSC')
+        company.owner = player
+        player.companies << company
+        user = { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } }
+        data = { 'id' => 1, 'title' => '18OE', 'actions' => [], 'loaded' => true,
+                 'status' => 'active', 'user' => user,
+                 'players' => game.players.map { |p| { 'id' => p.id, 'name' => p.name } } }
+        View::GamePage.html(game: game, game_data: data, user: user, app_route: '/game/1')
+      RUBY
+      html = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(html).to include('Robert Stephenson and Company', 'Flip face down', 'Remove from game')
+      expect(html.index('Robert Stephenson and Company')).to be > html.rindex('corp card')
+      expect(html.index('Robert Stephenson and Company')).to be < html.index('class="players"')
     end
 
     it 'renders the action log after a saved skip from a converted 18OE fixture' do
@@ -895,6 +1122,7 @@ describe 'Assets' do
       def frost_bot_action(game, step, entity, actions, neutral: false)
         if actions.include?('choose')
           choice = (frost_neutral_choice(game, step) if neutral) || step.choices.keys.first
+          choice = 'pass' if step.is_a?(Engine::Game::GFrost1831::Step::Vote) && step.choices.include?('pass')
           choice = game.intervention_choices.keys.first if step.is_a?(Engine::Game::GFrost1831::Step::Intervention)
           Engine::Action::Choose.new(entity, choice: choice)
         elsif actions.include?('place_token') && !step.is_a?(Engine::Game::GFrost1831::Step::FactionAction)
@@ -975,21 +1203,21 @@ describe 'Assets' do
       end
 
       def frost_play_until(game, step_class, neutral: false)
-        200.times do
+        400.times do
           step = game.round.active_step
-          break if step.is_a?(step_class)
+          break if step.instance_of?(step_class)
 
           entity = game.current_entity
           game.process_action(frost_bot_action(game, step, entity, step.actions(entity), neutral: neutral))
         end
-        expect(game.round.active_step).to be_a(step_class)
+        expect(game.round.active_step).to be_an_instance_of(step_class)
       end
 
-      def render_frost(game)
+      def render_frost(game, tab = '')
         player = game.active_players.first
         player = player.owner unless player.player?
         render(
-          app_route: '/game/1',
+          app_route: "/game/1#{tab}",
           game_data: {
             id: 1,
             user: { id: player.id, name: player.name },
@@ -1018,12 +1246,73 @@ describe 'Assets' do
         expect(render_frost(game)).to include('Which Faction operates first?', 'Technicians', 'Lords')
       end
 
+      it 'renders the Influence Arena when players use Influence before the Turmoil' do
+        game = frost_game_until_float
+        400.times do
+          step = game.round.active_step
+          break if step.is_a?(Engine::Game::GFrost1831::Step::PreTurmoilInfluence)
+
+          entity = game.current_entity
+          actions = step.actions(entity)
+          train = game.depot.min_depot_train
+          game.process_action(
+            if actions.include?('buy_train') && entity.cash >= train.price && step.room?(entity)
+              Engine::Action::BuyTrain.new(entity, train: train, price: train.price)
+            else
+              frost_bot_action(game, step, entity, actions)
+            end
+          )
+        end
+        expect(game.round.active_step).to be_a(Engine::Game::GFrost1831::Step::PreTurmoilInfluence)
+
+        expect(render_frost(game)).to include('Use Influence before the Turmoil', 'Influence Arena', '→')
+      end
+
       it 'renders the turn of a Faction' do
         game = frost_game_until_float
         frost_play_until(game, Engine::Game::GFrost1831::Step::FactionAction)
 
         expect(render_frost(game)).to include('Lay Track or Place a Base', 'Skip (Track/Base)',
                                               'Lay yellow tile (plain): 1 Influence', 'Place a base: 5 Influence')
+      end
+
+      it 'renders the price movement chart and the train events' do
+        game = frost_game_until_float
+
+        expect(render_frost(game, '#market')).to include('Main Supporter of the Governing Faction during Turmoil',
+                                                         'Faction Favor, sending Influence')
+        expect(render_frost(game, '#info')).to include('Parliament Opens', 'Turmoil', 'Blizzard')
+      end
+
+      it 'renders the Proposal of a Voting Round with the regulations in the help' do
+        game = frost_game_until_float
+        frost_play_until(game, Engine::Game::GFrost1831::Step::Proposal)
+
+        expect(render_frost(game)).to include('Criterion', 'R1. Track Laying: Normal (£0 + £20)',
+                                              'R4. Favor: Normal (-2 / -4)', 'Voting order: ')
+      end
+
+      it 'renders the vote on the proposed criterion' do
+        game = frost_game_until_float
+        frost_play_until(game, Engine::Game::GFrost1831::Step::Vote)
+
+        expect(render_frost(game)).to include('R1. Track Laying Vote', 'Loosen (0◆)', 'Tighten (0◆)',
+                                              'R1. Track Laying: Normal (£0 + £20)', 'Voting order: ')
+      end
+
+      it 'renders the Favor ability of the operating Corporation' do
+        game = frost_game_until_float
+        favor = game.companies.find { |c| game.favor?(c) }
+        400.times do
+          break if game.round.is_a?(Engine::Round::Operating) && !game.round.actions_for(favor).empty?
+
+          step = game.round.active_step
+          entity = game.current_entity
+          game.process_action(frost_bot_action(game, step, entity, step.actions(entity)))
+        end
+        expect(game.round.actions_for(favor)).to eq(%w[choose_ability])
+
+        expect(render_frost(game)).to include("Favor (#{favor.owner.name})")
       end
     end
 
@@ -1076,13 +1365,52 @@ describe 'Assets' do
       end
     end
 
+    it 'colors an 18OE double town a route reaches only across the sea' do
+      fixture = JSON.parse(File.read('public/fixtures/18OE/full_game_7p.json'))
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+        game = Engine::Game.load(JSON.parse(#{fixture.to_json.inspect}), at_action: 971)
+        train = game.route_trains(game.corporation_by_id('RCP')).first
+        route = Engine::Route.new(game, game.phase, train, routes: [])
+        route.routes = [route]
+        route.touch_node(game.hex_by_id('Z1').tile.cities.first)
+        route.touch_node(game.hex_by_id('AC6').tile.double_towns.first)
+        [route.revenue, View::Game::Hex.html(hex: game.hex_by_id('AC6'), routes: [route], game: game)]
+      RUBY
+      revenue, html = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(revenue).to eq(50)
+      expect(html.scan('fill="#A40122"').size).to eq(2)
+    end
+
+    it 'highlights the 18OE port hexes GWR can use in the run routes step' do
+      fixture = JSON.parse(File.read('public/fixtures/18OE/full_game_7p.json'))
+      data = fixture.merge('actions' => fixture['actions'].take_while { |a| a['id'] <= 948 })
+      html = render(titles: ['18OE'], app_route: '/game/1', game_data: data,
+                    user: { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } })
+      game = Engine::Game.load(fixture, at_action: 948, strict: true)
+      hexes = game.hexes.reject(&:ignore_for_axes)
+      start_x = hexes.map(&:x).min + 1
+      start_y = hexes.map(&:y).min + 1
+      opacity = lambda do |hex_id|
+        hex = game.hex_by_id(hex_id)
+        x = (((100 * Math.sqrt(3) / 2) * (hex.x - start_x + 1)) + 100).round(2)
+        y = ((150 * (hex.y - start_y + 1)) + 100).round(2)
+        tag = html[/<g transform="translate\(#{Regexp.escape(x.to_s)}, #{Regexp.escape(y.to_s)}\)[^>]*>/]
+        tag&.match(/opacity="([^"]+)"/)&.[](1)
+      end
+
+      expect(opacity.call('L21')).to eq('1')
+      expect(opacity.call('Z29')).to eq('0.5')
+    end
+
     it 'renders tutorial to the end' do
       render_game('public/assets/tutorial.json', nil, 'Good luck and have fun!')
     end
   end
 
   describe 'AutoRouter#compute' do
-    def run_autorouter_script(body)
+    def run_autorouter_script(body, at_action: 374)
       data = File.read('public/fixtures/1889/962.json')
       script = <<~RUBY
         # backtick_javascript: true
@@ -1117,7 +1445,7 @@ describe 'Assets' do
           walked_nodes
         end
 
-        game = Engine::Game.load(JSON.parse(#{data.inspect}), at_action: 374)
+        game = Engine::Game.load(JSON.parse(#{data.inspect}), at_action: #{at_action})
         corp = game.round.active_step.current_entity
         trains = game.route_trains(corp).sort_by(&:price)
         graph = game.graph_for_entity(corp)
@@ -1157,10 +1485,10 @@ describe 'Assets' do
 
     it 'hands the walked routes to the route phase, which yields between frames and calls back with the best routes' do
       fixture = JSON.parse(File.read('public/fixtures/1889/962.json'))
-      run_routes = fixture['actions'].find { |action| action['id'] == 375 }
+      run_routes = fixture['actions'].find { |action| action['id'] == 379 }
       expected = run_routes['routes'].map { |route| [route['train'], route['connections'].flatten.sort] }
 
-      callback_result = run_autorouter_script(<<~RUBY)
+      callback_result = run_autorouter_script(<<~RUBY, at_action: 378)
         callback_result = `{ routes: null, running: null, running_callbacks: 0, frames: 0, frames_before_route: null }`
         `var fakeNow = 0`
         `globalThis.performance = { now: function() { return fakeNow += 31; } }`
