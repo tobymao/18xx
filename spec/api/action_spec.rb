@@ -164,6 +164,22 @@ describe 'POST /api/game/<game_id>/action', :api do
       end
     end
 
+    it 'reveals only the sealed bids used to close an auction' do
+      bid = { 'type' => 'blind_bid', 'entity_type' => 'player', 'entity' => owner.id, 'sealed' => true }
+      save_actions(game, [
+        bid.merge('id' => 1, 'bids' => [15]),
+        { 'id' => 2, 'type' => 'undo', 'entity_type' => 'player', 'entity' => owner.id },
+        bid.merge('id' => 3, 'bids' => [10]),
+      ])
+      expect(game.actions_h(include_actions: true).filter_map { |a| a['bids'] }).to eq([[0], [0]])
+
+      closing = bid.merge('id' => 4, 'entity' => player(2).id, 'bids' => [5], 'reveals' => [3, 4])
+      save_actions(game, [closing])
+      history = game.reload.actions_h(include_actions: true)
+      expect(history.filter_map { |a| a['bids'] }).to eq([[0], [10], [5]])
+      expect(history.last).not_to include('sealed', 'reveals')
+    end
+
     context 'when the next action needs another player' do
       it 'broadcasts the action and notifies that player' do
         sent = broadcasts(action, user: player(1))
@@ -297,6 +313,61 @@ describe 'POST /api/game/<game_id>/action', :api do
         expect(sent["/game/#{game.id}"]['created_at']).to eq(saved.created_at_ts)
         expect(body['action']['created_at']).to eq(saved.created_at_ts)
       end
+    end
+  end
+
+  context 'with a blind auction' do
+    let(:owner) { create_user('auction_owner') }
+    let(:players) { [owner, create_user('auction_second'), create_user('auction_third')] }
+    let(:game) do
+      create_game(owner, players: players, title: '1841', status: 'active',
+                         settings: { optional_rules: ['version_1'], player_order: players.map(&:id) })
+    end
+    let(:bids) do
+      remaining = Array.new(Engine::Game.load(game).companies.size - 1, 0)
+      [20, 30, 40].zip(players).map do |amount, player|
+        { 'type' => 'blind_bid', 'entity' => player.id, 'entity_type' => 'player', 'bids' => [amount, *remaining] }
+      end
+    end
+
+    it 'still broadcasts the original bids by default' do
+      expect(broadcasts(bids.first, user: owner)["/game/#{game.id}"]).to include('bids' => bids.first['bids'])
+      expect(game.reload.actions_h(include_actions: true).first['bids']).to eq(bids.first['bids'])
+    end
+
+    it 'masks bids until the last player bids and prevents undoing the reveal' do
+      # Opt in for this example only. The regular 1841 auction is unchanged.
+      sealed = Class.new(Engine::Game::G1841::Step::BlindAuction) do
+        def sealed_bid_ids
+          @game.actions.grep(Engine::Action::BlindBid).map(&:id)
+        end
+
+        def active?
+          show_companies?
+        end
+      end
+      stub_const('Engine::Game::G1841::Step::BlindAuction', sealed)
+
+      expect_refusal(bids.first, user: players[1], status: 403, error: /Only the bidder/)
+      sent = broadcasts(bids.first, user: owner)
+      expect(sent["/game/#{game.id}"]).to eq(id: 1, refresh: true, _client_id: nil)
+      status, pending = post_action(bids[1], user: players[1])
+      expect(status).to eq(200)
+      hidden = Array.new(bids.first['bids'].size, 0)
+      expect(pending['actions'].map { |a| a['bids'] }).to eq([hidden, hidden])
+      expect(game.reload.actions_h(include_actions: true)).to eq(pending['actions'])
+
+      status, closed = post_action(bids.last, user: players.last)
+      expect(status).to eq(200)
+      expect(closed['actions'].map { |a| a['bids'] }).to eq(bids.map { |a| a['bids'] })
+      expect(game.reload.actions_h(include_actions: true)).to eq(closed['actions'])
+      undo = { 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player' }
+      expect_refusal(undo, user: owner, status: 400, error: /revealed auction/)
+
+      current = players.find { |player| player.id == game.reload.acting.first }
+      expect_success({ 'type' => 'pass', 'entity' => current.id, 'entity_type' => 'player' }, user: current)
+      expect_refusal(undo.merge('action_id' => 0), user: owner, status: 400, error: /revealed auction/)
+      expect_success(undo, user: owner)
     end
   end
 
