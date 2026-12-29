@@ -209,7 +209,7 @@ module View
             textDecoration: 'none',
             **style_extra,
           },
-          class: "#hist_#{hotkey}",
+          class: hotkey ? "#hist_#{hotkey}" : '',
         }
         props[:class] += '.button_link' if as_button
 

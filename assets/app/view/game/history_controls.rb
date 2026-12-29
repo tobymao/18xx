@@ -17,22 +17,22 @@ module View
 
         divs = [h(:h3, { style: { margin: '0', justifySelf: 'left' } }, 'History')]
         cursor = Lib::Params['action']&.to_i
+        current_id =
+          if @game.exception
+            @game.last_processed_action + 1
+          else
+            cursor || @game.last_game_action_id
+          end
         style_extra = { padding: '0.2rem 0.5rem', width: '100%' }
 
         unless cursor&.zero?
           divs << history_link('|<', 'Start', 0, style_extra, true, 'Home')
-          if (last_round = cursor ? @game.round_history.reverse.find { |rh| rh < cursor } : @game.round_history[-1])
+          if (last_round = @game.round_history.reverse.find { |rh| rh < current_id })
             divs << history_link('<<', 'Previous Round', last_round,
                                  { gridColumnStart: '3', **style_extra }, true, 'ArrowUp')
           end
 
-          prev_action =
-            if @game.exception
-              @game.last_processed_action
-            else
-              previous_action_id(cursor || @game.last_game_action_id)
-            end
-          divs << history_link('<', 'Previous Action', prev_action,
+          divs << history_link('<', 'Previous Action', previous_action_id(current_id),
                                { gridColumnStart: '4', **style_extra }, true, 'ArrowLeft')
         end
 

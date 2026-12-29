@@ -31,8 +31,7 @@ module View
       inner << h(:div, "Broken action: #{json}")
 
       # don't ask for a link for hotseat games
-      action = @game.last_processed_action || 0
-      url = "#{`window.location.origin`}/game/#{@game_data['id']}?action=#{action - 1}"
+      url = "#{`window.location.origin`}/game/#{@game_data['id']}?action=#{@game.last_processed_action}"
       game_link =
         if @game.id.is_a?(Integer)
           [
@@ -66,16 +65,10 @@ module View
     end
 
     def load_game
-      game_id = @game_data['id']
-      actions = @game_data['actions']
-      last_action_id = actions&.last&.fetch('id') || 0
-      last_processed_action_id = @game&.raw_actions&.last&.fetch('id') || 0
-      return if game_id == @game&.id &&
-        (@game.exception ||
-         (!cursor && last_processed_action_id == last_action_id) ||
-         (cursor == @game.last_game_action_id))
-
-      return @game.process_to_action(cursor) if game_id == @game&.id && cursor && cursor > @game.last_game_action_id
+      if @game_data['id'] == @game&.id
+        return if game_at_cursor?
+        return @game.process_to_action(cursor) if !@game.exception && cursor && cursor > @game.last_game_action_id
+      end
 
       load_game_with_class = lambda do
         store(:selected_company, nil, skip: true)
@@ -104,6 +97,13 @@ module View
       return unless @game_classes_loaded[title]
 
       load_game_with_class.call
+    end
+
+    def game_at_cursor?
+      return !cursor || cursor > @game.last_processed_action if @game.exception
+      return cursor == @game.last_game_action_id if cursor
+
+      @game.raw_actions.last&.fetch('id') == @game_data['actions']&.last&.fetch('id')
     end
 
     def render

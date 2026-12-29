@@ -938,6 +938,7 @@ module Engine
           end
         else
           action.auto_actions.each { |a| process_single_action(a) }
+          return self if @exception
         end
         @last_processed_action = action.id
 
@@ -1066,6 +1067,8 @@ module Engine
 
           if @filtered_actions[index]
             process_action(action)
+            next if @exception
+
             # maintain original action ids
             @raw_actions.last['id'] = action['id'] unless @raw_actions.empty?
             @last_processed_action = action['id']

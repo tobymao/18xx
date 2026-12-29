@@ -52,6 +52,19 @@ describe View::Game::Actionable do
     expect(host.processed.first.message).to eq('• confirmed receiving consent from Bob to merging B into LNWR')
   end
 
+  describe '#history_link' do
+    def link_class(*args)
+      allow(host).to receive(:h) { |_tag, props| props[:class] }
+      host.history_link('text', 'title', 5, {}, *args)
+    end
+
+    it 'gives only links with a hotkey an id, as ids must be unique' do
+      expect(link_class).to eq('')
+      expect(link_class(true)).to eq('.button_link')
+      expect(link_class(true, 'Home')).to eq('#hist_Home.button_link')
+    end
+  end
+
   describe '#apply_saved_action_timestamps!' do
     def setup_action
       data = JSON.parse(File.read("#{FIXTURES_DIR}/1846/222264.json"))
