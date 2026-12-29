@@ -1080,7 +1080,10 @@ module Engine
 
         def action_processed(action)
           super
-          remove_cheater_slots! if @round.merger?
+          return unless @round.merger?
+
+          remove_cheater_slots!
+          clear_graph
         end
 
         def remove_cheater_slots!
