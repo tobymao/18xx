@@ -81,7 +81,7 @@ module View
       end
 
       def live_action_id(action_id)
-        action_id unless action_id == @last_action_id
+        action_id unless action_id == game_actions.last&.fetch('id')
       end
 
       def my_actions

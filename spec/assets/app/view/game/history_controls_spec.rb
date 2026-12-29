@@ -64,6 +64,22 @@ describe View::Game::HistoryControls do
       expect(links(user_id: 2, cursor: 9)['My >']).to eq(:live)
     end
 
+    it 'returns to the live game when only a message follows the next move' do
+      actions << { 'id' => 11, 'type' => 'message', 'user' => 1, 'message' => 'hi' }
+      expect(links(user_id: 2, cursor: 9)).to include('>' => :live, 'My >' => :live)
+    end
+
+    it 'returns to the live game when only undone moves follow the next move' do
+      actions << { 'id' => 11, 'type' => 'pass', 'user' => 1 }
+      actions << { 'id' => 12, 'type' => 'undo', 'user' => 1 }
+      expect(links(user_id: 2, cursor: 9)).to include('>' => :live, 'My >' => :live)
+    end
+
+    it 'leads back to the live game when every move was undone' do
+      actions.replace([{ 'id' => 1, 'type' => 'pass', 'user' => 1 }, { 'id' => 2, 'type' => 'undo', 'user' => 1 }])
+      expect(links(cursor: 1)).to include('>' => :live)
+    end
+
     it 'offers no forward link outside history' do
       expect(links).not_to include('My >', '>')
     end
