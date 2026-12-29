@@ -245,7 +245,7 @@ module View
       # catch modifiers to not interfere with OS shortcuts
       event = Native(event)
       active = Native(`document.activeElement`)
-      return if %w[input textarea].include?(active.localName) || event.getModifierState('Alt') ||
+      return if %w[input textarea select].include?(active.localName) || event.getModifierState('Alt') ||
                 event.getModifierState('AltGraph') || event.getModifierState('Meta') || event.getModifierState('OS')
 
       key = event['key']
