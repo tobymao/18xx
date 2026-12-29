@@ -128,12 +128,16 @@ class User < Base
 
   def validate
     super
-    validates_unique(:name, :email, { message: 'is already registered' })
+    validates_unique(:name, :email, message: 'is already registered', where: method(:same_ignoring_case))
     validates_format(/^.+$/, :name, message: 'may not be empty')
     validates_format(/^[^\s].*$/, :name, message: 'may not start with a whitespace')
     validates_format(/\A[^@\s]+@[^@\s]+\.[^@\s]+\z/, :email)
 
     validate_webhook_user_id
+  end
+
+  def same_ignoring_case(dataset, user, columns)
+    dataset.where(columns.to_h { |column| [Sequel.function(:lower, column), Sequel.function(:lower, user[column])] })
   end
 
   def validate_webhook_user_id
