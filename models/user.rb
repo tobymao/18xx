@@ -108,6 +108,10 @@ class User < Base
     settings['last_verification_sent'].to_i < Time.now.to_i - VERIFY_RESEND_WINDOW
   end
 
+  def record_turn_email!
+    this.update(settings: Sequel.pg_jsonb_op(:settings).concat('email_sent' => Time.now.to_i))
+  end
+
   def to_h(for_user: false)
     h = {
       id: id,
