@@ -1478,6 +1478,32 @@ describe 'Assets' do
     end
   end
 
+  describe 'live updates' do
+    def subscribed_paths(search)
+      data = JSON.parse(File.read('public/fixtures/1889/314.json')).merge('loaded' => true)
+      script = <<~RUBY
+        # backtick_javascript: true
+        require 'app'
+        require_tree 'engine/game/g_1889'
+        `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? #{search.to_json} : null } }`
+        paths = []
+        connection = Object.new
+        connection.define_singleton_method(:subscribe) { |path, &_block| paths << path }
+        App.html(connection: connection, app_route: '/game/314', game_data: JSON.parse(#{data.to_json.inspect}))
+        paths.to_n
+      RUBY
+      subject.context(['1889']).eval(Opal.compile(script))
+    end
+
+    it 'subscribes to the game from its current action' do
+      expect(subscribed_paths(nil)).to eq(['/game/314'])
+    end
+
+    it 'subscribes to the game from a link to an earlier action' do
+      expect(subscribed_paths('95')).to eq(['/game/314'])
+    end
+  end
+
   describe 'AutoRouter#compute' do
     def run_autorouter_script(body, at_action: 374)
       data = File.read('public/fixtures/1889/962.json')
