@@ -39,5 +39,19 @@ describe View::Game::IpoRows do
       expect(title[2]).to eq(["Bank Discard (Bank Deck: #{game.bank_deck.size} cards)"])
       expect(button[2]).to eq("Buy #{card.name} from Bank Discard for #{game.format_currency(card.value)}")
     end
+
+    it 'shows the face-up Bank Deck in its own row' do
+      game.bank_deck.replace(game.bank_deck.first(2))
+      game.bank_discard.replace(game.bank_discard.last(1))
+      card = game.bank_deck.first
+      expect(step.can_buy_company?(current, card)).to be(true)
+
+      render_with(card)
+
+      titles = nodes.select { |node| node[0] == 'div.player.title.nowrap' }.map { |node| node[2] }
+      buttons = nodes.select { |node| node[0] == :button }.map { |node| node[2] }
+      expect(titles).to eq([['Bank Discard (Bank Deck: 2 cards)'], ['Bank Deck (face up)']])
+      expect(buttons).to include("Buy #{card.name} from Bank Deck for #{game.format_currency(card.value)}")
+    end
   end
 end

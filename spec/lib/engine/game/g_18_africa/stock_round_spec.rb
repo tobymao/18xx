@@ -137,8 +137,20 @@ module Engine
             hidden = game.bank_deck.first
             expect(game.bank_cards_face_up?).to be(true)
             expect(step.can_buy_company?(player, hidden)).to be(false)
-            expect(game.buyable_bank_owned_companies).to include(hidden)
-            expect(game.buyable_bank_owned_companies).not_to include(game.top_of_discard)
+            expect(game.ipo_rows).to eq([game.bank_discard.reverse, game.bank_deck])
+            expect(game.ipo_row_title(2)).to eq('Bank Deck (face up)')
+            expect(game.buyable_bank_owned_companies & game.ipo_rows.map(&:first)).to be_empty
+          end
+
+          it 'lists the face-up cards in the rows or among the Bank companies' do
+            reach_first_stock_round
+            advance while game.turn == 1
+            game.bank_deck.replace(game.bank_deck.first(3))
+            game.bank_discard.clear
+
+            shown = game.ipo_rows.map(&:first) + game.buyable_bank_owned_companies
+            expect(shown).to include(*game.bank_deck)
+            expect(shown.size).to eq(shown.uniq.size)
           end
 
           it 'reshuffles the Bank Discard when the Bank Deck runs out' do

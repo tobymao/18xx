@@ -475,24 +475,28 @@ module Engine
         end
 
         def ipo_rows
-          [@bank_discard.reverse]
+          rows = [@bank_discard.reverse]
+          rows << @bank_deck.dup if bank_cards_face_up?
+          rows
         end
 
-        def ipo_row_name(_row_number)
-          'Bank Discard'
+        def ipo_row_name(row_number)
+          row_number == 1 ? 'Bank Discard' : 'Bank Deck'
         end
 
         def ipo_row_title(row_number)
+          return "#{ipo_row_name(row_number)} (face up)" unless row_number == 1
+
           "#{ipo_row_name(row_number)} (Bank Deck: #{@bank_deck.size} cards)"
         end
 
         def buyable_bank_owned_companies
           step = @round.active_step
           if @round.stock? && step.respond_to?(:buyable_companies) && (player = step.current_entity)&.player?
-            return (face_up_bank_cards | step.buyable_companies(player)) - player.hand - [top_of_discard]
+            return (face_up_bank_cards | step.buyable_companies(player)) - player.hand - ipo_rows.map(&:first)
           end
 
-          face_up_bank_cards - [top_of_discard] + @bank.companies.reject { |c| c.type == :bond } + bonds_in_bank.take(1)
+          face_up_bank_cards - ipo_rows.map(&:first) + @bank.companies.reject { |c| c.type == :bond } + bonds_in_bank.take(1)
         end
 
         def face_up_bank_cards
