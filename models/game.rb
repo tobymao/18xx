@@ -68,9 +68,12 @@ class Game < Base
   # game, the wait starts at the last action by anyone else. Chat and Auto
   # settings only count when they carry auto actions, which can end a turn. If
   # nobody else has acted, the wait starts when the game was last updated.
+  # games.acting has no index, so start from the user's own games.
   NEXT_FOR_USER_QUERY = <<~SQL
     SELECT g.*
-    FROM games g
+    FROM game_users gu
+    JOIN games g
+      ON g.id = gu.game_id
     LEFT JOIN LATERAL (
       SELECT a.created_at
       FROM actions a
@@ -83,7 +86,8 @@ class Game < Base
       ORDER BY a.action_id DESC
       LIMIT 1
     ) last_action ON true
-    WHERE g.status = 'active'
+    WHERE gu.user_id = :user_id
+      AND g.status = 'active'
       AND g.acting @> ARRAY[:user_id]::integer[]
       AND g.id <> :current_game_id
     ORDER BY COALESCE(last_action.created_at, g.updated_at), g.id
