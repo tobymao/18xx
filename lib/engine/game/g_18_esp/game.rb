@@ -743,8 +743,35 @@ module Engine
           return false unless (destination = hex_by_id(entity.destination))
           return false if destination.tile.paths.empty?
 
-          @no_blocking_graph ||= Graph.new(self, no_blocking: true)
-          @no_blocking_graph.reachable_hexes(entity).include?(destination)
+          @destination_connections ||= {}
+          return @destination_connections[entity] if @destination_connections.key?(entity)
+
+          @destination_connections[entity] = destination_reachable?(entity, destination)
+        end
+
+        def destination_reachable?(entity, destination)
+          roots = entity.tokens.filter_map(&:city)
+          queue = roots.flat_map(&:paths)
+          visited = {}
+          while (path = queue.pop)
+            next if visited[path]
+
+            visited[path] = true
+            if path.hex == destination
+              destination.tile.nodes.each do |node|
+                node.walk(corporation: nil, visited: {}, visited_paths: {}, converging_path: false) do |walked, _vp, _visited|
+                  return true if walked.nodes.any? { |path_node| roots.include?(path_node) }
+                end
+              end
+              return false
+            end
+            queue.concat(path.nodes.flat_map(&:paths))
+            path.edges.each do |edge|
+              neighbor = path.hex.neighbors[edge.num]
+              queue.concat(neighbor.paths[path.hex.invert(edge.num)]) if neighbor
+            end
+          end
+          false
         end
 
         def new_destination_connection?(entity)
@@ -755,7 +782,7 @@ module Engine
 
         def clear_graph_for_entity(entity)
           super
-          @no_blocking_graph&.clear
+          @destination_connections&.clear
         end
 
         def check_offboard_goal(entity, routes)

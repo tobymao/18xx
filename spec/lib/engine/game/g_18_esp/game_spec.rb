@@ -65,6 +65,23 @@ describe Engine::Game::G18ESP::Game do
         expect(corp.destination_connected?).to eq(expected[:connected])
       end
     end
+
+    describe 'destination cache after a tile lay' do
+      it 'rechecks the connection after the tile is laid' do
+        game = fixture_at_action(96, clear_cache: true)
+        sfva = game.corporation_by_id('SFVA')
+        expect(game.check_for_destination_connection?(sfva)).to be(false)
+
+        data = JSON.parse(File.read("#{FIXTURES_DIR}/18ESP/18ESP_game_end_second_eight.json"))
+        action = data['actions'].find { |a| a['id'] == 97 }.dup
+        action.delete('auto_actions')
+        game.process_action(action)
+
+        expect(game.exception).to be_nil
+        expect(sfva.destination_connected?).to be_falsy
+        expect(game.check_for_destination_connection?(sfva)).to be(true)
+      end
+    end
   end
 
   describe '18ESP_unreached_destination_phase_8' do
