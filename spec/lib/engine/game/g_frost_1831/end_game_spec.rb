@@ -51,6 +51,18 @@ module Engine
           expect(messages.last).to start_with('-- Game over')
         end
 
+        it 'converts the Influence of a Faction that was not founded' do
+          lor = game.corporation_by_id('LOR')
+          game.instance_variable_get(:@faction_influence)['LOR'] = 3
+          price = lor.share_price.price
+          end_game
+
+          expect(game.founded_factions).not_to include(lor)
+          expect(messages).to include("Lords has 4 Influence and converts into 1 token. LOR's value increases to "\
+                                      "#{game.format_currency(lor.share_price.price)}")
+          expect(lor.share_price.price).to be > price
+        end
+
         it 'limits the conversion to the tokens left in Parliament' do
           game.instance_variable_get(:@faction_influence)['TEC'] = 40
           available = tec.tokens_available

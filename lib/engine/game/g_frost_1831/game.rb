@@ -352,7 +352,6 @@ module Engine
         }.freeze
 
         def end_now?(after)
-          @bank_broken_trigger ||= true if after == :full_or && @bank.broken?
           return true if @round.is_a?(GFrost1831::Round::FinalResolution)
 
           super
@@ -396,7 +395,7 @@ module Engine
         end
 
         def convert_final_influence!
-          founded_factions.each do |faction|
+          factions.each do |faction|
             tokens = [(faction_influence(faction.id).to_f / self.class::FINAL_INFLUENCE_PER_TOKEN).floor,
                       faction.tokens_available].min
             next unless tokens.positive?
