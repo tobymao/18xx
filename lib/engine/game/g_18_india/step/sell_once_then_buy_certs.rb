@@ -134,10 +134,8 @@ module Engine
           def process_choose(action)
             entity = action.entity
             bond = first_bond(entity)
-            already_floated = @game.gipr.floated?
             @game.convert_bond_to_gipr(entity, bond)
-            @game.check_gipr_float
-            maybe_place_home_token(@game.gipr) if !already_floated && @game.gipr.floated?
+
             track_action(action, bond)
           end
 
@@ -249,9 +247,9 @@ module Engine
               corp = share.corporation
               old_pres = corp.owner
               log_purchase("a share of #{company.name}", location, price)
+              already_floated = corp.floated?
               corp.make_manager(entity) if corp.owner.nil?
               share.buyable = true
-              already_floated = corp.floated?
               # use transfer share to send payment to corporation
               bundle = ShareBundle.new(share)
               @game.share_pool.transfer_shares(bundle, entity, spender: entity, receiver: corp, price: price)
@@ -303,7 +301,10 @@ module Engine
           def process_buy_shares(action)
             # Assign Manager if none yet
             corp = action.bundle.corporation
-            corp.make_manager(action.entity) if corp.owner.nil?
+            if corp.owner.nil?
+              corp.make_manager(action.entity)
+              @game.float_corporation(corp) if corp.floated?
+            end
             super
             @round.bought_from_market = true
           end

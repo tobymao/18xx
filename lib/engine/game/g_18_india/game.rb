@@ -776,6 +776,7 @@ module Engine
         end
 
         def convert_bond_to_gipr(entity, bond)
+          already_floated = gipr.floated?
           entity.companies.delete(bond)
           bond.close!
           new_gipr_share = gipr.bond_shares.shift
@@ -786,30 +787,21 @@ module Engine
           @bank.spend(bond.value, gipr) # Bank pays GIPR $100
           @log << "#{entity.name} converts a Railroad Bond to a GIPR Share for #{format_currency(railroad_bond_convert_cost)}"
           @log << "The Bank pays GIPR #{format_currency(bond.value)}"
-          return unless entity.player?
+          update_gipr_manager!(entity) if entity.player?
+          return if already_floated || !gipr.floated?
 
-          if gipr.owner.nil?
-            gipr.make_manager(entity)
-          else
-            check_manager_change(entity, gipr)
-          end
+          float_corporation(gipr)
+          place_home_token(gipr)
         end
 
-        # Bond shares bypass the IPO, so the standard floated? check (which tracks IPO owner holdings)
-        # never fires for bond-only conversions. Check share_holders directly instead.
-        def check_gipr_float
-          return if gipr.floated?
-          return unless gipr.floatable
+        def update_gipr_manager!(player)
+          return check_manager_change(player, gipr) if gipr.owner
 
-          non_ipo_pct = gipr.share_holders.sum { |holder, pct| holder == gipr.ipo_owner ? 0 : pct }
-          return unless non_ipo_pct >= gipr.float_percent
-
-          gipr.floated = true
-          float_corporation(gipr)
+          gipr.make_manager(player)
+          @log << "#{player.name} becomes the Manager of #{gipr.name}"
         end
 
         def check_manager_change(entity, corporation)
-          return unless corporation.owner
           return unless entity.percent_of(corporation) > corporation.owner.percent_of(corporation)
 
           @share_pool.change_president(corporation.presidents_share, corporation.owner, entity)

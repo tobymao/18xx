@@ -117,11 +117,21 @@ module Engine
           presidents_share.percent.zero?
         end
 
-        def percent_to_float
-          return 0 if floated?
+        def floated?
+          return false unless @floatable
 
-          non_ipo_pct = share_holders.sum { |holder, pct| holder == ipo_owner ? 0 : pct }
-          [@float_percent - non_ipo_pct, 0].max
+          @floated ||= percent_to_float.zero?
+        end
+
+        def percent_to_float
+          return 0 if @floated
+
+          percent = @float_percent - percent_sold
+          percent.positive? ? percent : 0
+        end
+
+        def percent_sold
+          share_holders.values.sum - share_holders[@ipo_owner]
         end
       end
     end

@@ -47,4 +47,162 @@ describe Engine::Game::G18India::Game do
       expect(game.connection_bonus(nil, stops)).to eq(170)
     end
   end
+
+  describe 'floating the GIPR' do
+    subject(:game) { Engine::Game::G18India::Game.new(players, id: 1) }
+
+    let(:gipr) { game.gipr }
+    let(:player) { game.players.first }
+    let(:other_player) { game.players.last }
+    let(:corporation) { game.corporations.find { |candidate| candidate != gipr } }
+
+    before do
+      game.phase.next! until game.phase.status.include?('convert_bonds')
+      game.bank.spend(1000, corporation)
+    end
+
+    def start_round(round)
+      game.instance_variable_set(:@round, round)
+      round.setup
+    end
+
+    def start_stock_round
+      start_round(game.send(:new_stock_round))
+    end
+
+    def start_corporate_purchases
+      corporation.make_manager(player)
+      corporation.floated = true
+      game.float_corporation(corporation)
+      start_round(game.send(:new_operating_round))
+      until game.round.active_step.is_a?(Engine::Game::G18India::Step::CorporateBuySharesCompany)
+        game.round.process_action(Engine::Action::Pass.new(corporation))
+      end
+    end
+
+    def give_bond(entity)
+      bond = game.bank.companies.find { |company| company.type == :bond }
+      game.bank.companies.delete(bond)
+      bond.owner = entity
+      entity.companies << bond
+      bond
+    end
+
+    def convert_bond(entity)
+      give_bond(entity)
+      game.round.process_action(Engine::Action::Choose.new(entity, choice: 'Convert'))
+    end
+
+    def convert_unmanaged_bonds(count)
+      Array.new(count) { game.convert_bond_to_gipr(corporation, give_bond(corporation)) }
+    end
+
+    def sell_from_ipo(entity, count)
+      gipr.make_manager(entity) unless gipr.owner
+      gipr.ipo_shares.reject(&:president).first(count).each do |share|
+        game.share_pool.transfer_shares(share.to_bundle, entity)
+      end
+    end
+
+    def expect_floated_with_home_token_pending
+      expect(gipr).to be_floated
+      expect(gipr.share_price.corporations.count(gipr)).to eq(1)
+      expect(game.round.pending_tokens.map { |token| token[:entity] }).to eq([gipr])
+      expect(game.round.active_step).to be_a(Engine::Game::G18India::Step::HomeTrack)
+    end
+
+    def expect_not_floated
+      expect(gipr).not_to be_floated
+      expect(gipr.share_price.corporations).not_to include(gipr)
+      expect(game.round.pending_tokens).to be_empty
+    end
+
+    it 'makes a player the manager when they convert the first share' do
+      start_stock_round
+      convert_bond(player)
+
+      expect(gipr.owner).to eq(player)
+      expect(gipr.percent_to_float).to eq(20)
+      expect_not_floated
+    end
+
+    it 'floats when a player converts the bond that reaches 30%' do
+      sell_from_ipo(other_player, 2)
+      start_stock_round
+      convert_bond(player)
+
+      expect(gipr.owner).to eq(other_player)
+      expect_floated_with_home_token_pending
+    end
+
+    it 'floats when a corporation converts the bond that reaches 30%' do
+      sell_from_ipo(other_player, 2)
+      start_corporate_purchases
+      convert_bond(corporation)
+
+      expect_floated_with_home_token_pending
+
+      hex = game.town_to_green_city_hexes.first
+      step = game.round.active_step
+      tile = step.potential_tiles(gipr, hex).first
+      rotation = (0..5).find { |r| step.legal_tile_rotation?(gipr, hex, tile.rotate!(r)) }
+      game.round.process_action(Engine::Action::LayTile.new(gipr, tile: tile, hex: hex, rotation: rotation))
+
+      expect(gipr.tokens.first.hex).to eq(hex)
+      expect(game.round.pending_tokens).to be_empty
+      expect(game.round.active_step).not_to be_a(Engine::Game::G18India::Step::HomeTrack)
+    end
+
+    it 'does not float while corporations own 30% but there is no manager' do
+      start_stock_round
+      convert_unmanaged_bonds(3)
+
+      expect(gipr.owner).to be_nil
+      expect_not_floated
+    end
+
+    it 'floats when a player converts a bond after corporations own 30%' do
+      start_stock_round
+      convert_unmanaged_bonds(3)
+      convert_bond(player)
+
+      expect(gipr.owner).to eq(player)
+      expect_floated_with_home_token_pending
+    end
+
+    it 'floats when a player buys an IPO share after corporations own 30%' do
+      start_stock_round
+      convert_unmanaged_bonds(3)
+      certificate = game.companies.find { |company| company.name == 'GIPR' && company.type == :share }
+      game.players.each { |p| p.hand.delete(certificate) }
+      game.instance_variable_get(:@ipo_rows).each { |row| row.delete(certificate) }
+      certificate.owner = nil
+      player.hand << certificate
+      game.round.process_action(Engine::Action::BuyCompany.new(player, company: certificate, price: certificate.value))
+
+      expect(gipr.owner).to eq(player)
+      expect_floated_with_home_token_pending
+    end
+
+    it 'floats when a player buys a market share after corporations own 30%' do
+      start_stock_round
+      convert_unmanaged_bonds(2)
+      share = gipr.ipo_shares.find { |ipo_share| ipo_share.buyable && !ipo_share.president }
+      game.share_pool.transfer_shares(share.to_bundle, game.share_pool)
+      game.round.process_action(Engine::Action::BuyShares.new(player, shares: share, share_price: share.price))
+
+      expect(gipr.owner).to eq(player)
+      expect_floated_with_home_token_pending
+    end
+
+    it 'does not float again when a bond is converted after floating' do
+      sell_from_ipo(player, 3)
+      game.float_corporation(gipr)
+      start_stock_round
+      convert_bond(player)
+
+      expect(gipr.share_price.corporations.count(gipr)).to eq(1)
+      expect(game.round.pending_tokens).to be_empty
+    end
+  end
 end
