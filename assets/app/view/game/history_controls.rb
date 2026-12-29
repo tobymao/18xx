@@ -9,12 +9,11 @@ module View
     class HistoryControls < Snabberb::Component
       include Actionable
 
-      needs :last_action_id, default: 0
       needs :game, store: true
       needs :round_history, default: nil, store: true
 
       def render
-        return h(:div) if @last_action_id.zero?
+        return h(:div) if @game_data['actions'].empty?
 
         divs = [h(:h3, { style: { margin: '0', justifySelf: 'left' } }, 'History')]
         cursor = Lib::Params['action']&.to_i
@@ -73,7 +72,8 @@ module View
       private
 
       def previous_action_id(actions, current_id)
-        actions.reverse.find { |action| action['id'] < current_id }&.fetch('id')
+        index = actions.rindex { |action| action['id'] < current_id }
+        actions[index]['id'] if index
       end
 
       def next_action_id(actions, current_id)
@@ -87,7 +87,7 @@ module View
       def my_actions
         return [] if hotseat? || !@user
 
-        game_actions.select { |action| action['user'] == @user['id'] }
+        @my_actions ||= game_actions.select { |action| action['user'] == @user['id'] }
       end
 
       def game_actions

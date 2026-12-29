@@ -267,6 +267,20 @@ describe 'Assets' do
     assets_for(titles).html('assets/app/app.rb', titles: titles, **needs)
   end
 
+  def run_1889_script(body, action: nil)
+    data = JSON.parse(File.read('public/fixtures/1889/314.json')).merge('loaded' => true)
+    yield data if block_given?
+    script = <<~RUBY
+      # backtick_javascript: true
+      require 'app'
+      require_tree 'engine/game/g_1889'
+      `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? #{action.to_json} : null } }`
+      game_data = JSON.parse(#{data.to_json.inspect})
+      #{body}
+    RUBY
+    subject.context(['1889']).eval(Opal.compile(script))
+  end
+
   describe '#lib_metadata' do
     it 'compiles title views into the title build instead of the app build' do
       frost_title_view = 'view/game/titles/g_frost_1831/influence_arena.rb'
@@ -1492,26 +1506,19 @@ describe 'Assets' do
   end
 
   describe 'links to your own moves' do
-    def run_history_script(body)
-      data = JSON.parse(File.read('public/fixtures/1889/314.json')).merge('loaded' => true)
-      submitter = data['players'].first
-      data['actions'].each { |action| action['user'] = (action['id'] % 10).zero? ? submitter['id'] : nil }
-      user = submitter.merge('settings' => { 'consent' => true })
-      script = <<~RUBY
-        # backtick_javascript: true
-        require 'app'
-        require_tree 'engine/game/g_1889'
-        needs = { app_route: '/game/314', game_data: JSON.parse(#{data.to_json.inspect}), user: JSON.parse(#{user.to_json.inspect}) }
-        #{body}
+    def run_history_script(body, action: nil)
+      needs = <<~RUBY
+        user = game_data['players'].first.merge('settings' => { 'consent' => true })
+        needs = { app_route: '/game/314', game_data: game_data, user: user }
       RUBY
-      subject.context(['1889']).eval(Opal.compile(script))
+      run_1889_script(needs + body, action: action) do |data|
+        submitter_id = data['players'].first['id']
+        data['actions'].each { |a| a['user'] = (a['id'] % 10).zero? ? submitter_id : nil }
+      end
     end
 
     it 'links to the previous and next move the user submitted' do
-      html = run_history_script(<<~RUBY)
-        `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? '95' : null } }`
-        App.html(**needs)
-      RUBY
+      html = run_history_script('App.html(**needs)', action: '95')
 
       expect(html[%r{<a[^>]*id="hist_Shift\+ArrowLeft"[^>]*>My &lt;</a>}]).to include('href="/game/314?action=90"')
       expect(html[%r{<a[^>]*id="hist_Shift\+ArrowRight"[^>]*>My &gt;</a>}]).to include('href="/game/314?action=100"')
@@ -1546,19 +1553,13 @@ describe 'Assets' do
 
   describe 'live updates' do
     def subscribed_paths(search)
-      data = JSON.parse(File.read('public/fixtures/1889/314.json')).merge('loaded' => true)
-      script = <<~RUBY
-        # backtick_javascript: true
-        require 'app'
-        require_tree 'engine/game/g_1889'
-        `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? #{search.to_json} : null } }`
+      run_1889_script(<<~RUBY, action: search)
         paths = []
         connection = Object.new
         connection.define_singleton_method(:subscribe) { |path, &_block| paths << path }
-        App.html(connection: connection, app_route: '/game/314', game_data: JSON.parse(#{data.to_json.inspect}))
+        App.html(connection: connection, app_route: '/game/314', game_data: game_data)
         paths.to_n
       RUBY
-      subject.context(['1889']).eval(Opal.compile(script))
     end
 
     it 'subscribes to the game from its current action' do

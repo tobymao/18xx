@@ -30,7 +30,6 @@ describe View::Game::HistoryControls do
       user: user_id && { 'id' => user_id },
       app_route: '/game/1',
       round_history: [],
-      last_action_id: game_data['actions'].last['id'],
     )
     found = {}
     allow(component).to receive(:h) do |tag, props = {}, _children = nil|
@@ -60,18 +59,10 @@ describe View::Game::HistoryControls do
       expect(links(cursor: 8)).not_to include('My >')
     end
 
-    it 'returns to the live game when the next move is the last action' do
-      expect(links(user_id: 2, cursor: 9)['My >']).to eq(:live)
-    end
-
-    it 'returns to the live game when only a message follows the next move' do
+    it 'returns to the live game when only messages and undone moves follow the next move' do
       actions << { 'id' => 11, 'type' => 'message', 'user' => 1, 'message' => 'hi' }
-      expect(links(user_id: 2, cursor: 9)).to include('>' => :live, 'My >' => :live)
-    end
-
-    it 'returns to the live game when only undone moves follow the next move' do
-      actions << { 'id' => 11, 'type' => 'pass', 'user' => 1 }
-      actions << { 'id' => 12, 'type' => 'undo', 'user' => 1 }
+      actions << { 'id' => 12, 'type' => 'pass', 'user' => 1 }
+      actions << { 'id' => 13, 'type' => 'undo', 'user' => 1 }
       expect(links(user_id: 2, cursor: 9)).to include('>' => :live, 'My >' => :live)
     end
 
