@@ -54,11 +54,11 @@ describe 'G1833NE interconnection bonuses' do
     expect(routes[train].map(&:revenue).max).to eq(30 + 20 + 70)
   end
 
-  it 'finds the main run once while the auto-router compares route combinations' do
+  it 'finds the main run only once, even when the auto-router recalculates the revenue' do
     route = route_through(buy_train!(corporation, '2'), 'B3', 'C12', 'E20', 'G22')
-    route.revenue
 
-    expect(game).not_to receive(:find_main_run)
+    expect(game).to receive(:find_main_run).with(route).once.and_call_original
+    route.revenue
     route.clear_cache!(only_routes: true)
     expect(route.revenue).to eq(30 + 20 + 70)
   end

@@ -767,6 +767,10 @@ module Engine
           route.shared_cache[:trial_main_run] || find_main_run(route)
         end
 
+        def revenue_stops(route)
+          route.visited_stops
+        end
+
         def extension(route)
           main_run = route.visited_stops
           stops = all_stops(route)
