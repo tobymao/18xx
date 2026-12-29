@@ -81,7 +81,7 @@ module Engine
           end
 
           def choice_available?(entity)
-            entity == current_entity && discardable_minors(entity).any?
+            entity == current_entity && !discardable_minors(entity).empty?
           end
 
           def choice_name
