@@ -423,6 +423,15 @@ module Engine
           end
         end
 
+        def active_players
+          step = @round.active_step
+          if step.is_a?(Engine::Step::HomeToken) && !step.pending_entity.player && @round.last_to_act
+            [@round.last_to_act]
+          else
+            super
+          end
+        end
+
         def redeemable_shares(entity)
           return [] unless entity.corporation?
           return [] unless round.steps.find { |step| step.is_a?(Engine::Step::BuySellParShares) }.active?
