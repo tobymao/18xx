@@ -97,8 +97,7 @@ module View
         def image_for(icon, simple_logos)
           return icon.image unless simple_logos
 
-          token = @tile.hex&.tokens&.find { |t| t.corporation.id == icon.name && t.logo == icon.image }
-          token&.simple_logo || icon.image
+          @tile.hex&.tokens&.find { |t| t.corporation.id == icon.name }&.simple_logo || icon.image
         end
       end
     end
