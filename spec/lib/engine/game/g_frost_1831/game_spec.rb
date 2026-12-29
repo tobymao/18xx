@@ -115,6 +115,14 @@ module Engine
             expect(city.tokened_by?(tv)).to be(true)
           end
         end
+
+        it 'shows the thematic train names in the Info tab' do
+          game = new_game(3)
+          names = %w[2 3 4 5 6 D].map { |name| game.info_train_name(game.depot.upcoming.find { |t| t.name == name }) }
+
+          expect(names).to eq(['2 (Hope)', '3 (Long John)', '4 (Ice Breaker)', '5 (The Queen)', '6 (Nightmare)',
+                               'D (Silver Bullet)'])
+        end
       end
     end
   end

@@ -1353,6 +1353,19 @@ describe 'Assets' do
         expect(render_frost(game, '#info')).to include('Parliament Opens', 'Turmoil', 'Blizzard')
       end
 
+      it 'renders the Supporter Bypass in the train-buying step' do
+        game = frost_game_until_float
+        400.times do
+          step = game.round.active_step
+          entity = game.current_entity
+          break if step.is_a?(Engine::Game::GFrost1831::Step::BuyTrain) && step.actions(entity).include?('choose')
+
+          game.process_action(frost_bot_action(game, step, entity, step.actions(entity)))
+        end
+
+        expect(render_frost(game)).to include('Upgrade Trains', 'Influence by', '◆')
+      end
+
       it 'renders the Proposal of a Voting Round with the regulations in the help' do
         game = frost_game_until_float
         frost_play_until(game, Engine::Game::GFrost1831::Step::Proposal)
