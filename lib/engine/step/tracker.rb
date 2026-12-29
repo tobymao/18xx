@@ -264,7 +264,7 @@ module Engine
           tokens.each do |token|
             actor = case @game.class::TOKEN_PLACEMENT_ON_TILE_LAY_ENTITY
                     when :current_operator
-                      entity.company? ? entity.owner : entity
+                      @game.token_owner(entity)
                     when :owner
                       token.corporation
                     end

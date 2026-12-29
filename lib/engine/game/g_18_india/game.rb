@@ -118,6 +118,7 @@ module Engine
           'gauge_change_removal' => ['Gauge Change may be removed', 'Gauge Change markers may be removed as a track action.'],
         ).freeze
 
+        OO_HOME_HEXES = %w[G8 P17].freeze
         VARIABLE_CITY_HEXES = %w[A16 D3 D23 G36 K30 K40 M10 Q10 R17].freeze
         VARIABLE_CITY_NAMES = %w[KARACHI LAHORE MUMBAI KOCHI CHENNAI COLOMBO NEPAL CHINA DHAKA].freeze
 
@@ -489,21 +490,21 @@ module Engine
 
         def stock_round
           Engine::Round::Stock.new(self, [
-            G18India::Step::HomeTrack, # for GIPR Home Track / Token
+            G18India::Step::HomeTrack,
             G18India::Step::SellOnceThenBuyCerts,
           ])
         end
 
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
-            G18India::Step::HomeTrack, # for GIPR Home Track / Token
+            G18India::Step::HomeTrack,
             G18India::Step::ExchangeToken, # for GIPR Exchange Tokens
             G18India::Step::Assign, # used by P6
             G18India::Step::SpecialChoose, # Used by P4
             G18India::Step::SpecialTrack, # used by P2 & P3 (track lay & track upgrade)
             Engine::Step::SpecialToken, # use for P5
             G18India::Step::Track,
-            G18India::Step::Token,
+            Engine::Step::Token,
             G18India::Step::Route,
             G18India::Step::Dividend,
             G18India::Step::SellBuyTrain,
@@ -723,47 +724,29 @@ module Engine
 
         # Home hexes for GIPR
         def home_token_locations(corporation)
-          raise NotImplementedError unless corporation.id == 'GIPR'
+          raise NotImplementedError unless corporation == gipr
 
           open_city_hexes + town_to_green_city_hexes
         end
 
-        OO_HOME_HEXES = %w[G8 P17].freeze
-
-        def oo_corporation?(entity)
-          entity&.corporation? && OO_HOME_HEXES.include?(entity.coordinates)
-        end
-
         def place_home_token(corporation)
           return if corporation.tokens.first&.used
+          return place_gipr_home_token(corporation) if corporation == gipr
+          return super unless self.class::OO_HOME_HEXES.include?(corporation.coordinates)
+          return if @round.pending_tokens.any? { |p| p[:token].corporation == corporation }
+          return super unless hex_by_id(corporation.coordinates).tile.paths.empty?
 
-          if oo_corporation?(corporation)
-            place_oo_home_token(corporation)
-          elsif corporation.id == 'GIPR'
-            place_gipr_home_token(corporation)
-          else
-            super
-          end
+          place_white_oo_home_token(corporation)
         end
 
-        def place_oo_home_token(corporation)
+        def place_white_oo_home_token(corporation)
           hex = hex_by_id(corporation.coordinates)
-          tile = hex.tile
+          city = hex.tile.cities.find { |c| !c.tokened? }
+          raise GameError, "#{corporation.name} has no open city slot at #{hex.name}" unless city
 
-          if tile.paths.empty?
-            # White OO tile: place directly; update_token! handles reassignment when yellow tile is laid
-            city = tile.cities.find { |c| !c.tokened? }
-            raise GameError, "#{corporation.name} has no open city slot at #{hex.name}" unless city
-
-            @log << "#{corporation.name} places a token on #{hex.name}"
-            city.place_token(corporation, corporation.find_token_by_type, free: true)
-          else
-            return if @round.pending_tokens.any? { |p| p[:token].corporation == corporation }
-
-            @log << "#{corporation.name} must choose city for home token"
-            @round.pending_tokens << { entity: corporation, hexes: [hex], token: corporation.find_token_by_type }
-            @round.clear_cache!
-          end
+          @log << "#{corporation.name} places a token on #{hex.name}"
+          city.place_token(corporation, corporation.find_token_by_type, free: true)
+          clear_graph_for_entity(corporation)
         end
 
         def place_gipr_home_token(corporation)

@@ -16,41 +16,23 @@ module Engine
             super.merge(pending_tokens: [])
           end
 
-          def pending_token
-            @round.pending_tokens&.find do |pending|
-              next true unless oo_pending?(pending)
-
-              oo_on_yellow_tile?(pending)
-            end || {}
-          end
-
           def actions(entity)
             return [] unless entity == pending_entity
+            return %w[place_token] unless placing_gipr_home?
 
             actions = []
             actions << 'place_token' if any_open_cities?
-            actions << 'lay_tile' if any_town_hex? && entity == @game.gipr
+            actions << 'lay_tile' if any_town_hex?
 
             actions
           end
 
+          def placing_gipr_home?
+            pending_entity == @game.gipr && token.corporation == @game.gipr
+          end
+
           def any_open_cities?
-            pending = pending_token
-            return oo_on_yellow_tile?(pending) if oo_pending?(pending)
-            # Board-wide open_city_hexes only matters for GIPR's flexible home rule;
-            # a fixed-home corp is already restricted to its own hex (GH #11461).
-            return true if pending_entity != @game.gipr
-
             !@game.open_city_hexes.empty?
-          end
-
-          def oo_pending?(pending)
-            @game.oo_corporation?(pending[:token]&.corporation)
-          end
-
-          def oo_on_yellow_tile?(pending)
-            hex = pending[:hexes]&.first
-            hex && !hex.tile.paths.empty?
           end
 
           def any_town_hex?
@@ -58,40 +40,33 @@ module Engine
           end
 
           def description
-            corp = token&.corporation
-            if corp && pending_entity != corp
-              "Place #{corp.name} token"
-            elsif pending_entity == @game.gipr
-              "Lay home token in open city or upgrade town for #{pending_entity.name}"
-            else
-              super
-            end
+            return super unless placing_gipr_home?
+
+            "Lay home token in open city or upgrade town for #{pending_entity.name}"
           end
 
           def process_lay_tile(action)
-            pending = pending_token
             lay_tile(action)
 
             place_token(
               action.entity,
               action.tile.cities[0],
-              pending[:token],
+              token,
               connected: false,
               extra_action: true
             )
 
-            @round.pending_tokens.delete(pending)
+            @round.pending_tokens.shift
           end
 
           def auto_actions(entity)
-            return unless (pending = pending_token)
-            return unless pending[:hexes]&.one?
+            hexes = pending_token[:hexes]
+            return unless hexes.one?
 
-            hex = pending[:hexes].first
-            cities = hex.tile.cities.reject(&:tokened?)
+            cities = hexes.first.tile.cities.reject(&:tokened?)
             return unless cities.one?
 
-            [Engine::Action::PlaceToken.new(entity, city: cities.first, tokener: pending[:token].corporation)]
+            [Engine::Action::PlaceToken.new(entity, city: cities.first, tokener: token.corporation)]
           end
 
           def hex_neighbors(_entity, hex)
@@ -111,7 +86,7 @@ module Engine
           end
 
           def potential_tiles(_entity_or_entities, hex)
-            return if (hex.name == 'G8') || (hex.name == 'P17')
+            return if @game.class::OO_HOME_HEXES.include?(hex.name)
 
             @game.tiles.select { |t| %w[13 12 206 205].include?(t.name) }.uniq(&:name)
           end
