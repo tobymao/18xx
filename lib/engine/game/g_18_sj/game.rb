@@ -690,7 +690,6 @@ module Engine
         # corporation has E train + other train, but very unlikely
         def make_sj_tokens_passable_for_electric_trains(entity)
           return unless owns_electric_train?(entity)
-          return if @sj_tokens_passable || @sj.tokens.empty?
 
           @sj.tokens.each { |t| t.type = :neutral }
           @sj_tokens_passable = true
