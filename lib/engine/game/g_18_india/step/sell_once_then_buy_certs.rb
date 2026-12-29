@@ -247,16 +247,12 @@ module Engine
               corp = share.corporation
               old_pres = corp.owner
               log_purchase("a share of #{company.name}", location, price)
-              already_floated = corp.floated?
               corp.make_manager(entity) if corp.owner.nil?
               share.buyable = true
               # use transfer share to send payment to corporation
               bundle = ShareBundle.new(share)
               @game.share_pool.transfer_shares(bundle, entity, spender: entity, receiver: corp, price: price)
-              if corp.floatable && corp.floated? && (already_floated == false)
-                @game.float_corporation(corp)
-                maybe_place_home_token(corp)
-              end
+              @game.float_if_ready!(corp)
               log_new_president(corp.owner, old_pres, corp)
             when :president
               share = company.treasury

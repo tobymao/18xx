@@ -126,8 +126,7 @@ module Engine
         def percent_to_float
           return 0 if @floated
 
-          percent = @float_percent - percent_sold
-          percent.positive? ? percent : 0
+          [@float_percent - percent_sold, 0].max
         end
 
         def percent_sold

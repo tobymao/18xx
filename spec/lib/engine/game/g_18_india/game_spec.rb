@@ -98,7 +98,7 @@ describe Engine::Game::G18India::Game do
     end
 
     def sell_from_ipo(entity, count)
-      gipr.make_manager(entity) unless gipr.owner
+      gipr.make_manager(entity)
       gipr.ipo_shares.reject(&:president).first(count).each do |share|
         game.share_pool.transfer_shares(share.to_bundle, entity)
       end
@@ -143,10 +143,8 @@ describe Engine::Game::G18India::Game do
       expect_floated_with_home_token_pending
 
       hex = game.town_to_green_city_hexes.first
-      step = game.round.active_step
-      tile = step.potential_tiles(gipr, hex).first
-      rotation = (0..5).find { |r| step.legal_tile_rotation?(gipr, hex, tile.rotate!(r)) }
-      game.round.process_action(Engine::Action::LayTile.new(gipr, tile: tile, hex: hex, rotation: rotation))
+      tile = game.round.active_step.upgradeable_tiles(gipr, hex).first
+      game.round.process_action(Engine::Action::LayTile.new(gipr, tile: tile, hex: hex, rotation: tile.rotation))
 
       expect(gipr.tokens.first.hex).to eq(hex)
       expect(game.round.pending_tokens).to be_empty
@@ -173,11 +171,7 @@ describe Engine::Game::G18India::Game do
     it 'floats when a player buys an IPO share after corporations own 30%' do
       start_stock_round
       convert_unmanaged_bonds(3)
-      certificate = game.companies.find { |company| company.name == 'GIPR' && company.type == :share }
-      game.players.each { |p| p.hand.delete(certificate) }
-      game.instance_variable_get(:@ipo_rows).each { |row| row.delete(certificate) }
-      certificate.owner = nil
-      player.hand << certificate
+      certificate = player.hand.find { |company| company.name == 'GIPR' }
       game.round.process_action(Engine::Action::BuyCompany.new(player, company: certificate, price: certificate.value))
 
       expect(gipr.owner).to eq(player)
