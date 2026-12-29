@@ -54,6 +54,7 @@ module Engine
         FINISH_ON_400_GAME_END_CHECK = { bankrupt: :immediate, bank: :full_or, stock_market: :immediate }.freeze
 
         IPO_RESERVED_NAME = 'Treasury'
+        SYSTEM_MAX_PAR = 275
 
         BOOMTOWN_HEXES = %w[D8 F14 G9 G11 H6 L14].freeze
         MIAMI_HEX_ID = 'N16'
@@ -922,12 +923,12 @@ module Engine
 
           @log << "#{corp1.name} and #{corp2.name} form #{system.name}"
 
-          # 1. Set par & share price (average of two, rounded to nearest, capped at $275 per §11.6.3)
-          # TODO(beta): implement full diagonal-placement algorithm per §11.6.3
+          # 1. Set par & share price (average of two, rounded to nearest per §11.6.3)
           new_sp = merger_determine_merged_share_price(corp1, corp2)
           raise GameError, 'Cannot determine system share price' unless new_sp
 
           par_corporation(system, new_sp)
+          system.par_price = system.original_par_price = merger_determine_merged_par_price(new_sp)
           system.ipoed = true
 
           # corp1 is the initiator. Capture its president before the presidencies are converted;
@@ -1016,10 +1017,33 @@ module Engine
         private
 
         def merger_determine_merged_share_price(corp1, corp2)
-          avg = [(corp1.share_price.price + corp2.share_price.price) / 2.0, 275].min
-          all_prices = stock_market.market.flatten.compact.map(&:price).sort.uniq
-          nearest = all_prices.min_by { |p| [(p - avg).abs, -p] }
-          stock_market.market.flatten.compact.find { |sp| sp.price == nearest }
+          avg = (corp1.share_price.price + corp2.share_price.price) / 2.0
+          cells = stock_market.market.flatten.compact
+          nearest = cells.map(&:price).uniq.min_by { |p| [(p - avg).abs, -p] }
+          leftmost = [corp1, corp2].min_by { |corp| corp.share_price.coordinates.last }
+          row = leftmost.share_price.coordinates.first
+          start = cells.select { |sp| sp.price == nearest }.min_by do |sp|
+            [(sp.coordinates.first - row).abs, sp.coordinates.first]
+          end
+          merger_slide_down_diagonal(start)
+        end
+
+        def merger_slide_down_diagonal(share_price)
+          loop do
+            row, column = share_price.coordinates
+            below = stock_market.market.dig(row + 1, column + 1)
+            break if !below || below.price != share_price.price
+            break if share_price.type != :ignore_one_sale && below.type == :ignore_one_sale
+
+            share_price = below
+          end
+          share_price
+        end
+
+        def merger_determine_merged_par_price(share_price)
+          return share_price if share_price.price <= self.class::SYSTEM_MAX_PAR
+
+          stock_market.market.flatten.compact.find { |sp| sp.price == self.class::SYSTEM_MAX_PAR }
         end
 
         def merger_convert_presidencies_to_vp_certs(corp1, corp2, system)
