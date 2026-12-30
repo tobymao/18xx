@@ -883,8 +883,8 @@ module Engine
           end
         end
 
-        def place_token!(city, corporation, token, **options)
-          city.place_token(corporation, token, **options)
+        def place_token!(city, corporation, token, **)
+          city.place_token(corporation, token, **)
           record_token_placement!(token)
         end
 
