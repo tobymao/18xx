@@ -262,8 +262,8 @@ module View
         case key
         when '+' # + on qwerty
           button_click('zoom+')
-        when 'ArrowLeft', 'ArrowRight'
-          event.preventDefault if button_click('hist_Shift+' + key)
+        when 'ArrowLeft'
+          event.preventDefault if button_click('hist_Shift+ArrowLeft')
         end
       else
         case key

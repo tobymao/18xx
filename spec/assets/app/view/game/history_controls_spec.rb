@@ -5,6 +5,7 @@ require 'view/game/history_controls'
 
 describe View::Game::HistoryControls do
   let(:game) { Engine::Game::G1889::Game.new({ 1 => 'a', 2 => 'b' }, id: 1, seed: 1) }
+  let(:review) { 'Review from My Last Turn' }
   let(:game_data) { { 'actions' => actions } }
   let(:actions) do
     [
@@ -42,37 +43,39 @@ describe View::Game::HistoryControls do
   describe 'stepping through the actions of a game' do
     before { allow(game).to receive(:last_game_action_id).and_return(10) }
 
-    it 'steps back through the moves the user submitted, whoever they were for' do
-      expect(links['My <']).to eq(8)
-      expect(links(cursor: 8)['My <']).to eq(3)
-      expect(links(cursor: 3)['My <']).to eq(1)
+    it 'reviews from the last move the user submitted, whoever it was for' do
+      expect(links[review]).to eq(8)
+      expect(links(cursor: 9)[review]).to eq(8)
+      expect(links(cursor: 0)[review]).to eq(8)
     end
 
-    it 'steps forward through the same moves' do
-      expect(links(cursor: 0)['My >']).to eq(1)
-      expect(links(cursor: 1)['My >']).to eq(3)
-      expect(links(cursor: 3)['My >']).to eq(8)
+    it 'leaves out the review link at that move' do
+      expect(links(cursor: 8)).not_to include(review)
     end
 
-    it 'leaves out a link with no move of the user in that direction' do
-      expect(links(cursor: 1)).not_to include('My <')
-      expect(links(cursor: 8)).not_to include('My >')
+    it 'leaves out the review link when only messages and undone moves follow that move' do
+      actions << { 'id' => 11, 'type' => 'message', 'user' => 1, 'message' => 'hi' }
+      actions << { 'id' => 12, 'type' => 'pass', 'user' => 1 }
+      actions << { 'id' => 13, 'type' => 'undo', 'user' => 1 }
+      expect(links(user_id: 2)).not_to include(review)
+      expect(links(user_id: 2, cursor: 4)).not_to include(review)
     end
 
     it 'returns to the live game when only messages and undone moves follow the next move' do
       actions << { 'id' => 11, 'type' => 'message', 'user' => 1, 'message' => 'hi' }
       actions << { 'id' => 12, 'type' => 'pass', 'user' => 1 }
       actions << { 'id' => 13, 'type' => 'undo', 'user' => 1 }
-      expect(links(user_id: 2, cursor: 9)).to include('>' => :live, 'My >' => :live)
+      expect(links(cursor: 9)).to include('>' => :live)
     end
 
     it 'leads back to the live game when every move was undone' do
       actions.replace([{ 'id' => 1, 'type' => 'pass', 'user' => 1 }, { 'id' => 2, 'type' => 'undo', 'user' => 1 }])
       expect(links(cursor: 1)).to include('>' => :live)
+      expect(links(cursor: 1)).not_to include(review)
     end
 
     it 'offers no forward link outside history' do
-      expect(links).not_to include('My >', '>')
+      expect(links).not_to include('>')
     end
 
     it 'steps through all moves but undone ones and messages with the plain links' do
@@ -84,15 +87,15 @@ describe View::Game::HistoryControls do
 
     it 'includes moves submitted by an owner who is not playing' do
       actions[3]['user'] = 3
-      expect(links(user_id: 3)['My <']).to eq(4)
+      expect(links(user_id: 3)[review]).to eq(4)
     end
 
     it 'is hidden from spectators, visitors and hotseat games' do
-      expect(links(user_id: 3, cursor: 4)).not_to include('My <', 'My >')
-      expect(links(user_id: nil, cursor: 4)).not_to include('My <', 'My >')
+      expect(links(user_id: 3, cursor: 4)).not_to include(review)
+      expect(links(user_id: nil, cursor: 4)).not_to include(review)
 
       game_data[:mode] = :hotseat
-      expect(links(cursor: 4)).not_to include('My <', 'My >')
+      expect(links(cursor: 4)).not_to include(review)
       expect(links(cursor: 4)).to include('<', '>')
     end
   end
@@ -110,11 +113,12 @@ describe View::Game::HistoryControls do
       played = game
       4.times { played = play(played, Engine::Action::Pass.new(played.current_entity)) }
       expect(actions.map { |action| action['user'] }).to eq([1, 2, 1, 2])
-      expect(links(current: played)).to include('<' => 3, 'My <' => 3)
+      expect(links(current: played)).to include('<' => 3, review => 3)
 
       undone = play(played, Engine::Action::Undo.new(played.current_entity))
-      expect(links(current: undone)).to include('<' => 2, 'My <' => 1)
-      expect(links(current: undone, user_id: 2)).to include('My <' => 2)
+      expect(links(current: undone)).to include('<' => 2)
+      expect(links(current: undone)).not_to include(review)
+      expect(links(current: undone, user_id: 2)).to include(review => 2)
     end
   end
 end

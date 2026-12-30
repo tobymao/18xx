@@ -1505,7 +1505,7 @@ describe 'Assets' do
     end
   end
 
-  describe 'links to your own moves' do
+  describe 'review from your last turn' do
     def run_history_script(body, action: nil)
       needs = <<~RUBY
         user = game_data['players'].first.merge('settings' => { 'consent' => true })
@@ -1517,26 +1517,27 @@ describe 'Assets' do
       end
     end
 
-    it 'links to the previous and next move the user submitted' do
+    it 'links to the last move the user submitted' do
       html = run_history_script('App.html(**needs)', action: '95')
+      link = html[%r{<a[^>]*id="hist_Shift\+ArrowLeft"[^>]*>Review from My Last Turn</a>}]
 
-      expect(html[%r{<a[^>]*id="hist_Shift\+ArrowLeft"[^>]*>My &lt;</a>}]).to include('href="/game/314?action=90"')
-      expect(html[%r{<a[^>]*id="hist_Shift\+ArrowRight"[^>]*>My &gt;</a>}]).to include('href="/game/314?action=100"')
+      expect(link).to include('href="/game/314?action=450"')
     end
 
-    it 'takes over Shift and an arrow key only when there is a link to follow' do
+    it 'takes over Shift and the left arrow only when there is a link to follow' do
       results = run_history_script(<<~RUBY)
         `globalThis.clicked = []`
         `globalThis.document = {
           activeElement: { localName: 'div' },
           getElementById: function(id) {
-            return id == 'hist_Shift+ArrowLeft' ? { click: function() { clicked.push(id) } } : null
+            return linked && id == 'hist_Shift+ArrowLeft' ? { click: function() { clicked.push(id) } } : null
           },
         }`
         page = View::GamePage.new(nil, **needs)
-        prevented = %w[ArrowLeft ArrowRight].select do |key|
+        prevented = [true, false].map do |linked|
+          `globalThis.linked = \#{linked}`
           event = `{
-            key: \#{key},
+            key: 'ArrowLeft',
             prevented: false,
             getModifierState: function(name) { return name == 'Shift' },
             preventDefault: function() { this.prevented = true },
@@ -1547,7 +1548,7 @@ describe 'Assets' do
         [prevented, `clicked`].to_n
       RUBY
 
-      expect(results).to eq([['ArrowLeft'], ['hist_Shift+ArrowLeft']])
+      expect(results).to eq([[true, false], ['hist_Shift+ArrowLeft']])
     end
   end
 

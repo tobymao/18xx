@@ -17,9 +17,7 @@ module View
 
         divs = [h(:h3, { style: { margin: '0', justifySelf: 'left' } }, 'History')]
         cursor = Lib::Params['action']&.to_i
-        current_id = cursor || @game.last_game_action_id
         style_extra = { padding: '0.2rem 0.5rem', width: '100%' }
-        my_action_style = { gridRowStart: '2', gridColumnEnd: 'span 2', **style_extra }
 
         unless cursor&.zero?
           divs << history_link('|<', 'Start', 0, style_extra, true, 'Home')
@@ -32,23 +30,15 @@ module View
             if @game.exception
               @game.last_processed_action
             else
-              previous_action_id(game_actions, current_id) || 0
+              previous_action_id(cursor || @game.last_game_action_id) || 0
             end
           divs << history_link('<', 'Previous Action', prev_action,
                                { gridColumnStart: '4', **style_extra }, true, 'ArrowLeft')
-          if (my_previous_action = previous_action_id(my_actions, current_id))
-            divs << history_link('My <', 'My Previous Action', my_previous_action,
-                                 { gridColumnStart: '3', **my_action_style }, true, 'Shift+ArrowLeft')
-          end
         end
 
         if cursor && !@game.exception
-          divs << history_link('>', 'Next Action', live_action_id(next_action_id(game_actions, cursor)),
+          divs << history_link('>', 'Next Action', next_action_id(cursor),
                                { gridColumnStart: '5', **style_extra }, true, 'ArrowRight')
-          if (my_next_action = next_action_id(my_actions, cursor))
-            divs << history_link('My >', 'My Next Action', live_action_id(my_next_action),
-                                 { gridColumnStart: '5', **my_action_style }, true, 'Shift+ArrowRight')
-          end
           store(:round_history, @game.round_history, skip: true) unless @round_history
           if (next_round = @round_history.find { |rh| rh > cursor })
             divs << history_link('>>', 'Next Round', next_round,
@@ -62,32 +52,41 @@ module View
             display: 'grid',
             grid: '1fr / 4.2rem repeat(6, minmax(2rem, 2.5rem))',
             justifyItems: 'center',
-            gap: '0.3rem 0.5rem',
+            gap: '0 0.5rem',
           },
         }
 
-        h(:div, props, divs)
+        children = [h(:div, props, divs)]
+        if (last_turn = my_last_action_id) && last_turn != cursor
+          children << history_link('Review from My Last Turn', 'See what happened since your last move', last_turn,
+                                   { padding: '0.2rem 0.5rem' }, true, 'Shift+ArrowLeft')
+        end
+
+        h(:div, { style: { display: 'flex', flexWrap: 'wrap', gap: '0.3rem 0.5rem' } }, children)
       end
 
       private
 
-      def previous_action_id(actions, current_id)
-        index = actions.rindex { |action| action['id'] < current_id }
-        actions[index]['id'] if index
+      def previous_action_id(current_id)
+        index = game_actions.rindex { |action| action['id'] < current_id }
+        game_actions[index]['id'] if index
       end
 
-      def next_action_id(actions, current_id)
-        actions.find { |action| action['id'] > current_id }&.fetch('id')
+      def next_action_id(current_id)
+        action_id = game_actions.find { |action| action['id'] > current_id }&.fetch('id')
+        action_id unless action_id == last_action_id
       end
 
-      def live_action_id(action_id)
-        action_id unless action_id == game_actions.last&.fetch('id')
+      def my_last_action_id
+        return if hotseat? || !@user
+
+        index = game_actions.rindex { |action| action['user'] == @user['id'] }
+        action_id = game_actions[index]['id'] if index
+        action_id unless action_id == last_action_id
       end
 
-      def my_actions
-        return [] if hotseat? || !@user
-
-        @my_actions ||= game_actions.select { |action| action['user'] == @user['id'] }
+      def last_action_id
+        game_actions.last&.fetch('id')
       end
 
       def game_actions
