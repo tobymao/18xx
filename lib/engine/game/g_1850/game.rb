@@ -177,6 +177,11 @@ module Engine
           %w[0c 0c 0c 10b 20b 30b 40o],
         ].freeze
 
+        MARKET_TEXT = Base::MARKET_TEXT.merge(
+          ignore_one_sale: 'Shares do not count toward certificate limit and may be bought above 60%; ' \
+                           'sales that would land on the top row stop just above the green area'
+        ).freeze
+
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
             Engine::Step::Bankrupt,
@@ -334,11 +339,38 @@ module Engine
         end
 
         def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
-          return super if @round.current_entity == bundle.corporation
+          if @round.current_entity == bundle.corporation
+            super(bundle, allow_president_change: allow_president_change, swap: swap, movement: :none)
+            drop_share_price_for_sale(bundle)
+            return
+          end
 
           @sell_queue << [bundle, bundle.corporation.owner, bundle.owner]
 
           @share_pool.sell_shares(bundle)
+        end
+
+        def drop_share_price_for_sale(bundle)
+          corporation = bundle.corporation
+          old_price = corporation.share_price
+          hit_soft_ledge = false
+          bundle.num_shares.times do
+            if hit_soft_ledge
+              stock_market.move_down(corporation)
+              hit_soft_ledge = false
+            end
+
+            r, c = corporation.share_price.coordinates
+            if corporation.share_price.type != :ignore_one_sale &&
+                stock_market.market.dig(r + 1, c)&.type == :ignore_one_sale
+              hit_soft_ledge = true
+            else
+              stock_market.move_down(corporation)
+            end
+          end
+
+          log << "#{corporation.name} hits the ledge" if hit_soft_ledge
+          log_share_price(corporation, old_price)
         end
 
         def num_certs(entity, price_protecting: false)
