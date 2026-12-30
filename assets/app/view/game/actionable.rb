@@ -146,8 +146,12 @@ module View
               store(:flash_opts, "The server did not accept this action due to: #{error}... refreshing.")
               `setTimeout(function() { location.reload() }, 5000)`
             elsif (saved = data['action'])
-              apply_saved_action!(action, saved)
-              store(:game, game) if store['game'].equal?(game)
+              if saved['id'] == action.id
+                apply_saved_action_timestamps!(action, saved)
+                store(:game, game) if store['game'].equal?(game)
+              else
+                refetch_game(game)
+              end
             end
           end
         else
@@ -167,9 +171,16 @@ module View
         `setTimeout(function() { self['$store']('game', Opal.nil) }, 10)`
       end
 
-      def apply_saved_action!(action, saved)
-        action.id = saved['id']
-        action.to_h['id'] = saved['id']
+      def refetch_game(game)
+        @connection.get(GameManager.url(@game_data)) do |new_data|
+          unless new_data['error']
+            store(:game_data, new_data, skip: true)
+            store(:game, game.clone(new_data['actions']))
+          end
+        end
+      end
+
+      def apply_saved_action_timestamps!(action, saved)
         action.created_at = saved['created_at']
         action.to_h['created_at'] = saved['created_at']
         saved_auto_actions = saved['auto_actions'] || []
