@@ -121,7 +121,10 @@ class Api
 
                 game.save
               else
-                engine = Engine::Game.load(game, actions: actions_h(game))
+                saved_actions = actions_h(game)
+                halt(400, 'Game out of sync') if out_of_date?(game, users, saved_actions, r.params)
+
+                engine = Engine::Game.load(game, actions: saved_actions)
                 prev = game.acting_users(engine, users)
 
                 r.params['user'] = user.id
@@ -259,6 +262,24 @@ class Api
 
   def actions_h(game)
     game.actions(reload: true).map(&:to_h)
+  end
+
+  def out_of_date?(game, users, saved_actions, action)
+    return false if !action['id'] || !game_move?(action)
+
+    action_id = action['id'].to_i
+    last_move = saved_actions.reverse.find { |saved| game_move?(saved) }
+    return false if !last_move || action_id > last_move['id']
+
+    page_actions = saved_actions.take_while { |saved| saved['id'] < action_id }
+    game.acting_users(Engine::Game.load(game, actions: page_actions), users).size < 2
+  end
+
+  def game_move?(action)
+    type = action['type']
+    return !%w[message log].include?(type) unless type.start_with?('program_')
+
+    Array(action['auto_actions']).any? { |auto_action| game_move?(auto_action) }
   end
 
   def with_received_time(action, now = Time.now.to_i)

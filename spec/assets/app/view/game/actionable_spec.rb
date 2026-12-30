@@ -52,7 +52,7 @@ describe View::Game::Actionable do
     expect(host.processed.first.message).to eq('• confirmed receiving consent from Bob to merging B into LNWR')
   end
 
-  describe '#apply_saved_action_timestamps!' do
+  describe '#apply_saved_action!' do
     def setup_action
       data = JSON.parse(File.read("#{FIXTURES_DIR}/1846/222264.json"))
       game = Engine::Game.load(data, at_action: 27)
@@ -70,11 +70,12 @@ describe View::Game::Actionable do
       expect(data_action).to equal(game.raw_actions.last)
       expect(data_action['auto_actions'].first).to equal(auto_action.to_h)
       saved = {
+        'id' => 28,
         'created_at' => 200,
         'auto_actions' => action.auto_actions.map { { 'created_at' => 250 } },
       }
 
-      host.apply_saved_action_timestamps!(action, saved)
+      host.apply_saved_action!(action, saved)
 
       expect(action.created_at).to eq(200)
       expect(data_action['created_at']).to eq(200)
@@ -164,6 +165,15 @@ describe View::Game::Actionable do
         expect(host.store_data[:game]).to equal(undone_game)
         expect(host.store_data[:game].actions).to be_empty
       end
+    end
+
+    it 'numbers the next move after the id the server saved' do
+      host.process_action(Engine::Action::Pass.new(game.current_entity))
+      json, callback = pending.first
+      callback.call('action' => json.merge('id' => 2, 'created_at' => 5))
+      host.process_action(Engine::Action::Pass.new(game.current_entity))
+
+      expect(pending.last.first['id']).to eq(3)
     end
 
     it 'leaves a game replaced by another player\'s undo alone' do

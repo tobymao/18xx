@@ -298,6 +298,74 @@ describe 'POST /api/game/<game_id>/action', :api do
         expect(body['action']['created_at']).to eq(saved.created_at_ts)
       end
     end
+
+    context 'when the action is from an out-of-date page' do
+      let(:fixture) { '1848/101' }
+      let(:action_id) { 159 }
+
+      it 'refuses it and does not save it, even after undos' do
+        expect_refusal(action.merge('id' => 154), user: player(1), status: 400, error: /Game out of sync/)
+        expect(game.reload.actions_dataset.order(:action_id).last.action_id).to eq(158)
+      end
+    end
+
+    context 'when the last two active players act at the same time' do
+      let(:fixture) { 'RollingStock/108770' }
+      let(:action_id) { 507 }
+
+      it 'accepts the second action' do
+        expect_success(action.merge('id' => 506), user: player(1))
+        expect(game.actions_dataset.order(:action_id).last.action_id).to eq(507)
+      end
+    end
+
+    context 'when the action has no id' do
+      let(:fixture) { '18Chesapeake/1277' }
+      let(:action_id) { 288 }
+
+      it 'accepts it' do
+        expect_success(action.except('id'), user: player(3))
+        expect(game.actions_dataset.last.action_id).to eq(288)
+      end
+    end
+
+    context 'when sending a message with an out-of-date id' do
+      let(:fixture) { '18Chesapeake/1277' }
+      let(:action_id) { 288 }
+
+      it 'accepts it' do
+        expect_success(message(player(2)).merge('id' => 1), user: player(2))
+        expect(game.actions_dataset.last.action_id).to eq(288)
+      end
+
+      it 'does not count it or a log entry as the last saved move' do
+        log = message(player(2)).merge('type' => 'log', 'id' => 289)
+        save_actions(game, [message(player(2)).merge('id' => 288), log])
+        expect_success(action, user: player(3))
+        expect(game.actions_dataset.order(:action_id).last.action_id).to eq(290)
+      end
+    end
+
+    context 'when a saved program did not move the game' do
+      let(:fixture) { '1830/1830_game_end_bank' }
+      let(:action_id) { 401 }
+
+      it 'does not count it as the last saved move' do
+        expect_success(action.merge('id' => 399), user: player(3))
+        expect(game.actions_dataset.order(:action_id).last.action_id).to eq(401)
+      end
+    end
+
+    context 'when setting a program with auto actions' do
+      let(:fixture) { '1846/222264' }
+      let(:action_id) { 28 }
+
+      it 'counts it as the last saved move' do
+        expect_success(action, user: player(1))
+        next_action = actions.find { |a| a['id'] == 29 }
+        expect_refusal(next_action.merge('id' => 28), user: player(1), status: 400, error: /Game out of sync/)
+      end
+    end
   end
 
   context 'with a game that cannot be played' do
