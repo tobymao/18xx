@@ -39,3 +39,6 @@ test:
 
 production:
   <<: *default_settings
+  # The agent doesn't recognize pitchfork. Naming a forking server it knows makes
+  # it wait for the workers to fork and report from each of them.
+  dispatcher: :unicorn

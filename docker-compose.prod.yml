@@ -1,5 +1,5 @@
 x-rack: &rack
-  command: bash -c "bundle exec rake prod_up && bundle exec unicorn -c config/unicorn.rb"
+  command: bash -c "bundle exec rake prod_up && bundle exec pitchfork -c config/pitchfork.rb"
   image: 18xx_rack:prod
   environment:
     RACK_ENV: production

@@ -18,7 +18,7 @@ RUN if [ "$RACK_ENV" = "production" ]; \
     bundle install;
 
 CMD bundle exec rake dev_up && \
-    bundle exec rerun --background -i 'build/*' -i 'public/*' 'unicorn -c config/unicorn.rb'
+    bundle exec rerun --background -i 'build/*' -i 'public/*' 'pitchfork -c config/pitchfork.rb'
 
 # the dev config stops at base because it mounts the repo at /18xx; only the
 # default target, which has to stay last, needs the code

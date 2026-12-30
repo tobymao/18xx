@@ -52,7 +52,7 @@ module Engine
       # singleton class. YJIT pins the method entries it compiles in its root set,
       # so every singleton class -- and through it the round and the round's @game
       # -- stayed alive for the life of the worker. Every game ever loaded leaked
-      # (~6.5MB each) until unicorn's memory killer shot the worker. Answering the
+      # (~6.5MB each) until the memory limit restarted the worker. Answering the
       # same calls here keeps both the ivar storage and the per-instance presence,
       # and defines no methods at all.
       def method_missing(name, *args)
