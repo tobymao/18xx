@@ -3,17 +3,6 @@
 module Engine
   module Game
     module PriceMovementChart
-      DIVIDEND_PRICE_MOVEMENTS = [
-        ['Dividend 0 or withheld', '1 ←'],
-        ['Dividend paid', '1 →'],
-      ].freeze
-
-      SHARE_PRICE_DIVIDEND_MOVEMENTS = [
-        ['Dividend 0 or withheld', '1 ←'],
-        ['Dividend < share price', 'none'],
-        ['Dividend ≥ share price', '1 →'],
-      ].freeze
-
       SOLD_OUT_LABEL = 'Corporation sold out at end of SR'
 
       def price_movement_chart
@@ -31,7 +20,17 @@ module Engine
       end
 
       def dividend_price_movements
-        self.class::DIVIDEND_PRICE_MOVEMENTS
+        [['Dividend 0 or withheld', '1 ←'], *paid_dividend_price_movements]
+      end
+
+      def paid_dividend_price_movements
+        return [['Dividend paid', '1 →']] unless dividend_price_multiples
+
+        prices = dividend_price_multiples.map { |multiple| multiple == 1 ? 'share price' : "#{multiple}x share price" }
+        [
+          ["Dividend < #{prices.first}", 'none'],
+          *prices.map.with_index(1) { |price, times| ["Dividend ≥ #{price}", "#{times} →"] },
+        ]
       end
 
       def share_sale_price_movement

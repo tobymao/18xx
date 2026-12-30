@@ -38,7 +38,7 @@ module Engine
           'SAA' => 60,
         }.freeze
 
-        DIVIDEND_PRICE_MOVEMENTS = PriceMovementChart::SHARE_PRICE_DIVIDEND_MOVEMENTS
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
 
         MARKET = [
           %w[82 90 100 110 122 135 150 165 180 200 220 245 270 300 330 360 400],

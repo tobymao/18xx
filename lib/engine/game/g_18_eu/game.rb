@@ -31,7 +31,7 @@ module Engine
         MUST_BID_INCREMENT_MULTIPLE = true
         TOKENS_FEE = 100
 
-        DIVIDEND_PRICE_MOVEMENTS = PriceMovementChart::SHARE_PRICE_DIVIDEND_MOVEMENTS
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
 
         TRAIN_AUTOROUTE_GROUPS = [['P']].freeze
 

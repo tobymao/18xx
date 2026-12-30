@@ -28,11 +28,6 @@ module Engine
 
         MUST_SELL_IN_BLOCKS = false
 
-        DIVIDEND_PRICE_MOVEMENTS = [
-          *PriceMovementChart::DIVIDEND_PRICE_MOVEMENTS,
-          ['Civil War affects a corporation with one train', 'none'],
-        ].freeze
-
         MARKET = [
           %w[60
              70
@@ -262,6 +257,10 @@ module Engine
           @recently_floated << corporation
 
           super
+        end
+
+        def dividend_price_movements
+          [*super, ['Civil War affects a corporation with one train', 'none']]
         end
 
         def stock_round

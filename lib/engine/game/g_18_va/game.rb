@@ -27,7 +27,7 @@ module Engine
 
         MUST_SELL_IN_BLOCKS = true
 
-        DIVIDEND_PRICE_MOVEMENTS = PriceMovementChart::SHARE_PRICE_DIVIDEND_MOVEMENTS
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
         SOLD_OUT_LABEL = '10-share corporation sold out at end of SR'
 
         MARKET = [

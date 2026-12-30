@@ -13,11 +13,13 @@ module Engine
       'Dividend < share price' => 0.5,
       'Dividend ≥ share price' => 1,
       'Dividend ≥ 2x share price' => 2,
+      'Dividend ≥ 3x share price' => 3,
     }
     separately_tested_dividends = [
       'Dividend paid by a 5-share corporation at its maximum price',
       'Civil War affects a corporation with one train',
     ]
+    separately_tested_dividend_steps = %w[18FL 18TN]
     separately_tested_sold_out_rules = ['18Chesapeake', '18Chesapeake: Off the Rails', '18VA']
 
     def new_game(game_class, player_count = game_class.meta::PLAYER_RANGE.max)
@@ -61,6 +63,12 @@ module Engine
       movement(corporation) { step.change_share_price(corporation, step.share_price_change(corporation, revenue)) }
     end
 
+    def charted_dividend_movement(game_class, rate)
+      game = new_game(game_class)
+      corporation = start_corporation(game)
+      dividend_movement(game, corporation, (corporation.share_price.price * rate).to_i)
+    end
+
     def finish_stock_round(game)
       game.send(:stock_round).send(:finish_round)
     end
@@ -73,25 +81,22 @@ module Engine
       describe game_class.title do
         let(:game) { new_game(game_class) }
 
-        if game_class::DIVIDEND_PRICE_MOVEMENTS == described_class::DIVIDEND_PRICE_MOVEMENTS
-          it 'only uses the standard dividend rows with the core dividend rules' do
+        unless separately_tested_dividend_steps.include?(game_class.title)
+          it 'only generates dividend rows for the core dividend rules' do
             step = dividend_step(game)
+            corporation_rules = step.method(:share_price_change)
+            corporation_rules = corporation_rules.super_method if corporation_rules.owner == Step::MinorHalfPay
 
-            %i[share_price_change change_share_price].each do |name|
-              expect(step.method(name).owner).to eq(Step::Dividend)
-            end
+            expect(corporation_rules.owner).to eq(Step::Dividend)
+            expect(step.method(:change_share_price).owner).to eq(Step::Dividend)
           end
         end
 
-        game_class::DIVIDEND_PRICE_MOVEMENTS.each do |label, change|
-          next if separately_tested_dividends.include?(label)
+        it 'charts dividends as they move the price' do
+          rows = game.dividend_price_movements.to_h.except(*separately_tested_dividends)
 
-          it "charts '#{label}' as it moves the price" do
-            corporation = start_corporation(game)
-            revenue = (corporation.share_price.price * dividend_rates.fetch(label)).to_i
-
-            expect(dividend_movement(game, corporation, revenue)).to eq(charted_movement(change))
-          end
+          expect(rows.to_h { |label, _change| [label, charted_dividend_movement(game_class, dividend_rates.fetch(label))] })
+            .to eq(rows.transform_values { |change| charted_movement(change) })
         end
 
         it 'only generates stock round rows for the core stock round rules' do
@@ -131,6 +136,17 @@ module Engine
 
           expect(moved).to eq(charted_movement(game.sold_out_price_movement.last))
         end
+      end
+    end
+
+    it 'charts triple jumps' do
+      game_class = Engine.game_by_title('18EU')
+      stub_const("#{game_class}::DIVIDEND_PRICE_MULTIPLES", [1, 2, 3])
+      rows = new_game(game_class).dividend_price_movements.to_h
+
+      expect(rows).to include('Dividend < share price' => 'none', 'Dividend ≥ 3x share price' => '3 →')
+      rows.each do |label, change|
+        expect(charted_dividend_movement(game_class, dividend_rates.fetch(label))).to eq(charted_movement(change))
       end
     end
 

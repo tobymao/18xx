@@ -36,7 +36,7 @@ module Engine
         MUST_SELL_IN_BLOCKS = true
 
         SOLD_OUT_TOP_ROW_MOVEMENT = :down_right
-        DIVIDEND_PRICE_MOVEMENTS = PriceMovementChart::SHARE_PRICE_DIVIDEND_MOVEMENTS
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
 
         NEXT_SR_PLAYER_ORDER = :first_to_pass
 
