@@ -39,7 +39,7 @@ module Engine
             target    = @round.merging[:target]
             c = {}
 
-            if !@game.system?(initiator) && @game.can_form_system?(initiator, target)
+            if @game.can_form_system?(initiator, target)
               @game.available_systems.each do |sys|
                 c["system_#{sys.id}"] = "System Formation \u2192 #{sys.name}"
               end
@@ -118,12 +118,12 @@ module Engine
 
             @game.corporations.select do |c|
               next false if c == corp
-              next false if c.type == :system
               next false unless c.floated?
               next false unless c.operated?
+              next false if @game.final_merger_round? && corp.owner != c.owner
               next false unless @game.corps_connected?(corp, c)
 
-              (!@game.system?(corp) && @game.can_form_system?(corp, c)) || @game.can_afford_takeover?(corp, c)
+              @game.can_form_system?(corp, c) || @game.can_afford_takeover?(corp, c)
             end
           end
 
