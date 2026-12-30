@@ -63,7 +63,7 @@ describe Engine::Game::G1825::Game do
       expect(game.exception.message).to eq('W21 is blocked by SECR')
     end
 
-    it 'lets GWR lay its reserved hex and removes the reservation' do
+    it 'lets GWR lay its reserved hex and ends the reservation' do
       game = fixture_at_action(39, clear_cache: true)
       gwr = game.corporation_by_id('GWR')
       v18 = game.hex_by_id('V18')
@@ -79,8 +79,7 @@ describe Engine::Game::G1825::Game do
 
       expect(game.exception).to be_nil
       expect(v18.tile.color).to eq(:yellow)
-      expect(game.abilities(gwr, :blocks_hexes)).to be_nil
-      expect(v18.tile.blockers).to be_empty
+      expect(game.round.active_step.ability_blocking_hex(game.corporation_by_id('LSWR'), v18)).to be_nil
     end
   end
 end
