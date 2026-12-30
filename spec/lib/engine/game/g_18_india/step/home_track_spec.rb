@@ -235,6 +235,66 @@ describe Engine::Game::G18India::Game do
           expect(corporations_by_city).to eq([[nwr, ncr], [spd]])
           expect(game.round.pending_tokens).to be_empty
         end
+
+        it 'keeps SPD out of the city of NWR after a P5 station there is removed' do
+          lay_yellow_oo(nwr)
+          place_displaced(delhi.tile.cities.first)
+          delhi.tile.cities.first.place_token(ncr, ncr.find_token_by_type, free: true, cheater: true)
+          ncr.placed_tokens.each(&:remove!)
+          expect(delhi.tile.cities.map(&:tokens)).to match([[have_attributes(corporation: nwr), nil], [nil]])
+
+          game.place_home_token(spd)
+
+          expect(step.auto_actions(spd).map(&:city)).to eq([delhi.tile.cities.last])
+          game.process_action(step.auto_actions(spd).first).maybe_raise!
+          expect(corporations_by_city).to eq([[nwr], [spd]])
+        end
+
+        it 'gives GIPR the home station of NWR when it closes' do
+          place_p5_station
+          allow(game.gipr).to receive(:floated?).and_return(true)
+
+          expect { game.close_corporation(nwr) }.to change(game, :gipr_exchange_tokens).by(-1)
+
+          expect(corporations_by_city).to eq([[game.gipr], [ncr]])
+        end
+
+        it 'lets GIPR exchange another station of a closing corporation' do
+          place_p5_station
+          token = delhi.tile.cities.last.tokens.first
+          exchange_token = Engine::Token.new(game.gipr, type: :exchange)
+          game.round.pending_exchange_tokens << {
+            entity: game.gipr,
+            hexes: [delhi],
+            token: token,
+            exchange_token: exchange_token,
+          }
+          exchange_step = game.round.steps.find { |s| s.is_a?(Engine::Game::G18India::Step::ExchangeToken) }
+
+          exchange_step.process_remove_token(Engine::Action::RemoveToken.new(game.gipr, city: token.city, slot: 0))
+
+          expect(corporations_by_city).to eq([[nwr], [game.gipr]])
+        end
+
+        [true, false].each do |home_placed|
+          it "lets GIPR place its own displaced #{home_placed ? 'P5 station' : 'home token'} after laying the tile" do
+            gipr = game.gipr
+            gipr.tokens.first.used = home_placed
+            token = home_placed ? gipr.tokens[1] : gipr.tokens.first
+            delhi.tile.cities.last.place_token(gipr, token, free: true, cheater: true)
+            allow(game).to receive(:token_owner).and_return(gipr)
+            lay_yellow_oo(nwr)
+
+            until game.round.pending_tokens.empty?
+              expect(step.actions(gipr)).to eq(%w[place_token])
+              action = step.auto_actions(gipr)&.first ||
+                Engine::Action::PlaceToken.new(gipr, city: delhi.tile.cities.last, tokener: step.token.corporation)
+              game.process_action(action).maybe_raise!
+            end
+
+            expect(corporations_by_city).to eq([[gipr], [nwr]])
+          end
+        end
       end
     end
 

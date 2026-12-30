@@ -745,13 +745,17 @@ module Engine
         end
 
         def oo_cities_for(corporation, hex)
-          cities = hex.tile.cities
+          cities = cities_without_partner(corporation, hex)
           open_cities = cities.select { |city| open_slot?(city) }
-          return open_cities unless open_cities.empty?
-          return cities unless corporation.coordinates == hex.id
+          open_cities.empty? ? cities : open_cities
+        end
+
+        def cities_without_partner(corporation, hex)
+          cities = hex.tile.cities
+          return cities if cities.one? || corporation.coordinates != hex.id
 
           partner = @corporations.find { |c| c != corporation && c.coordinates == hex.id }
-          cities.one? ? cities : cities.reject { |city| city.tokened_by?(partner) }
+          partner ? cities.reject { |city| city.tokened_by?(partner) } : cities
         end
 
         def place_oo_token!(token, city)
@@ -847,7 +851,7 @@ module Engine
             next unless token.city.tokenable?(gipr, free: true, tokens: [exchange_token], cheater: true, same_hex_allowed: true)
 
             if index.zero?
-              token.swap!(exchange_token)
+              token.swap!(exchange_token, check_tokenable: false)
               @log << "GIPR replaced home token of #{corporation.name} with exchange token."
               gipr.tokens << exchange_token
               token.remove!

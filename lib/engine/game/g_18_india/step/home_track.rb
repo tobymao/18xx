@@ -28,7 +28,7 @@ module Engine
           end
 
           def placing_gipr_home?
-            pending_entity == @game.gipr && token.corporation == @game.gipr
+            pending_entity == @game.gipr && token.corporation == @game.gipr && !placing_oo_token?
           end
 
           def any_open_cities?
@@ -47,7 +47,7 @@ module Engine
 
           def placing_oo_token?
             hexes = pending_token[:hexes]
-            hexes&.one? && @game.oo_home_hex?(hexes.first) && !placing_gipr_home?
+            hexes&.one? && @game.oo_home_hex?(hexes.first)
           end
 
           def available_city?(_entity, city)
