@@ -12,9 +12,7 @@ module View
       end
 
       def disambiguate_node(nodes)
-        current_actions = @game.active_step.current_actions
-
-        return if !current_actions.include?('run_routes') || !@selected_route
+        return unless editing_route?
 
         stop_autorouter
         @selected_route.disambiguate_node(nodes)
@@ -22,13 +20,17 @@ module View
       end
 
       def touch_node(node)
-        current_actions = @game.active_step.current_actions
-
-        return if !current_actions.include?('run_routes') || !@selected_route
+        return unless editing_route?
 
         stop_autorouter
         @selected_route.touch_node(node)
         store(:selected_route, @selected_route)
+      end
+
+      private
+
+      def editing_route?
+        @selected_route && @game.active_step&.current_actions&.include?('run_routes')
       end
     end
   end
