@@ -19,7 +19,7 @@ module Engine
       'Dividend paid by a 5-share corporation at its maximum price',
       'Civil War affects a corporation with one train',
     ]
-    separately_tested_dividend_steps = %w[18FL 18TN]
+    separately_tested_dividend_steps = %w[18TN]
     separately_tested_sold_out_rules = ['18Chesapeake', '18Chesapeake: Off the Rails', '18VA']
 
     def new_game(game_class, player_count = game_class.meta::PLAYER_RANGE.max)
@@ -193,7 +193,7 @@ module Engine
     it 'charts the Civil War in 18TN' do
       game = new_game(Engine.game_by_title('18TN'))
       corporation = start_corporation(game)
-      corporation.trains << game.depot.upcoming.first
+      game.buy_train(corporation, game.depot.upcoming.first, :free)
       allow(game).to receive(:current_entity).and_return(corporation)
       game.event_civil_war!
       change = game.dividend_price_movements.to_h.fetch('Civil War affects a corporation with one train')

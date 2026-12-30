@@ -215,7 +215,7 @@ module Engine
             G18FL::Step::SpecialToken,
             G18FL::Step::Token,
             Engine::Step::Route,
-            G18FL::Step::Dividend,
+            Engine::Step::Dividend,
             Engine::Step::DiscardTrain,
             G18FL::Step::BuyTrain,
             [Engine::Step::BuyCompany, { blocks: true }],
