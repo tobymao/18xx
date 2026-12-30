@@ -64,7 +64,7 @@ describe Engine::Game::G1862::Game do
     it 'removes the most recently placed token, even when it fills an earlier slot' do
       earliest_token = place_station_token(earliest_corporation)
       earlier_token = place_station_token(earlier_corporation)
-      game.destroy_token!(earliest_token)
+      earliest_token.destroy!
       latest_token = place_station_token(latest_corporation)
 
       expect(home_city.tokens).to eq([latest_token, earlier_token])

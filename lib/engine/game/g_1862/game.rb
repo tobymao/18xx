@@ -873,9 +873,9 @@ module Engine
           else
             # displace existing token
             old_token = most_recently_placed_token(city)
-            remove_token!(old_token)
+            old_token.remove!
             new_token = corporation.find_token_by_type
-            exchange_token!(city, new_token)
+            place_token!(city, corporation, new_token)
             remove_marker(corporation)
             graph.clear
             @log << "#{corporation.name} replaces #{old_token.corporation.name} token on #{hex.name} "\
@@ -888,28 +888,15 @@ module Engine
           record_token_placement!(token)
         end
 
-        def exchange_token!(city, token)
-          city.exchange_token(token)
-          record_token_placement!(token)
-        end
-
-        def remove_token!(token)
-          @token_placement_order.delete(token)
-          token.remove!
-        end
-
-        def destroy_token!(token)
-          @token_placement_order.delete(token)
-          token.destroy!
-        end
-
         def record_token_placement!(token, swapped_for: nil)
+          @token_placement_order.delete(token)
           return @token_placement_order << token unless swapped_for
 
           @token_placement_order[@token_placement_order.index(swapped_for)] = token
         end
 
         def most_recently_placed_token(city)
+          @token_placement_order.select!(&:city)
           @token_placement_order.reverse.find { |token| token.city == city }
         end
 
@@ -1146,7 +1133,7 @@ module Engine
           corp.spend(corp.cash, @bank) if corp.cash.positive?
 
           # remove tokens from map
-          corp.tokens.each { |token| remove_token!(token) }
+          corp.tokens.each(&:remove!)
 
           # make it available to restart
           restart_corporation!(corp)
@@ -2240,7 +2227,7 @@ module Engine
                   !(city.tokened_by?(nonsurvivor) && london_link?(survivor) && LONDON_TOKEN_HEXES.include?(hex.id))
 
               token = city.tokens.find { |t| t&.corporation == nonsurvivor }
-              destroy_token!(token)
+              token.destroy!
               @log << "Removed co-located #{nonsurvivor.name} token in #{hex.id} (#{hex.location_name})"
             end
           end
