@@ -343,7 +343,11 @@ module Engine
         def par_corporation(corporation, share_price)
           super
 
-          @started_in_round[corporation] = @round_counter
+          @started_in_round[corporation] = initial_auction? ? @round_counter + 1 : @round_counter
+        end
+
+        def initial_auction?
+          @round.is_a?(Engine::Round::Auction)
         end
 
         def started_this_round?(corporation)
