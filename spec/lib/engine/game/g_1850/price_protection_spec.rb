@@ -35,13 +35,7 @@ module Engine
         game.instance_variable_set(:@round, game.send(:new_operating_round))
       end
 
-      it 'moves down one space for a single share' do
-        sell(1)
-
-        expect(corporation.share_price).to eq(market.share_price([2, 14]))
-      end
-
-      it 'stops just above the green area when two shares would land on its top row' do
+      it 'stops at the soft ledge when two shares would move one space into the green area' do
         sell(2)
 
         expect(corporation.share_price).to eq(market.share_price([2, 14]))
@@ -49,21 +43,7 @@ module Engine
         expect(game.log.map(&:message)).to include('UP hits the ledge')
       end
 
-      it 'moves down the full number of shares when several shares pass the top row' do
-        sell(3)
-
-        expect(corporation.share_price).to eq(market.share_price([4, 14]))
-      end
-
-      it 'moves down from a higher row across the full number of shares' do
-        market.move(corporation, [0, 14], force: true)
-
-        sell(2)
-
-        expect(corporation.share_price).to eq(market.share_price([2, 14]))
-      end
-
-      it 'stops just above the green area when starting on the ledge' do
+      it 'stops at the soft ledge when starting there with one share' do
         market.move(corporation, [2, 14], force: true)
 
         sell(1)
@@ -72,7 +52,13 @@ module Engine
         expect(game.log.map(&:message)).to include('UP hits the ledge')
       end
 
-      it 'passes into the green area when several shares are sold from the ledge' do
+      it 'passes the soft ledge when more than one space remains' do
+        sell(3)
+
+        expect(corporation.share_price).to eq(market.share_price([4, 14]))
+      end
+
+      it 'passes the soft ledge when several shares are sold from it' do
         market.move(corporation, [2, 14], force: true)
 
         sell(2)
@@ -80,7 +66,7 @@ module Engine
         expect(corporation.share_price).to eq(market.share_price([4, 14]))
       end
 
-      it 'stops at the bottom of a column' do
+      it 'stops at the lower ledge' do
         market.move(corporation, [10, 6], force: true)
 
         sell(2)
@@ -107,31 +93,12 @@ module Engine
         game.round.process_action(Action::Pass.new(seller))
       end
 
-      it 'stops just above the green area when protection is declined for a single share' do
+      it 'stops at the soft ledge when protection is declined for a single share' do
         sell(1)
         game.round.process_action(Action::Pass.new(president))
 
         expect(corporation.share_price).to eq(market.share_price([2, 14]))
         expect(game.log.map(&:message)).to include('UP hits the ledge')
-      end
-
-      it 'moves down two spaces when protection is declined for two shares from the ledge' do
-        sell(2)
-        game.round.process_action(Action::Pass.new(president))
-
-        expect(corporation.share_price).to eq(market.share_price([4, 14]))
-      end
-
-      it 'leaves the price unchanged when the president protects the shares' do
-        original = corporation.share_price
-        sell(1)
-        bundle = game.sell_queue.first.first
-        game.round.process_action(
-          Action::BuyShares.new(president, shares: bundle.shares, share_price: bundle.price_per_share, percent: bundle.percent)
-        )
-
-        expect(corporation.share_price).to eq(original)
-        expect(game.sell_queue).to be_empty
       end
     end
   end

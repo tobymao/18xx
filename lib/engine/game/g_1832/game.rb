@@ -512,22 +512,7 @@ module Engine
         def drop_share_price_for_sale(bundle)
           corporation = bundle.corporation
           old_price = corporation.share_price
-
-          hit_soft_ledge = false
-          bundle.num_shares.times do
-            if hit_soft_ledge
-              @stock_market.move_down(corporation)
-              hit_soft_ledge = false
-            end
-
-            r, c = corporation.share_price.coordinates
-            if corporation.share_price.type != :ignore_one_sale &&
-                @stock_market.market.dig(r + 1, c)&.type == :ignore_one_sale
-              hit_soft_ledge = true
-            else
-              @stock_market.move_down(corporation)
-            end
-          end
+          hit_soft_ledge = @stock_market.move_down_for_sale(corporation, bundle.num_shares)
 
           @log << "#{corporation.name} hits the ledge" if hit_soft_ledge
           log_share_price(corporation, old_price)

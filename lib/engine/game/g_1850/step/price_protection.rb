@@ -25,18 +25,6 @@ module Engine
               price_protection_seller != entity &&
               have_cert_room
           end
-
-          def process_pass(_action, forced = false)
-            bundle, = @game.sell_queue.shift
-
-            verb = forced ? 'can\'t' : 'doesn\'t'
-            num_presentation = @game.share_pool.num_presentation(bundle)
-            @log << "#{bundle.corporation.owner.name} #{verb} price protect #{num_presentation} of #{bundle.corporation.name}"
-
-            @game.drop_share_price_for_sale(bundle)
-
-            @round.recalculate_order if @round.respond_to?(:recalculate_order)
-          end
         end
       end
     end

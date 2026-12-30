@@ -178,8 +178,7 @@ module Engine
         ].freeze
 
         MARKET_TEXT = Base::MARKET_TEXT.merge(
-          ignore_one_sale: 'Shares do not count toward certificate limit and may be bought above 60%; ' \
-                           'sales that would land on the top row stop just above the green area'
+          ignore_one_sale: 'Sales stop just above this area if they would move only one space into it'
         ).freeze
 
         def operating_round(round_num)
@@ -339,37 +338,16 @@ module Engine
         end
 
         def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
-          if @round.current_entity == bundle.corporation
-            super(bundle, allow_president_change: allow_president_change, swap: swap, movement: :none)
-            drop_share_price_for_sale(bundle)
+          unless @round.current_entity == bundle.corporation
+            @sell_queue << [bundle, bundle.corporation.owner, bundle.owner]
+            @share_pool.sell_shares(bundle)
             return
           end
 
-          @sell_queue << [bundle, bundle.corporation.owner, bundle.owner]
-
-          @share_pool.sell_shares(bundle)
-        end
-
-        def drop_share_price_for_sale(bundle)
           corporation = bundle.corporation
           old_price = corporation.share_price
-          hit_soft_ledge = false
-          bundle.num_shares.times do
-            if hit_soft_ledge
-              stock_market.move_down(corporation)
-              hit_soft_ledge = false
-            end
-
-            r, c = corporation.share_price.coordinates
-            if corporation.share_price.type != :ignore_one_sale &&
-                stock_market.market.dig(r + 1, c)&.type == :ignore_one_sale
-              hit_soft_ledge = true
-            else
-              stock_market.move_down(corporation)
-            end
-          end
-
-          log << "#{corporation.name} hits the ledge" if hit_soft_ledge
+          super(bundle, allow_president_change: allow_president_change, swap: swap, movement: :none)
+          log << "#{corporation.name} hits the ledge" if stock_market.move_down_for_sale(corporation, bundle.num_shares)
           log_share_price(corporation, old_price)
         end
 
