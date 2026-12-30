@@ -49,18 +49,11 @@ module Engine
 
             # finally, the president sells all their shares, regardless of 50% and
             # presidency restrictions, not changing any share prices
-            player.shares_by_corporation(sorted: true).each do |corporation, shares|
+            player.shares_by_corporation(sorted: true).each do |corporation, _|
               next if corporation == corp
               next unless corporation.share_price # if a corporation has not parred
-              next if shares.empty?
 
-              bundle = ShareBundle.new(shares)
-              @game.share_pool.sell_shares(bundle, allow_president_change: true)
-
-              if corporation.owner == player && corporation.share_price.price.positive?
-                @log << "-- #{corporation.name} enters receivership (it has no president) --"
-                corporation.owner = @game.share_pool
-              end
+              @game.sell_remaining_shares_for_bankruptcy(player, corporation)
             end
 
             # reset last share sold stuff so that the new president isn't
@@ -72,8 +65,11 @@ module Engine
               .select { |minor| minor.owner == player }
               .each { |minor| @game.close_corporation_with_reset(minor, quiet: true) }
 
-            # close/restart target corp
-            @game.close_corporation_with_reset(corp)
+            if @game.respond_to?("map_#{@game.cmap_name}_bankrupt_corporation")
+              @game.send("map_#{@game.cmap_name}_bankrupt_corporation", corp)
+            else
+              @game.close_corporation_with_reset(corp)
+            end
 
             if player.companies.any?
               @log << "#{player.name}'s companies close: #{player.companies.map(&:sym).join(', ')}"
