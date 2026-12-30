@@ -53,19 +53,21 @@ describe View::Game::HistoryControls do
       expect(links(cursor: 8)).not_to include(review)
     end
 
-    it 'leaves out the review link when only messages and undone moves follow that move' do
-      actions << { 'id' => 11, 'type' => 'message', 'user' => 1, 'message' => 'hi' }
-      actions << { 'id' => 12, 'type' => 'pass', 'user' => 1 }
-      actions << { 'id' => 13, 'type' => 'undo', 'user' => 1 }
-      expect(links(user_id: 2)).not_to include(review)
-      expect(links(user_id: 2, cursor: 4)).not_to include(review)
-    end
+    context 'when only messages and undone moves follow the last move' do
+      before do
+        actions << { 'id' => 11, 'type' => 'message', 'user' => 1, 'message' => 'hi' }
+        actions << { 'id' => 12, 'type' => 'pass', 'user' => 1 }
+        actions << { 'id' => 13, 'type' => 'undo', 'user' => 1 }
+      end
 
-    it 'returns to the live game when only messages and undone moves follow the next move' do
-      actions << { 'id' => 11, 'type' => 'message', 'user' => 1, 'message' => 'hi' }
-      actions << { 'id' => 12, 'type' => 'pass', 'user' => 1 }
-      actions << { 'id' => 13, 'type' => 'undo', 'user' => 1 }
-      expect(links(cursor: 9)).to include('>' => :live)
+      it 'leaves out the review link for the player who made it' do
+        expect(links(user_id: 2)).not_to include(review)
+        expect(links(user_id: 2, cursor: 4)).not_to include(review)
+      end
+
+      it 'returns to the live game from the move before it' do
+        expect(links(cursor: 9)).to include('>' => :live)
+      end
     end
 
     it 'leads back to the live game when every move was undone' do
@@ -78,7 +80,7 @@ describe View::Game::HistoryControls do
       expect(links).not_to include('>')
     end
 
-    it 'steps through all moves but undone ones and messages with the plain links' do
+    it 'steps through all moves but undone ones and messages' do
       expect(links['<']).to eq(9)
       expect(links(cursor: 8)['<']).to eq(4)
       expect(links(cursor: 4)['>']).to eq(8)

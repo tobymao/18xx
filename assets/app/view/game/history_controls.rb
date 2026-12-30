@@ -30,7 +30,7 @@ module View
             if @game.exception
               @game.last_processed_action
             else
-              previous_action_id(cursor || @game.last_game_action_id) || 0
+              previous_action_id(cursor || @game.last_game_action_id)
             end
           divs << history_link('<', 'Previous Action', prev_action,
                                { gridColumnStart: '4', **style_extra }, true, 'ArrowLeft')
@@ -68,8 +68,7 @@ module View
       private
 
       def previous_action_id(current_id)
-        index = game_actions.rindex { |action| action['id'] < current_id }
-        game_actions[index]['id'] if index
+        game_actions.reverse.find { |action| action['id'] < current_id }&.fetch('id') || 0
       end
 
       def next_action_id(current_id)
@@ -80,8 +79,7 @@ module View
       def my_last_action_id
         return if hotseat? || !@user
 
-        index = game_actions.rindex { |action| action['user'] == @user['id'] }
-        action_id = game_actions[index]['id'] if index
+        action_id = game_actions.reverse.find { |action| action['user'] == @user['id'] }&.fetch('id')
         action_id unless action_id == last_action_id
       end
 
