@@ -39,6 +39,8 @@ describe View::Game::TokenSelector do
 
       city_slot.on_click(click_event)
 
+      expect(selector.hex).to eq(city.hex)
+      expect([selector.x, selector.y]).to eq([0, 0])
       component = described_class.new(nil, game: game, tile_selector: selector)
       buttons = render_nodes(component).select { |tag, _, _| tag == :button }
       expect(buttons.map { |_, _, children| children.last }).to eq(%w[£60 £80 £100 £120])

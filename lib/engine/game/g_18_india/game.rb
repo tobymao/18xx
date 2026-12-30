@@ -118,8 +118,7 @@ module Engine
           'gauge_change_removal' => ['Gauge Change may be removed', 'Gauge Change markers may be removed as a track action.'],
         ).freeze
 
-        VARIABLE_CITY_HEXES = %w[A16 D3 D23 G36 K30 K40 M10 Q10 R17].freeze
-        VARIABLE_CITY_NAMES = %w[KARACHI LAHORE MUMBAI KOCHI CHENNAI COLOMBO NEPAL CHINA DHAKA].freeze
+        VARIABLE_VALUE_CITY_MIN_BASE_VALUE = 20
 
         COMMODITY_NAMES = %w[OIL ORE1 COTTON SPICES GOLD OPIUM TEA1 ORE2 TEA2 RICE JEWELRY].freeze
         COMMODITY_DESTINATIONS = %w[KARACHI LAHORE MUMBAI KOCHI CHENNAI COLOMBO NEPAL CHINA HALDIA VISAKHAPATNAM].freeze
@@ -999,7 +998,7 @@ module Engine
         # modify to include variable value cities and route bonus
         def revenue_for(route, stops)
           stops.sum { |stop| stop.route_revenue(route.phase, route.train) } +
-            variable_city_revenue(route, stops) +
+            variable_value_city_revenue(route, stops) +
             connection_bonus(route, stops) +
             commodity_bonus(route)
         end
@@ -1007,7 +1006,8 @@ module Engine
         def revenue_str(route)
           str = route.hexes.map(&:name).join('-')
           str += ' Gauge:' + border_crossings(route).to_s if border_crossings(route).positive?
-          str += ' ?+' + variable_city_revenue(route, route.stops).to_s if variable_city_revenue(route, route.stops).positive?
+          variable_revenue = variable_value_city_revenue(route, route.stops)
+          str += ' ?+' + variable_revenue.to_s if variable_revenue.positive?
           str += ' R+' + connection_bonus(route, route.stops).to_s if connection_bonus(route, route.stops).positive?
           str += ' C+' + commodity_bonus(route).to_s if commodity_bonus(route).positive?
           str
@@ -1018,18 +1018,15 @@ module Engine
           0
         end
 
-        # calculate addional revenue if non-variable city base value > 20
-        def variable_city_revenue(route, stops)
-          non_variable_stops = route.visited_stops.reject { |stop| stop.revenue_to_render.zero? || stop.tile.color == :red }
-          return 0 if non_variable_stops.empty?
+        def variable_value_city_revenue(route, stops)
+          non_variable_revenues = route.visited_stops.reject { |stop| variable_value_city?(stop) }.map(&:revenue_to_render)
+          base_value = [self.class::VARIABLE_VALUE_CITY_MIN_BASE_VALUE, *non_variable_revenues].max
 
-          max_non_variable_value = non_variable_stops.map { |e| e.revenue_to_render - 20 }.max
-          stop_location_names = stops.map { |stop| stop.tile.location_name }.compact
-          variable_city_stops = stop_location_names & VARIABLE_CITY_NAMES
+          stops.count { |stop| variable_value_city?(stop) } * base_value * (route.train.multiplier || 1)
+        end
 
-          train_multiplier = route.train.multiplier || 1
-
-          variable_city_stops.count * [max_non_variable_value, 0].max * train_multiplier
+        def variable_value_city?(stop)
+          stop.tile.color == :red
         end
 
         def connection_bonus(_route, stops)
