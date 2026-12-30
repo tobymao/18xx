@@ -15,6 +15,7 @@ module View
     include Lib::Settings
 
     needs :selected_company, default: nil, store: true
+    needs :selected_corporation, default: nil, store: true
     needs :tile_selector, default: nil, store: true
     needs :user
     needs :connected, default: false, store: true
@@ -77,6 +78,9 @@ module View
       return @game.process_to_action(cursor) if game_id == @game&.id && cursor && cursor > @game.last_game_action_id
 
       load_game_with_class = lambda do
+        store(:selected_company, nil, skip: true)
+        store(:selected_corporation, nil, skip: true)
+        store(:tile_selector, nil, skip: true)
         LOGGER.debug do
           @_logger ||= {}
           @_logger[:process] = Time.now
@@ -163,6 +167,9 @@ module View
             store['connection'].get(game_path) do |new_data|
               unless new_data['error']
                 store(:game_data, new_data, skip: true)
+                store(:selected_company, nil, skip: true)
+                store(:selected_corporation, nil, skip: true)
+                store(:tile_selector, nil, skip: true)
                 store(:game, game.clone(new_data['actions']))
               end
             end
