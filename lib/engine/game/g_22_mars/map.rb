@@ -123,12 +123,6 @@ module Engine
             'color' => 'yellow',
             'code' => 'label=CC;city=revenue:20;city=revenue:20;path=a:0,b:_0;path=a:3,b:_1',
           },
-          'CC4' => {
-            'count' => 1,
-            'color' => 'green',
-            'code' => 'label=CC;city=revenue:30,loc:0;city=revenue:30,slots:2,loc:2;'\
-                      'path=a:0,b:_0;path=a:4,b:_0;path=a:1,b:_1;path=a:3,b:_1',
-          },
           'CC5' => {
             'count' => 1,
             'color' => 'green',
@@ -216,6 +210,12 @@ module Engine
             'color' => 'green',
             'code' => 'label=AAP;town=revenue:30;path=a:0,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0',
           },
+          'MB' => {
+            'count' => 1,
+            'color' => 'black',
+            'code' => 'city=revenue:30,slots:3;'\
+                      'path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0',
+          },
         }.freeze
 
         LOCATION_NAMES = {
@@ -231,8 +231,8 @@ module Engine
             ['D5'] => '',
             ['D7'] => 'town',
             ['D9'] => 'city=revenue:10',
-            ['E6'] => '',
-            ['E8'] => 'city=revenue:20;city=revenue:20;label=CC',
+            ['E6'] => 'city=revenue:20;city=revenue:20;label=CC',
+            ['E8'] => '',
             # Board 2
             ['C12'] => 'city=revenue:10',
             ['C14'] => 'city=revenue:10',
