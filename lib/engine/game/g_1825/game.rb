@@ -1189,7 +1189,7 @@ module Engine
         end
 
         def hex_blocked_by_ability?(_entity, abilities, hex, _tile = nil)
-          Array(abilities).any? { |ability| ability.hexes.include?(hex.id) }
+          Array(abilities).any? { |ability| ability.hexes.include?(hex) }
         end
 
         def action_processed(_action); end
