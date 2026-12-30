@@ -66,6 +66,7 @@ describe Engine::Game::G18Mag::Game do
     price = game.ciwl.share_price.price
     cash = player.cash
 
+    expect(game.round.actions_for(player)).to include('buy_shares')
     swap = game.round.active_step.swap_buy(player, game.ciwl, president_share)
     expect(swap).to eq(old_share)
 
@@ -77,6 +78,20 @@ describe Engine::Game::G18Mag::Game do
     expect(game.share_pool.shares_of(game.ciwl)).to eq([old_share])
     expect(player.cash).to eq(cash - price)
     expect(game.ciwl.owner).to eq(player)
+  end
+
+  it 'exchanges two 20% shares for the director share when a player reaches 40%' do
+    buy_ciwl_20s(1)
+    3.times { game.process_action(Engine::Action::Pass.new(game.current_entity)) }
+    player = game.current_entity
+
+    buy_ciwl_20s(1)
+
+    expect(game.exception).to be_nil
+    expect(player.percent_of(game.ciwl)).to eq(40)
+    expect(player.shares_of(game.ciwl).map(&:percent)).to eq([40])
+    expect(game.ciwl.presidents_share.owner).to eq(player)
+    expect(game.share_pool.shares_of(game.ciwl).map(&:percent)).to eq([20, 20, 20])
   end
 
   it 'does not offer the swap while a 20% share is still in the market' do

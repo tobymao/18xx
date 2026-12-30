@@ -20,8 +20,8 @@ module Engine
             !ciwl_president_swap(entity, share).nil?
           end
 
-          def swap_buy(player, corporation, share)
-            ciwl_president_swap(player, share) if share.corporation == corporation
+          def swap_buy(player, _corporation, share)
+            ciwl_president_swap(player, share)
           end
 
           private
@@ -41,7 +41,6 @@ module Engine
             return unless shares.one?
 
             swap_share = shares.first
-            return unless swap_share.percent == share.corporation.share_percent
             return unless player.cash >= share.price - swap_share.price
 
             swap_share
