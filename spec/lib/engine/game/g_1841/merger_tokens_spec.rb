@@ -599,7 +599,7 @@ describe Engine::Game::G1841::Game do
       expect(step.pending_corp).to eq(game.corporation_by_id('SB'))
       process(game, Engine::Action::Choose.new(step.pending_entity, choice: 0))
 
-      expect(game.log.map(&:message)).to include('SFL cannot buy additional tokens')
+      expect(game.log.map(&:message)).to include('SFL is frozen and cannot buy additional tokens')
       expect(game.round.buy_tokens).to be_empty
       expect(game.round.active_step).not_to be_a(Engine::Game::G1841::Step::BuyNewTokens)
       expect(game.frozen?(game.corporation_by_id('SFL'))).to be(true)
