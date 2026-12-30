@@ -2402,7 +2402,9 @@ module Engine
 
         def secession_tokens
           token_cnt = @secession_tokens_corp.tokens.size
-          if token_cnt == 5 || @secession_tokens_corp.cash < SECESSION_OPT_TOKEN_COST
+          if !@secession_tokens_corp.player ||
+             token_cnt == 5 ||
+             @secession_tokens_corp.cash < SECESSION_OPT_TOKEN_COST
             @log << "#{@secession_tokens_corp.name} cannot buy additional tokens"
             return secession_tokens_next
           end
@@ -2411,7 +2413,7 @@ module Engine
           max = [(@secession_tokens_corp.cash / SECESSION_OPT_TOKEN_COST).to_i, available].min
 
           @round.buy_tokens << {
-            entity: @secession_tokens_corp.player ? @secession_tokens_corp : @secession_decider,
+            entity: @secession_tokens_corp,
             corp: @secession_tokens_corp,
             type: :secession,
             first_price: SECESSION_OPT_TOKEN_COST,
