@@ -217,7 +217,7 @@ module Engine
       let(:round) { Struct.new(:routes).new([]) }
       let(:token_step) { Game::G1832::Step::Token.new(game, round) }
       let(:fecr) { game.fecr_corp }
-      let(:cost) { token_step.miami_token_ability(fecr).cost }
+      let(:cost) { token_step.miami_token_ability.cost }
 
       before { game.phase.next! until game.phase.status.include?('can_place_miami_token') }
 

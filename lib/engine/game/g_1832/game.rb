@@ -24,6 +24,7 @@ module Engine
 
         attr_accessor :sell_queue, :reissued, :coal_token_counter, :coal_company_sold_or_closed, :p4_invested_in,
                       :saved_or_round
+        attr_reader :key_west_owner
 
         CORPORATION_CLASS = G1832::Corporation
         SHARE_CLASS = G1832::Share
@@ -173,6 +174,7 @@ module Engine
           @started_in_round = {}
           @final_merger_triggered = false
           @saved_or_round = nil
+          @key_west_owner = fecr_corp
 
           coal_company.max_price = coal_company.value
 
@@ -450,8 +452,8 @@ module Engine
           miami_stop = stops.find { |stop| stop.hex == miami_hex }
           revenue -= miami_stop.route_revenue(route.phase, route.train) if miami_stop && miami_scores_zero?
 
-          # Key West bonus: FECR earns +$50 when running to Miami with token placed (phases 3-7)
-          revenue += 50 if route.corporation == fecr_corp && miami_token_placed? && miami_stop
+          # Key West bonus: +$50 for FECR, or its successor, running to Miami with the token placed (phases 3-7)
+          revenue += 50 if route.corporation == key_west_owner && miami_token_placed? && miami_stop
 
           revenue
         end
@@ -1126,6 +1128,7 @@ module Engine
           transfer(:companies, from_corp, to_corp)
           transfer_coal_token(from_corp, to_corp)
           transfer_assignments(from_corp, to_corp)
+          @key_west_owner = to_corp if from_corp == @key_west_owner
         end
 
         # Cotton and port tokens are tracked by assignment on the owning corporation as well as on the
