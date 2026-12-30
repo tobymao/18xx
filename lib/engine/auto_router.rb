@@ -589,9 +589,7 @@ module Engine
           this.search_route_combos().then(() => {
             let best_routes = this.best_routes;
             this.router.running = false
-            try {
-              this.router.$real_revenue(best_routes)
-            } catch (_) {}
+            this.router.$real_revenue(best_routes)
             Opal.LOGGER.$info("routing phase took " + (performance.now() - this.start_of_all) + "ms")
             this.update_callback(best_routes);
           }).catch((e) => {

@@ -1537,11 +1537,11 @@ describe 'Assets' do
       end
     end
 
-    it 'reports an error from a game calculating route revenue, stops, and calls back once' do
+    it 'reports an error from a game while preparing the search, stops, and calls back once' do
       result = run_autorouter_script(<<~RUBY)
         result = `{ flashes: null, running: null, callbacks: 0, routes: null }`
         `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
-        game.define_singleton_method(:routes_revenue) { |_| raise StandardError, 'broken revenue' }
+        game.define_singleton_method(:routes_revenue) { |_| raise StandardError, 'broken setup' }
 
         flashes = []
         router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
@@ -1555,11 +1555,75 @@ describe 'Assets' do
       RUBY
 
       expect(result['flashes']).to contain_exactly(
-        match(/\AAuto route selection failed to complete \(.*broken revenue\)\z/)
+        match(/\AAuto route selection failed to complete \(.*broken setup\)\z/)
       )
       expect(result['running']).to be(false)
       expect(result['callbacks']).to eq(1)
       expect(result['routes']).to eq(0)
+    end
+
+    it 'reports an error from a game during the route search, stops, and calls back once' do
+      result = run_autorouter_script(<<~RUBY)
+        result = `{ flashes: null, running: null, callbacks: 0, routes: null }`
+        `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+        flashes = []
+        router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+        searching = false
+        real_revenue = router.method(:real_revenue)
+        router.define_singleton_method(:real_revenue) do |routes|
+          searching = true
+          real_revenue.call(routes)
+        end
+        routes_revenue = game.method(:routes_revenue)
+        game.define_singleton_method(:routes_revenue) do |routes|
+          raise StandardError, 'broken search' if searching
+
+          routes_revenue.call(routes)
+        end
+        router.compute(corp, callback: lambda { |routes|
+          `result.callbacks += 1`
+          `result.flashes = \#{flashes}`
+          `result.running = \#{router.running}`
+          `result.routes = \#{routes.size}`
+        })
+        result
+      RUBY
+
+      expect(result['flashes']).to contain_exactly(
+        match(/\AAuto route selection failed to complete \(.*broken search\)\z/)
+      )
+      expect(result['running']).to be(false)
+      expect(result['callbacks']).to eq(1)
+      expect(result['routes']).to eq(0)
+    end
+
+    it 'reports an error from the final route revenue calculation, stops, and calls back once' do
+      result = run_autorouter_script(<<~RUBY)
+        result = `{ flashes: null, running: null, callbacks: 0, routes: null }`
+        `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+        flashes = []
+        router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+        routes_revenue = game.method(:routes_revenue)
+        game.define_singleton_method(:routes_revenue) do |routes|
+          raise StandardError, 'broken final revenue' unless router.running
+
+          routes_revenue.call(routes)
+        end
+        router.compute(corp, route_timeout: 1_000_000, callback: lambda { |routes|
+          `result.callbacks += 1`
+          `result.flashes = \#{flashes}`
+          `result.running = \#{router.running}`
+          `result.routes = \#{routes.size}`
+        })
+        result
+      RUBY
+
+      expect(result['flashes']).to contain_exactly(
+        match(/\AAuto route selection failed to complete \(.*broken final revenue\)\z/)
+      )
+      expect(result['running']).to be(false)
+      expect(result['callbacks']).to eq(1)
+      expect(result['routes']).to be > 0
     end
 
     it 'stops walking between frames once stopped mid-walk' do
