@@ -1524,6 +1524,33 @@ describe 'Assets' do
       expect(link).to include('href="/game/314?action=450"')
     end
 
+    it 'counts a move as yours before the server has saved it' do
+      results = run_history_script(<<~RUBY)
+        next_move = game_data['actions'][95]
+        game_data['actions'] = game_data['actions'].first(95)
+        game = Engine::Game.load(game_data)
+        user = { 'id' => game.valid_actors(Engine::Action::Base.action_from_h(next_move, game)).first.id }
+        game_data['actions'].each { |action| action['user'] = user['id'] }
+        posted = []
+        connection = Object.new
+        connection.define_singleton_method(:post) { |_url, params| posted << params['type'] }
+        page = Class.new(Snabberb::Component) do
+          include View::Game::Actionable
+          def store(*, **); end
+        end
+        needs = { app_route: '/game/314', game: game, game_data: game_data, user: user }
+        master_mode_lines = -> { game.log.count { |line| line.message.to_s.include?('Master Mode') } }
+        lines_before = master_mode_lines.call
+        page.new(nil, connection: connection, **needs).process_action(Engine::Action::Base.action_from_h(next_move, game))
+        links = -> { View::Game::HistoryControls.html(**needs).scan('Review from My Last Turn').size }
+        after_mine = links.call
+        game_data['actions'].last['user'] = 0
+        [posted, game_data['actions'].size, after_mine, links.call, master_mode_lines.call - lines_before].to_n
+      RUBY
+
+      expect(results).to eq([['dividend'], 96, 0, 1, 0])
+    end
+
     it 'takes over Shift and the left arrow only when there is a link to follow' do
       results = run_history_script(<<~RUBY)
         `globalThis.clicked = []`

@@ -106,6 +106,7 @@ module View
 
         game = @game.process_action(action, add_auto_actions: true).maybe_raise!
 
+        action.to_h['user'] = @user['id'] if !hotseat? && participant?
         @game_data[:actions] << action.to_h
         store(:game_data, @game_data, skip: true)
 
@@ -146,7 +147,7 @@ module View
               store(:flash_opts, "The server did not accept this action due to: #{error}... refreshing.")
               `setTimeout(function() { location.reload() }, 5000)`
             elsif (saved = data['action'])
-              apply_saved_action!(action, saved)
+              apply_saved_action_timestamps!(action, saved)
               store(:game, game) if store['game'].equal?(game)
             end
           end
@@ -167,10 +168,9 @@ module View
         `setTimeout(function() { self['$store']('game', Opal.nil) }, 10)`
       end
 
-      def apply_saved_action!(action, saved)
+      def apply_saved_action_timestamps!(action, saved)
         action.created_at = saved['created_at']
         action.to_h['created_at'] = saved['created_at']
-        action.to_h['user'] = saved['user']
         saved_auto_actions = saved['auto_actions'] || []
         action.auto_actions.each_with_index do |auto_action, index|
           next unless (saved_auto = saved_auto_actions[index])
