@@ -11,7 +11,7 @@ module Engine
           ACTIONS_PENDING    = %w[choose pass].freeze
 
           def actions(entity)
-            return [] if !entity.corporation? || entity != current_entity
+            return [] if !entity&.corporation? || entity != current_entity
 
             if @round.merging
               return ACTIONS_PENDING if @round.merging[:initiator] == entity
@@ -45,7 +45,7 @@ module Engine
               end
             end
 
-            c['takeover'] = "Takeover #{target.name}" if @game.can_afford_takeover?(initiator, target)
+            c['takeover'] = "Takeover #{target.name}" if takeover_open?(initiator, target)
             c
           end
 
@@ -75,8 +75,10 @@ module Engine
               raise GameError, "System #{system_id} is not available" unless @game.available_systems.include?(system)
 
               @game.perform_system_formation(initiator, target, system)
-              @round.post_merge_entity = system
             elsif choice == 'takeover'
+              raise GameError, "#{initiator.name} cannot take over #{target.name}" unless takeover_open?(initiator, target)
+
+              @round.takeover_parties.push(initiator, target)
               if initiator.cash + initiator.owner.cash >= @game.takeover_cost(target)
                 @game.perform_takeover(initiator, target)
               else
@@ -92,6 +94,7 @@ module Engine
 
           def process_pass(action)
             @round.merging = nil
+            @round.passed_corporations << action.entity
             log_pass(action.entity)
             pass!
           end
@@ -121,10 +124,16 @@ module Engine
               next false unless c.floated?
               next false unless c.operated?
               next false if @game.final_merger_round? && corp.owner != c.owner
-              next false unless @game.corps_connected?(corp, c)
+              next false if !@game.can_form_system?(corp, c) && !takeover_open?(corp, c)
 
-              @game.can_form_system?(corp, c) || @game.can_afford_takeover?(corp, c)
+              @game.corps_connected?(corp, c)
             end
+          end
+
+          def takeover_open?(buyer, target)
+            !@round.takeover_parties.include?(buyer) &&
+              !@round.takeover_parties.include?(target) &&
+              @game.can_afford_takeover?(buyer, target)
           end
 
           def sellable_bundles(_player, _corporation)
@@ -132,7 +141,7 @@ module Engine
           end
 
           def round_state
-            { merging: nil, post_merge_entity: nil, pending_takeover: nil }
+            { merging: nil, pending_takeover: nil, takeover_parties: [], passed_corporations: [] }
           end
         end
       end

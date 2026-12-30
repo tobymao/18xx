@@ -86,6 +86,55 @@ module Engine
       end
     end
 
+    describe 'one takeover per corporation in a merger round' do
+      let(:sou) { game.corporation_by_id('SOU') }
+
+      before do
+        par = game.stock_market.par_prices.find { |p| p.price == 100 }
+        game.par_corporation(sou, par)
+        sou.ipoed = true
+        sou.floated = true
+        sou.owner = player_c
+        sou.instance_variable_set(:@operating_history, { [1, 1] => :ran })
+        game.bank.spend(3000, sou)
+      end
+
+      it 'offers a corporation that has not taken over anything yet' do
+        expect(step.mergeable_corporations(system)).to contain_exactly(grr, sou)
+      end
+
+      it 'does not let a buyer take over a second corporation' do
+        step.process_merge(Action::Merge.new(system, corporation: grr))
+        step.process_choose(Action::Choose.new(system, choice: 'takeover'))
+
+        expect(step.mergeable_corporations(system)).to be_empty
+        expect { step.process_merge(Action::Merge.new(system, corporation: sou)) }.to raise_error(GameError)
+      end
+
+      it 'does not let a buyer that has taken over be taken over' do
+        step.process_merge(Action::Merge.new(system, corporation: grr))
+        step.process_choose(Action::Choose.new(system, choice: 'takeover'))
+
+        expect(step.mergeable_corporations(sou)).to be_empty
+      end
+
+      it 'does not offer a takeover as a choice for a corporation that has already been involved in one' do
+        round.takeover_parties << sou
+        step.process_merge(Action::Merge.new(system, corporation: grr))
+
+        expect(step.choices.keys).to eq(['takeover'])
+        expect(step.mergeable_corporations(system)).to eq([grr])
+      end
+
+      it 'still lets a corporation that has taken over form a System' do
+        round.takeover_parties << grr
+        allow(game).to receive(:can_form_system?).with(grr, sou).and_return(true)
+        allow(game).to receive(:can_form_system?).with(grr, system).and_return(false)
+
+        expect(step.mergeable_corporations(grr)).to eq([sou])
+      end
+    end
+
     describe 'the final merger round' do
       it 'allows a merger between corporations with different presidents in an ordinary merger round' do
         expect(system.owner).not_to eq(grr.owner)
