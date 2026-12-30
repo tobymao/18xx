@@ -45,6 +45,16 @@ describe View::Game::Runnable do
     expect(router.running).to be(false)
   end
 
+  it 'ignores clicks on the map when the round has no active step' do
+    allow(game).to receive(:active_step).and_return(nil)
+
+    component.touch_node(:node)
+    component.disambiguate_node([:node])
+
+    expect(route).not_to have_received(:touch_node)
+    expect(route).not_to have_received(:disambiguate_node)
+  end
+
   it 'leaves the auto-router running when the map click edits no route' do
     step_actions(['lay_tile'])
 
