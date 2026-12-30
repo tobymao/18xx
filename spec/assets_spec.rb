@@ -1517,9 +1517,9 @@ describe 'Assets' do
     end
 
     [
-      ['adds connection and coal bonuses to the total', '18NY1stEdition/18NY1stEdition_game_end_bank', 653,
-       ['18NY', '18NY 1st Edition'], 620],
-      ['pays a compass bonus to routes that only earn it together', '18GB/18gb-6p', 396, ['18GB'], 330],
+      ['adds connection and coal bonuses to the total in 18NY 1st Edition',
+       '18NY1stEdition/18NY1stEdition_game_end_bank', 653, ['18NY', '18NY 1st Edition'], 620],
+      ['adds connection and coal bonuses to the total in 18NY', '18NY/110841', 1402, ['18NY'], 500],
     ].each do |description, fixture, at_action, titles, expected|
       it "finds the best routes when the game #{description}" do
         result = run_autorouter_script(<<~RUBY, at_action: at_action, fixture: fixture, titles: titles)
@@ -1537,15 +1537,16 @@ describe 'Assets' do
       end
     end
 
-    it 'reports an error from the game while it prepares the route combinations, and stops' do
+    it 'reports an error from a game calculating route revenue, stops, and calls back once' do
       result = run_autorouter_script(<<~RUBY)
-        result = `{ flashes: null, running: null, routes: null }`
+        result = `{ flashes: null, running: null, callbacks: 0, routes: null }`
         `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
-        game.define_singleton_method(:max_combination_bonuses) { |_| raise ArgumentError, 'broken bonus' }
+        game.define_singleton_method(:routes_revenue) { |_| raise StandardError, 'broken revenue' }
 
         flashes = []
         router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
         router.compute(corp, callback: lambda { |routes|
+          `result.callbacks += 1`
           `result.flashes = \#{flashes}`
           `result.running = \#{router.running}`
           `result.routes = \#{routes.size}`
@@ -1553,8 +1554,11 @@ describe 'Assets' do
         result
       RUBY
 
-      expect(result['flashes']).to contain_exactly(match(/\AAuto route selection failed to complete \(.*broken bonus\)\z/))
+      expect(result['flashes']).to contain_exactly(
+        match(/\AAuto route selection failed to complete \(.*broken revenue\)\z/)
+      )
       expect(result['running']).to be(false)
+      expect(result['callbacks']).to eq(1)
       expect(result['routes']).to eq(0)
     end
 

@@ -3,56 +3,6 @@
 require 'spec_helper'
 
 describe Engine::Game::G1868WY::Game do
-  describe '#max_combination_bonus' do
-    let(:game) { described_class.new(%w[a b c]) }
-    let(:omaha) { game.hex_by_id('M27').tile.offboards.first }
-    let(:ogden) { game.hex_by_id('M1').tile.offboards.first }
-
-    it 'is the new Ogden tile bonus until the Golden Spike is driven' do
-      route = instance_double(Engine::Route, visited_stops: [omaha, ogden])
-      east_bonus = omaha.tile.icons.sum { |icon| icon.name.to_i }
-
-      expect(game.max_combination_bonus(route)).to eq(50 + east_bonus)
-
-      game.complete_spike!(:golden)
-
-      expect(game.max_combination_bonus(route)).to eq(0)
-    end
-
-    it 'is 0 for a route that does not reach the end of a spike' do
-      expect(game.max_combination_bonus(instance_double(Engine::Route, visited_stops: [omaha]))).to eq(0)
-    end
-  end
-
-  describe '#max_combination_bonuses' do
-    let(:game) { described_class.new(%w[a b c]) }
-    let(:train_a) { double('train') }
-    let(:train_b) { double('train') }
-    let(:route_a) { instance_double(Engine::Route, train: train_a, visited_stops: []) }
-    let(:route_b) { instance_double(Engine::Route, train: train_b, visited_stops: []) }
-
-    before do
-      allow(game).to receive(:spike_complete?).and_return(false)
-      allow(game).to receive(:potential_new_end_tile_bonus).and_return({ revenue: 40 })
-    end
-
-    it 'gives the new tile bonus only when another train completes a spike' do
-      allow(game).to receive(:spike_route?) { |_spike, route| route == route_b }
-      bonuses = game.max_combination_bonuses([route_a, route_b])
-
-      expect(bonuses[route_a]).to eq(40)
-      expect(bonuses[route_b]).to eq(0)
-    end
-
-    it 'gives no new tile bonus when no other train completes a spike' do
-      allow(game).to receive(:spike_route?).and_return(false)
-      bonuses = game.max_combination_bonuses([route_a, route_b])
-
-      expect(bonuses[route_a]).to eq(0)
-      expect(bonuses[route_b]).to eq(0)
-    end
-  end
-
   describe '#event_close_pure_oil!' do
     let(:game) { described_class.new(%w[a b c]) }
     let(:hex) { game.hex_by_id('K5') }

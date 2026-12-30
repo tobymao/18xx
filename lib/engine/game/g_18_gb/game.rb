@@ -870,21 +870,6 @@ module Engine
           compass_bonuses_for_route_set(route_set)
         end
 
-        def max_combination_bonuses(routes)
-          points = routes.to_h { |r| [r, compass_points_in_network(r.ordered_paths.map { |path| path.hex.coordinates })] }
-          bonuses = Hash.new(0)
-          { %w[N S] => ns_bonus_offboard, %w[E W] => ew_bonus_offboard }.each do |ends, offboard|
-            fewer, others = ends.map { |point| routes.select { |r| points[r] & ends == [point] } }.sort_by(&:size)
-            other_trains = others.map(&:train).uniq
-            fewer.each do |route|
-              next if (other_trains - [route.train]).empty?
-
-              bonuses[route] += offboard.route_revenue(route.phase, route.train)
-            end
-          end
-          bonuses
-        end
-
         def estuary_bonuses(route)
           route.ordered_paths.map do |path|
             if path.hex.coordinates == 'I4' && path.track == :dual

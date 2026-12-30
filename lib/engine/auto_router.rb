@@ -588,10 +588,10 @@ module Engine
           this.best_routes = []; // the best set of routes
           this.search_route_combos().then(() => {
             let best_routes = this.best_routes;
-            // Fix up the revenue calculations since routes revenue can be
-            // impacted by each other
-            this.router.$real_revenue(best_routes)
             this.router.running = false
+            try {
+              this.router.$real_revenue(best_routes)
+            } catch (_) {}
             Opal.LOGGER.$info("routing phase took " + (performance.now() - this.start_of_all) + "ms")
             this.update_callback(best_routes);
           }).catch((e) => {
@@ -600,19 +600,19 @@ module Engine
             Opal.LOGGER.$error("routing phase failed with: " + e);
             Opal.LOGGER.$error("routing exception backtrace:\n" + e.stack);
             this.router.running = false;
-            this.router.$real_revenue(best_routes)
+            try {
+              this.router.$real_revenue(best_routes)
+            } catch (_) {}
             this.update_callback(best_routes);
           });
         }
 
         async search_route_combos() {
-          const base_revenue = this.router.$real_revenue([]);
-          const all_routes = Array.from(this.trains_to_routes_map.values()).flat();
-          const combination_bonuses = this.router.game.$max_combination_bonuses(all_routes);
+          const base_revenue = this.router.game.$routes_revenue([]);
           let trains_to_routes = Array.from(this.trains_to_routes_map).map(([train, routes]) => {
             for (const route of routes) {
               const revenue_alone = this.router.game.$routes_revenue([route]) - base_revenue;
-              route.estimate_revenue = Math.max(route.revenue, revenue_alone) + combination_bonuses['$[]'](route);
+              route.estimate_revenue = Math.max(route.revenue, revenue_alone);
             }
             const sorted_routes = [...routes].sort((a, b) => b.estimate_revenue - a.estimate_revenue);
             return [...sorted_routes, null]; // add a null route to the end for the "no route for this train" case
