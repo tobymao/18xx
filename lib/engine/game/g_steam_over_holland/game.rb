@@ -35,6 +35,7 @@ module Engine
         CAPITALIZATION = :incremental
         HOME_TOKEN_TIMING = :operate
         SOLD_OUT_INCREASE = false
+        DIVIDEND_PRICE_MULTIPLES = [1, 2].freeze
 
         TILE_LAYS = [
           { lay: true, upgrade: true },
@@ -300,10 +301,7 @@ module Engine
         def price_movement_chart
           [
             ['Action', 'Share Price Change'],
-            ['No dividend', '1 ←'],
-            ['Dividend < stock price', 'none'],
-            ['Dividend ≥ stock price', '1 →'],
-            ['Dividend ≥ 2X stock price', '2 →'],
+            *dividend_price_movements,
             ['Corporation issues shares', '← 1 less than the number of shares issued'],
           ]
         end

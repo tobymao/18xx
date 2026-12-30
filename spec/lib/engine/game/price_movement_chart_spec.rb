@@ -6,6 +6,8 @@ module Engine
   describe Game::PriceMovementChart do
     charted_classes = GAME_METAS.map { |meta| Engine.game_by_title(meta.title) }
                                 .select { |game_class| game_class.include?(described_class) }
+    handwritten_chart_titles = ['1835', '1844', '1847 AE', '1848', '1849', '1849: Kingdom of the Two Sicilies', '1860', '1862',
+                                '1862 Solo', '1894', '18Uruguay', 'Frost 1831', 'Steam Over Holland']
 
     dividend_rates = {
       'Dividend 0 or withheld' => 0,
@@ -14,6 +16,7 @@ module Engine
       'Dividend ≥ share price' => 1,
       'Dividend ≥ 2x share price' => 2,
       'Dividend ≥ 3x share price' => 3,
+      'Dividend ≥ 4x share price' => 4,
     }
     separately_tested_dividends = [
       'Dividend paid by a 5-share corporation at its maximum price',
@@ -135,6 +138,25 @@ module Engine
           moved = movement(corporation) { finish_stock_round(game) }
 
           expect(moved).to eq(charted_movement(game.sold_out_price_movement.last))
+        end
+      end
+    end
+
+    handwritten_chart_titles.each do |title|
+      it "charts dividends as they move the price in #{title}" do
+        game = new_game(Engine.game_by_title(title))
+        rows = game.dividend_price_movements
+        corporation = game.corporations.first
+        corporation.share_price = game.stock_market.market.flatten.compact.find { |share_price| share_price.price == 100 }
+
+        step = dividend_step(game)
+        arrows = { left: '←', right: '→' }
+
+        expect(game.price_movement_chart[1, rows.size]).to eq(rows)
+        rows.each do |label, change|
+          moved = step.share_price_change(corporation, 100 * dividend_rates.fetch(label))
+
+          expect(moved.empty? ? 'none' : "#{moved[:share_times]} #{arrows.fetch(moved[:share_direction])}").to eq(change)
         end
       end
     end

@@ -423,6 +423,7 @@ module Engine
         TRACK_RESTRICTION = :semi_restrictive
 
         SOLD_OUT_INCREASE = false
+        DIVIDEND_PRICE_MULTIPLES = [1, 2, 3, 4].freeze
 
         STOCKMARKET_COLORS = {
           par: :yellow,
@@ -538,12 +539,7 @@ module Engine
         def price_movement_chart
           [
             ['Action', 'Share Price Change'],
-            ['Dividend 0 or withheld', '1 ←'],
-            ['Dividend < share price', 'none'],
-            ['Dividend ≥ share price', '1 →'],
-            ['Dividend ≥ 2x share price', '2 →'],
-            ['Dividend ≥ 3x share price', '3 →'],
-            ['Dividend ≥ 4x share price', '4 →'],
+            *dividend_price_movements,
             ['Per share sold', '1 ↙ or ↖ (zigzag movement)'],
             ['Sold out at end of SR', 'none'],
           ]

@@ -153,8 +153,7 @@ module Engine
         def price_movement_chart
           [
             ['Action', 'Share Price Change'],
-            ['Dividend 0 or withheld', '1 ←'],
-            ['Dividend paid', '1 →'],
+            *dividend_price_movements,
             ['Loan taken - Corporation', '2 ←'],
             ['Additional loans taken during forced train buy', '3 ←'],
             ['Loan granted - BOE', '1 →'],
