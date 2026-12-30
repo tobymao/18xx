@@ -272,6 +272,7 @@ module Engine
             return nil if preprinted && !tile_lay[:lay]
             return nil if !preprinted && !tile_lay[:upgrade]
             return nil if !preprinted && tile_lay[:cannot_reuse_same_hex] && @round.laid_hexes.include?(hex)
+            return nil if ability_blocking_hex(entity, hex)
 
             connected
           end
