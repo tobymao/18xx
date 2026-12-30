@@ -104,8 +104,9 @@ module Engine
             tile.exits.none? { |exit| hex.all_neighbors[exit].id == 'H11' }
           end
 
-          def available_hex_boomtown_company?(_entity, hex)
-            %w[7 8 9].include?(hex.tile.name)
+          def available_hex_boomtown_company?(entity, hex)
+            tile_lay = get_tile_lay(entity)
+            tile_lay && tile_lay[:upgrade] && %w[7 8 9].include?(hex.tile.name)
           end
 
           def potential_tiles_boomtown_company(entity, _hex)
@@ -120,7 +121,13 @@ module Engine
             return false if @game.mill_hex?(hex)
             return false if @game.ski_hex?(hex)
 
-            hex.all_neighbors.keys if abilities(entity).hexes.include?(hex.id) && @game.graph.connected_hexes(entity.owner)[hex]
+            ability = abilities(entity)
+            return false unless ability
+
+            tile_lay = get_tile_lay(entity)
+            return false if !tile_lay || !tile_lay[:lay] || @round.num_laid_track.positive?
+
+            hex.all_neighbors.keys if ability.hexes.include?(hex.id) && @game.graph.connected_hexes(entity.owner)[hex]
           end
 
           def potential_tiles_coal_company(entity, _hex)
@@ -193,7 +200,7 @@ module Engine
           end
 
           def process_lay_tile_boomtown_company(action)
-            lay_tile(action)
+            lay_tile_action(action)
             ability = abilities(action.entity)
             ability.use!
             check_company_closing(ability)
@@ -205,9 +212,9 @@ module Engine
             raise GameError, "Cannot lay Rockport Coal Mine in Ski Haus hex #{hex.id}" if @game.ski_hex?(hex)
 
             tile_lay = get_tile_lay(action.entity)
-            raise GameError, 'Cannot lay coal company now' if !tile_lay || !tile_lay[:lay]
+            raise GameError, 'Cannot lay coal company now' if !tile_lay || !tile_lay[:lay] || @round.num_laid_track.positive?
 
-            lay_tile(action)
+            lay_tile_action(action)
             @round.num_laid_track += 1
             ability = abilities(action.entity)
             @game.coal_token.corporation = action.entity.owner

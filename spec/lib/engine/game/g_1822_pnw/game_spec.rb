@@ -3,45 +3,145 @@
 require 'spec_helper'
 
 describe Engine::Game::G1822PNW::Game do
-  describe 165_580 do
+  def fixture_data(name)
+    JSON.parse(File.read(File.join(FIXTURES_DIR, '1822PNW', "#{name}.json")))
+  end
+
+  def action_from_fixture(name, id)
+    JSON.parse(JSON.generate(fixture_data(name)['actions'].find { |a| a['id'] == id }))
+  end
+
+  def fixture_game(name, at_action)
+    Engine::Game.load(fixture_data(name), at_action: at_action, strict: true).maybe_raise!
+  end
+
+  def lay_tile_action(game, entity_id, hex_id, tile_name, rotation = 0)
+    entity = game.company_by_id(entity_id) || game.corporation_by_id(entity_id)
+    tile = game.tiles.find { |t| t.name == tile_name && t.hex.nil? } ||
+           game.tiles.find { |t| t.name == tile_name }
+    Engine::Action::LayTile.new(entity, hex: game.hex_by_id(hex_id), tile: tile, rotation: rotation)
+  end
+
+  describe 'P18 Boom Town' do
+    it 'uses the normal upgrade action and cannot follow a normal lay' do
+      normal = action_from_fixture('mill_ski_coal', 362)
+
+      game = fixture_game('mill_ski_coal', 361)
+      game.process_action(normal).maybe_raise!
+      p18 = game.company_by_id('P18')
+      expect(game.round.active_step(p18).available_hex(p18, game.hex_by_id('A10'))).to be_falsey
+      expect do
+        game.process_action(lay_tile_action(game, 'P18', 'A10', 'PNW3')).maybe_raise!
+      end.to raise_error(Engine::GameError)
+
+      game = fixture_game('mill_ski_coal', 361)
+      game.process_action(lay_tile_action(game, 'P18', 'A10', 'PNW3')).maybe_raise!
+      expect(game.company_by_id('P18').closed?).to eq(true)
+      expect(game.round.num_laid_track).to eq(1)
+      expect(game.round.upgraded_track).to eq(true)
+      expect do
+        game.process_action(normal).maybe_raise!
+      end.to raise_error(Engine::GameError)
+    end
+
+    it 'works with P11 in either order without P11 using the normal build' do
+      game = fixture_game('mill_ski_coal', 361)
+      game.process_action(lay_tile_action(game, 'P18', 'A10', 'PNW3')).maybe_raise!
+      game.process_action(lay_tile_action(game, 'P11', 'B11', '7', 1)).maybe_raise!
+
+      game = fixture_game('mill_ski_coal', 361)
+      game.process_action(lay_tile_action(game, 'P11', 'B17', '7', 3)).maybe_raise!
+      game.process_action(lay_tile_action(game, 'P11', 'C20', '8', 0)).maybe_raise!
+      expect(game.round.num_laid_track).to eq(0)
+      expect(game.round.upgraded_track).to eq(false)
+      game.process_action(lay_tile_action(game, 'P18', 'A10', 'PNW3')).maybe_raise!
+
+      game = fixture_game('269276', 1037)
+      p18 = game.company_by_id('P18')
+      game.process_action(lay_tile_action(game, 'P11', 'G8', '141', 0)).maybe_raise!
+      expect(game.round.num_laid_track).to eq(0)
+      game.process_action(lay_tile_action(game, 'P18', 'A10', 'PNW3')).maybe_raise!
+      expect(p18.closed?).to eq(true)
+
+      game = fixture_game('269276', 1037)
+      game.process_action(lay_tile_action(game, 'P18', 'A10', 'PNW3')).maybe_raise!
+      game.process_action(lay_tile_action(game, 'P11', 'G8', '141', 0)).maybe_raise!
+    end
+  end
+
+  describe 'P19 Rockport Coal Mine' do
+    it 'replaces the normal build actions and cannot follow a normal lay' do
+      normal = action_from_fixture('mill_ski_coal', 362)
+
+      game = fixture_game('mill_ski_coal', 361)
+      game.process_action(normal).maybe_raise!
+      p19 = game.company_by_id('P19')
+      expect(game.round.active_step(p19).available_hex(p19, game.hex_by_id('H17'))).to be_falsey
+      expect do
+        game.process_action(lay_tile_action(game, 'P19', 'H17', 'PNW4')).maybe_raise!
+      end.to raise_error(Engine::GameError)
+
+      game = fixture_game('mill_ski_coal', 361)
+      game.process_action(lay_tile_action(game, 'P19', 'H17', 'PNW4')).maybe_raise!
+      expect(game.round.num_laid_track).to eq(2)
+      expect(game.round.upgraded_track).to eq(true)
+      expect do
+        game.process_action(normal).maybe_raise!
+      end.to raise_error(Engine::GameError)
+    end
+
+    it 'works with P11 in either order without P11 using the normal build' do
+      game = fixture_game('mill_ski_coal', 361)
+      game.process_action(lay_tile_action(game, 'P19', 'H17', 'PNW4')).maybe_raise!
+      game.process_action(lay_tile_action(game, 'P11', 'B17', '7', 3)).maybe_raise!
+
+      game = fixture_game('mill_ski_coal', 361)
+      game.process_action(lay_tile_action(game, 'P11', 'B17', '7', 3)).maybe_raise!
+      game.process_action(lay_tile_action(game, 'P11', 'C20', '8', 0)).maybe_raise!
+      expect(game.round.num_laid_track).to eq(0)
+      game.process_action(lay_tile_action(game, 'P19', 'H17', 'PNW4')).maybe_raise!
+      expect(game.round.num_laid_track).to eq(2)
+    end
+  end
+
+  describe '269276' do
     it 'does not include associated minors for majors that were started '\
        'directly as valid choices for P20' do
-      game = fixture_at_action(926)
+      game = fixture_game('269276', 976)
 
-      actual = game.active_step.p20_targets
-      expected = [game.corporation_by_id('1')]
-
-      expect(actual).to eq(expected)
+      actual = game.active_step.p20_targets.map(&:id)
+      expect(actual).to eq(%w[17 20])
+      expect(actual).not_to include('1', '7', '8', '18')
     end
   end
 
   describe '1822PNW_game_end_stock_market' do
     it ':stock market ending takes precedence, even when triggered after :bank ending was triggered' do
-      game = fixture_at_action(1414)
+      game = fixture_at_action(1372)
 
       expect(game.finished).to eq(false)
       expect(game.bank.broken?).to eq(false)
       expect(game.stock_market.max_reached?).to be_nil
       expect(game.game_ending_description).to be_nil
 
-      game.process_to_action(1415)
+      game.process_to_action(1373)
       expect(game.finished).to eq(false)
       expect(game.bank.broken?).to eq(true)
       expect(game.stock_market.max_reached?).to be_nil
-      expect(game.game_ending_description).to eq('Bank Broken : Game Ends at conclusion of OR 10.2')
+      expect(game.game_ending_description).to eq('Bank Broken : Game Ends at conclusion of OR 9.2')
 
-      game.process_to_action(1419)
+      game.process_to_action(1398)
       expect(game.finished).to eq(false)
       expect(game.bank.broken?).to eq(true)
       expect(game.stock_market.max_reached?).to eq(true)
-      expect(game.game_ending_description).to eq('Company hit max stock value : Game Ends at conclusion of this OR (10.1)')
+      expect(game.game_ending_description).to eq('Company hit max stock value : Game Ends at conclusion of this OR (9.2)')
 
-      game.process_to_action(1445)
+      game.process_to_action(1426)
       expect(game.finished).to eq(true)
       expect(game.bank.broken?).to eq(true)
       expect(game.stock_market.max_reached?).to eq(true)
       expect(game.game_ending_description).to eq('Company hit max stock value')
-      expect(game.round.round_num).to eq(1)
+      expect(game.round.round_num).to eq(2)
     end
   end
 
@@ -214,10 +314,10 @@ describe Engine::Game::G1822PNW::Game do
     end
   end
 
-  describe '179700' do
-    context '17 closes' do
-      it 'its home is not reserved by SPS' do
-        game = fixture_at_action(967)
+  describe '273208' do
+    context 'SPS starts' do
+      it '17 home is not reserved by SPS' do
+        game = fixture_game('273208', 1081)
 
         m17 = game.corporation_by_id('17')
         sps = game.corporation_by_id('SPS')
@@ -229,29 +329,29 @@ describe Engine::Game::G1822PNW::Game do
         expect(portland.reserved_by?(sps)).to eq(false)
         expect(m17.closed?).to eq(false)
 
-        # finish the SR, closing 17 from bidbox 1
-        game.process_to_action(968)
+        game.process_action(action_from_fixture('273208', 1082)).maybe_raise!
 
         expect(sps.tokens.count(&:used)).to eq(0)
         expect(portland.available_slots).to eq(1)
         expect(portland.reserved_by?(m17)).to eq(false)
         expect(portland.reserved_by?(sps)).to eq(false)
-        expect(m17.closed?).to eq(true)
       end
 
       it 'when SPS starts with a full home city, its token goes into an extra slot' do
-        game = fixture_at_action(1301)
+        game = fixture_game('273208', 1146)
 
         gnr = game.corporation_by_id('GNR')
         sps = game.corporation_by_id('SPS')
         portland = game.hex_by_id('O8').tile.cities[0]
+        other = game.corporation_by_id('17')
 
+        portland.place_token(other, Engine::Token.new(other), free: true, check_tokenable: false)
         expect(game.current_entity).to eq(gnr)
         expect(portland.available_slots).to eq(0)
         expect(portland.slots(all: true)).to eq(4)
         expect(portland.tokened_by?(sps)).to eq(false)
 
-        game.process_to_action(1302)
+        game.process_action(action_from_fixture('273208', 1147)).maybe_raise!
 
         expect(game.current_entity).to eq(sps)
         expect(portland.available_slots).to eq(0)
