@@ -32,6 +32,10 @@ module Engine
 
             super
           end
+
+          def hex_neighbor_exists?(_entity, hex, edge)
+            super || (hex.tile.exits.include?(edge) && hex.all_neighbors[edge])
+          end
         end
       end
     end

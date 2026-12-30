@@ -580,6 +580,10 @@ module Engine
           certs_by_options[players.size]
         end
 
+        def market_par_rows
+          []
+        end
+
         def setup
           @log << "Bank starts with #{format_currency(bank_by_options)}"
 

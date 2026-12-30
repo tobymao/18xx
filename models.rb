@@ -12,6 +12,7 @@ Sequel::Model.plugin :touch
 Sequel.default_timezone = :utc
 Sequel.extension :migration
 Sequel.extension :pg_array_ops
+Sequel.extension :pg_json_ops
 DB.extension :pg_array, :pg_advisory_lock, :pg_json, :pg_enum
 
 DB.register_advisory_lock(:action_lock)

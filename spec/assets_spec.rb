@@ -465,6 +465,75 @@ describe 'Assets' do
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
     end
 
+    it 'shows 18OE paired par cards and keeps regional logos off the stock market grid' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_oe'
+
+        game = Engine::Game::G18OE::Game.new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+        player = game.players.first
+        game.bank.spend(5000, player)
+        regional = game.corporation_by_id('LNWR')
+        game.par_corporation(regional, game.stock_market.par_prices.find { |sp| sp.price == 60 })
+        game.share_pool.buy_shares(player, regional.shares.first)
+        game.place_home_token(regional)
+        game.minor_regional_order << regional
+        major = game.corporation_by_id('GWR')
+        game.bank.spend(5000, player)
+        game.par_corporation(major, game.stock_market.par_prices.find { |sp| sp.price == 75 })
+        game.share_pool.buy_shares(player, major.shares.first)
+        game.place_home_token(major)
+        game.minor_regional_order << major
+        Engine::Game::G18OE::Step::BuySellParShares.new(game, []).float_major(major)
+
+        html = View::Game::StockMarket.html(game: game, explain_colors: true)
+        par_html = html[/id="par_prices".*/m] || ''
+        [html, par_html, html.scan('/logos/18_oe/LNWR.svg').size, html.scan('/logos/18_oe/GWR.svg').size]
+      RUBY
+      html, par_html, lnwr_logos, gwr_logos = subject.context(['18OE']).eval(Opal.compile(script))
+
+      expect(html).to include('Par Prices', 'Regional par values', 'Major par values')
+      expect(par_html).to include('>60</span>', '>100</span>', 'title="LNWR"', 'title="GWR"', 'left: 2px')
+      expect(par_html.scan('/logos/18_oe/LNWR.svg').size).to eq(1)
+      expect(par_html.scan('/logos/18_oe/GWR.svg').size).to eq(1)
+      expect(lnwr_logos).to eq(1)
+      expect(gwr_logos).to eq(2)
+    end
+
+    it 'keeps the par chart, without par cards, on 1837 and 1880' do
+      %w[1837 1880].each do |title|
+        expect(render(titles: [title], app_route: "/market/#{title}")).not_to include('Loading game', 'Par Prices')
+      end
+    end
+
+    it 'keeps par cards fixed size and overlaps crowded logos evenly' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_1830'
+
+        game = Engine::Game::G1830::Game.new(%w[Alice Bob Carl Dana], id: 1, seed: 1)
+        price = game.stock_market.par_prices.find { |sp| sp.price == 67 }
+        corporations = game.corporations
+        corporations.first(4).each do |corp|
+          game.par_corporation(corp, price)
+          corp.ipoed = true
+        end
+        html4 = View::Game::StockMarket.html(game: game, explain_colors: true)
+        corporations.drop(4).each do |corp|
+          game.par_corporation(corp, price)
+          corp.ipoed = true
+        end
+        html8 = View::Game::StockMarket.html(game: game, explain_colors: true)
+        [html4, html8]
+      RUBY
+      html4, html8 = assets_for(['1830']).context(['1830']).eval(Opal.compile(script))
+
+      par4 = html4[/id="par_prices".*/m] || ''
+      expect(par4).to include('width: 150px; height: 48px; box-sizing: border-box')
+      expect(par4.scan(/left: ([\d.]+)px/).flatten.map(&:to_f)).to eq([2.0, 30.0, 58.0, 86.0])
+
+      par8 = html8[/id="par_prices".*/m] || ''
+      expect(par8.scan(/left: ([\d.]+)px/).flatten.map(&:to_f)).to eq([2.0, 14.0, 26.0, 38.0, 50.0, 62.0, 74.0, 86.0])
+    end
+
     it 'renders the 18OE Russia-Austria-Hungary-Italy map with the Russia-Austria-Hungary title it builds on' do
       title = '18OE Russia-Austria-Hungary-Italy Scenario'
       expect(render(titles: [title], app_route: '/map/18OE%20Russia-Austria-Hungary-Italy%20Scenario')).to include('München')
@@ -1284,6 +1353,19 @@ describe 'Assets' do
         expect(render_frost(game, '#info')).to include('Parliament Opens', 'Turmoil', 'Blizzard')
       end
 
+      it 'renders the Supporter Bypass in the train-buying step' do
+        game = frost_game_until_float
+        400.times do
+          step = game.round.active_step
+          entity = game.current_entity
+          break if step.is_a?(Engine::Game::GFrost1831::Step::BuyTrain) && step.actions(entity).include?('choose')
+
+          game.process_action(frost_bot_action(game, step, entity, step.actions(entity)))
+        end
+
+        expect(render_frost(game)).to include('Upgrade Trains', 'Influence by', '◆')
+      end
+
       it 'renders the Proposal of a Voting Round with the regulations in the help' do
         game = frost_game_until_float
         frost_play_until(game, Engine::Game::GFrost1831::Step::Proposal)
@@ -1406,6 +1488,32 @@ describe 'Assets' do
 
     it 'renders tutorial to the end' do
       render_game('public/assets/tutorial.json', nil, 'Good luck and have fun!')
+    end
+  end
+
+  describe 'live updates' do
+    def subscribed_paths(search)
+      data = JSON.parse(File.read('public/fixtures/1889/314.json')).merge('loaded' => true)
+      script = <<~RUBY
+        # backtick_javascript: true
+        require 'app'
+        require_tree 'engine/game/g_1889'
+        `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? #{search.to_json} : null } }`
+        paths = []
+        connection = Object.new
+        connection.define_singleton_method(:subscribe) { |path, &_block| paths << path }
+        App.html(connection: connection, app_route: '/game/314', game_data: JSON.parse(#{data.to_json.inspect}))
+        paths.to_n
+      RUBY
+      subject.context(['1889']).eval(Opal.compile(script))
+    end
+
+    it 'subscribes to the game from its current action' do
+      expect(subscribed_paths(nil)).to eq(['/game/314'])
+    end
+
+    it 'subscribes to the game from a link to an earlier action' do
+      expect(subscribed_paths('95')).to eq(['/game/314'])
     end
   end
 

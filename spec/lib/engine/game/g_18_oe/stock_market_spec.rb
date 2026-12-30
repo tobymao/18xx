@@ -83,4 +83,19 @@ describe 'G18OE stock market grid of the Info Board (§4, §4.4)' do
       expect(market.right(nil, [row, col])).to eq([row - 1, col])
     end
   end
+
+  describe 'market display' do
+    let(:player) { game.players.first }
+
+    it 'hides regionals and regional par squares from the market but keeps majors there' do
+      regional = start_regional!(game, 'LNWR', player, par: 60)
+      major = start_major!(game, 'GWR', player)
+      price = cell(game, 60, :par)
+
+      expect(price.corporations).to eq([regional])
+      expect(game.market_corporations(price)).to be_empty
+      expect(game.market_types(price)).to be_empty
+      expect(game.market_corporations(major.share_price)).to eq([major])
+    end
+  end
 end
