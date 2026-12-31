@@ -35,11 +35,8 @@ module Engine
           end
 
           def process_choose(action)
-            entity = action.entity
-            minor = discardable_minors(entity).find { |m| m.id == action.choice }
-            raise GameError, "#{entity.name} cannot discard Minor #{action.choice}" unless minor
-
-            @log << "#{entity.name} discards Minor #{minor.name}"
+            minor = @game.minor_by_id(action.choice)
+            @log << "#{action.entity.name} discards Minor #{minor.name}"
             merge_minor!(minor, nil, @game.bank)
             pass!
           end
@@ -49,7 +46,7 @@ module Engine
           end
 
           def choice_available?(entity)
-            entity == current_entity && !discardable_minors(entity).empty?
+            !discardable_minors(entity).empty?
           end
 
           def choice_name
