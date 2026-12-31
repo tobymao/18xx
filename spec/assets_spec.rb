@@ -823,6 +823,17 @@ describe 'Assets' do
       expect(render(app_route: '/game/1#auto', **needs)).to include('Auto Actions')
     end
 
+    it 'shows each player their own certificate limit in the spreadsheet' do
+      fixture = JSON.parse(File.read('public/fixtures/1835/swap_to.json'))
+      data = fixture.merge('actions' => fixture['actions'].take_while { |action| action['id'] <= 678 })
+      html = render(titles: [fixture['title']], app_route: '/game/1#spreadsheet',
+                    game_data: data, user: { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } })
+
+      certs_row = html[%r{<tr[^>]*><th class="left">Certs.*?</tr>}]
+      expect(certs_row).to include('>Certs<', '14/20', '20/21', '16/20')
+      expect(certs_row).not_to include('Certs/19', 'color: red')
+    end
+
     it 'shows remaining track rights and removed regionals in the first 18OE stock round' do
       script = <<~RUBY
         require_tree 'engine/game/g_18_oe'
