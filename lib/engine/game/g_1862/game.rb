@@ -960,6 +960,7 @@ module Engine
 
         def upgrades_to?(from, to, special = false, selected_company: nil)
           return true if adding_town?(from, to)
+          return false if to.hidden && @tiles.none? { |t| t.name == base_tile_name(to) }
 
           super
         end
