@@ -16,7 +16,7 @@ module View
 
     def render_notification
       message = <<~MESSAGE
-        <p><a href="https://github.com/tobymao/18xx/wiki/1832">1832</a> and <a href="https://github.com/tobymao/18xx/wiki/18OE">18OE</a> are now in alpha.</p>
+        <p><a href="https://github.com/tobymao/18xx/wiki/Frost-1831">Frost 1831</a>, <a href="https://github.com/tobymao/18xx/wiki/1832">1832</a> and <a href="https://github.com/tobymao/18xx/wiki/18OE">18OE</a> are now in alpha.</p>
         <p><a href="https://github.com/tobymao/18xx/wiki/1864-Forty-Niner">1864: Forty-Niner</a> is now in production.</p>
         <p>Report bugs and make feature requests <a href='https://github.com/tobymao/18xx/issues'>on GitHub</a>.</p>
       MESSAGE
