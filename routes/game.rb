@@ -32,7 +32,7 @@ class Api
               when game.max_players then 'Game Full'
               when game.min_players then 'Minimum player count reached'
               end
-            publish_turn([game.user_id], game, r.base_url, type, true) if type
+            publish_turn([game.user_id], game, base_url, type, true) if type
 
             game.to_h
           end
@@ -159,7 +159,7 @@ class Api
                 ['Your Turn', acting.map(&:id), false]
               end
 
-            publish_turn(user_ids, game, r.base_url, type, force) unless user_ids.empty?
+            publish_turn(user_ids, game, base_url, type, force) unless user_ids.empty?
             publish("/game/#{game.id}", **action)
 
             game.to_h.merge(action: response_action)
@@ -181,7 +181,7 @@ class Api
               halt(400, 'Player count not supported') unless game.players.size.between?(*engine.class::PLAYER_RANGE)
 
               acting = set_game_state(game, engine, game.ordered_players)
-              publish_turn(acting.map(&:id), game, r.base_url, 'Your turn', false)
+              publish_turn(acting.map(&:id), game, base_url, 'Your turn', false)
 
               game.to_h
             end
