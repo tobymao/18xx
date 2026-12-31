@@ -85,7 +85,7 @@ class Api
                   game: game,
                   user: user,
                   action_id: action_id,
-                  action: with_received_time(r.params),
+                  action: with_received_time(r.params.except('sealed', 'reveals')),
                 ).to_h
                 response_action = action
                 if action['type'] == 'message'
@@ -121,21 +121,21 @@ class Api
 
                 game.save
               else
-                engine = Engine::Game.load(game, actions: actions_h(game))
+                history = actions_h(game)
+                engine = Engine::Game.load(game, actions: history)
                 prev = game.acting_users(engine, users)
-
                 r.params['user'] = user.id
+                engine, action = process_game_action(engine, with_received_time(r.params), history)
 
-                engine = engine.process_action(with_received_time(r.params), validate_auto_actions: true)
-                halt(500, "Illegal action: #{engine.exception}") if engine.exception
-                action = engine.raw_actions.last.to_h
-
-                action = Action.create(
-                  game: game,
-                  user: user,
-                  action_id: action['id'],
-                  action: action,
-                ).to_h
+                action = DB.transaction do
+                  reveal_bids(game, history) if action['reveals']
+                  Action.create(
+                    game: game,
+                    user: user,
+                    action_id: action['id'],
+                    action: action,
+                  ).to_h
+                end
                 response_action = action
 
                 acting = set_game_state(game, engine, users) - prev
@@ -160,9 +160,7 @@ class Api
               end
 
             publish_turn(user_ids, game, base_url, type, force) unless user_ids.empty?
-            publish("/game/#{game.id}", **action)
-
-            game.to_h.merge(action: response_action)
+            publish_game_action(game, action, user, response_action)
           end
 
           not_authorized! unless game.user_id == user.id
@@ -255,6 +253,48 @@ class Api
         end
       end
     end
+  end
+
+  def process_game_action(engine, params, history)
+    halt(400, 'Cannot undo a revealed auction') if params['type'] == 'undo' && undo_crosses_reveal?(history, params)
+    return process_sealed_bid(engine, params) if params['type'] == 'blind_bid'
+
+    engine = engine.process_action(params, validate_auto_actions: true)
+    halt(500, "Illegal action: #{engine.exception}") if engine.exception
+    [engine, engine.raw_actions.last.to_h]
+  end
+
+  def process_sealed_bid(engine, params)
+    # Only the server has the amounts needed to resolve a sealed auction.
+    engine = engine.process_action(params, add_auto_actions: true)
+    halt(500, "Illegal action: #{engine.exception}") if engine.exception
+
+    bidding = engine.active_step&.current_actions&.include?('blind_bid')
+    [engine, engine.raw_actions.last.merge(bidding ? 'sealed' : 'reveals' => true)]
+  end
+
+  # Undone bids stay sealed.
+  def reveal_bids(game, history)
+    ids = Engine::Game::Base.filtered_actions(history).first.filter_map { |a| a['id'] if a && a['sealed'] }
+    game.actions_dataset.where(action_id: ids).update(action: Sequel.pg_jsonb_op(:action) - 'sealed')
+  end
+
+  def publish_game_action(game, action, user, response_action)
+    if !game.settings['pin'] && action['type'] == 'blind_bid'
+      publish("/game/#{game.id}", id: action['id'], refresh: true)
+      game.actions(reload: true)
+      game.to_h(include_actions: true, logged_in_user_id: user.id)
+    else
+      publish("/game/#{game.id}", **action)
+      game.to_h.merge(action: response_action)
+    end
+  end
+
+  def undo_crosses_reveal?(history, action)
+    return false unless history.any? { |a| a['type'] == 'blind_bid' && a['reveals'] }
+
+    _, undos = Engine::Game::Base.filtered_actions(history + [action])
+    undos.last.any? { |a, _| a['type'] == 'blind_bid' && a['reveals'] }
   end
 
   def actions_h(game)

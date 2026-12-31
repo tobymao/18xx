@@ -273,6 +273,15 @@ class Game < Base
 
     actions.filter_map do |db_action|
       action = db_action.to_h
+      if action['type'] == 'blind_bid'
+        sealed = action.delete('sealed')
+        # A pinned game is resolved by the players' browsers, so they need the bids.
+        if settings['pin']
+          action.delete('reveals')
+        elsif sealed
+          action['bids'] = action['bids'].map { 0 }
+        end
+      end
       if remove_messages && action['type'] == 'message'
         # rubocop:disable-next Style/GuardClause
         if undo_targets.include?(action['id']) || (action['auto_actions'] && !action['auto_actions'].empty?)

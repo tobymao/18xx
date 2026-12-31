@@ -171,6 +171,23 @@ module GameManager
     game['status'] == 'active' && game['acting'].include?(user&.dig('id'))
   end
 
+  def self.last_action_id(data)
+    data.dig('actions', -1, 'id').to_i
+  end
+
+  def self.game_snapshot_for?(game, data, after: nil)
+    return false if !game || data['error'] || data['id'] != game.id
+
+    !after || last_action_id(data) > after
+  end
+
+  def self.confirm_action(component, id)
+    # Acknowledging a later action does not fill a gap in the server history.
+    return unless id == component.store['confirmed_action_id'].to_i + 1
+
+    component.store(:confirmed_action_id, id, skip: true)
+  end
+
   def self.url(game, path = '')
     "/#{game[:mode] == :hotseat ? 'hotseat' : 'game'}/#{game['id']}#{path}"
   end

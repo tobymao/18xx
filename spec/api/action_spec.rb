@@ -300,6 +300,93 @@ describe 'POST /api/game/<game_id>/action', :api do
     end
   end
 
+  context 'with a blind auction' do
+    let(:owner) { create_user('auction_owner') }
+    let(:players) { [owner, create_user('auction_second'), create_user('auction_third')] }
+    let(:game) do
+      create_game(owner, players: players, title: '1841', status: 'active',
+                         settings: { optional_rules: ['version_1'], player_order: players.map(&:id) })
+    end
+    let(:bids) do
+      remaining = Array.new(Engine::Game.load(game).companies.size - 1, 0)
+      [20, 30, 40].zip(players).map do |amount, player|
+        { 'type' => 'blind_bid', 'entity' => player.id, 'entity_type' => 'player', 'bids' => [amount, *remaining] }
+      end
+    end
+
+    let(:undo) { { 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player' } }
+
+    def visible_bids
+      game.reload.actions_h(include_actions: true).filter_map { |action| action['bids'] }
+    end
+
+    it 'masks bids until the last player bids and prevents undoing the reveal' do
+      sent = broadcasts(bids.first, user: owner)
+      expect(sent["/game/#{game.id}"]).to eq(id: 1, refresh: true, _client_id: nil)
+      status, pending = post_action(bids[1], user: players[1])
+      expect(status).to eq(200)
+      hidden = Array.new(bids.first['bids'].size, 0)
+      expect(pending['actions'].map { |a| a['bids'] }).to eq([hidden, hidden])
+      expect(game.reload.actions_h(include_actions: true)).to eq(pending['actions'])
+
+      status, closed = post_action(bids.last, user: players.last)
+      expect(status).to eq(200)
+      expect(closed['actions'].map { |a| a['bids'] }).to eq(bids.map { |a| a['bids'] })
+      expect(closed['actions'].last).to include('reveals' => true)
+      expect(closed['actions'].last).not_to have_key('sealed')
+      expect(game.reload.actions_h(include_actions: true)).to eq(closed['actions'])
+      expect_refusal(undo, user: owner, status: 400, error: /revealed auction/)
+
+      current = players.find { |player| player.id == game.reload.acting.first }
+      expect_success({ 'type' => 'pass', 'entity' => current.id, 'entity_type' => 'player' }, user: current)
+      expect_refusal(undo.merge('action_id' => 0), user: owner, status: 400, error: /revealed auction/)
+      expect_success(undo, user: owner)
+    end
+
+    it 'reveals the bids that counted even if previous actions are removed and the bids are renumbered' do
+      expect_success(message(owner), user: owner)
+      expect_success(bids.first, user: owner)
+      expect_success(undo, user: owner)
+      bids.zip(players) { |bid, player| expect_success(bid, user: player) }
+      amounts = bids.map { |bid| bid['bids'] }
+      expected = [Array.new(amounts.first.size, 0), *amounts]
+      expect(visible_bids).to eq(expected)
+
+      game.actions_dataset.where(action_id: 1).delete
+      game.actions_dataset.order(:action_id).select_map(:action_id).each do |id|
+        game.actions_dataset.where(action_id: id).update(action_id: id - 1)
+      end
+
+      expect(visible_bids).to eq(expected)
+    end
+
+    it 'lets a participant submit a blind bid for an absent player in master mode' do
+      expect_success(bids.first, user: owner)
+      expect_success(bids[1], user: owner)
+
+      expect(game.actions_dataset.last.to_h).to include('user' => owner.id, 'entity' => players[1].id)
+      expect(visible_bids.last).to eq(Array.new(bids[1]['bids'].size, 0))
+    end
+
+    it 'exposes the earlier bids and accepts the usual client metadata when an auction is pinned' do
+      expect_success(bids.first, user: owner)
+      expect(visible_bids.first).to eq(Array.new(bids.first['bids'].size, 0))
+
+      game.update(settings: game.settings.merge('pin' => 'abc123'))
+      expect(visible_bids.first).to eq(bids.first['bids'])
+      meta = {
+        'game_result' => {},
+        'game_status' => 'active',
+        'active_players' => [players.last.id],
+        'turn' => 1,
+        'round' => 'Auction Round',
+      }
+      sent = broadcasts(bids[1].merge('id' => 2, 'meta' => meta), user: players[1])
+      expect(sent["/game/#{game.id}"]).to include('bids' => bids[1]['bids'], 'id' => 2)
+      expect(visible_bids).to eq(bids.take(2).map { |bid| bid['bids'] })
+    end
+  end
+
   context 'with a game that cannot be played' do
     let(:owner) { create_user('action_spec_owner') }
 
