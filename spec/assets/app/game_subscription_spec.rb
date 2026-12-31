@@ -24,8 +24,8 @@ describe GameManager do
     end
 
     received = []
-    manager.subscribe_to_game(player) { |_, action| received << action['id'] }
-    expect(received).to eq([8, 10, nil])
+    manager.subscribe_to_game(player) { |_, action, reload| received << [action['id'], reload] }
+    expect(received).to eq([[8, false], [10, false], [nil, false]])
   end
 
   it 'passes a move whose id was already used by an optimistic chat message' do
@@ -34,7 +34,7 @@ describe GameManager do
     allow(manager).to receive(:store).and_return('game' => game)
     expect(connection).to receive(:subscribe).with('/game/31', -2) { |_, _, &receive| receive.call(action) }
 
-    expect { |receive| manager.subscribe_to_game(player, &receive) }.to yield_with_args(game, action)
+    expect { |receive| manager.subscribe_to_game(player, &receive) }.to yield_with_args(game, action, true)
   end
 
   it 'skips the loaded action while viewing history and accepts a different action with that id' do
@@ -46,7 +46,7 @@ describe GameManager do
       receive.call(action)
     end
 
-    expect { |receive| manager.subscribe_to_game(player, &receive) }.to yield_successive_args([game, action])
+    expect { |receive| manager.subscribe_to_game(player, &receive) }.to yield_successive_args([game, action, false])
   end
 
   it 'requests future events for spectators and passes moves they have numbered in local trials' do
@@ -55,6 +55,6 @@ describe GameManager do
     allow(manager).to receive(:store).and_return('game' => game)
     expect(connection).to receive(:subscribe).with('/game/31', -1) { |_, _, &receive| receive.call(action) }
 
-    expect { |receive| manager.subscribe_to_game({ 'id' => 3 }, &receive) }.to yield_with_args(game, action)
+    expect { |receive| manager.subscribe_to_game({ 'id' => 3 }, &receive) }.to yield_with_args(game, action, false)
   end
 end

@@ -1652,6 +1652,27 @@ describe 'Assets' do
       expect(subscribed_paths('95')).to eq(['/game/314'])
     end
 
+    it 'reloads rather than applying a replayed move deleted by a migration' do
+      updates = run_1889_script(<<~RUBY)
+        deleted = game_data['actions'].pop
+        receive = nil
+        reloads = 0
+        connection = Object.new
+        connection.define_singleton_method(:subscribe) { |_, _, &block| receive = block }
+        connection.define_singleton_method(:get) do |_, &block|
+          reloads += 1
+          block.call(game_data)
+        end
+        user = game_data['players'].first.merge('settings' => { 'consent' => true })
+        app = App.new(nil, connection: connection, app_route: '/game/314', game_data: game_data, user: user)
+        app.html
+        receive.call(deleted)
+        [reloads, app.store[:game].current_action_id == deleted['id']].to_n
+      RUBY
+
+      expect(updates).to eq([1, false])
+    end
+
     it 'ignores a replay of the latest saved action while viewing the preceding action' do
       latest_id = JSON.parse(File.read('public/fixtures/1889/314.json'))['actions'].last['id']
       appended_actions = run_1889_script(<<~RUBY, action: (latest_id - 1).to_s)

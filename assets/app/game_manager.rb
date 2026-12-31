@@ -74,13 +74,15 @@ module GameManager
 
     game_id = @game_data['id']
     last_action = @game_data['actions'].last
-    message_id = user_in_game?(user, @game_data) ? -2 : -1
-    @connection.subscribe(url(@game_data), message_id) do |action|
+    replay = user_in_game?(user, @game_data)
+    @connection.subscribe(url(@game_data), replay ? -2 : -1) do |action|
+      reload = replay
+      replay = false
       game = store['game']
       next if !game || game.id != game_id
       next if last_action && %w[id created_at].all? { |key| action[key] == last_action[key] }
 
-      yield game, action
+      yield game, action, reload
     end
   end
 

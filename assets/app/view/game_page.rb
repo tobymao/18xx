@@ -150,12 +150,12 @@ module View
       @connection = nil if @game_data[:mode] == :hotseat
 
       unless @connected
-        subscribe_to_game(@user) do |game, data|
+        subscribe_to_game(@user) do |game, data, reload|
           game_data = store['game_data']
           n_id = data['id']
           o_id = game.current_action_id
 
-          if n_id == o_id + 1
+          if n_id == o_id + 1 && !reload
             game_data['actions'] << data
             store(:game_data, game_data, skip: true)
             store(:game, game.process_action(data))
