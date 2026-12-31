@@ -3,6 +3,12 @@
 require 'spec_helper'
 
 describe Engine::Game::G1866::Game do
+  it 'does not add home hexes to Austro-Hungary for each game created' do
+    first, second = Array.new(2) { described_class.new(%w[a b c]).corporation_by_id('AHE').coordinates.dup }
+
+    expect(second).to eq(first)
+  end
+
   def move_to_close_cell(game, corporation, loans: 0)
     row = corporation.share_price.coordinates[0]
     game.stock_market.move(corporation, [row, 0], force: true)
