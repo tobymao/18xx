@@ -7,8 +7,6 @@ module Engine
     module GSteamOverHolland
       module Step
         class Dividend < Engine::Step::Dividend
-          DIVIDEND_TYPES = %i[payout withhold].freeze
-
           def pass!
             super
 

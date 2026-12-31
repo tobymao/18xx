@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 require_relative '../../../step/dividend'
-require_relative '../../../operating_info'
-require_relative '../../../action/dividend'
 
 module Engine
   module Game
@@ -22,14 +20,6 @@ module Engine
             super
             @game.check_bank_broken!
             @game.check_bankruptcy!(action.entity)
-          end
-
-          def withhold(_entity, revenue)
-            { corporation: revenue, per_share: 0 }
-          end
-
-          def payout(entity, revenue)
-            { corporation: 0, per_share: payout_per_share(entity, revenue) }
           end
 
           def payout_shares(entity, revenue)

@@ -133,14 +133,6 @@ module Engine
             end
           end
 
-          def withhold(_entity, revenue)
-            { corporation: revenue, per_share: 0 }
-          end
-
-          def payout(entity, revenue)
-            { corporation: 0, per_share: payout_per_share(entity, revenue) }
-          end
-
           def hudson(entity, revenue)
             diff = hudson_delta(entity, revenue)
             { corporation: -diff, per_share: payout_per_share(entity, revenue + diff) }
