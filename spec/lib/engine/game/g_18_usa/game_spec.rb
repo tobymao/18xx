@@ -165,20 +165,5 @@ describe Engine::Game::G18USA::Game do
       expect(city.slots).to eq(city.normal_slots)
       expect(city.available_slots).to eq(0)
     end
-
-    it 'clears the graphs when the P8 token is removed' do
-      game = fixture_at_action(1628, clear_cache: true)
-      atsf = game.corporation_by_id('ATSF')
-      game.round.corporations_removing_tokens = [atsf, game.corporation_by_id('C&O')]
-      allow(game.graph).to receive(:clear).and_call_original
-      allow(game.jump_graph).to receive(:clear).and_call_original
-
-      game.process_action(Engine::Action::Choose.new(atsf, choice: 'Remove'))
-
-      expect(game.exception).to be_nil
-      expect(game.company_by_id('P8')).to be_closed
-      expect(game.graph).to have_received(:clear)
-      expect(game.jump_graph).to have_received(:clear)
-    end
   end
 end

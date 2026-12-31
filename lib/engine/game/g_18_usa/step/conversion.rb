@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
 require_relative '../../g_1817/step/conversion'
-require_relative 'cheater_slot_module'
+require_relative 'remove_extra_slots'
 require_relative 'scrap_train_module'
 module Engine
   module Game
     module G18USA
       module Step
         class Conversion < G1817::Step::Conversion
-          prepend CheaterSlotModule
+          include RemoveExtraSlots
           include ScrapTrainModule
 
           def actions(entity)

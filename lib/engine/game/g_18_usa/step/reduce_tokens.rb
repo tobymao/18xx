@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
 require_relative '../../../step/reduce_tokens'
-require_relative 'cheater_slot_module'
+require_relative 'remove_extra_slots'
 
 module Engine
   module Game
     module G18USA
       module Step
         class ReduceTokens < Engine::Step::ReduceTokens
-          prepend CheaterSlotModule
+          include RemoveExtraSlots
 
           def actions(entity)
             actions = super.dup
@@ -26,6 +26,16 @@ module Engine
 
           def choices
             %w[Remove]
+          end
+
+          def move_tokens_to_surviving(surviving, others, price_for_new_token: 0, check_tokenable: true)
+            super
+            @game.jump_graph.clear_graph_for(surviving)
+          end
+
+          def process_remove_token(action)
+            super
+            remove_extra_slots([action.city])
           end
 
           def process_choose(action)
