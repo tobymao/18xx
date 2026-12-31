@@ -98,6 +98,16 @@ describe Engine::Game::G18ESP::Game do
       expect(game.round.actions_for(fdsb)).to include('place_token')
     end
 
+    it 'rejects a connection sent for a corporation that is not connected' do
+      data = JSON.parse(File.read("#{FIXTURES_DIR}/18ESP/18ESP_game_end_second_eight.json"))
+      game = Engine::Game.load(data, at_action: 96)
+      sfva = game.corporation_by_id('SFVA')
+      connection = Engine::Action::DestinationConnection.new(sfva, corporations: [sfva])
+
+      expect { game.process_action(connection).maybe_raise! }.to raise_error(Engine::GameError, /not connected/)
+      expect(sfva.cash).to eq(350)
+    end
+
     it 'loads without walking the map' do
       expect_any_instance_of(described_class).not_to receive(:check_for_destination_connection?)
 

@@ -10,13 +10,9 @@ module Engine
           ACTIONS = %w[destination_connection].freeze
 
           def actions(entity)
-            return [] if entity != current_entity || !entity.corporation? || entity.destination_connected?
+            return [] if entity != current_entity || entity.destination_connected?
 
             ACTIONS
-          end
-
-          def description
-            'Check destination connection'
           end
 
           def blocks?
@@ -24,15 +20,15 @@ module Engine
           end
 
           def process_destination_connection(action)
-            corp = action.corporations.first
+            corp = action.entity
+            if !@game.loading && !@game.check_for_destination_connection?(corp)
+              raise GameError, "#{corp.name} is not connected to its destination"
+            end
+
             corp.goal_reached!(:destination)
             @game.clear_graph_for_entity(corp)
-            # Track may have been skipped by skip_steps because can_token? was
-            # false while the token was still blocked.  Now that goal_reached!
-            # released it, reactivate Track so place_token remains available.
             track_step = @round.steps.find { |s| s.is_a?(Engine::Game::G18ESP::Step::Track) }
-            track_step&.reactivate_for_token!
-            @passed = true
+            track_step.reactivate_for_token!
           end
         end
       end
