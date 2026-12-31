@@ -16,9 +16,9 @@ module Engine
           end
 
           def available_hex(entity, hex)
+            return false if @game.class::COMPANY_TOWN_TILES.include?(hex.tile.name)
             return s9_available_hex?(entity, hex) if entity.id == 'S9'
             return false unless entity.id == 'P20'
-            return false if @game.class::COMPANY_TOWN_TILES.include?(hex.tile.name)
 
             corporation = entity.owner
             hex.tile.cities.any? { |c| c.available_slots.zero? && !c.tokened_by?(corporation) } &&

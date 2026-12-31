@@ -9,13 +9,12 @@ module Engine
       module Step
         class Track < Engine::Step::Track
           def process_lay_tile(action)
+            medium_city = @game.medium_city?(action.hex)
+
             lay_tile_action(action)
 
-            action.hex.remove_assignment!('boomtown') if action.hex.assigned?('boomtown')
-
-            if Engine::Game::G1832::Game::BOOMTOWN_HEXES.include?(action.hex.id) && action.hex.tile.color == :white
-              action.hex.assign!('boomtown')
-            end
+            action.hex.remove_assignment!('boomtown')
+            action.hex.assign!('boomtown') if medium_city
 
             pass! unless can_lay_tile?(action.entity)
           end

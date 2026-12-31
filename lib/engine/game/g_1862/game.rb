@@ -554,6 +554,7 @@ module Engine
           @global_stops = nil
           @deferred_rust = []
           @merging = nil
+          @token_placement_order = []
           @london_nodes = LONDON_HEXES.map do |h|
             hex_by_id(h).tile.nodes.find { |n| n.offboard? && n.groups.include?('London') }
           end
@@ -866,7 +867,7 @@ module Engine
           if city.tokenable?(corporation, free: true)
             # still a slot, use it
             token = corporation.find_token_by_type
-            city.place_token(corporation, token)
+            place_token!(city, corporation, token)
             remove_marker(corporation)
             graph.clear
             @log << "#{corporation.name} places home token on #{hex.name}"
@@ -877,15 +878,32 @@ module Engine
             @round.clear_cache!
           else
             # displace existing token
-            old_token = city.tokens.last
+            old_token = most_recently_placed_token(city)
             old_token.remove!
             new_token = corporation.find_token_by_type
-            city.exchange_token(new_token)
+            place_token!(city, corporation, new_token)
             remove_marker(corporation)
             graph.clear
             @log << "#{corporation.name} replaces #{old_token.corporation.name} token on #{hex.name} "\
                     'with home token'
           end
+        end
+
+        def place_token!(city, corporation, token, **)
+          city.place_token(corporation, token, **)
+          record_token_placement!(token)
+        end
+
+        def record_token_placement!(token, swapped_for: nil)
+          @token_placement_order.delete(token)
+          return @token_placement_order << token unless swapped_for
+
+          @token_placement_order[@token_placement_order.index(swapped_for)] = token
+        end
+
+        def most_recently_placed_token(city)
+          @token_placement_order.select!(&:city)
+          @token_placement_order.reverse.find { |token| token.city == city }
         end
 
         # Determine if an available legal upgrade for this hex has an additional slot
@@ -2397,6 +2415,7 @@ module Engine
           @log << "Replaced #{nonsurvivor.name} token in #{city.hex.id} with #{survivor.name} token"
           new_token.place(city)
           city.tokens[city.tokens.find_index(old_token)] = new_token
+          record_token_placement!(new_token, swapped_for: old_token)
           nonsurvivor.tokens.delete(old_token)
         end
 

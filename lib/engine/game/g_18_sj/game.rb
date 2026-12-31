@@ -693,6 +693,7 @@ module Engine
 
           @sj.tokens.each { |t| t.type = :neutral }
           @sj_tokens_passable = true
+          clear_graph
         end
 
         def make_sj_tokens_impassable
@@ -700,6 +701,7 @@ module Engine
 
           @sj.tokens.each { |t| t.type = :blocking }
           @sj_tokens_passable = false
+          clear_graph
         end
 
         def require_automa_trains(entity)

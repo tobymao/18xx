@@ -239,6 +239,7 @@ AUTO_ACTIONS_TEST_CASES = [
    [[7, 'buy_to_float', [
     'Auto Buy Shares',
     'KO',
+    'Unconditionally Buy',
    ]]],
    ['1817',
     15_528,
@@ -265,6 +266,20 @@ describe 'Assets' do
 
   def render(titles: :all, **needs)
     assets_for(titles).html('assets/app/app.rb', titles: titles, **needs)
+  end
+
+  def run_1889_script(body, action: nil)
+    data = JSON.parse(File.read('public/fixtures/1889/314.json')).merge('loaded' => true)
+    yield data if block_given?
+    script = <<~RUBY
+      # backtick_javascript: true
+      require 'app'
+      require_tree 'engine/game/g_1889'
+      `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? #{action.to_json} : null } }`
+      game_data = JSON.parse(#{data.to_json.inspect})
+      #{body}
+    RUBY
+    subject.context(['1889']).eval(Opal.compile(script))
   end
 
   describe '#lib_metadata' do
@@ -385,6 +400,31 @@ describe 'Assets' do
       expect(gray[icon_position, 1]).to eq('-35 -60.62')
     end
 
+    it 'renders a hex token with the simple logo when simple logos are enabled' do
+      script = <<~RUBY
+        # backtick_javascript: true
+        require_tree 'engine/game/g_18_usa'
+        `localStorage._data = {}`
+        `localStorage.getItem = function(key) { return localStorage._data[key] || null }`
+        `localStorage.setItem = function(key, value) { localStorage._data[key] = value }`
+        game = Engine::Game::G18USA::Game.new(%w[Alice Bob], id: 1, seed: 1)
+        corp = Engine::Corporation.new(sym: 'MP', name: 'Missouri Pacific', logo: '18_usa/MP',
+                                       simple_logo: '18_usa/MP.alt', tokens: [0], type: :normal)
+        hex = Engine::Hex.new('A27', layout: :flat, tile: Engine::Tile.from_code('X', :red, 'offboard=revenue:10'))
+        hex.x = 0
+        hex.y = 0
+        hex.place_token(Engine::Token.new(corp))
+        [false, true].map do |simple_logos|
+          Lib::Storage['simple_logos_18USA'] = simple_logos
+          View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+        end
+      RUBY
+      full_logo, simple_logo = subject.context(['18USA']).eval(Opal.compile(script))
+
+      expect(full_logo).to include('href="/logos/18_usa/MP.svg"')
+      expect(simple_logo).to include('href="/logos/18_usa/MP.alt.svg"')
+    end
+
     it 'keeps Montréal location names and upgrade costs clear on 1822CA tiles' do
       script = <<~RUBY
         require_tree 'engine/game/g_1822'
@@ -458,6 +498,22 @@ describe 'Assets' do
         expect(html).to include('translate(-13 -13)"><g transform="translate(-44 31)">')
       end
       expect(htmls.last).to include('translate(-13 -13)"><g transform="translate(60 0)">')
+    end
+
+    it 'keeps the 18ESP L96 mine symbol clear of the revenue circle' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_esp'
+        game = Engine::Game::G18ESP::Game.new(%w[Alice Bob Carol], id: 1, seed: 1)
+        tile = game.tile_by_id('L96-0').dup
+        hex = Engine::Hex.new('A1', layout: :flat, tile: tile)
+        View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+      RUBY
+      html = subject.context(['18ESP']).eval(Opal.compile(script))
+
+      expect(html).to include(
+        '<g transform="translate(20.09 11.6)"><g transform="rotate(390)">'\
+        '<g transform="translate(38 0) rotate(0)"><text class="tile__text" transform="scale(1.5), rotate(-390)">⚒'
+      )
     end
 
     it 'renders the 18OE map and market with a supported player count' do
@@ -755,7 +811,8 @@ describe 'Assets' do
         },
       }
 
-      expect(render(app_route: '/game/1', **needs)).to include('Takamatsu E-Railroad')
+      expect(render(app_route: '/game/1', **needs)).to include('Takamatsu E-Railroad', '/game/next?from=1')
+      expect(render(app_route: '/game/1', **needs, user: nil)).not_to include('/game/next')
       expect(render(app_route: '/game/1#entities', **needs)).to include('entities', 'Player 1', 'Awa Railroad')
       expect(render(app_route: '/game/1#map', **needs)).to include('Kotohira')
       expect(render(app_route: '/game/1#market', **needs)).to include('The Bank', 'Cash', 'Par value')
@@ -764,6 +821,17 @@ describe 'Assets' do
       expect(render(app_route: '/game/1#spreadsheet', **needs)).to include('Value')
       expect(render(app_route: '/game/1#tools', **needs)).to include('Clone Game')
       expect(render(app_route: '/game/1#auto', **needs)).to include('Auto Actions')
+    end
+
+    it 'shows each player their own certificate limit in the spreadsheet' do
+      fixture = JSON.parse(File.read('public/fixtures/1835/swap_to.json'))
+      data = fixture.merge('actions' => fixture['actions'].take_while { |action| action['id'] <= 678 })
+      html = render(titles: [fixture['title']], app_route: '/game/1#spreadsheet',
+                    game_data: data, user: { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } })
+
+      certs_row = html[%r{<tr[^>]*><th class="left">Certs.*?</tr>}]
+      expect(certs_row).to include('>Certs<', '14/20', '20/21', '16/20')
+      expect(certs_row).not_to include('Certs/19', 'color: red')
     end
 
     it 'shows remaining track rights and removed regionals in the first 18OE stock round' do
@@ -1491,21 +1559,89 @@ describe 'Assets' do
     end
   end
 
+  describe 'review from your last turn' do
+    def run_history_script(body, action: nil)
+      needs = <<~RUBY
+        user = game_data['players'].first.merge('settings' => { 'consent' => true })
+        needs = { app_route: '/game/314', game_data: game_data, user: user }
+      RUBY
+      run_1889_script(needs + body, action: action) do |data|
+        submitter_id = data['players'].first['id']
+        data['actions'].each { |a| a['user'] = (a['id'] % 10).zero? ? submitter_id : nil }
+      end
+    end
+
+    it 'links to the last move the user submitted' do
+      html = run_history_script('App.html(**needs)', action: '95')
+      link = html[%r{<a[^>]*id="hist_Shift\+ArrowLeft"[^>]*>Review from My Last Turn</a>}]
+
+      expect(link).to include('href="/game/314?action=450"')
+    end
+
+    it 'counts a move as yours before the server has saved it' do
+      results = run_history_script(<<~RUBY)
+        next_move = game_data['actions'][95]
+        game_data['actions'] = game_data['actions'].first(95)
+        game = Engine::Game.load(game_data)
+        user = { 'id' => game.valid_actors(Engine::Action::Base.action_from_h(next_move, game)).first.id }
+        game_data['actions'].each { |action| action['user'] = user['id'] }
+        posted = []
+        connection = Object.new
+        connection.define_singleton_method(:post) { |_url, params| posted << params['type'] }
+        page = Class.new(Snabberb::Component) do
+          include View::Game::Actionable
+          def store(*, **); end
+        end
+        needs = { app_route: '/game/314', game: game, game_data: game_data, user: user }
+        master_mode_lines = -> { game.log.count { |line| line.message.to_s.include?('Master Mode') } }
+        lines_before = master_mode_lines.call
+        page.new(nil, connection: connection, **needs).process_action(Engine::Action::Base.action_from_h(next_move, game))
+        links = -> { View::Game::HistoryControls.html(**needs).scan('Review from My Last Turn').size }
+        after_mine = links.call
+        game_data['actions'].last['user'] = 0
+        [posted, game_data['actions'].size, after_mine, links.call, master_mode_lines.call - lines_before].to_n
+      RUBY
+
+      expect(results).to eq([['dividend'], 96, 0, 1, 0])
+    end
+
+    it 'takes over Shift and the left arrow only when there is a link to follow' do
+      results = run_history_script(<<~RUBY)
+        `globalThis.clicked = []`
+        `globalThis.document = {
+          activeElement: { localName: 'div' },
+          getElementById: function(id) {
+            return linked && id == 'hist_Shift+ArrowLeft' ? { click: function() { clicked.push(id) } } : null
+          },
+        }`
+        page = View::GamePage.new(nil, **needs)
+        prevented = [true, false].map do |linked|
+          `globalThis.linked = \#{linked}`
+          event = `{
+            key: 'ArrowLeft',
+            prevented: false,
+            getModifierState: function(name) { return name == 'Shift' },
+            preventDefault: function() { this.prevented = true },
+          }`
+          page.hotkey_check(event)
+          `event.prevented`
+        end
+        [prevented, `clicked`].to_n
+      RUBY
+
+      expect(results).to eq([[true, false], ['hist_Shift+ArrowLeft']])
+    end
+  end
+
   describe 'live updates' do
     def subscribed_paths(search)
-      data = JSON.parse(File.read('public/fixtures/1889/314.json')).merge('loaded' => true)
-      script = <<~RUBY
-        # backtick_javascript: true
-        require 'app'
-        require_tree 'engine/game/g_1889'
-        `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? #{search.to_json} : null } }`
+      run_1889_script(<<~RUBY, action: search)
         paths = []
         connection = Object.new
         connection.define_singleton_method(:subscribe) { |path, &_block| paths << path }
-        App.html(connection: connection, app_route: '/game/314', game_data: JSON.parse(#{data.to_json.inspect}))
+        App.html(connection: connection, app_route: '/game/314', game_data: game_data)
         paths.to_n
       RUBY
-      subject.context(['1889']).eval(Opal.compile(script))
     end
 
     it 'subscribes to the game from its current action' do
@@ -1518,11 +1654,12 @@ describe 'Assets' do
   end
 
   describe 'AutoRouter#compute' do
-    def run_autorouter_script(body, at_action: 374)
-      data = File.read('public/fixtures/1889/962.json')
+    def run_autorouter_script(body, at_action: 374, fixture: '1889/962', titles: ['1889'])
+      data = File.read("public/fixtures/#{fixture}.json")
+      requires = titles.map { |title| "require_tree 'engine/game/#{Engine.meta_by_title(title).fs_name}'" }.join("\n")
       script = <<~RUBY
         # backtick_javascript: true
-        require_tree 'engine/game/g_1889'
+        #{requires}
         `globalThis.performance = { now: function() { return Date.now(); } }`
         `globalThis.pendingFrames = []`
         `globalThis.requestAnimationFrame = function(callback) { pendingFrames.push(callback); return pendingFrames.length; }`
@@ -1559,7 +1696,7 @@ describe 'Assets' do
         graph = game.graph_for_entity(corp)
         #{body}
       RUBY
-      subject.context(['1889']).eval(Opal.compile(script))
+      assets_for(titles).context(titles).eval(Opal.compile(script))
     end
 
     it 'walks one slow start node per frame after the paint, and finds the same routes as #path' do
@@ -1621,6 +1758,116 @@ describe 'Assets' do
       expect(callback_result['running_callbacks']).to be > 0
       expect(callback_result['routes']).to match_array(expected)
       expect(callback_result['running']).to be(false)
+    end
+
+    [
+      ['adds connection and coal bonuses to the total in 18NY 1st Edition',
+       '18NY1stEdition/18NY1stEdition_game_end_bank', 653, ['18NY', '18NY 1st Edition'], 620],
+      ['adds connection and coal bonuses to the total in 18NY', '18NY/110841', 1402, ['18NY'], 500],
+    ].each do |description, fixture, at_action, titles, expected|
+      it "finds the best routes when the game #{description}" do
+        result = run_autorouter_script(<<~RUBY, at_action: at_action, fixture: fixture, titles: titles)
+          result = `{ revenue: null }`
+          `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+
+          router = Engine::AutoRouter.new(game)
+          router.compute(corp, route_timeout: 1_000_000, callback: lambda { |routes|
+            `result.revenue = \#{game.routes_revenue(routes)}` unless router.running
+          })
+          result
+        RUBY
+
+        expect(result['revenue']).to eq(expected)
+      end
+    end
+
+    it 'reports an error from a game while preparing the search, stops, and calls back once' do
+      result = run_autorouter_script(<<~RUBY)
+        result = `{ flashes: null, running: null, callbacks: 0, routes: null }`
+        `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+        game.define_singleton_method(:routes_revenue) { |_| raise StandardError, 'broken setup' }
+
+        flashes = []
+        router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+        router.compute(corp, callback: lambda { |routes|
+          `result.callbacks += 1`
+          `result.flashes = \#{flashes}`
+          `result.running = \#{router.running}`
+          `result.routes = \#{routes.size}`
+        })
+        result
+      RUBY
+
+      expect(result['flashes']).to contain_exactly(
+        match(/\AAuto route selection failed to complete \(.*broken setup\)\z/)
+      )
+      expect(result['running']).to be(false)
+      expect(result['callbacks']).to eq(1)
+      expect(result['routes']).to eq(0)
+    end
+
+    it 'reports an error from a game during the route search, stops, and calls back once' do
+      result = run_autorouter_script(<<~RUBY)
+        result = `{ flashes: null, running: null, callbacks: 0, routes: null }`
+        `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+        flashes = []
+        router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+        searching = false
+        real_revenue = router.method(:real_revenue)
+        router.define_singleton_method(:real_revenue) do |routes|
+          searching = true
+          real_revenue.call(routes)
+        end
+        routes_revenue = game.method(:routes_revenue)
+        game.define_singleton_method(:routes_revenue) do |routes|
+          raise StandardError, 'broken search' if searching
+
+          routes_revenue.call(routes)
+        end
+        router.compute(corp, callback: lambda { |routes|
+          `result.callbacks += 1`
+          `result.flashes = \#{flashes}`
+          `result.running = \#{router.running}`
+          `result.routes = \#{routes.size}`
+        })
+        result
+      RUBY
+
+      expect(result['flashes']).to contain_exactly(
+        match(/\AAuto route selection failed to complete \(.*broken search\)\z/)
+      )
+      expect(result['running']).to be(false)
+      expect(result['callbacks']).to eq(1)
+      expect(result['routes']).to eq(0)
+    end
+
+    it 'reports an error from the final route revenue calculation, stops, and calls back once' do
+      result = run_autorouter_script(<<~RUBY)
+        result = `{ flashes: null, running: null, callbacks: 0, routes: null }`
+        `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+        flashes = []
+        router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+        routes_revenue = game.method(:routes_revenue)
+        game.define_singleton_method(:routes_revenue) do |routes|
+          raise StandardError, 'broken final revenue' unless router.running
+
+          routes_revenue.call(routes)
+        end
+        router.compute(corp, route_timeout: 1_000_000, callback: lambda { |routes|
+          `result.callbacks += 1`
+          `result.flashes = \#{flashes}`
+          `result.running = \#{router.running}`
+          `result.routes = \#{routes.size}`
+        })
+        result
+      RUBY
+
+      expect(result['flashes']).to contain_exactly(
+        match(/\AAuto route selection failed to complete \(.*broken final revenue\)\z/)
+      )
+      expect(result['running']).to be(false)
+      expect(result['callbacks']).to eq(1)
+      expect(result['routes']).to be > 0
     end
 
     it 'stops walking between frames once stopped mid-walk' do

@@ -165,3 +165,49 @@ module Engine
     end
   end
 end
+
+module Engine
+  describe Game::G1832::Game, 'P4 and the Central of Georgia from the initial auction' do
+    let(:game) { Game::G1832::Game.new(%w[a b c]) }
+    let(:london) { game.london_company }
+    let(:cg) { game.corporation_by_id('CG') }
+    let(:par_price) { game.stock_market.par_prices.find { |p| p.price == 100 } }
+
+    def exchange_step
+      game.round.steps.find { |s| s.is_a?(Game::G1832::Step::Exchange) }
+    end
+
+    def next_cg_share
+      ShareBundle.new(cg.ipo_shares.reject(&:president).first)
+    end
+
+    def own_london
+      london.owner&.companies&.delete(london)
+      london.owner = game.current_entity
+      game.current_entity.companies << london
+    end
+
+    before do
+      game.par_corporation(cg, par_price)
+      cg.ipoed = true
+      game.share_pool.buy_shares(game.players.first, ShareBundle.new([cg.presidents_share]), exchange: :free)
+      game.send(:next_round!)
+      own_london
+    end
+
+    it 'can be bought with P4 in the first stock round' do
+      expect(game.round).to be_stock
+      expect(game.london_can_invest_in?(cg)).to be(true)
+      expect(exchange_step.can_exchange?(london, next_cg_share)).to be(true)
+    end
+
+    it 'cannot be bought with P4 in a later stock round' do
+      first_round = game.round
+      game.send(:next_round!) until game.round.stock? && game.round != first_round
+      own_london
+
+      expect(game.london_can_invest_in?(cg)).to be(false)
+      expect(exchange_step.can_exchange?(london, next_cg_share)).to be(false)
+    end
+  end
+end
