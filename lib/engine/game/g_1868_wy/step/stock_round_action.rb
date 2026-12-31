@@ -131,6 +131,8 @@ module Engine
             return false if entity != @exchanger.owner && !(entity == @exchanger && current_entity == @exchanger.owner)
 
             bundle ||= @game.up_double_share.to_bundle
+            return false unless bundle.shares == [@game.up_double_share]
+
             can_gain?(entity.owner, bundle, exchange: true)
           end
 

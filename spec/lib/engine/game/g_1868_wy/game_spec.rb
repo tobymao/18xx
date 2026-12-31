@@ -129,6 +129,16 @@ describe Engine::Game::G1868WY::Game do
         expect(game.active_step.actions(player)).to include('sell_shares')
       end
 
+      it 'does not exchange the private for any other share' do
+        game = fixture_at_action(39, clear_cache: true)
+        company = game.company_by_id('P11')
+        share = game.union_pacific.ipo_shares.find(&:buyable)
+
+        game.process_action(Engine::Action::BuyShares.new(company, shares: share))
+
+        expect(game.exception.message).to eq('Cannot exchange P11 for UP')
+      end
+
       it 'disables auto buy when the owner cannot buy the reserved UP share' do
         game = fixture_at_action(39, clear_cache: true)
         player = game.company_by_id('P11').owner
