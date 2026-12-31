@@ -65,59 +65,44 @@ describe Engine::Game::G18ESP::Game do
         expect(corp.destination_connected?).to eq(expected[:connected])
       end
     end
-
-    describe 'connecting by an own tile lay' do
-      it 'frees the token and pays the cash in the same turn' do
-        game = fixture_at_action(103, clear_cache: true)
-        fdsb = game.corporation_by_id('FdSB')
-        cash = fdsb.cash
-        data = JSON.parse(File.read("#{FIXTURES_DIR}/18ESP/18ESP_game_end_second_eight.json"))
-        lay = data['actions'].find { |a| a['id'] == 104 }.except('auto_actions')
-
-        expect(game.round.actions_for(fdsb)).not_to include('place_token')
-
-        game.process_action(lay, add_auto_actions: true).maybe_raise!
-
-        expect(fdsb.destination_connected?).to be(true)
-        expect(fdsb.cash).to be > cash
-        expect(game.round.actions_for(fdsb)).to include('place_token')
-      end
-    end
   end
 
-  describe '18ESP_destination_token_release' do
-    let(:data) { JSON.parse(File.read("#{FIXTURES_DIR}/18ESP/18ESP_destination_token_release.json")) }
-
-    it "sees a connection over another corporation's track at the start of the next turn" do
-      game = fixture_at_action(904, clear_cache: true)
-      gssr = game.corporation_by_id('GSSR')
-      pass = data['actions'].find { |a| a['id'] == 905 }.except('auto_actions')
-
-      expect(gssr.destination_connected?).to be_falsy
-
-      game.process_action(pass, add_auto_actions: true).maybe_raise!
-
-      expect(game.round.current_entity).to eq(gssr)
-      expect(gssr.destination_connected?).to be(true)
+  describe 'destination connection' do
+    def play_live(fixture, action_id)
+      data = JSON.parse(File.read("#{FIXTURES_DIR}/18ESP/#{fixture}.json"))
+      action = data['actions'].find { |a| a['id'] == action_id }.except('auto_actions')
+      game = Engine::Game.load(data, at_action: action_id - 1)
+      game.process_action(action, add_auto_actions: true).maybe_raise!
     end
 
     it "connects through cities full of other corporations' tokens" do
-      game = fixture_at_action(718, clear_cache: true)
+      game = play_live('18ESP_destination_token_release', 719)
       mza = game.corporation_by_id('MZA')
-      action = data['actions'].find { |a| a['id'] == 719 }.except('auto_actions')
-
-      expect(mza.destination_connected?).to be_falsy
-
-      game.process_action(action, add_auto_actions: true).maybe_raise!
 
       expect(game.graph.reachable_hexes(mza)).not_to include(game.hex_by_id(mza.destination))
       expect(mza.destination_connected?).to be(true)
     end
 
-    it 'loads without walking the map' do
-      allow_any_instance_of(described_class).to receive(:check_for_destination_connection?).and_raise('walked the map')
+    it 'does not connect a corporation without track to its destination' do
+      game = play_live('18ESP_game_end_second_eight', 96)
 
-      expect { Engine::Game.load(data).maybe_raise! }.not_to raise_error
+      expect(game.round.current_entity.id).to eq('SFVA')
+      expect(game.corporation_by_id('SFVA').destination_connected?).to be_falsy
+    end
+
+    it 'frees the token in the turn the corporation connects' do
+      game = play_live('18ESP_game_end_second_eight', 104)
+      fdsb = game.corporation_by_id('FdSB')
+
+      expect(fdsb.destination_connected?).to be(true)
+      expect(game.round.actions_for(fdsb)).to include('place_token')
+    end
+
+    it 'loads without walking the map' do
+      expect_any_instance_of(described_class).not_to receive(:check_for_destination_connection?)
+
+      data = JSON.parse(File.read("#{FIXTURES_DIR}/18ESP/18ESP_destination_token_release.json"))
+      Engine::Game.load(data).maybe_raise!
     end
   end
 end

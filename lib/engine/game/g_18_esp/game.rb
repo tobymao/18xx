@@ -325,7 +325,7 @@ module Engine
         end
 
         def operating_round(round_num)
-          Engine::Round::Operating.new(self, [
+          G18ESP::Round::Operating.new(self, [
             Engine::Step::Bankrupt,
             G18ESP::Step::CheckDestinationConnection,
             Engine::Step::Assign,
@@ -737,17 +737,15 @@ module Engine
         end
 
         def check_for_destination_connection?(entity)
-          hex_by_id(entity.destination).tile.nodes.each do |node|
+          return false if !entity&.corporation? || entity.destination_connected?
+          return false unless (destination = hex_by_id(entity.destination))
+
+          destination.tile.nodes.each do |node|
             node.walk do |path|
               return true if path.nodes.any? { |path_node| path_node.city? && path_node.tokened_by?(entity) }
             end
           end
           false
-        end
-
-        def clear_graph_for_entity(entity)
-          super
-          @round.check_destination = true if @round.respond_to?(:check_destination)
         end
 
         def check_offboard_goal(entity, routes)
@@ -1079,7 +1077,7 @@ module Engine
 
           @opened_mountain_passes << pass_hax.id
           pass_tile.cities.first.remove_tokens!
-          clear_graph_for_entity(entity)
+          @graph.clear
 
           entity_name = p4_ability ? "#{entity.name} (#{p4.name})" : entity.name
 
@@ -1125,7 +1123,6 @@ module Engine
 
           # close corp
           close_corporation(minor)
-          clear_graph_for_entity(corporation)
         end
 
         def close_corporation(corporation, quiet: false)

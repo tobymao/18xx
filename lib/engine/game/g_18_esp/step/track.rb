@@ -84,6 +84,10 @@ module Engine
             @game.consume_mountain_pass_hint!(action.entity)
           end
 
+          def reactivate_for_token!
+            @passed = false unless @tokened
+          end
+
           def skip!
             pass!
           end
