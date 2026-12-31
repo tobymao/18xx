@@ -279,6 +279,7 @@ module Engine
         left = nil
         right = nil
         last_left = nil
+        # Use the walk's starting city to orient a two-city path on the first tile.
         last_right = node
 
         paths.each do |path|
