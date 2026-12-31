@@ -103,6 +103,22 @@ module Engine
       expect(moves(play(game, original[26])).size).to eq(14)
     end
 
+    it 'still offers a single later move when the turn has more moves than before' do
+      game = play(undo(game_at(27), action_id: 23), *original.values_at(24, 25), extra_train)
+      game = play(game, extra_train.merge('train' => '2-3'))
+
+      expect(moves(game).map { |move| move['type'] }).to eq(['par'])
+    end
+
+    it 'does not offer the same moves again once they are replayed or entered by hand' do
+      game = buy_extra_train(undo(game_at(46), action_id: 25))
+      replayed = play(game.clone(game.raw_actions), *described_class.new(game).actions)
+      by_hand = play(game, *(27..43).map { |id| original[id] }, original[44].merge('train' => '2-3'))
+
+      expect(moves(replayed)).to be_empty
+      expect(moves(by_hand).map { |move| move['type'] }).to eq(%w[buy_train pass])
+    end
+
     it 'can undo and replay again inside the replayed moves' do
       game = buy_extra_train(undo(game_at(46), action_id: 25))
       game = play(game, *described_class.new(game).actions)
@@ -131,6 +147,22 @@ module Engine
     it 'offers nothing when a later sale would pay another price' do
       sale = original[53].merge('type' => 'sell_shares', 'shares' => ['KO_1'], 'percent' => 10)
       game = play(undo(game_at(56), action_id: 52), sale, original[54])
+
+      expect(moves(game)).to be_empty
+    end
+
+    it 'offers nothing when a company would buy back its share at another price' do
+      game = Game.load(fixture('18LosAngeles1/hs_srwgrtvq_1602711223'), at_action: 186)
+      dividend = game.raw_actions.find { |action| action['id'] == 163 }
+      game = play(undo(game, action_id: 162), dividend.merge('kind' => 'withhold'))
+
+      expect(moves(game)).to be_empty
+    end
+
+    it 'offers nothing when a later token would have another cost' do
+      game = Game.load(fixture('1858/1858-quick-start-a'), at_action: 1026)
+      token = game.raw_actions.find { |action| action['id'] == 905 }
+      game = play(undo(game, action_id: 904), token.merge('city' => '707-0-0', 'slot' => 0, 'cost' => 80))
 
       expect(moves(game)).to be_empty
     end
@@ -164,7 +196,7 @@ module Engine
       expect(log['entity']).to eq(90)
       expect(log['message']).to eq(
         'undid moves and changed what KO did. Now: KO buys a 2 train for ¥80 from The Depot. '\
-        'Later moves replayed by Player 1: 20.'
+        'Player 1 replayed the 20 moves after it.'
       )
     end
   end
