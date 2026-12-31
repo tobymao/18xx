@@ -1004,10 +1004,15 @@ module Engine
         end
 
         def calculate_mill_bonus(route)
+          { route: route, revenue: mill_bonus?(route) ? mill_bonus_amount : 0 }
+        end
+
+        def mill_bonus?(route)
           mill_hex = route.hexes.find { |hex| mill_hex?(hex) }
-          counted = mill_hex && (train_type(route.train) != :etrain ||
-                                 mill_hex.tile.cities[0].tokened_by?(route.train.owner))
-          { route: route, revenue: counted ? mill_bonus_amount : 0 }
+          return false unless mill_hex
+          return true if train_type(route.train) == :normal
+
+          mill_hex.tile.cities[0].tokened_by?(route.train.owner)
         end
 
         def lumber_baron_bonus(routes)
