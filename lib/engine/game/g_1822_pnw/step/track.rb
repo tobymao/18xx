@@ -12,8 +12,12 @@ module Engine
             entities = Array(entity_or_entities)
             entity, *_combo_entities = entities
 
-            return nil if @game.tokencity?(hex) && (!get_tile_lay(entity) & [:upgrade])
-            return true if @game.can_hold_builder_cubes?(hex.tile) && @game.graph.connected_hexes(entity)[hex]
+            tile_lay = get_tile_lay(entity)
+            return nil if @game.tokencity?(hex) && (!tile_lay & [:upgrade])
+            if tile_lay&.[](:lay) && @game.can_hold_builder_cubes?(hex.tile) && @game.graph.connected_hexes(entity)[hex]
+              return true
+            end
+
             return nil if hex.tile.icons.any? { |i| i.name.start_with?('mountain') }
 
             super
@@ -30,7 +34,7 @@ module Engine
           def legal_tile_rotation?(entity_or_entities, hex, tile)
             return true if hex.tile.name == tile.name && hex.tile.rotation == tile.rotation
             return true if tile == @game.cube_tile
-            return true if @game.legal_city_and_town_tile(hex, tile)
+            return true if @game.legal_city_and_town_tile?(hex, tile)
 
             super
           end

@@ -37,10 +37,10 @@ module Engine
             name: 'Charbonnages du Hainaut',
             value: 50,
             revenue: 10,
-            desc: 'Owning corporation may place a tile and station token in the CdH hex J8 for only the F60 cost of'\
-                  ' the mountain. The track is not required to be connected to existing track of this corporation (or any'\
-                  ' corporation), and can be used as a teleport. The hex must be empty to use this ability. This counts as'\
-                  " the corporation's track lay for that turn. Blocks hex J8 while owned by player.",
+            desc: 'Owning corporation may place a tile and station token in the CdH hex J8 for only the F60 cost of '\
+                  'the mountain. The track is not required to be connected to existing track of this corporation (or any '\
+                  'corporation), and can be used as a teleport. The hex must be empty to use this ability. This counts as '\
+                  "the corporation's track lay for that turn. Blocks hex J8 while owned by player.",
             sym: 'CdH',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: ['J8'] },
                         {
@@ -57,8 +57,8 @@ module Engine
             name: 'Régie des Postes',
             value: 70,
             revenue: 15,
-            desc: 'Owning Corporation may place the +"20" token on any City or Town. The value of the location is '\
-                  ' increased by F20 for each and every time that Corporation\'s trains visit it',
+            desc: 'Owning Corporation may place the +"20" token on any City or Town. The value of the location is  '\
+                  'increased by F20 for each and every time that Corporation\'s trains visit it',
             sym: 'RdP',
             abilities: [
               {

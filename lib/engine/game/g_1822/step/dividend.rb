@@ -80,7 +80,7 @@ module Engine
           end
 
           def log_run_payout(entity, kind, revenue, subsidy, _action, payout)
-            @log << "#{entity.name} runs for #{@game.format_currency(revenue)} and pays half" if kind == 'half'
+            @log << "#{entity.name} runs for #{@game.format_currency(revenue)} and pays half" if kind == :half
 
             withhold = payout[:corporation]
             if withhold.positive?

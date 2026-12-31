@@ -5,6 +5,7 @@ require_relative 'map'
 require_relative 'meta'
 require_relative 'step/special_track'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -13,14 +14,7 @@ module Engine
         include_meta(G1889::Meta)
         include Entities
         include Map
-
-        register_colors(black: '#37383a',
-                        orange: '#f48221',
-                        brightGreen: '#76a042',
-                        red: '#d81e3e',
-                        turquoise: '#00a993',
-                        blue: '#0189d1',
-                        brown: '#7b352a')
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '¥%s'
 

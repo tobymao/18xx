@@ -24,13 +24,13 @@ module Engine
           end
 
           def available_hex(entity, hex)
-            return available_hex_mill(entity, hex) if @game.mill_company?(entity)
+            return available_hex_mill?(entity, hex) if @game.mill_company?(entity)
             return available_hex_ski(entity, hex) if @game.ski_company?(entity)
 
             super
           end
 
-          def available_hex_mill(entity, hex)
+          def available_hex_mill?(entity, hex)
             return false if @game.coal_hex?(hex)
             return false if @game.ski_hex?(hex)
 

@@ -8,6 +8,7 @@ module Engine
       attr_reader :cost, :terrains, :size
 
       def initialize(cost, terrains = nil, size = nil, loc: nil)
+        super()
         @cost = cost.to_i
         @terrains = terrains&.map(&:to_sym) || []
         @size = size&.to_i

@@ -69,7 +69,7 @@ module Engine
             @game.acquisition_candidates(entity)
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
         end

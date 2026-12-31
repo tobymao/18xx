@@ -10,7 +10,8 @@ module Engine
 
         HEXES = {
           white: {
-            ['C9'] => 'city=revenue:0,loc:0.5;label=C;upgrade=cost:10,terrain:cow_skull,size:40;upgrade=cost:10,terrain:water',
+            ['C9'] => 'city=revenue:0,loc:0.5;label=C;upgrade=cost:10,terrain:cow_skull,size:40,loc:e4;'\
+                      'upgrade=cost:10,terrain:water,loc:e3',
             %w[B16 H10] => 'city=revenue:0',
             ['H18'] => 'city=revenue:0;label=C;',
             ['M25'] => 'city=revenue:0;label=C;border=edge:2,type:mountain;border=edge:3,type:mountain',

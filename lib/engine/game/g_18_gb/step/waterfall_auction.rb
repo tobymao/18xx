@@ -28,14 +28,14 @@ module Engine
             return [] if @companies.empty?
             return [] if entity != current_entity
 
-            allowed_to_pass(entity) ? ACTIONS : ['bid']
+            allowed_to_pass?(entity) ? ACTIONS : ['bid']
           end
 
           def auction_restaged?
             @companies.any? { |company| company.discount.positive? }
           end
 
-          def allowed_to_pass(entity)
+          def allowed_to_pass?(entity)
             winning_bids = @companies.map { |company| highest_bid(company) }.select { |bid| bid }
             return true if winning_bids.size == @companies.size
             return true if auction_restaged?

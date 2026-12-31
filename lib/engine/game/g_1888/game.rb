@@ -5,6 +5,7 @@ require_relative '../base'
 require_relative 'entities'
 require_relative 'map'
 require_relative '../company_price_50_to_150_percent'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -14,14 +15,7 @@ module Engine
         include Entities
         include Map
         include CompanyPrice50To150Percent
-
-        register_colors(green: '#237333',
-                        red: '#d81e3e',
-                        blue: '#0189d1',
-                        lightBlue: '#a2dced',
-                        yellow: '#FFF500',
-                        orange: '#f48221',
-                        brown: '#7b352a')
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '¥%s'
 
@@ -132,7 +126,7 @@ module Engine
             name: 'D',
             distance: 999,
             price: 900,
-            num: 17,
+            num: 'unlimited',
             discount: { '4' => 200, '5' => 200, '6' => 200 },
           },
         ].freeze

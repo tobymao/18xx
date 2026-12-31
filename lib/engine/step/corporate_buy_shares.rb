@@ -54,21 +54,21 @@ module Engine
       end
 
       def can_buy_any_from_president?(entity)
-        return unless @game.class::CORPORATE_BUY_SHARE_ALLOW_BUY_FROM_PRESIDENT
+        return false unless @game.class::CORPORATE_BUY_SHARE_ALLOW_BUY_FROM_PRESIDENT
 
         entity.owner.shares.any? { |s| can_buy?(entity, s.to_bundle) }
       end
 
       def can_buy?(entity, bundle)
-        return unless bundle
-        return unless bundle.buyable
-        return unless bundle.corporation.ipoed
-        return if bundle.presidents_share
-        return if entity == bundle.corporation
+        return false unless bundle
+        return false unless bundle.buyable
+        return false unless bundle.corporation.ipoed
+        return false if bundle.presidents_share
+        return false if entity == bundle.corporation
 
         if @game.class::CORPORATE_BUY_SHARE_SINGLE_CORP_ONLY && bought?(entity) &&
             bundle.corporation != last_bought(entity)
-          return
+          return false
         end
 
         entity.cash >= bundle.price

@@ -11,7 +11,7 @@ module Engine
             return if @game.players.size != 3 && @game.players.size != 4
 
             num = @game.par_limit - @game.parred_corporations
-            "#{num} more corporation#{num == 1 ? '' : 's'} may be started"
+            "#{num} more corporation#{'s' unless num == 1} may be started"
           end
         end
       end

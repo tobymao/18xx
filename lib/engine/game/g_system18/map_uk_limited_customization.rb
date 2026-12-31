@@ -35,7 +35,7 @@ module Engine
           }
         end
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_uk_limited_game_hexes
           {
             gray: {
@@ -70,7 +70,6 @@ module Engine
             },
           }
         end
-        # rubocop:enable Layout/LineLength
 
         # DGN GFN PHX KKN SPX
         def map_uk_limited_game_corporations(corps)
@@ -157,7 +156,7 @@ module Engine
                   "( #{owners.map { |c, t| "#{c} x#{t}" }.join(', ')}) --"
         end
 
-        def map_uk_limited_upgrade_ignore_num_cities(from)
+        def map_uk_limited_upgrade_ignore_num_cities?(from)
           return false if from.cities.none?
           return false unless from.color == :white
 

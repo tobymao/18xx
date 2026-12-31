@@ -17,7 +17,8 @@ class Game < Base
       SELECT *
       FROM games
       WHERE status = '%<status>s'
-        AND (:title IS NULL OR :title = title)
+        AND (:titles IS NULL OR title = ANY(:titles))
+        AND (:mode IS NULL OR COALESCE((settings->>'is_async')::boolean, true) = (:mode = 'async'))
         AND NOT (status = 'new' AND COALESCE((settings->>'unlisted')::boolean, false))
       ORDER BY created_at DESC
       LIMIT #{QUERY_LIMIT}
@@ -33,7 +34,8 @@ class Game < Base
       LEFT JOIN user_games ug
         ON g.id = ug.id
       WHERE g.status = '%<status>s'
-        AND (:title IS NULL OR :title = g.title)
+        AND (:titles IS NULL OR g.title = ANY(:titles))
+        AND (:mode IS NULL OR COALESCE((g.settings->>'is_async')::boolean, true) = (:mode = 'async'))
         AND ug.id IS NULL
         AND NOT (g.status = 'new' AND COALESCE((settings->>'unlisted')::boolean, false))
       ORDER BY g.%<ordered_by>s DESC
@@ -53,13 +55,45 @@ class Game < Base
     FROM (
       SELECT g.*
       FROM games g
-      LEFT JOIN user_games ug
-        ON g.id = ug.id
-      WHERE (ug.id IS NOT NULL OR g.user_id = :user_id)
+      WHERE g.id IN (
+          SELECT id FROM user_games
+          UNION
+          SELECT id FROM games WHERE user_id = :user_id
+        )
         AND g.status IN :status
       ORDER BY g.id DESC
       LIMIT :limit
     ) personal_games
+  SQL
+
+  # The active game that has waited longest for the user. To avoid replaying each
+  # game, the wait starts at the last action by anyone else. Chat and Auto
+  # settings only count when they carry auto actions, which can end a turn. If
+  # nobody else has acted, the wait starts when the game was last updated.
+  # games.acting has no index, so start from the user's own games.
+  NEXT_FOR_USER_QUERY = <<~SQL
+    SELECT g.*
+    FROM game_users gu
+    JOIN games g
+      ON g.id = gu.game_id
+    LEFT JOIN LATERAL (
+      SELECT a.created_at
+      FROM actions a
+      WHERE a.game_id = g.id
+        AND a.user_id <> :user_id
+        AND (
+          (a.action->>'type' <> 'message' AND a.action->>'type' NOT LIKE 'program%')
+          OR a.action->>'auto_actions' IS NOT NULL
+        )
+      ORDER BY a.action_id DESC
+      LIMIT 1
+    ) last_action ON true
+    WHERE gu.user_id = :user_id
+      AND g.status = 'active'
+      AND g.acting @> ARRAY[:user_id]::integer[]
+      AND g.id <> :current_game_id
+    ORDER BY COALESCE(last_action.created_at, g.updated_at), g.id
+    LIMIT 1
   SQL
 
   # rubocop:disable Style/FormatString
@@ -82,25 +116,69 @@ class Game < Base
   SQL
   # rubocop:enable Style/FormatString
 
-  def self.home_games(user, **opts)
-    Bus.cache("home_games:#{user&.id}", ttl: 9, skip: !opts.empty?) do
-      kwargs = {
-        new_offset: opts['new'],
-        active_offset: opts['active'],
-        finished_offset: opts['finished'],
-      }.transform_values { |v| v&.to_i || 0 }
+  # Cap how deep offset paging can go -- well past any real page count, but finite
+  # so the cache key space can't be grown unbounded by arbitrary offsets.
+  HOME_OFFSET_MAX = 10_000
+  # Logged-out visitors get a far shallower cap: no anonymous session browses
+  # hundreds of pages deep, and the small cap keeps the shared (user-less) cache
+  # key space tiny, so walking offsets collapses onto a few cached pages instead
+  # of an endless stream of distinct, uncached DB queries.
+  ANON_OFFSET_MAX = 10
 
+  def self.home_games(user, **opts)
+    offset_max = user ? HOME_OFFSET_MAX : ANON_OFFSET_MAX
+    offsets = {
+      new_offset: opts['new'],
+      active_offset: opts['active'],
+      finished_offset: opts['finished'],
+    }.transform_values { |v| v.to_i.clamp(0, offset_max) }
+
+    # Normalize titles to the valid, sorted set (an all-invalid request still
+    # filters to nothing rather than falling back to every game).
+    requested = Array(opts['title']).map(&:strip).reject(&:empty?)
+    titles = requested.empty? ? nil : (requested & Engine::GAME_TITLES).sort
+
+    mode = opts['mode']&.strip
+    mode = nil unless %w[live async].include?(mode)
+
+    # Key the cache on the *normalized* query inputs so equivalent or junk params
+    # (e.g. "01" vs "1", unknown titles/modes) collapse to one key instead of
+    # minting an unbounded number of distinct entries.
+    key = [offsets.values, titles, mode]
+    Bus.cache("home_games:#{user&.id}:#{key}", ttl: 9) do
+      kwargs = offsets.dup
       kwargs[:user_id] = user.id if user
-      kwargs[:title] = opts['title'] != '' ? opts['title'] : nil
+      # Typed so an all-invalid request (empty array) still binds as text[] rather
+      # than raising IndeterminateDatatype; it just matches no rows.
+      kwargs[:titles] = titles && Sequel.pg_array(titles, :text)
+      kwargs[:mode] = mode
       kwargs[:status] = %w[new active]
       kwargs[:limit] = 1000
-      fetch(user ? LOGGED_IN_QUERY : LOGGED_OUT_QUERY, **kwargs).all.map(&:to_h)
+      to_h_safe(fetch(user ? LOGGED_IN_QUERY : LOGGED_OUT_QUERY, **kwargs).all)
     end
   end
 
   def self.profile_games(user)
     Bus.cache("profile_games:#{user.id}", ttl: 60) do
-      fetch(USER_QUERY, { user_id: user.id, status: %w[new active archived finished], limit: 100 }).all.map(&:to_h)
+      games = fetch(USER_QUERY, { user_id: user.id, status: %w[new active archived finished], limit: 100 })
+              .all
+              .reject { |g| g.status == 'new' && g.settings['unlisted'] }
+      to_h_safe(games)
+    end
+  end
+
+  def self.next_for_user(user, current_game_id)
+    return unless user
+
+    fetch(NEXT_FOR_USER_QUERY, user_id: user.id, current_game_id: current_game_id).first
+  end
+
+  def self.to_h_safe(games)
+    games.filter_map do |game|
+      game.to_h
+    rescue StandardError => e
+      warn "Skipping unloadable game #{game.id}: #{e}"
+      nil
     end
   end
 
@@ -125,6 +203,19 @@ class Game < Base
     finished_at&.to_i
   end
 
+  def acting_users(engine, users = ordered_players)
+    active_player_ids = engine.active_players_id
+    users.select { |u| active_player_ids.include?(u.id) }
+  end
+
+  def update_state_from_engine(engine, users = ordered_players)
+    acting = acting_users(engine, users)
+    self.round = engine.round.name
+    self.turn = engine.turn
+    self.acting = acting.map(&:id)
+    acting
+  end
+
   def archive!
     Action.where(game: self).delete
     settings.delete('pin')
@@ -136,7 +227,7 @@ class Game < Base
     update(archive_data)
   end
 
-  def to_h(include_actions: false, logged_in_user_id: nil)
+  def to_h(include_actions: false, logged_in_user_id: nil, admin: false)
     settings_h = settings.to_h
 
     # Move user settings and hide from other players
@@ -158,7 +249,7 @@ class Game < Base
       round: round,
       acting: acting.to_a,
       result: result.to_h,
-      actions: actions_h(include_actions: include_actions, logged_in_user_id: logged_in_user_id),
+      actions: actions_h(include_actions: include_actions, logged_in_user_id: logged_in_user_id, admin: admin),
       loaded: include_actions,
       created_at: created_at_ts,
       updated_at: updated_at_ts,
@@ -173,23 +264,22 @@ class Game < Base
 
   # Remove chat messages for players not in the game. Keeps the chat action (but
   # removes the `message` contents) if the action is the target for an undo, or
-  # if it has auto actions attached.
-  def actions_h(include_actions: false, logged_in_user_id: nil)
+  # if it has auto actions attached. Admins always see the full chat.
+  def actions_h(include_actions: false, logged_in_user_id: nil, admin: false)
     return [] unless include_actions
 
-    remove_messages = players.none? { |p| p.id == logged_in_user_id } && user_id != logged_in_user_id
+    remove_messages = !admin && players.none? { |p| p.id == logged_in_user_id } && user_id != logged_in_user_id
     undo_targets = actions.filter_map { |a| a.action['type'] == 'undo' && a.action['action_id'] }.to_set
 
     actions.filter_map do |db_action|
       action = db_action.to_h
       if remove_messages && action['type'] == 'message'
-        # rubocop:disable Style/GuardClause
+        # rubocop:disable-next Style/GuardClause
         if undo_targets.include?(action['id']) || (action['auto_actions'] && !action['auto_actions'].empty?)
           action['message'] = ''
         else
           next
         end
-        # rubocop:enable Style/GuardClause
       end
       action
     end

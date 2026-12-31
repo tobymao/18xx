@@ -8,9 +8,7 @@ unless ENV['RACK_ENV'] == 'production'
 
   # Specs
   RSpec::Core::RakeTask.new(:spec)
-  RuboCop::RakeTask.new do |task|
-    task.requires << 'rubocop-performance'
-  end
+  RuboCop::RakeTask.new
 
   desc 'Build the main JavaScript files'
   task :compile do
@@ -132,13 +130,13 @@ desc 'Profile loading data'
 task 'stackprof', [:json] do |_task, args|
   require 'stackprof'
   require_relative 'lib/engine'
-  starttime = Time.new
+  starttime = Time.now
   StackProf.run(mode: :cpu, out: 'stackprof.dump', raw: true, interval: 10) do
     10.times do
       Engine::Game.load(args[:json])
     end
   end
-  endtime = Time.new
+  endtime = Time.now
   puts "#{endtime - starttime} seconds"
 end
 
@@ -146,7 +144,7 @@ desc 'Migrate JSON'
 task 'migrate_json', [:json] do |_task, args|
   require_relative 'models'
   require_relative 'lib/engine'
-  require_relative 'migrate_game'
+  require_relative 'scripts/migrate_game'
   migrate_json(args[:json])
 end
 
@@ -219,7 +217,7 @@ task 'fixture_import', [:id] do |_task, args|
   retried = false
   begin
     game_id = args[:id].to_i
-    db_game = ::Game[game_id]
+    db_game = Game[game_id]
     raise "Cannot find game in local DB: #{game_id}" if db_game.nil?
 
     puts 'Found game in local DB'
@@ -259,4 +257,84 @@ task 'fixture_import', [:id] do |_task, args|
   format_fixture_json(filename, pretty: true)
 
   sh "git add '#{filename}'"
+end
+
+desc 'Refresh the upstream disposable email blocklist (preserves custom additions below the marker)'
+task 'disposable:refresh' do
+  require 'net/http'
+  require_relative 'lib/disposable_email'
+
+  url = URI('https://raw.githubusercontent.com/disposable-email-domains/' \
+            'disposable-email-domains/main/disposable_email_blocklist.conf')
+  upstream = Net::HTTP.get(url).strip
+  raise 'empty upstream response' if upstream.empty?
+
+  path = DisposableEmail::PATH
+  marker = DisposableEmail::MARKER
+
+  custom = "#{marker}\n"
+  if File.exist?(path)
+    lines = File.read(path).lines
+    idx = lines.index { |line| line.strip == marker }
+    custom = lines[idx..].join if idx
+  end
+
+  File.write(path, "#{upstream}\n#{custom}")
+  puts "Refreshed #{path}"
+end
+
+desc 'Mine the disposable list for shared MX backends (candidates for BANNED_MX_DOMAINS)'
+task 'disposable:mx_cluster', [:min] do |_task, args|
+  require 'resolv'
+  require_relative 'lib/disposable_email'
+
+  min = (args[:min] || 5).to_i
+  domains = File.foreach(DisposableEmail::PATH)
+                .map { |line| line.strip.downcase }
+                .reject { |d| d.empty? || d.start_with?('#') }
+                .uniq
+  parent = ->(host) { host.to_s.downcase.chomp('.').split('.').last(2).join('.') }
+
+  queue = Queue.new
+  domains.each { |d| queue << d }
+  counts = Hash.new { |h, k| h[k] = { n: 0, examples: [] } }
+  mutex = Mutex.new
+
+  workers = Array.new(40) do
+    Thread.new do
+      loop do
+        domain = begin
+          queue.pop(true)
+        rescue ThreadError
+          break
+        end
+        hosts = begin
+          Resolv::DNS.open do |dns|
+            dns.timeouts = 2
+            dns.getresources(domain, Resolv::DNS::Resource::IN::MX).map { |mx| mx.exchange.to_s }
+          end
+        rescue StandardError
+          []
+        end
+        next if hosts.empty?
+
+        mutex.synchronize do
+          hosts.map { |h| parent.call(h) }.uniq.each do |p|
+            counts[p][:n] += 1
+            counts[p][:examples] << domain if counts[p][:examples].size < 5
+          end
+        end
+      end
+    end
+  end
+  workers.each(&:join)
+
+  banned = DisposableEmail::BANNED_MX_DOMAINS
+  puts "# mx_backend | disposable_domains | examples  (>= #{min}; * already banned)"
+  counts.select { |_, v| v[:n] >= min }.sort_by { |_, v| -v[:n] }.each do |p, v|
+    puts "#{p} | #{v[:n]} | #{v[:examples].join(', ')}#{' *' if banned.include?(p)}"
+  end
+  puts "\nReview before adding -- EXCLUDE legit shared infra (cloudflare.net, google.com, " \
+       'mailgun.org, amazonaws.com, outlook.com, zoho.com, protonmail.ch, yandex.net, ovh.net, ' \
+       'registrar-servers.com, privateemail.com, above.com, hostedmxserver.com).'
 end

@@ -9,6 +9,7 @@ module Engine
       module Step
         class Track < Engine::Step::Track
           include G18Mag::Step::PayTile
+
           K_HEXES = %w[I2 H23 H27].freeze
           BUY_ACTION = %w[special_buy].freeze
 

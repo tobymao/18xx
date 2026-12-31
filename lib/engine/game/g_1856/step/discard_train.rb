@@ -70,8 +70,7 @@ module Engine
           end
 
           def national_discardable_trains
-            non_permanent_trains = @game.national.trains.select(&:rusts_on)
-            permanent_trains = @game.national.trains.reject(&:rusts_on)
+            non_permanent_trains, permanent_trains = @game.national.trains.partition(&:rusts_on)
             non_permanent_trains + (permanent_trains.size > 3 ? permanent_trains : [])
           end
         end

@@ -4,6 +4,7 @@ require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -12,14 +13,7 @@ module Engine
         include_meta(G18VA::Meta)
         include Entities
         include Map
-
-        register_colors(black: '#37383a',
-                        orange: '#f48221',
-                        brightGreen: '#76a042',
-                        red: '#d81e3e',
-                        turquoise: '#00a993',
-                        blue: '#0189d1',
-                        brown: '#7b352a')
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -32,6 +26,9 @@ module Engine
         CAPITALIZATION = :incremental
 
         MUST_SELL_IN_BLOCKS = true
+
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
+        SOLD_OUT_LABEL = '10-share corporation sold out at end of SR'
 
         MARKET = [
           %w[82 90 100 110 122 135 150 165 180 200 220 245 270 300 330 360 400],
@@ -242,16 +239,30 @@ module Engine
         ).freeze
 
         include CompanyPrice50To150Percent
+
         MIN_BID_INCREMENT = 5
         ASSIGNMENT_TOKENS = {
           'P1' => '/icons/18_va/port.svg',
         }.freeze
 
         def new_auction_round
-          Engine::Round::Auction.new(self, [
+          G18VA::Round::Auction.new(self, [
             Engine::Step::CompanyPendingPar,
             G18VA::Step::WaterfallAuction,
           ])
+        end
+
+        # Auto pass armed during the auction is meant for the auction only;
+        # ProgramSharePass#disable? would otherwise keep it into SR1.
+        def init_round_finished
+          @programmed_actions.each do |entity, programs|
+            programs.reject! do |program|
+              next false if !program.is_a?(Action::ProgramSharePass) || program.indefinite
+
+              player_log(entity, "Programmed action '#{program}' removed due to round change")
+              true
+            end
+          end
         end
 
         def stock_round
@@ -372,7 +383,7 @@ module Engine
           stops = visits.count { |s| !s.groups.include?('PORT') && (!s.town? || train_type(train) == :freight) }
           raise GameError, 'Train must visit at least 2 paying non-port stops' if stops < 2
 
-          cities = visits.count { |s| (s.city? && !s.groups.include?('CMD')) }
+          cities = visits.count { |s| s.city? && !s.groups.include?('CMD') }
           raise GameError, "#{cities} is too many stops for a #{train.name} train" if cities > train_size
 
           check_port(visits)
@@ -420,7 +431,8 @@ module Engine
 
         def status_array(corp)
           return ['5-Share'] if corp.type == :five_share
-          return ['10-Share'] if corp.type == :ten_share
+
+          ['10-Share'] if corp.type == :ten_share
         end
 
         def corporation_opts

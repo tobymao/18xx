@@ -103,11 +103,11 @@ module Engine
 
       def resolve_bids
         until (company = @companies.first).nil?
-          break unless resolve_bids_for_company(company)
+          break unless resolve_bids_for_company!(company)
         end
       end
 
-      def resolve_bids_for_company(company)
+      def resolve_bids_for_company!(company)
         resolved = false
         is_new_auction = company != @auctioning
         @auctioning = nil

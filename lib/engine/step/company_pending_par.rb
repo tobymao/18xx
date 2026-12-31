@@ -28,8 +28,12 @@ module Engine
       def process_par(action)
         share_price = action.share_price
         corporation = action.corporation
-        @game.stock_market.set_par(corporation, share_price)
-        @game.share_pool.buy_shares(action.entity, corporation.shares.first, exchange: :free)
+        @game.par_corporation(corporation, share_price)
+        corporation.ipoed = true
+        @log << "#{action.entity.name} #{@game.ipo_verb(corporation)} #{corporation.name} at "\
+                "#{@game.format_currency(share_price.price)}"
+        corporation.par_pending = false
+        @game.float_corporation(corporation) if corporation.floatable && corporation.floated?
         @game.after_par(corporation)
         @round.companies_pending_par.shift
       end

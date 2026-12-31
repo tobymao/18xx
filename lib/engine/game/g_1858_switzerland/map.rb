@@ -424,7 +424,7 @@ module Engine
         #   6. Luzern (Luzern)
         #   7. Ticino (Lugano)
         #   8. St Gallen (St Gallen)
-        # rubocop: disable Layout/HashAlignment
+        # rubocop: disable-next Layout/HashAlignment
         TOKEN_DISTANCES = {
           'A12' => { 'A12' => 0, 'C10' => 1, 'E8' => 2, 'E4' => 3, 'H5' => 4, 'I4' => 4, 'H7' => 3, 'I14' => 3, 'J5' => 4 },
           'C10' => { 'A12' => 1, 'C10' => 0, 'E8' => 1, 'E4' => 2, 'H5' => 3, 'I4' => 3, 'H7' => 2, 'I14' => 2, 'J5' => 3 },
@@ -436,7 +436,6 @@ module Engine
           'I14' => { 'A12' => 3, 'C10' => 2, 'E8' => 2, 'E4' => 3, 'H5' => 3, 'I4' => 3, 'H7' => 2, 'I14' => 0, 'J5' => 2 },
           'J5'  => { 'A12' => 4, 'C10' => 3, 'E8' => 2, 'E4' => 2, 'H5' => 1, 'I4' => 1, 'H7' => 1, 'I14' => 2, 'J5' => 0 },
         }.freeze
-        # rubocop: enable Layout/HashAlignment
       end
     end
   end

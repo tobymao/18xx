@@ -4,6 +4,7 @@ require_relative 'meta'
 require_relative 'share_pool'
 require_relative 'round/stock'
 require_relative '../base'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -14,14 +15,7 @@ module Engine
         include_meta(G18Chesapeake::Meta)
         include Entities
         include Map
-
-        register_colors(green: '#237333',
-                        red: '#d81e3e',
-                        blue: '#0189d1',
-                        lightBlue: '#a2dced',
-                        yellow: '#FFF500',
-                        orange: '#f48221',
-                        brown: '#7b352a')
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -126,7 +120,7 @@ module Engine
             name: 'D',
             distance: 999,
             price: 900,
-            num: 20,
+            num: 'unlimited',
             available_on: '6',
             discount: { '4' => 200, '5' => 200, '6' => 200 },
           },
@@ -155,6 +149,12 @@ module Engine
           when Action::LayTile
             flush_log!
           end
+        end
+
+        def sold_out_label
+          return super unless two_player?
+
+          'Floated corporation with no shares in the market at end of SR'
         end
 
         def stock_round

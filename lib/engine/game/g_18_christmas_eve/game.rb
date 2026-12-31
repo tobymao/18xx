@@ -80,7 +80,7 @@ module Engine
             name: 'D',
             distance: 999,
             price: 900,
-            num: 20,
+            num: 'unlimited',
             available_on: '6',
             discount: { '4' => 200, '5' => 200, '6' => 200 },
             events: [{ 'type' => 'd_trigger' }],
@@ -91,6 +91,10 @@ module Engine
           'd_trigger' => ['D Trigger',
                           'After the purchase of the first D, game ends end of the following OR set'],
         ).freeze
+
+        def sold_out_label
+          self.class::SOLD_OUT_LABEL
+        end
 
         def stock_round
           Round::Stock.new(self, [

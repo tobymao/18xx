@@ -106,10 +106,6 @@ module Engine
             entity.cash
           end
 
-          def visible
-            true
-          end
-
           def committed_cash(player, _show_hidden = false)
             if @bids[player] && !@bids[player].negative?
               @bids[player]

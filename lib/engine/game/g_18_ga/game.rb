@@ -11,6 +11,7 @@ require_relative 'phases'
 require_relative '../base'
 require_relative '../company_price_50_to_150_percent'
 require_relative '../cities_plus_towns_route_distance_str'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -25,6 +26,7 @@ module Engine
         include G18GA::Phases
 
         include CitiesPlusTownsRouteDistanceStr
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -105,6 +107,13 @@ module Engine
           @free_2_train = train_by_id('2-5')
           @free_2_train.buyable = false
           buy_train(neutral, @free_2_train, :free)
+
+          # Jacksonville (J12) is blocked by default, this places a flipped ACL token to block it until ACL floats.
+          acl = corporation_by_id('ACL')
+          token = acl.find_token_by_type
+          place_home_token(acl)
+          token.status = :flipped
+          @log << "#{acl.name}'s home token is placed to block routing through Jacksonville (J12)"
         end
 
         def tile_lays(entity)
@@ -146,6 +155,11 @@ module Engine
           @recently_floated << corporation
 
           super
+
+          return unless corporation.id == 'ACL'
+
+          corporation.tokens.first.status = nil
+          @log << "#{corporation.name}'s home token (J12) is flipped right-side up"
         end
 
         def upgrades_to?(from, to, _special = false, selected_company: nil)

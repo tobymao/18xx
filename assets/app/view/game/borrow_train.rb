@@ -6,6 +6,7 @@ module View
   module Game
     class BorrowTrain < Snabberb::Component
       include Actionable
+
       needs :corporation, default: nil
       def render
         step = @game.round.active_step

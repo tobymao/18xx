@@ -19,8 +19,8 @@ module Engine
 
           def available_hex(entity, hex)
             return false if entity == @game.ancient_maps && hex.tile.color != :white
-            return false if entity == @game.moles && !available_hex_for_moles(hex)
-            return false if entity == @game.rabbits && !available_hex_for_rabbits(hex)
+            return false if entity == @game.moles && !available_hex_for_moles?(hex)
+            return false if entity == @game.rabbits && !available_hex_for_rabbits?(hex)
 
             super
           end
@@ -40,11 +40,11 @@ module Engine
 
           private
 
-          def available_hex_for_moles(hex)
+          def available_hex_for_moles?(hex)
             TILES_UPGRADEABLE_WITH_MOLES.include?(hex.tile.name)
           end
 
-          def available_hex_for_rabbits(hex)
+          def available_hex_for_rabbits?(hex)
             !%i[white red gray].include?(hex.tile.color) &&
               !(hex.tile.color == :green && (hex.tile.label.to_s == 'O' || %w[M MM].include?(hex.location_name)))
           end

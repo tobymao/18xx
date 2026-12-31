@@ -76,7 +76,8 @@ module Engine
           routes,
           action,
           revenue,
-          @round.laid_hexes
+          @round.laid_hexes,
+          trains: operated_trains(entity)
         )
 
         @game.close_companies_on_event!(entity, 'ran_train') unless @round.routes.empty?
@@ -115,12 +116,14 @@ module Engine
         @log << "#{entity.name} earns #{@game.subsidy_name} of #{@game.format_currency(subsidy)}" if subsidy.positive?
       end
 
-      def share_price_change(_entity, revenue)
-        if revenue.positive?
-          { share_direction: :right, share_times: 1 }
-        else
-          { share_direction: :left, share_times: 1 }
-        end
+      def share_price_change(entity, revenue)
+        return { share_direction: :left, share_times: 1 } unless revenue.positive?
+
+        multiples = @game.dividend_price_multiples
+        return { share_direction: :right, share_times: 1 } unless multiples
+
+        times = multiples.count { |multiple| revenue >= entity.share_price.price * multiple }
+        times.positive? ? { share_direction: :right, share_times: times } : {}
       end
 
       def withhold(_entity, revenue)
@@ -214,10 +217,15 @@ module Engine
           end
         end
         @game.log_share_price(entity, old_price, right_times)
+        @game.share_price_changed(entity, old_price)
       end
 
       def routes
         @round.routes
+      end
+
+      def operated_trains(_entity)
+        routes.map(&:train)
       end
 
       def extra_revenue

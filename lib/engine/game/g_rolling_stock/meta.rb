@@ -22,11 +22,13 @@ module Engine
         PLAYER_RANGE = [2, 6].freeze
 
         GAME_VARIANTS = [
-          sym: :stars,
-          name: 'Rolling Stock Stars',
-          title: 'Rolling Stock Stars',
-          desc: 'Latest version of Rolling Stock',
-          default: true,
+          {
+            sym: :stars,
+            name: 'Rolling Stock Stars',
+            title: 'Rolling Stock Stars',
+            desc: 'Latest version of Rolling Stock',
+            default: true,
+          },
         ].freeze
 
         OPTIONAL_RULES = [

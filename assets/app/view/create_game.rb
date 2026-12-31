@@ -11,6 +11,7 @@ module View
     include GameManager
     include Lib::Settings
     include Lib::WhatsThis::AutoRoute
+    include Lib::WhatsThis::EngineV2
 
     needs :mode, default: :multi, store: true
     needs :flash_opts, default: {}, store: true
@@ -36,7 +37,7 @@ module View
     def render_create_button(check_options: true)
       error = check_options &&
               selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)&.[](:error)
-      (render_button('Create', { style: { margin: '0.5rem 1rem 1rem 0' }, attrs: { disabled: !!error } }) { submit })
+      render_button('Create', { style: { margin: '0.5rem 1rem 1rem 0' }, attrs: { disabled: !!error } }) { submit }
     end
 
     def render_content
@@ -67,6 +68,7 @@ module View
       else
         if selected_game_or_variant
           update_player_range(selected_game_or_variant)
+          set_default_player_counts
           inputs << render_create_button
           inputs << h(:h2, selected_game_or_variant.meta.full_title)
           inputs << render_inputs
@@ -93,12 +95,13 @@ module View
             end
           when :hotseat
             inputs << h(:label, { style: @label_style }, 'Player Names')
-            (1..(@max_players || @max_p[selected_game_or_variant.title])).each do |n|
+            (1..@max_players).each do |n|
               inputs << render_input('', id: "player_#{n}", attrs: { value: "Player #{n}" })
             end
           end
 
           inputs << render_random_seed
+          inputs << render_engine_v2 if should_render_engine_v2?
           inputs << render_optional if should_render_optional?
           inputs << render_game_info
         end
@@ -122,9 +125,7 @@ module View
     end
 
     def render_inputs
-      title = selected_game_or_variant.title
-
-      game_max_players = @max_p[title]
+      game_max_players = selected_game_or_variant.max_players(@optional_rules, nil)
       game_min_players = selected_game_or_variant.min_players(@optional_rules, game_max_players)
 
       inputs = [
@@ -134,7 +135,7 @@ module View
           id: :min_players,
           type: :number,
           attrs: {
-            value: @min_players || @min_p[title],
+            value: @min_players,
             required: true,
           },
           container_style: @mode == :hotseat ? { display: 'none' } : {},
@@ -147,7 +148,7 @@ module View
           id: :max_players,
           type: :number,
           attrs: {
-            value: @max_players || @max_p[title],
+            value: @max_players,
             required: true,
           },
           input_style: { width: '3.5rem' },
@@ -176,12 +177,6 @@ module View
       store(:optional_rules, @optional_rules, skip: true)
     end
 
-    def uncheck_game_variant
-      return unless @selected_variant
-
-      Native(@inputs[@selected_variant[:sym]]).elm&.checked = false
-    end
-
     def uncheck_optional_rules
       return unless selected_game_or_variant
 
@@ -202,18 +197,12 @@ module View
       Native(@inputs[sym])&.elm&.checked = @optional_rules.include?(sym)
     end
 
-    def toggle_game_variant(sym)
-      lambda do
-        uncheck_optional_rules
-        uncheck_game_variant if @selected_variant
-        @selected_variant =
-          if @selected_variant && (@selected_variant[:sym] == sym)
-            nil
-          else
-            selected_game.game_variants[sym]
-          end
-        update_inputs(title_change: true)
-      end
+    def select_variant(sym)
+      return if (@selected_variant && @selected_variant[:sym]) == sym
+
+      uncheck_optional_rules
+      @selected_variant = sym && selected_game.game_variants[sym]
+      update_inputs(title_change: true)
     end
 
     def uncheck_mutex(sym)
@@ -245,38 +234,123 @@ module View
     end
 
     def render_optional
-      game_variants = @game_variants.map do |sym, variant|
-        update_player_range(variant[:meta])
+      children = []
 
-        stage = variant[:meta]::DEV_STAGE
-        next if stage == :prealpha && @production
+      game_variants = render_game_variants
+      children.push(h(:h4, 'Game Variants'), *game_variants) unless game_variants.empty?
 
-        stage_str = stage == :production ? '' : "(#{stage}) "
+      optional_rules = render_optional_rules
+      children.push(h(:h4, 'Optional Rules'), h(:ul, options_list_props, optional_rules)) unless optional_rules.empty?
 
-        desc_text = variant[:desc] ? ": #{variant[:desc]}" : ''
-        label_text = "#{stage_str}#{variant[:name]}#{desc_text}"
+      checked_options = selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)
+      if checked_options
+        if (info = checked_options[:info])
+          children.push(
+            h(:h4, 'Option Info'),
+            h(:div, info),
+            h(:br),
+          )
+        end
+        if (error = checked_options[:error])
+          children.push(
+            h(:h4, 'Option Errors'),
+            h(:div, error),
+            h(:br),
+          )
+        end
+      end
 
-        h(:li, [render_input(
-          label_text,
-          type: 'checkbox',
-          id: sym,
-          attrs: { value: sym, checked: @selected_variant == variant },
-          on: { input: toggle_game_variant(sym) },
-        )])
-      end.compact
+      h(:div, children)
+    end
 
-      optional_rules = selected_game_or_variant::OPTIONAL_RULES.map do |o_r|
+    def options_list_props
+      {
+        style: {
+          listStyle: 'none',
+          marginTop: '0',
+          paddingLeft: '0.5rem',
+        },
+      }
+    end
+
+    def option_item(sym, input)
+      h(:li, { key: "#{selected_game.title}-#{sym}" }, [input])
+    end
+
+    def players_text(players)
+      return 'solo' if players == [1]
+      return "#{players.min} players" if players.one?
+
+      "#{players.min}-#{players.max} players"
+    end
+
+    def render_game_variants
+      cards = @game_variants.map { |sym, variant| [variant[:group], render_variant_card(sym, variant)] }
+      cards = cards.select { |_group, card| card }
+      return [] if cards.empty?
+
+      ungrouped = [render_base_variant_card, *cards.select { |group, _card| !group }.map(&:last)]
+      groups = cards.map(&:first).compact.uniq
+
+      sections = [h('div.variant-cards', { attrs: { role: 'radiogroup' } }, ungrouped)]
+      groups.each do |group|
+        sections << h('div.variant-group', group)
+        sections << h('div.variant-cards', { attrs: { role: 'radiogroup' } },
+                      cards.select { |g, _card| g == group }.map(&:last))
+      end
+      sections
+    end
+
+    def render_base_variant_card
+      base_variant = selected_game::GAME_BASE_VARIANT || {}
+      details = [base_variant[:desc], players_text(selected_game::PLAYER_RANGE.uniq)].compact.join(' · ')
+
+      render_card(base_variant[:name] || selected_game.display_title, details, nil, standard: true)
+    end
+
+    def render_variant_card(sym, variant)
+      meta = variant[:meta]
+      update_player_range(meta)
+
+      stage = meta::DEV_STAGE
+      return if stage == :prealpha && @production
+
+      stage_text = stage.capitalize unless [:production, selected_game::DEV_STAGE].include?(stage)
+      details = [stage_text, variant[:desc], players_text(meta::PLAYER_RANGE.uniq)].compact.join(' · ')
+
+      render_card(variant[:name], details, sym)
+    end
+
+    def render_card(name, details, sym, standard: false)
+      selected = (@selected_variant && @selected_variant[:sym]) == sym
+      select = -> { select_variant(sym) }
+      on_key = lambda do |event|
+        next unless [' ', 'Enter'].include?(Native(event)['key'])
+
+        event.JS.preventDefault
+        select.call
+      end
+
+      h(
+        'div.variant-card',
+        {
+          class: { selected: selected },
+          attrs: { role: 'radio', tabindex: 0, 'aria-checked': selected.to_s },
+          on: { click: select, keydown: on_key },
+        },
+        [
+          h('div.variant-card-name', [name, standard ? h('span.variant-badge', 'Standard') : nil].compact),
+          h('div.variant-card-details', details),
+        ],
+      )
+    end
+
+    def render_optional_rules
+      selected_game_or_variant::OPTIONAL_RULES.map do |o_r|
         next if o_r[:hidden]
 
         desc_text = o_r[:desc] ? ": #{o_r[:desc]}" : ''
-        parenthetical = ''
-        if o_r[:players] == [1]
-          parenthetical = 'solo'
-        elsif o_r[:players]&.one?
-          parenthetical = "#{o_r[:players].min} players"
-        elsif o_r[:players]
-          parenthetical = "#{o_r[:players].min}-#{o_r[:players].max} players"
-        end
+        parenthetical = o_r[:players] ? players_text(o_r[:players]) : ''
         if o_r[:designer]
           parenthetical += ' ' if parenthetical != ''
           parenthetical += "by #{o_r[:designer]}"
@@ -284,7 +358,7 @@ module View
         desc_text += " (#{parenthetical})" if parenthetical != ''
 
         label_text = "#{o_r[:short_name]}#{desc_text}"
-        h(:li, [render_input(
+        option_item(o_r[:sym], render_input(
           label_text,
           type: 'checkbox',
           id: o_r[:sym],
@@ -294,45 +368,8 @@ module View
             disabled: !@visible_optional_rules.find { |vo_r| vo_r[:sym] == o_r[:sym] },
           },
           on: { input: toggle_optional_rule(o_r[:sym]) },
-        )])
+        ))
       end.compact
-
-      ul_props = {
-        style: {
-          listStyle: 'none',
-          marginTop: '0',
-          paddingLeft: '0.5rem',
-        },
-      }
-
-      children = [
-        h(:h4, 'Game Variants / Optional Rules'),
-        h(:ul, ul_props, [*game_variants, *optional_rules]),
-      ]
-
-      checked_options = selected_game_or_variant.check_options(@optional_rules, @min_players, @max_players)
-      if checked_options
-        if (info = checked_options[:info])
-          children.concat(
-            [
-              h(:h4, 'Option Info'),
-              h(:div, info),
-              h(:br),
-            ]
-          )
-        end
-        if (error = checked_options[:error])
-          children.concat(
-            [
-              h(:h4, 'Option Errors'),
-              h(:div, error),
-              h(:br),
-            ]
-          )
-        end
-      end
-
-      h(:div, children)
     end
 
     def render_upload_button
@@ -397,12 +434,7 @@ module View
     def render_game_type
       if @is_async.nil?
         is_async = setting_for(:is_async)
-        @is_async =
-          if is_async.nil?
-            true
-          else
-            is_async
-          end
+        @is_async = is_async.nil? || is_async
       end
 
       h(:div, { style: { padding: '0.5rem' } }, [
@@ -432,11 +464,11 @@ module View
         title = selected_game_or_variant.title
 
         max_players = game_params[:max_players].to_i
-        min_players = game_params[:min_players].to_i
+        min_players = @mode == :hotseat ? max_players : game_params[:min_players].to_i
 
         if min_players < @min_p[title] || max_players > @max_p[title] || min_players > max_players
           min = @min_p[title] == @max_p[title] ? '' : "within #{@min_p[title]}-"
-          player_s = "player#{@max_p[title] == 1 ? '' : 's'}"
+          player_s = "player#{'s' unless @max_p[title] == 1}"
           return store(:flash_opts, "Invalid player count. Must be #{min}#{@max_p[title]} #{player_s}.")
         end
       end
@@ -444,7 +476,7 @@ module View
       case @mode
       when :multi
         game_params[:seed] = game_params[:seed].to_i
-        game_params[:seed] = nil if (game_params[:seed]).zero?
+        game_params[:seed] = nil if game_params[:seed].zero?
         return create_game(game_params)
 
       when :hotseat
@@ -455,6 +487,7 @@ module View
           title: game_params[:title],
         }
         game_data[:settings][:seed] = game_params[:seed] if game_params[:seed]
+        game_data[:settings][:use_engine_v2] = game_params[:use_engine_v2] if game_params[:use_engine_v2]
 
       when :json
         begin
@@ -542,18 +575,19 @@ module View
 
       if title_change
         update_player_range(selected_game_or_variant)
-        game_max_players = @max_p[title]
-        game_min_players = selected_game_or_variant.min_players(@optional_rules, @max_players || game_max_players)
+        game_max_players = selected_game_or_variant.max_players(@optional_rules, nil)
+        game_min_players = selected_game_or_variant.min_players(@optional_rules, game_max_players)
         max_players_elm&.value = game_max_players
         min_players_elm&.value = game_min_players
       end
 
       # NOTE: Letters resolve to 0 when converted to integers
-      max_players = max_players_elm&.value&.to_i
-      min_players = min_players_elm&.value&.to_i
+      @max_players = max_players_elm&.value&.to_i
+      @min_players = min_players_elm&.value&.to_i
+      set_default_player_counts
 
-      store(:max_players, max_players, skip: true)
-      store(:min_players, min_players, skip: true)
+      store(:max_players, @max_players, skip: true)
+      store(:min_players, @min_players, skip: true)
       store(:selected_game, selected_game, skip: true)
       store(:selected_variant, @selected_variant, skip: true)
       store(:game_variants, selected_game.game_variants, skip: true)
@@ -580,7 +614,6 @@ module View
 
       update_player_range(meta)
 
-      uncheck_game_variant
       @selected_variant = nil
       @game_variants = {}
 
@@ -710,6 +743,28 @@ module View
     def update_player_range(meta)
       title = meta.title
       @min_p[title], @max_p[title] = meta::PLAYER_RANGE
+    end
+
+    def set_default_player_counts
+      @max_players ||= selected_game_or_variant.max_players(@optional_rules, nil)
+      @min_players ||= selected_game_or_variant.min_players(@optional_rules, @max_players)
+    end
+
+    def render_engine_v2
+      render_input(
+        'Use Engine V2 (experimental)',
+        id: 'use_engine_v2',
+        type: :checkbox,
+        container_style: { paddingLeft: '0.5rem' },
+        attrs: { checked: false },
+        siblings: [engine_v2_whats_this],
+      )
+    end
+
+    def should_render_engine_v2?
+      # for now, only available locally for any contributors
+      # https://github.com/tobymao/18xx/issues/12193
+      !@production
     end
   end
 end

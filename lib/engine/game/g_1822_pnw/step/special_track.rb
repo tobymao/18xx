@@ -7,7 +7,6 @@ module Engine
     module G1822PNW
       module Step
         class SpecialTrack < Engine::Game::G1822::Step::SpecialTrack
-          PORT_TILES = %w[P1-0 P2-0].freeze
           def round_state
             super.merge(
               {
@@ -27,7 +26,7 @@ module Engine
 
             if @game.port_company?(entity)
               return nil unless abilities(entity).hexes.include?(hex.id)
-              return [hex.tile.exits] if hex.tile.color == :blue && !PORT_TILES.include?(hex.tile.id)
+              return [hex.tile.exits] if @game.port_hex_layable?(hex)
 
               return nil
             end
@@ -35,7 +34,7 @@ module Engine
               return @game.can_hold_builder_cubes?(hex.tile) && @game.graph.connected_hexes(entity.owner)[hex]
             end
             return available_hex_portage_company(entity, hex) if @game.portage_company?(entity)
-            return available_hex_boomtown_company(entity, hex) if @game.boomtown_company?(entity)
+            return available_hex_boomtown_company?(entity, hex) if @game.boomtown_company?(entity)
             return available_hex_coal_company(entity, hex) if @game.coal_company?(entity)
             return nil if hex.tile.icons.any? { |i| i.name.start_with?('mountain') }
 
@@ -48,7 +47,7 @@ module Engine
             entity, *_combo_entities = entities
 
             if @game.port_company?(entity)
-              return [] if PORT_TILES.include?(hex.tile.id)
+              return [] unless @game.port_hex_layable?(hex)
 
               tile_ability = abilities(entity)
               tile = @game.tiles.find { |t| t.name == tile_ability.tiles[0] }
@@ -73,7 +72,7 @@ module Engine
 
             return legal_tile_rotation_port_company?(entity, hex, tile) if @game.port_company?(entity)
             return true if tile == @game.cube_tile
-            return true if @game.legal_city_and_town_tile(hex, tile)
+            return true if @game.legal_city_and_town_tile?(hex, tile)
             return legal_tile_rotation_portage_company?(entity, hex, tile) if @game.portage_company?(entity)
             return legal_tile_rotation_boomtown_company?(entity, hex, tile) if @game.boomtown_company?(entity)
             return legal_tile_rotation_coal_company?(entity, hex, tile) if @game.coal_company?(entity)
@@ -104,7 +103,7 @@ module Engine
             tile.exits.none? { |exit| hex.all_neighbors[exit].id == 'H11' }
           end
 
-          def available_hex_boomtown_company(_entity, hex)
+          def available_hex_boomtown_company?(_entity, hex)
             %w[7 8 9].include?(hex.tile.name)
           end
 
@@ -139,7 +138,6 @@ module Engine
           end
 
           def process_lay_tile(action)
-            handle_tokencity(action) if @game.tokencity?(action.hex)
             return process_lay_tile_cube_company(action) if @game.cube_company?(action.entity)
             if @game.company_ability_extra_track?(action.entity) && action.tile == @game.cube_tile
               return process_lay_tile_extra_track_cube(action)
@@ -236,12 +234,6 @@ module Engine
 
           def border_cost_discount(entity, spender, border, cost, hex)
             hex == @game.seattle_hex ? 75 : super
-          end
-
-          def handle_tokencity(action)
-            return unless (p11 = action.entity).sym == 'P11'
-
-            abilities(p11).use! if p11.owner.type == :major
           end
         end
       end

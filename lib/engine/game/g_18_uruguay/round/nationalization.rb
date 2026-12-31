@@ -7,6 +7,9 @@ module Engine
     module G18Uruguay
       module Round
         class Nationalization < Engine::Round::Operating
+          def self.short_name
+            'NR'
+          end
         end
       end
     end

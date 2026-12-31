@@ -11,8 +11,8 @@ module Engine
             is_revolt: true,
             value: 0,
             revenue: 5,
-            desc: 'Use once to increase the value of every tourist colony token (T) on the board by +10c.'\
-                  ' This increase applies to all trains stopping at T colonies.',
+            desc: 'Use once to increase the value of every tourist colony token (T) on the board by +10c. '\
+                  'This increase applies to all trains stopping at T colonies.',
             abilities: [
               { type: 'close', on_phase: 'never' },
               {
@@ -44,8 +44,8 @@ module Engine
             is_revolt: true,
             value: 0,
             revenue: 5,
-            desc: 'Use once to remove up to three tourist colony tokens (T) from the board'\
-                  ' regardless what corporations they belong to.',
+            desc: 'Use once to remove up to three tourist colony tokens (T) from the board '\
+                  'regardless what corporations they belong to.',
             abilities: [
               { type: 'close', on_phase: 'never' },
               {
@@ -77,8 +77,8 @@ module Engine
             value: 10,
             revenue: 10,
             desc: 'Assign to a corporation which gets to transport convicts as labor and get +10c'\
-                  'bonus for each train stop made at the Robot Factory, Android Amusement Park and/or Paradise City.'\
-                  ' This permit starts generating +5c per OR after the first train stop at one of the three locations.',
+                  'bonus for each train stop made at the Robot Factory, Android Amusement Park and/or Paradise City. '\
+                  'This permit starts generating +5c per OR after the first train stop at one of the three locations.',
             abilities: [
               {
                 type: 'assign_corporation',
@@ -104,8 +104,8 @@ module Engine
             sym: 'IP',
             value: 30,
             revenue: 10,
-            desc: 'The owner can, as the CEO of a corporation, choose to upgrade a tile one level'\
-                  ' above current phase. (This cannot upgrade a tile to the black tile)',
+            desc: 'The owner can, as the CEO of a corporation, choose to upgrade a tile one level '\
+                  'above current phase. (This cannot upgrade a tile to the black tile)',
             abilities: [],
             color: nil,
           },
@@ -115,11 +115,11 @@ module Engine
             value: 20,
             revenue: 10,
             used_revenue: 5,
-            desc: 'The owner can place the white RF token in any hex with a M or C colony token on it.'\
-                  ' This extra token can be placed under an existing colony token or in a free slot and'\
-                  ' increases the income by +10c for all trains stopping in this hex.'\
-                  ' If placed in a free slot, it will block train passage according to normal colony rules.'\
-                  ' After being used, this permit still generates +5c per OR',
+            desc: 'The owner can place the white RF token in any hex with a M or C colony token on it. '\
+                  'This extra token can be placed under an existing colony token or in a free slot and '\
+                  'increases the income by +10c for all trains stopping in this hex. '\
+                  'If placed in a free slot, it will block train passage according to normal colony rules. '\
+                  'After being used, this permit still generates +5c per OR',
             abilities: [],
             color: :orange,
           },
@@ -129,10 +129,10 @@ module Engine
             value: 20,
             revenue: 10,
             used_revenue: 5,
-            desc: 'The owner can place a white "T" token in a colony hex that does not contain a M or C colony.'\
-                  ' This extra income token does not claim a colony space and increases the income by +10c'\
-                  ' for all trains stopping in this hex.'\
-                  ' After being used, this permit still generates +5c per OR',
+            desc: 'The owner can place a white "T" token in a colony hex that does not contain a M or C colony. '\
+                  'This extra income token does not claim a colony space and increases the income by +10c '\
+                  'for all trains stopping in this hex. '\
+                  'After being used, this permit still generates +5c per OR',
             abilities: [],
             color: :orange,
           },
@@ -142,10 +142,10 @@ module Engine
             value: 30,
             revenue: 10,
             used_revenue: 5,
-            desc: 'The player can, as the CEO of a corporation, place the Android Amusement Park tile'\
-                  ' in an outpost hex either as a new tile or as a replacement of a yellow tile.'\
-                  ' This counts as a free action during tile laying step in OR.'\
-                  ' After being used, this permit still generates +5c per OR',
+            desc: 'The player can, as the CEO of a corporation, place the Android Amusement Park tile '\
+                  'in an outpost hex either as a new tile or as a replacement of a yellow tile. '\
+                  'This counts as a free action during tile laying step in OR. '\
+                  'After being used, this permit still generates +5c per OR',
             abilities: [],
             color: :orange,
           },
@@ -154,9 +154,9 @@ module Engine
             sym: 'PH',
             value: 20,
             revenue: 10,
-            desc: 'Use once to choose a train that gets extended distance by a free outpost stop during each run.'\
-                  ' If only colonies are passed along the route, no free stop can be made.'\
-                  ' The permit is removed if the train rusts.',
+            desc: 'Use once to choose a train that gets extended distance by a free outpost stop during each run. '\
+                  'If only colonies are passed along the route, no free stop can be made. '\
+                  'The permit is removed if the train rusts.',
             abilities: [],
             color: nil,
           },
@@ -165,9 +165,9 @@ module Engine
             sym: 'MAG',
             value: 10,
             revenue: 10,
-            desc: 'Assign to a corporation to give it exclusive rights to build track and run trains'\
-                  ' through the Mining Area Gamma.  This permit stops generating revenue after the tile is laid'\
-                  ' in Mining Area Gamma hex.',
+            desc: 'Assign to a corporation to give it exclusive rights to build track and run trains '\
+                  'through the Mining Area Gamma.  This permit stops generating revenue after the tile is laid '\
+                  'in Mining Area Gamma hex.',
             abilities: [
               {
                 type: 'blocks_hexes',
@@ -186,9 +186,9 @@ module Engine
             sym: 'MAA',
             value: 10,
             revenue: 10,
-            desc: 'Assign to a corporation to give it exclusive rights to build track and run trains'\
-                  ' through the Mining Area Alpha.  This permit stops generating revenue after the tile is laid'\
-                  ' in Mining Area Alpha hex.',
+            desc: 'Assign to a corporation to give it exclusive rights to build track and run trains '\
+                  'through the Mining Area Alpha.  This permit stops generating revenue after the tile is laid '\
+                  'in Mining Area Alpha hex.',
             abilities: [
               {
                 type: 'blocks_hexes',

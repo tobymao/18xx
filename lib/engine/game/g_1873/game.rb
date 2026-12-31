@@ -25,7 +25,7 @@ module Engine
         attr_accessor :premium, :premium_order, :premium_winner, :reimbursed_hexes
 
         CURRENCY_FORMAT_STR = '%s ℳ'
-        BANK_CASH = 100_000
+        BANK_CASH = :unlimited
         CERT_LIMIT = {
           2 => 999,
           3 => 999,
@@ -274,7 +274,7 @@ module Engine
           init_diesel_pool
 
           # float the MHE and move all shares into market and give it a 1T
-          @stock_market.set_par(@mhe, @stock_market.par_prices.find { |p| p.price == MHE_START_PRICE })
+          par_corporation(@mhe, @stock_market.par_prices.find { |p| p.price == MHE_START_PRICE })
           @mhe.ipoed = true
 
           @mhe.ipo_shares.each do |share|
@@ -571,7 +571,7 @@ module Engine
         end
 
         def mhe_buy_train
-          return if !last_or_in_round || @mhe.trains.first.distance >= 5
+          return if !last_or_in_round? || @mhe.trains.first.distance >= 5
 
           scrap_train(@mhe.trains.first)
           train = @depot.upcoming.first
@@ -1029,12 +1029,12 @@ module Engine
           return false unless (exits = CONCESSION_ROUTE_EXITS[hex.id])
           return false unless concession_incomplete?(@concession_route_corporations[hex.id])
           # take care of OO tile. Only care about city along concession route
-          return false if (city.exits & exits).empty?
+          return false unless city.exits.intersect?(exits)
 
           # if there is a reserved tile that has a city with the same connections
           # and with more slots than this tile, it doesn't block
           unless @reserved_tiles[hex.id].empty?
-            r_city = @reserved_tiles[hex.id][:tile].cities.find { |c| !(c.exits & exits).empty? }
+            r_city = @reserved_tiles[hex.id][:tile].cities.find { |c| c.exits.intersect?(exits) }
             return false if r_city && r_city.slots > city.slots
           end
 
@@ -1226,7 +1226,7 @@ module Engine
           @phase.name == '5a' || @phase.name == 'D'
         end
 
-        def last_or_in_round
+        def last_or_in_round?
           @round.round_num == @operating_rounds
         end
 
@@ -1312,7 +1312,7 @@ module Engine
 
           # ICK - remove ASAP
           rval_test = new_exits.all? { |edge| hex.neighbors[edge] } &&
-            !(new_exits & hex_neighbors(entity, hex)).empty? &&
+            new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
             old_paths.all? { |path| new_paths.any? { |p| path <= p } }
 
           raise GameError, 'Logic error. Please file a bug report.' if rval && !rval_test
@@ -1674,10 +1674,14 @@ module Engine
           route.visited_stops
         end
 
+        def skip_route_track_type(_train)
+          :broad
+        end
+
         def check_connected(route, corporation)
           # special case: don't check on concession route(s)
           con_route = @corporation_info[train_owner(route.train)][:concession_routes].any? do |c_r|
-            (route.connection_hexes.flatten & c_r).size == c_r.size
+            (route.connection_hex_ids & c_r).size == c_r.size
           end
 
           super unless con_route
@@ -1809,7 +1813,7 @@ module Engine
               next if ir == is
 
               # cannot intersect at a tokened-out city
-              intersects[ir] << is if (untokened_stops(owner, r.visited_stops) & untokened_stops(owner, s.visited_stops)).any?
+              intersects[ir] << is if untokened_stops(owner, r.visited_stops).intersect?(untokened_stops(owner, s.visited_stops))
             end
             intersects[ir].uniq!
           end
@@ -1860,7 +1864,7 @@ module Engine
 
           @corporation_info[entity][:concession_routes].all? do |con_route|
             routes.any? do |r|
-              ((route_hexes = r.connection_hexes.flatten.uniq) & con_route).size == con_route.size &&
+              ((route_hexes = r.connection_hex_ids.uniq) & con_route).size == con_route.size &&
                 route_hexes.size == con_route.size
             end
           end
@@ -1871,7 +1875,7 @@ module Engine
           return false unless @corporation_info[corporation][:concession_routes]
           return false unless route
 
-          route_hexes = route.connection_hexes.flatten.uniq
+          route_hexes = route.connection_hex_ids.uniq
 
           @corporation_info[corporation][:concession_routes].any? do |con_route|
             (route_hexes & con_route).size == con_route.size && route_hexes.size == con_route.size
@@ -1981,7 +1985,7 @@ module Engine
           allocate_pool_diesel(diesel)
         end
 
-        def delete_route_train(entity, route)
+        def delete_route_train!(entity, route)
           train = route.train
           return unless diesel?(train)
           return if entity.trains.include?(route.train)
@@ -2009,9 +2013,9 @@ module Engine
 
         def corporation_view(corporation)
           if corporation.minor?
-            'independent_mine'
+            'G1873::IndependentMine'
           elsif public_mine?(corporation)
-            'public_mine'
+            'G1873::PublicMine'
           end
         end
 
@@ -2028,7 +2032,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value +
+          super +
             @minors.select { |m| m.owner == player }.sum { |m| mine_face_value(m) }
         end
 

@@ -10,6 +10,7 @@ module View
       include Actionable
       include EmergencyMoney
       include Lib::Settings
+
       needs :corporation, default: nil
 
       def render_president_contributions

@@ -23,7 +23,7 @@ module Engine
             new_exits = tile.exits
 
             new_exits.all? { |edge| hex.neighbors[edge] } &&
-              !(new_exits & hex_neighbors(entity, hex)).empty? &&
+              new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
               old_exits.all? { |ex| new_exits.include?(ex) }
           end
         end

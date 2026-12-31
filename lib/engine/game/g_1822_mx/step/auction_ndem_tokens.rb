@@ -59,7 +59,7 @@ module Engine
           end
 
           def max_bid_for_token(player)
-            corps = player.presidencies.reject { |c| @game.exchange_tokens(c).zero? }
+            corps = player.presidencies.select { |c| corp_can_purchase_token?(c, @token_up_for_bid) }
             corp = corps.max_by(&:cash)
             corp ? corp.cash : 0
           end
@@ -74,8 +74,8 @@ module Engine
             players
           end
 
-          def corp_can_purchase_token?(corporation, token)
-            corporation.cash >= @available_ndem_tokens[token] &&
+          def corp_can_purchase_token?(corporation, token, price = @available_ndem_tokens[token])
+            corporation.cash >= price &&
             !@game.exchange_tokens(corporation).zero? &&
             token.hex.tile.cities.none? { |c| c.tokened_by?(corporation) }
           end
@@ -224,7 +224,7 @@ module Engine
           end
 
           def auction_over?
-            @remaining_bidders.size.zero? || (@remaining_bidders.size == 1 && @remaining_bidders[0] == @current_high_bidder)
+            @remaining_bidders.empty? || (@remaining_bidders.size == 1 && @remaining_bidders[0] == @current_high_bidder)
           end
 
           def check_auction_over
@@ -239,10 +239,12 @@ module Engine
           end
 
           def mergeable(_corporation)
-            @auction_winner.presidencies.select { |c| !@game.exchange_tokens(c).zero? && c.cash >= @current_high_bid }
+            @auction_winner.presidencies.select do |c|
+              corp_can_purchase_token?(c, @token_up_for_bid, @current_high_bid)
+            end
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
 
@@ -251,6 +253,10 @@ module Engine
           end
 
           def process_merge(action)
+            unless corp_can_purchase_token?(action.corporation, @token_up_for_bid, @current_high_bid)
+              raise GameError, "#{action.corporation.name} cannot purchase a token at #{@token_up_for_bid.city.hex.id}"
+            end
+
             @log << "#{action.corporation.id} buys NDEM token for #{@game.format_currency(@current_high_bid)}"
 
             ndem_city = @token_up_for_bid.city

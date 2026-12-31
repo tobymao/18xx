@@ -14,13 +14,7 @@ module View
       def render
         step = @game.round.active_step
 
-        bundles = if step.respond_to?(:sellable_bundles)
-                    step.sellable_bundles(@player, @corporation)
-                  else
-                    @game.sellable_bundles(@player, @corporation)
-                  end
-
-        buttons = bundles.map do |bundle|
+        buttons = @game.bundles_to_sell(@player, @corporation).map do |bundle|
           sell = lambda do
             process_action(@action.new(
               @player,
@@ -29,7 +23,7 @@ module View
               percent: bundle.percent,
             ))
           end
-          double_cert = bundle.shares.any? { |s| s.last_cert || s.double_cert } ? '[d]' : ''
+          bundle_annotation = @game.bundle_annotation(bundle)
           props = {
             style: {
               padding: '0.2rem 0',
@@ -40,7 +34,7 @@ module View
           h(
             'button.sell_share',
             props,
-            "Sell #{share_presentation(bundle)}#{double_cert} (#{@game.format_currency(bundle.price)})"
+            "Sell #{share_presentation(bundle)}#{bundle_annotation} (#{@game.format_currency(bundle.price)})"
           )
         end
 
@@ -63,7 +57,7 @@ module View
       private
 
       def share_presentation(bundle)
-        num_shares = bundle.num_shares
+        num_shares = bundle.num_shares(ceil: false)
         num_shares == 1 && bundle.percent != @corporation.share_percent ? "a #{bundle.percent}%" : num_shares.to_s
       end
 

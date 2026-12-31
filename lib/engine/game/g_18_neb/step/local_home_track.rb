@@ -9,6 +9,7 @@ module Engine
       module Step
         class LocalHomeTrack < Engine::Step::Base
           include Engine::Step::Tracker
+
           ACTIONS = %w[lay_tile].freeze
 
           def actions(entity)

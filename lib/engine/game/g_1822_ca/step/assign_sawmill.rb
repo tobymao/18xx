@@ -40,7 +40,7 @@ module Engine
             when 'open'
               @game.sawmill_bonus = 20
               @log << "Open Sawmill token placed on #{@sawmill_hex.id} (#{@sawmill_hex.location_name}) for a $20 bonus "\
-                      "to the total revenue of any corporation\'s routes that include that location"
+                      "to the total revenue of any corporation's routes that include that location"
 
             when 'closed'
               @game.sawmill_bonus = 10
@@ -52,7 +52,7 @@ module Engine
               @sawmill_owner.add_ability(new_ability)
 
               @log << "Closed Sawmill token placed on #{@sawmill_hex.id} (#{@sawmill_hex.location_name}) for a $10 bonus "\
-                      "to the total revenue of #{@sawmill_owner.name}\'s routes which include that location"
+                      "to the total revenue of #{@sawmill_owner.name}'s routes which include that location"
             else
               raise GameError, "Invalid choice for Sawmill: #{action.choice}"
             end

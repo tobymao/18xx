@@ -41,8 +41,8 @@ class Assets
       @current_line += file_contents.lines.count + 1
     end
 
-    def to_json(*args)
-      @source_map.to_json(*args)
+    def to_json(*)
+      @source_map.to_json(*)
     end
   end
 
@@ -271,8 +271,7 @@ class Assets
       file
     end.join("\n")
 
-    opal_load = game ? "engine/game/#{game}" : name
-    source += "\nOpal.load('#{opal_load}')"
+    source += "\nOpal.load('#{name}')" unless game
 
     File.write(output, source)
     File.write(output + '.map', source_map.to_json) if @source_maps
@@ -282,19 +281,32 @@ class Assets
   def lib_metadata(ns, lib_path, game: nil)
     metadata = {}
 
-    dir_path = game ? "lib/engine/game/#{game}/**/*.rb" : "#{lib_path}/**/*.rb"
-    Dir[dir_path].each do |file|
+    dir_paths =
+      if game
+        ["lib/engine/game/#{game}/**/*.rb", "assets/app/view/game/titles/#{game}/**/*.rb"]
+      else
+        ["#{lib_path}/**/*.rb"]
+      end
+    Dir[*dir_paths].each do |file|
       if file.end_with?('/meta.rb')
         next if game
       elsif !game
         next unless file.start_with?("#{lib_path}/#{ns}")
         next if %r{^lib/engine/game/g_.*/}.match?(file)
+        next if file.start_with?('assets/app/view/game/titles/')
       end
 
       mtime = File.new(file).mtime
       path = file.split('/')[0..-2].join('/')
 
-      prefix = game ? 'lib' : lib_path
+      prefix =
+        if !game
+          lib_path
+        elsif file.start_with?('assets/app/')
+          'assets/app'
+        else
+          'lib'
+        end
       metadata[file.gsub("#{prefix}/", '')] = {
         path: file,
         build_path: "#{@build_path}/#{path}",
@@ -342,14 +354,14 @@ class Assets
         file = build['path']
         next if file == @server_path
 
-        File.delete(file) if File.exist?(file)
+        FileUtils.rm_f(file)
       end
     end
 
     builds
       .flat_map { |_, build| build['files'] }
       .uniq
-      .each { |file| File.delete(file) if File.exist?(file) }
+      .each { |file| FileUtils.rm_f(file) }
   end
 
   def to_fs_name(title)

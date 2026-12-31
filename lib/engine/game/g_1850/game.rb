@@ -21,6 +21,7 @@ module Engine
         CORPORATE_BUY_SHARE_ALLOW_BUY_FROM_PRESIDENT = true
         MULTIPLE_BUY_ONLY_FROM_MARKET = true
         EBUY_FROM_OTHERS = :never
+        ALWAYS_SHOW_PAR_PRICE = true
 
         CERT_LIMIT = {
           2 => { 9 => 24, 8 => 21 },
@@ -118,7 +119,7 @@ module Engine
           },
           { name: '8', distance: 8, price: 800, num: 3 },
           { name: '10', distance: 10, price: 950, num: 2 },
-          { name: '12', distance: 12, price: 1100, num: 12 },
+          { name: '12', distance: 12, price: 1100, num: 'unlimited' },
         ].freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
@@ -175,6 +176,10 @@ module Engine
           %w[0c 0c 10b 20b 30b 40o 50y],
           %w[0c 0c 0c 10b 20b 30b 40o],
         ].freeze
+
+        MARKET_TEXT = Base::MARKET_TEXT.merge(
+          ignore_one_sale: 'Sales stop just above this area if they would move only one space into it'
+        ).freeze
 
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
@@ -333,11 +338,17 @@ module Engine
         end
 
         def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
-          return super if @round.current_entity == bundle.corporation
+          unless @round.current_entity == bundle.corporation
+            @sell_queue << [bundle, bundle.corporation.owner, bundle.owner]
+            @share_pool.sell_shares(bundle)
+            return
+          end
 
-          @sell_queue << [bundle, bundle.corporation.owner, bundle.owner]
-
-          @share_pool.sell_shares(bundle)
+          corporation = bundle.corporation
+          old_price = corporation.share_price
+          super(bundle, allow_president_change: allow_president_change, swap: swap, movement: :none)
+          log << "#{corporation.name} hits the ledge" if stock_market.move_down_for_sale(corporation, bundle.num_shares)
+          log_share_price(corporation, old_price)
         end
 
         def num_certs(entity, price_protecting: false)

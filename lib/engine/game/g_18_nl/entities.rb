@@ -47,10 +47,10 @@ module Engine
             sym: 'P3',
             value: 70,
             revenue: 10,
-            desc: 'A player owning this company may exchange it for a 10% share of the DV if they do not already hold 60%'\
-                  ' of the DV and there is DV stock available in the Bank or the Pool. The exchange may be made during'\
-                  " the player's turn of a stock round or between the turns of other players or corporations in either"\
-                  ' stock or operating rounds. This action closes the private. Blocks F9 while owned by a player.',
+            desc: 'A player owning this company may exchange it for a 10% share of the DV if they do not already hold 60% '\
+                  'of the DV and there is DV stock available in the Bank or the Pool. The exchange may be made during '\
+                  "the player's turn of a stock round or between the turns of other players or corporations in either "\
+                  'stock or operating rounds. This action closes the private. Blocks F9 while owned by a player.',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: ['F9'] },
                         {
                           type: 'exchange',
@@ -65,10 +65,10 @@ module Engine
             sym: 'P4',
             value: 110,
             revenue: 10,
-            desc: 'The initial purchaser of this company immediately receives a 10% share of NCS stock without further'\
-                  ' payment. This action does not close the NCS. The corporation will not be running at this point,'\
-                  ' but the stock may be retained or sold subject to the ordinary rules of the game.'\
-                  ' Blocks F19 while owned by a player.',
+            desc: 'The initial purchaser of this company immediately receives a 10% share of NCS stock without further '\
+                  'payment. This action does not close the NCS. The corporation will not be running at this point, '\
+                  'but the stock may be retained or sold subject to the ordinary rules of the game. '\
+                  'Blocks F19 while owned by a player.',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: ['F19'] },
                         { type: 'shares', shares: 'NCS_1' }],
           },
@@ -77,11 +77,11 @@ module Engine
             sym: 'P5',
             value: 160,
             revenue: 10,
-            desc: "The owner of the HIS immediately receives the President's 20% certificate of the"\
-                  ' HIS without further payment and immediately sets its par price. The private company may not be sold to any'\
-                  ' corporation, and does not exchange hands if the owning player loses the Presidency of the HIS.'\
-                  ' When the HIS purchases its first train the private company is closed.'\
-                  ' Blocks E4 & E6 while owned by a player.',
+            desc: "The owner of the HIS immediately receives the President's 20% certificate of the "\
+                  'HIS without further payment and immediately sets its par price. The private company may not be sold to any '\
+                  'corporation, and does not exchange hands if the owning player loses the Presidency of the HIS. '\
+                  'When the HIS purchases its first train the private company is closed. '\
+                  'Blocks E4 & E6 while owned by a player.',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: %w[E4 E6] },
                         { type: 'close', when: 'bought_train', corporation: 'HIS' },
                         { type: 'no_buy' },
@@ -92,11 +92,11 @@ module Engine
             sym: 'P6',
             value: 200,
             revenue: 15,
-            desc: "The owner of the Spoorweg-Maatschappij Zuid Beveland immediately receives the President's 30% certificate"\
-                  ' of the NFL without further payment and immediately sets its par price. The private company may not be'\
-                  ' sold to any corporation, and does not exchange hands if the owning player loses the Presidency of the NFL.'\
-                  ' When the NFL purchases its first train the private company is closed.'\
-                  ' Blocks J3 & K2 while owned by a player.',
+            desc: "The owner of the Spoorweg-Maatschappij Zuid Beveland immediately receives the President's 30% certificate "\
+                  'of the NFL without further payment and immediately sets its par price. The private company may not be '\
+                  'sold to any corporation, and does not exchange hands if the owning player loses the Presidency of the NFL. '\
+                  'When the NFL purchases its first train the private company is closed. '\
+                  'Blocks J3 & K2 while owned by a player.',
             abilities: [{ type: 'blocks_hexes', owner_type: 'player', hexes: %w[J3 K2] },
                         { type: 'close', when: 'bought_train', corporation: 'NFL' },
                         { type: 'no_buy' },

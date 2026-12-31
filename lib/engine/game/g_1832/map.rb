@@ -49,8 +49,16 @@ module Engine
           # yellow
           '1' => 1,
           '2' => 1,
-          '3' => 3,
-          '4' => 4,
+          '3' => {
+            'count' => 3,
+            'color' => 'yellow',
+            'code' => 'town=revenue:10,to_city:1;path=a:0,b:_0;path=a:_0,b:1',
+          },
+          '4' => {
+            'count' => 4,
+            'color' => 'yellow',
+            'code' => 'town=revenue:10,to_city:1;path=a:0,b:_0;path=a:_0,b:3',
+          },
           '5' => 2,
           '6' => 2,
           '7' => 7,
@@ -59,7 +67,11 @@ module Engine
           '55' => 1,
           '56' => 1,
           '57' => 5,
-          '58' => 4,
+          '58' => {
+            'count' => 4,
+            'color' => 'yellow',
+            'code' => 'town=revenue:10,to_city:1;path=a:0,b:_0;path=a:_0,b:2',
+          },
           '69' => 1,
           # green
           '14' => 4,
@@ -83,8 +95,9 @@ module Engine
           '190' => {
             'count' => 1,
             'color' => 'green',
-            'code' => 'city=revenue:40;city=revenue:40;city=revenue:40;path=a:1,b:_0;path=a:4,b:_0;path=a:0,b:_1;path=a:3,b:_1'\
-                      'path=a:2,b:_2;path=a:5,b:_2;label=Atl',
+            'code' => 'city=revenue:40,loc:2;city=revenue:40,loc:0;city=revenue:40,loc:4;'\
+                      'path=a:3,b:_1;path=a:0,b:_1;path=a:5,b:_0;path=a:2,b:_0;'\
+                      'path=a:4,b:_2;path=a:1,b:_2;label=A',
           },
 
           # brown
@@ -105,12 +118,13 @@ module Engine
           '191' => {
             'count' => 1,
             'color' => 'brown',
-            'code' => 'city=revenue:40,slots:2;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;label=S',
+            'code' => 'city=revenue:60,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0;'\
+                      'path=a:5,b:_0;label=A',
           },
           '193' => {
             'count' => 1,
             'color' => 'brown',
-            'code' => 'city=revenue:60,slots:4;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0',
+            'code' => 'city=revenue:40,slots:2;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;label=S',
           },
           '611' => {
             'count' => 2,
@@ -154,10 +168,10 @@ module Engine
                        'icon=image:port,sticky:1,loc:0.5;icon=image:1832/FECR_key_west,loc:2.5',
           },
           yellow: {
-            ['F10'] => 'city=revenue:20;city=revenue:20;city=revenue:20;path=a:4,b:_0;path=a:0,b:_1;path=a:2,b:_2;label=Atl;',
+            ['F10'] => 'city=revenue:20;city=revenue:20;city=revenue:20;path=a:4,b:_0;path=a:0,b:_1;path=a:2,b:_2;label=A;',
           },
           gray: {
-            ['B14'] => 'city=revenue:yellow_40|brown_60;path=a:0,b:_0;path=a:1,b:_0;path=a:4,b:_0;path=a:5,b:_0',
+            ['B14'] => 'town=revenue:yellow_40|brown_60;path=a:0,b:_0;path=a:1,b:_0;path=a:4,b:_0;path=a:5,b:_0',
             ['I1'] => 'path=a:4,b:5',
             ['B24'] => 'city=revenue:yellow_20|brown_40|gray_50;path=a:1,b:_0;path=a:0,b:_0;icon=image:port,sticky:1,loc:0.5',
             ['J2'] => 'city=revenue:yellow_20|brown_30|gray_50;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0;'\

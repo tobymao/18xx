@@ -8,7 +8,7 @@ module Engine
       module Step
         class BuySellParShares < Engine::Step::BuySellParShares
           def can_buy?(entity, bundle)
-            return unless bundle
+            return false unless bundle
 
             if bundle.corporation.id == 'SC' && !bundle.corporation.ipoed
               # SC is ipoed for half price.
@@ -40,7 +40,7 @@ module Engine
               parrer = action.entity
               raise GameError, "#{corporation} cannot be parred" unless @game.can_par?(corporation, parrer)
 
-              @game.stock_market.set_par(corporation, share_price)
+              @game.par_corporation(corporation, share_price)
               share = corporation.shares.first
               bundle = share.to_bundle
               @game.share_pool.buy_shares(action.entity,

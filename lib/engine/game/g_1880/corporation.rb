@@ -19,7 +19,7 @@ module Engine
         def percent_to_float
           return 0 if @floated
 
-          [[@float_percent - (owner&.percent_of(self) || 0), 0].max, @ipo_owner.percent_of(self)].min
+          (@float_percent - (owner&.percent_of(self) || 0)).clamp(0, @ipo_owner.percent_of(self))
         end
       end
     end

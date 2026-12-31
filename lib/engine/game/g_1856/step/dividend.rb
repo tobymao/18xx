@@ -17,6 +17,10 @@ module Engine
             Engine::Step::Dividend::ACTIONS
           end
 
+          def blocking?
+            @round.cash_crisis_player&.cash&.negative? || super
+          end
+
           def dividend_options(entity)
             revenue = total_revenue
 
@@ -50,8 +54,8 @@ module Engine
 
           def log_run_payout(entity, kind, revenue, _subsidy, action, payout)
             if (@round.interest_penalty[entity] || 0).positive?
-              @log << "#{entity.name} deducts #{@game.format_currency(@round.interest_penalty[entity])}"\
-                      ' for unpaid interest'
+              @log << "#{entity.name} deducts #{@game.format_currency(@round.interest_penalty[entity])} "\
+                      'for unpaid interest'
             end
             if (@round.player_interest_penalty[entity] || 0).positive?
               @log << "#{entity.owner.name} must personally contribute "\

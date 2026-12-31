@@ -19,10 +19,6 @@ module Engine
         attr_accessor :draft_deck, :ipo_pool, :unclaimed_commodities, :gauge_change_markers, :jewlery_hex
         attr_reader :ipo_rows
 
-        register_colors(brown: '#a05a2c',
-                        white: '#000000',
-                        purple: '#5a2ca0')
-
         BANKRUPTCY_ALLOWED = false
         BANK_CASH = 9_000
         CURRENCY_FORMAT_STR = '₹%s'
@@ -122,8 +118,8 @@ module Engine
           'gauge_change_removal' => ['Gauge Change may be removed', 'Gauge Change markers may be removed as a track action.'],
         ).freeze
 
-        VARIABLE_CITY_HEXES = %w[A16 D3 D23 G36 K30 K40 M10 Q10 R17].freeze
-        VARIABLE_CITY_NAMES = %w[KARACHI LAHORE MUMBAI KOCHI CHENNAI COLOMBO NEPAL CHINA DHAKA].freeze
+        OO_HOME_HEXES = %w[G8 P17].freeze
+        VARIABLE_VALUE_CITY_MIN_BASE_VALUE = 20
 
         COMMODITY_NAMES = %w[OIL ORE1 COTTON SPICES GOLD OPIUM TEA1 ORE2 TEA2 RICE JEWELRY].freeze
         COMMODITY_DESTINATIONS = %w[KARACHI LAHORE MUMBAI KOCHI CHENNAI COLOMBO NEPAL CHINA HALDIA VISAKHAPATNAM].freeze
@@ -317,7 +313,7 @@ module Engine
             sym: 'GW',
             name: 'Guaranty Warrant',
             value: 0,
-            desc: "Warrant pays 5\% of share value when company doesn't pay dividend. Closes at start of Phase IV",
+            desc: "Warrant pays 5% of share value when company doesn't pay dividend. Closes at start of Phase IV",
             type: :warrant
           )
           warrant.owner = corporation
@@ -328,7 +324,7 @@ module Engine
         def assign_initial_ipo_price(corporations)
           corporations.each do |corporation|
             ipo_price = @stock_market.par_prices.find { |p| p.price == corporation.min_price }
-            @stock_market.set_par(corporation, ipo_price)
+            par_corporation(corporation, ipo_price)
             corporation.ipoed = true
             # remove marker from Marker Chart, it will be palced on chart when it Floats
             corporation.share_price.corporations.delete(corporation)
@@ -369,7 +365,7 @@ module Engine
 
         # create a placeholder 'company' for shares in IPO or Player Hands
         def convert_share_to_company(share)
-          discription = "Certificate for #{share.percent}\% of #{share.corporation.full_name}."
+          discription = "Certificate for #{share.percent}% of #{share.corporation.full_name}."
           discription += "\nConverts to DIRECTED company and Floats." if share.percent == 20
           discription += "\nHas a Guaranty Warrant." if share.corporation.guaranty_warrant?
           Company.new(
@@ -492,18 +488,15 @@ module Engine
         end
 
         def stock_round
-          # Test if home token step resolves issues of placing token when company floats
           Engine::Round::Stock.new(self, [
-            G18India::Step::HomeTrack, # for GIPR Home Track / Token
-            Engine::Step::HomeToken,
+            G18India::Step::HomeTrack,
             G18India::Step::SellOnceThenBuyCerts,
           ])
         end
 
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
-            G18India::Step::HomeTrack, # for GIPR Home Track / Token
-            Engine::Step::HomeToken,
+            G18India::Step::HomeTrack,
             G18India::Step::ExchangeToken, # for GIPR Exchange Tokens
             G18India::Step::Assign, # used by P6
             G18India::Step::SpecialChoose, # Used by P4
@@ -625,7 +618,8 @@ module Engine
 
           timeline << 'Player Draft History'
           @players.each do |p|
-            timeline << "#{p.name}: #{p.draft_history.join(', ')}"
+            hand_size = "#{p.hand.size} card#{'s' unless p.hand.one?} in hand"
+            timeline << "#{p.name} (#{hand_size}): #{p.draft_history.join(', ')}"
           end
 
           timeline
@@ -678,6 +672,10 @@ module Engine
           true
         end
 
+        def player_card_rows(player)
+          ['Hand size', player.hand.size.to_s]
+        end
+
         def hand_companies_for_stock_round
           return [] unless @round.stock?
           return [] if @round.current_entity.nil? || !@round.current_entity.player?
@@ -709,7 +707,7 @@ module Engine
         end
 
         def open_city_hexes
-          @cities.reject { |c| c.available_slots.zero? }
+          @cities.reject { |c| c.available_slots.zero? || c.tile.token_blocked_by_reservation?(gipr) }
                  .map { |c| c.tile.hex }
                  .compact
                  .uniq
@@ -725,26 +723,59 @@ module Engine
 
         # Home hexes for GIPR
         def home_token_locations(corporation)
-          raise NotImplementedError unless corporation.name == 'GIPR'
+          raise NotImplementedError unless corporation == gipr
 
           open_city_hexes + town_to_green_city_hexes
         end
 
         def place_home_token(corporation)
-          return super unless corporation.name == 'GIPR'
-          # If a corp has laid it's first token assume it's their home token
           return if corporation.tokens.first&.used
+          return place_gipr_home_token(corporation) if corporation == gipr
 
-          # slect which hex to place home token
+          hex = hex_by_id(corporation.coordinates)
+          return super unless oo_home_hex?(hex)
+          return if @round.pending_tokens.any? { |p| p[:token].corporation == corporation }
+          return super unless hex.tile.paths.empty?
+
+          place_oo_token!(corporation.find_token_by_type, oo_cities_for(corporation, hex).first)
+        end
+
+        def oo_home_hex?(hex)
+          self.class::OO_HOME_HEXES.include?(hex.id)
+        end
+
+        def oo_cities_for(corporation, hex)
+          cities = cities_without_partner(corporation, hex)
+          open_cities = cities.select { |city| open_slot?(city) }
+          open_cities.empty? ? cities : open_cities
+        end
+
+        def cities_without_partner(corporation, hex)
+          cities = hex.tile.cities
+          return cities if cities.one? || corporation.coordinates != hex.id
+
+          partner = @corporations.find { |c| c != corporation && c.coordinates == hex.id }
+          partner ? cities.reject { |city| city.tokened_by?(partner) } : cities
+        end
+
+        def place_oo_token!(token, city)
+          corporation = token.corporation
+          city.place_token(corporation, token, free: true, check_tokenable: false, cheater: !open_slot?(city))
+          @log << "#{corporation.name} places a token on #{city.hex.name} (#{city.hex.location_name})"
+          clear_graph_for_entity(corporation)
+        end
+
+        def open_slot?(city)
+          city.tokens.include?(nil)
+        end
+
+        def place_gipr_home_token(corporation)
           @log << "#{corporation.name} (#{corporation.owner.name}) must choose Open City or Town tile for home location"
-          hexes = home_token_locations(corporation)
-
           @round.pending_tokens << {
             entity: corporation,
-            hexes: hexes,
+            hexes: home_token_locations(corporation),
             token: corporation.find_token_by_type,
           }
-
           @round.clear_cache!
         end
 
@@ -752,6 +783,14 @@ module Engine
         def float_corporation(corporation)
           @log << "#{corporation.name} floats. Share price marker placed at #{corporation.share_price.price}"
           corporation.share_price.corporations << corporation
+        end
+
+        def float_if_ready!(corporation)
+          return if corporation.closed? || !corporation.floated?
+          return if corporation.share_price.corporations.include?(corporation)
+
+          float_corporation(corporation)
+          place_home_token(corporation)
         end
 
         # Modified to allow yellow towns to be upgraded to SINGLE slot city green tiles
@@ -799,6 +838,10 @@ module Engine
           !@phase.status.include?('gipr_may_not_operate') && gipr.floated?
         end
 
+        def can_convert_bonds?
+          @phase.status.include?('convert_bonds') && !gipr.closed?
+        end
+
         def convert_bond_to_gipr(entity, bond)
           entity.companies.delete(bond)
           bond.close!
@@ -808,18 +851,21 @@ module Engine
           gipr.share_holders[entity] += new_gipr_share.percent
           entity.spend(railroad_bond_convert_cost, @bank) if railroad_bond_convert_cost.positive? # Pay conversion cost
           @bank.spend(bond.value, gipr) # Bank pays GIPR $100
-          @log << "#{entity.name} converts a Railrod Bond to a GIPR Share for #{format_currency(railroad_bond_convert_cost)}"
+          @log << "#{entity.name} converts a Railroad Bond to a GIPR Share for #{format_currency(railroad_bond_convert_cost)}"
           @log << "The Bank pays GIPR #{format_currency(bond.value)}"
-          # Check if if there is new Manager for GIPR
-          check_manager_change(entity, gipr) if entity.player?
+          update_gipr_manager!(entity) if entity.player?
+          float_if_ready!(gipr)
         end
 
-        def check_manager_change(entity, corporation)
-          return unless entity.percent_of(corporation) > gipr.owner.percent_of(corporation)
-
-          @share_pool.change_president(corporation.presidents_share, corporation.owner, entity)
-          corporation.owner = entity
-          @log << "#{entity.name} is the new Manager of #{corporation.name}"
+        def update_gipr_manager!(player)
+          if gipr.owner.nil?
+            gipr.make_manager(player)
+            @log << "#{player.name} becomes the Manager of #{gipr.name}"
+          elsif player.percent_of(gipr) > gipr.owner.percent_of(gipr)
+            @share_pool.change_president(gipr.presidents_share, gipr.owner, player)
+            gipr.owner = player
+            @log << "#{player.name} is the new Manager of #{gipr.name}"
+          end
         end
 
         def gipr_exchange_tokens
@@ -845,7 +891,7 @@ module Engine
             next unless token.city.tokenable?(gipr, free: true, tokens: [exchange_token], cheater: true, same_hex_allowed: true)
 
             if index.zero?
-              token.swap!(exchange_token)
+              token.swap!(exchange_token, check_tokenable: false)
               @log << "GIPR replaced home token of #{corporation.name} with exchange token."
               gipr.tokens << exchange_token
               token.remove!
@@ -1023,17 +1069,18 @@ module Engine
         # modify to include variable value cities and route bonus
         def revenue_for(route, stops)
           stops.sum { |stop| stop.route_revenue(route.phase, route.train) } +
-            variable_city_revenue(route, stops) +
+            variable_value_city_revenue(route, stops) +
             connection_bonus(route, stops) +
-            commodity_bonus(route, stops)
+            commodity_bonus(route)
         end
 
         def revenue_str(route)
           str = route.hexes.map(&:name).join('-')
           str += ' Gauge:' + border_crossings(route).to_s if border_crossings(route).positive?
-          str += ' ?+' + variable_city_revenue(route, route.stops).to_s if variable_city_revenue(route, route.stops).positive?
+          variable_revenue = variable_value_city_revenue(route, route.stops)
+          str += ' ?+' + variable_revenue.to_s if variable_revenue.positive?
           str += ' R+' + connection_bonus(route, route.stops).to_s if connection_bonus(route, route.stops).positive?
-          str += ' C+' + commodity_bonus(route, route.stops).to_s if commodity_bonus(route, route.stops).positive?
+          str += ' C+' + commodity_bonus(route).to_s if commodity_bonus(route).positive?
           str
         end
 
@@ -1042,22 +1089,19 @@ module Engine
           0
         end
 
-        # calculate addional revenue if non-variable city base value > 20
-        def variable_city_revenue(route, stops)
-          non_variable_stops = route.visited_stops.reject { |stop| stop.revenue_to_render.zero? || stop.tile.color == 'red' }
-          return 0 if non_variable_stops.empty?
+        def variable_value_city_revenue(route, stops)
+          non_variable_revenues = route.visited_stops.reject { |stop| variable_value_city?(stop) }.map(&:revenue_to_render)
+          base_value = [self.class::VARIABLE_VALUE_CITY_MIN_BASE_VALUE, *non_variable_revenues].max
 
-          max_non_variable_value = non_variable_stops.map { |e| e.revenue_to_render - 20 }.max
-          stop_location_names = stops.map { |stop| stop.tile.location_name }.compact
-          variable_city_stops = stop_location_names & VARIABLE_CITY_NAMES
-
-          train_multiplier = route.train.multiplier || 1
-
-          variable_city_stops.count * [max_non_variable_value, 0].max * train_multiplier
+          stops.count { |stop| variable_value_city?(stop) } * base_value * (route.train.multiplier || 1)
         end
 
-        def connection_bonus(route, _stops)
-          visited_location_names = route.visited_stops.map { |stop| stop.tile.location_name }.compact
+        def variable_value_city?(stop)
+          stop.tile.color == :red
+        end
+
+        def connection_bonus(_route, stops)
+          visited_location_names = stops.map { |stop| stop.tile.location_name }.compact
           return 0 if visited_location_names.count < 2
 
           # Delhi, Kochi => 100 [G8, G36]
@@ -1076,6 +1120,11 @@ module Engine
           @unclaimed_commodities + corporation.commodities
         end
 
+        # Corporation currently holding the concession for a commodity, if any
+        def concession_holder(commodity)
+          @corporations.find { |corporation| corporation.commodities.any? { |claimed| claimed.start_with?(commodity) } }
+        end
+
         # Test using Ability to display Claimed Commodities on VIEW for Corporation card
         def claim_concession(corporation, commodity)
           ability = corporation.all_abilities.find { |a| a.type == :commodities }
@@ -1083,10 +1132,10 @@ module Engine
           @log << "#{corporation.name} claims the #{commodity} concession"
           case commodity
           when 'ORE'
-            corporation.commodities.concat(%w[ORE1 ORE2])
+            corporation.commodities.push('ORE1', 'ORE2')
             %w[ORE1 ORE2].each { |c| @unclaimed_commodities.delete(c) }
           when 'TEA'
-            corporation.commodities.concat(%w[TEA1 TEA2])
+            corporation.commodities.push('TEA1', 'TEA2')
             %w[TEA1 TEA2].each { |c| @unclaimed_commodities.delete(c) }
           else
             corporation.commodities << commodity
@@ -1197,7 +1246,7 @@ module Engine
 
         # Modified to include Book Value (assets) of corporations
         def player_value(player)
-          player.shares.sum(player.value) { |s| s.corporation.book_value_per_share * s.num_shares }
+          super + player.shares.sum { |s| s.corporation.book_value_per_share * s.num_shares }
         end
 
         def company_header(company)
@@ -1247,10 +1296,10 @@ module Engine
           %i[commodity_legend connection_legend]
         end
 
-        def connection_legend(_font_color, _yellow, green, _brown, _gray, _red, action_processor: nil)
+        def connection_legend(font_color, _yellow, green, _brown, _gray, _red, action_processor: nil)
           cell_style = {
             border: '1px solid',
-            color: 'black',
+            color: font_color,
             'font-weight': 'bold',
             'text-align': 'center',
             'vertical-align': 'middle',
@@ -1267,7 +1316,10 @@ module Engine
               },
             },
             [
-              { text: 'Connection Bonus', props: { attrs: { colspan: 10 }, style: { **cell_style, backgroundColor: green } } },
+              {
+                text: 'Connection Bonus',
+                props: { attrs: { colspan: 10 }, style: { **cell_style, backgroundColor: green, color: 'black' } },
+              },
             ],
             [
               { text: 'Delhi (G8) ⟷ Kocchi (G36)', props: { style: cell_style } },
@@ -1288,16 +1340,17 @@ module Engine
           ]
         end
 
-        def commodity_legend(_font_color, yellow, green, _brown, _gray, _red, action_processor: nil)
+        def commodity_legend(font_color, yellow, green, _brown, _gray, _red, action_processor: nil)
           cell_style = {
             border: '1px solid',
-            color: 'black',
+            color: font_color,
             'font-weight': 'bold',
             'text-align': 'center',
             'vertical-align': 'middle',
             width: '35px',
             height: '25px',
           }
+          yellow_cell_style = { **cell_style, backgroundColor: yellow, color: 'black' }
 
           [
             # table-wide props
@@ -1306,7 +1359,7 @@ module Engine
                 margin: '0.5rem 0 0.5rem 0',
                 border: '1px solid',
                 borderCollapse: 'collapse',
-                color: 'black',
+                color: font_color,
                 'font-weight': 'bold',
                 'text-align': 'center',
                 'vertical-align': 'middle',
@@ -1316,21 +1369,33 @@ module Engine
             [
               {
                 text: 'Commodity Delivery Bonus',
-                props: { style: { backgroundColor: green }, attrs: { colspan: 11 } },
+                props: { style: { backgroundColor: green, color: 'black' }, attrs: { colspan: 11 } },
               },
             ],
             [
-              { text: 'Destination', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { text: 'Hex', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/cotton.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/gold.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/jewlery.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/oil.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/opium.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/ore.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/rice.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/spices.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
-              { image: '/icons/18_india/tea.svg', props: { style: { **cell_style, backgroundColor: yellow } } },
+              { text: 'Destination', props: { style: yellow_cell_style } },
+              { text: 'Hex', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/cotton.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/gold.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/jewlery.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/oil.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/opium.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/ore.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/rice.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/spices.svg', props: { style: yellow_cell_style } },
+              { image: '/icons/18_india/tea.svg', props: { style: yellow_cell_style } },
+            ],
+            [
+              { text: 'Concession Holder', props: { style: cell_style, attrs: { colspan: 2 } } },
+              *%w[COTTON GOLD JEWELRY OIL OPIUM ORE RICE SPICES TEA].map do |commodity|
+                holder = concession_holder(commodity)
+                if holder
+                  holder_style = { **cell_style, backgroundColor: holder.color, color: holder.text_color }
+                  { text: holder.name, props: { style: holder_style } }
+                else
+                  { text: '-', props: { style: cell_style } }
+                end
+              end,
             ],
             [
               { text: 'Chennai', props: { style: cell_style } },

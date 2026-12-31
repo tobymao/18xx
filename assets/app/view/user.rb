@@ -4,6 +4,7 @@
 
 require 'game_manager'
 require 'user_manager'
+require 'lib/params'
 require 'lib/settings'
 require 'lib/whats_this'
 require 'view/game_row'
@@ -21,6 +22,7 @@ module View
     needs :notifications, store: true, default: nil
     needs :webhook, store: true, default: nil
     needs :test_webhook_notification, store: true, default: false
+    needs :confirm_opts, store: true, default: {}
 
     TILE_COLORS = Lib::Hex::COLOR.freeze
     ROUTE_COLORS = Lib::Settings::ROUTE_COLORS.freeze
@@ -58,10 +60,26 @@ module View
 
       children << render_stats("#{name} Statistics")
 
+      url_search_params = Lib::Params::URLSearchParams.new
+      selected_titles = url_search_params.unsupported ? [] : url_search_params.get_all('profile_title')
+
       player_games = @games.select { |game| user_in_game?(@profile, game) }.group_by { |game| game['status'] }
       player_games.default = []
 
       active_games = player_games['active'].sort_by { |game| -game['updated_at'] }
+      finished_games = (player_games['finished'] + player_games['archived']).sort_by { |game| -game['finished_at'] }
+
+      all_games = active_games + finished_games
+      if all_games.any? || selected_titles.any?
+        children << render_game_filters(url_search_params, selected_titles,
+                                        player_games)
+      end
+
+      unless selected_titles.empty?
+        active_games = active_games.select { |g| selected_titles.include?(g['title']) }
+        finished_games = finished_games.select { |g| selected_titles.include?(g['title']) }
+      end
+
       unless active_games.empty?
         children << h(GameRow,
                       header: "#{name} Active Games",
@@ -70,7 +88,6 @@ module View
                       user: @user)
       end
 
-      finished_games = (player_games['finished'] + player_games['archived']).sort_by { |game| -game['finished_at'] }
       unless finished_games.empty?
         children << h(GameRow,
                       header: "#{name} Finished Games",
@@ -105,16 +122,46 @@ module View
         ]),
         render_tile_colors,
         render_route_colors,
+        render_password_change,
         h('div#settings__buttons', { style: { marginTop: '1rem' } }, [
           render_button('Save Changes') { submit },
-          render_button('Reset to Defaults') { reset_settings },
+          render_button('Reset to Defaults') { confirm_reset_settings },
           render_button('Logout', { style: { display: 'block', margin: '1rem 0' } }) { logout },
           render_button('Delete Account and All Data', { style: { margin: '0 0.5rem 0 0' } }) { delete },
-          render_input('Type DELETE to confirm', id: :confirm, type: :confirm, input_style: { width: '5rem' }),
+          render_input('Type your password to confirm',
+                       id: :confirm, type: :password,
+                       input_style: { width: '12rem' }, attrs: { autocomplete: 'current-password' }),
         ]),
       ]
 
       render_form(title, inputs)
+    end
+
+    def render_password_change
+      h('div#settings__password', [
+        h(:h3, 'Change Password'),
+        render_input(
+          'Current Password',
+          id: :current_password,
+          type: :password,
+          attrs: { autocomplete: 'current-password' },
+          input_style: { width: '13rem' },
+        ),
+        render_input(
+          'New Password',
+          id: :new_password,
+          type: :password,
+          attrs: { autocomplete: 'new-password' },
+          input_style: { width: '13rem' },
+        ),
+        render_input(
+          'Confirm New Password',
+          id: :new_password_confirmation,
+          type: :password,
+          attrs: { autocomplete: 'new-password' },
+          input_style: { width: '13rem' },
+        ),
+      ])
     end
 
     def render_signup
@@ -126,6 +173,7 @@ module View
         render_input('Email', id: :email, type: :email, attrs: { autocomplete: 'email' }),
         render_input('Password', id: :password, type: :password, attrs: { autocomplete: 'new-password' }),
         render_notifications,
+        turnstile_widget,
         h(:div, [render_button('Create Account') { submit }]),
       ]
 
@@ -139,28 +187,26 @@ module View
       inputs = [
         render_input('Email or Username', id: :email, type: :email, attrs: { autocomplete: 'email' }),
         render_input('Password', id: :password, type: :password, attrs: { autocomplete: 'current-password' }),
+        turnstile_widget,
         h(:div, { style: { marginBottom: '1rem' } }, [render_button('Login') { submit }]),
         h(:a, { attrs: { href: '/forgot' } }, 'Forgot Password'),
+        h(:div, { style: { marginTop: '1rem' } }, [render_button('Resend verification email') { resend }]),
       ]
 
       [render_form(title, inputs)]
     end
 
-    def reset_settings
-      input_elm(:red_logo).checked = default_for(:red_logo)
-      %i[notifications webhook webhook_url webhook_user_id bg font bg2 font2 your_turn hotseat_game].each do |e|
-        input_elm(e).value = default_for(e)
-      end
-      TILE_COLORS.each { |color, hex_color| input_elm(color).value = hex_color }
-      ROUTE_COLORS.each_with_index do |hex_color, index|
-        input_elm(route_prop_string(index, :color)).value = hex_color
-        input_elm(route_prop_string(index, :dash)).value = '0'
-        input_elm(route_prop_string(index, :width)).value = 8
-      end
-      store(:notifications, default_for(:notifications), skip: true)
-      store(:webhook, default_for(:webhook))
+    def confirm_reset_settings
+      opts = {
+        message: 'Are you sure you want to reset all settings to their defaults?',
+        click: -> { reset_settings },
+        persistent: true,
+      }
+      store(:confirm_opts, opts, skip: false)
+    end
 
-      submit
+    def reset_settings
+      @connection.safe_post('/user/reset_settings') { `location.reload()` }
     end
 
     def render_username
@@ -355,7 +401,7 @@ module View
             '',
             route_prop_string(index, :color),
             route_prop(index, :color),
-            attrs: { title: "color of route, train and player #{index + 1}#{index.zero? ? ' (you)' : ''}" },
+            attrs: { title: "color of route, train and player #{index + 1}#{' (you)' if index.zero?}" },
           ),
           render_input(
             '',
@@ -412,21 +458,29 @@ module View
     end
 
     def delete
-      return store(:flash_opts, 'Confirmation not correct') if input_elm(:confirm).value != 'DELETE'
+      password = input_elm(:confirm).value
+      return store(:flash_opts, 'Password required') if password.empty?
 
-      delete_user
+      delete_user(password)
     end
 
     def submit
       case @type
       when :signup
         create_user(params)
+        reset_turnstile
       when :login
         login(params)
+        reset_turnstile
       when :profile
         edit_user(params)
         `setTimeout(function() { location.reload() }, 1000)`
       end
+    end
+
+    def resend
+      resend_verification(params)
+      reset_turnstile
     end
 
     def render_default_game_options
@@ -470,6 +524,107 @@ module View
 
       ]
       h(:div, children)
+    end
+
+    def render_game_filters(url_search_params, selected_titles, player_games)
+      all_games = (player_games['active'] + player_games['finished'] + player_games['archived'])
+      available_titles = all_games.map { |g| g['title'] }.uniq.sort
+
+      title_display = {}
+      available_titles.each do |t|
+        title_display[t] = Engine.meta_by_title(t)&.display_title || t
+      end
+
+      update_filter = lambda do |new_titles|
+        url_search_params.set_array('profile_title', new_titles)
+        qs = url_search_params.to_query_string
+        store(:app_route, "#{@app_route.split('?').first}?#{qs}", skip: false)
+      end
+
+      # Chips for selected titles
+      chips = selected_titles.map do |t|
+        display = title_display[t] || t
+        on_remove = lambda do
+          update_filter.call(selected_titles.reject { |x| x == t })
+        end
+        h(:span, {
+            style: {
+              display: 'inline-flex',
+              alignItems: 'center',
+              background: '#4a4a4a',
+              color: '#fff',
+              borderRadius: '3px',
+              padding: '2px 6px',
+              margin: '2px',
+              fontSize: '0.9em',
+            },
+          }, [
+          h(:span, "\u{1F682} #{display}"),
+          h(:span, {
+              style: { marginLeft: '4px', cursor: 'pointer', fontWeight: 'bold' },
+              on: { click: on_remove },
+            }, "\u00d7"),
+        ])
+      end
+
+      # Dropdown options: exclude already-selected titles
+      game_options = [h(:option, { attrs: { value: '' } }, '(Filter by title...)')]
+      title_display.each do |value, display|
+        next if selected_titles.include?(value)
+
+        game_options << h(:option, { attrs: { value: value } }, display)
+      end
+
+      on_select = lambda do |e|
+        target = e.JS['currentTarget']
+        title = target.JS['value']
+        return if title.empty?
+
+        update_filter.call((selected_titles + [title]).uniq)
+        target.JS['value'] = ''
+      end
+
+      filter_children = []
+      filter_children << h(:div, { style: { marginBottom: '4px' } }, chips) unless chips.empty?
+      filter_children << h('select', { on: { input: on_select }, style: { maxWidth: '90vw' } }, game_options)
+
+      unless selected_titles.empty?
+        on_reset = -> { update_filter.call([]) }
+        filter_children << h(:button, {
+                               style: { marginLeft: '0.5rem' },
+                               on: { click: on_reset },
+                             }, 'Reset')
+      end
+
+      h(:div, { style: { margin: '0.5rem 0' } }, [
+        h(:strong, 'Filter Games: '),
+        *filter_children,
+      ])
+    end
+
+    def params
+      param = super
+
+      new_pw = (param[:new_password] || param['new_password']).to_s.strip
+
+      if new_pw.empty?
+        %i[current_password new_password new_password_confirmation].each { |k| param.delete(k) }
+        %w[current_password new_password new_password_confirmation].each { |k| param.delete(k) }
+      end
+
+      param
+    end
+
+    def clear_password_inputs
+      %i[current_password new_password new_password_confirmation].each do |k|
+        next unless @inputs[k]
+
+        input_elm(k).value = ''
+      end
+    end
+
+    def password_change_attempted?(p)
+      (p[:new_password] || p['new_password']).to_s.strip != ''
     end
   end
 end

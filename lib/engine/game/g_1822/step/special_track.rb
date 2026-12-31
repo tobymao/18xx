@@ -70,7 +70,7 @@ module Engine
 
             active_abilities = [ability, *action.combo_entities.map { |e| e.all_abilities.find { |a| a.type == :tile_lay } }]
             active_abilities.each do |ability_|
-              ability_.use!(upgrade: %i[green brown gray].include?(action.tile.color))
+              ability_.use!(upgrade: track_upgrade?(old_tile, action.tile, action.hex))
               ability_.use! if minor_single_use
 
               next unless ability_.type == :tile_lay
@@ -176,11 +176,11 @@ module Engine
             new_exits = tile.exits
 
             new_exits.all? { |edge| hex.neighbors[edge] } &&
-              !(new_exits & hex_neighbors(entity, hex)).empty? &&
-              old_paths_are_preserved(old_paths, new_paths)
+              new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
+              old_paths_are_preserved?(old_paths, new_paths)
           end
 
-          def old_paths_are_preserved(old_paths, new_paths)
+          def old_paths_are_preserved?(old_paths, new_paths)
             # We are removing a town (P2), just check the exits
             old_exits = old_paths.flat_map(&:exits).uniq
             new_exits = new_paths.flat_map(&:exits).uniq

@@ -15,7 +15,7 @@ module Engine
         attr_reader :tile_groups, :unused_tiles, :sik, :skev, :ldsteg, :mavag, :raba, :snw, :gc, :ciwl, :terrain_tokens
 
         CURRENCY_FORMAT_STR = '%s Ft'
-        BANK_CASH = 100_000
+        BANK_CASH = :unlimited
         CERT_LIMIT = {
           2 => 10,
           3 => 18,
@@ -159,6 +159,10 @@ module Engine
           'Supporter'
         end
 
+        def market_par_rows
+          []
+        end
+
         def setup
           @sik = @corporations.find { |c| c.name == 'SIK' }
           @skev = @corporations.find { |c| c.name == 'SKEV' }
@@ -197,7 +201,7 @@ module Engine
           @corporations.each do |corp|
             share_price = @stock_market.par_prices.find { |p| p.price == rand_prices[0] }
             rand_prices.shift
-            @stock_market.set_par(corp, share_price)
+            par_corporation(corp, share_price)
             corp.ipoed = true
 
             corp.ipo_shares.each do |share|
@@ -327,6 +331,15 @@ module Engine
         def new_auction_round
           Round::Draft.new(self, [G18Mag::Step::SimpleDraft], rotating_order: multiplayer?,
                                                               snake_order: !multiplayer?)
+        end
+
+        def stock_round
+          Round::Stock.new(self, [
+            Engine::Step::DiscardTrain,
+            Engine::Step::Exchange,
+            Engine::Step::SpecialTrack,
+            G18Mag::Step::BuySellParShares,
+          ])
         end
 
         def operating_round(round_num)
@@ -516,7 +529,7 @@ module Engine
           if FIXED_ROTATION_TILES.include?(tile.name)
             tile.rotation == FIXED_ROTATION_TILES[tile.name]
           else
-            (tile.exits & hex.tile.borders.select { |b| b.type == :water }.map(&:edge)).empty? &&
+            !tile.exits.intersect?(hex.tile.borders.select { |b| b.type == :water }.map(&:edge)) &&
               hex.tile.partitions.all? do |partition|
                 tile.paths.all? do |path|
                   (path.exits - partition.inner).empty? || (path.exits - partition.outer).empty?
@@ -527,9 +540,9 @@ module Engine
 
         def gc_train?(route)
           if multiplayer?
-            @round.rail_cars.include?('G&C') && route.visited_stops.sum(&:visit_cost) > train_city_distance(route.train)
+            @round.rail_cars.include?('G&C') && route.visited_stops.sum(&:visit_cost) > train_visit_distance(route.train)
           else
-            @round.rail_cars.include?('RABA') && route.visited_stops.sum(&:visit_cost) > train_city_distance(route.train)
+            @round.rail_cars.include?('RABA') && route.visited_stops.sum(&:visit_cost) > train_visit_distance(route.train)
           end
         end
 
@@ -571,11 +584,10 @@ module Engine
           false
         end
 
-        def train_city_distance(train)
+        def train_visit_distance(train)
           return train.distance if train.distance.is_a?(Numeric)
 
-          distance_city = train.distance.find { |n| n['nodes'].include?('city') }
-          distance_city ? distance_city['visit'] : 0
+          train.distance.sum { |n| n['visit'] }
         end
 
         def check_distance(route, visits)
@@ -739,7 +751,7 @@ module Engine
             when 'RABA'
               next if routes.any? { |r| r.visited_stops.any?(&:offboard?) }
 
-              next if !multiplayer? && routes.any? { |r| r.visited_stops.sum(&:visit_cost) > train_city_distance(r.train) }
+              next if !multiplayer? && routes.any? { |r| r.visited_stops.sum(&:visit_cost) > train_visit_distance(r.train) }
 
               return false
             when 'SNW'
@@ -747,7 +759,7 @@ module Engine
                 return false
               end
             when 'G&C'
-              return false if routes.none? { |r| r.visited_stops.sum(&:visit_cost) > train_city_distance(r.train) }
+              return false if routes.none? { |r| r.visited_stops.sum(&:visit_cost) > train_visit_distance(r.train) }
             end
           end
           true
@@ -1562,13 +1574,13 @@ module Engine
               name: '2',
               distance: 2,
               price: 80,
-              num: 25,
+              num: 'unlimited',
             },
             {
               name: '3',
               distance: 3,
               price: 120,
-              num: 25,
+              num: 'unlimited',
               events: [
                 { 'type' => 'first_three' },
               ],
@@ -1577,7 +1589,7 @@ module Engine
               name: '4',
               distance: 4,
               price: 200,
-              num: 25,
+              num: 'unlimited',
               events: [
                 { 'type' => 'first_four' },
               ],
@@ -1586,7 +1598,7 @@ module Engine
               name: '6',
               distance: 6,
               price: 320,
-              num: 25,
+              num: 'unlimited',
               events: [
                 { 'type' => 'first_six' },
               ],
@@ -1881,8 +1893,8 @@ module Engine
               {
                 name: 'Yellow',
                 train_limit: 2,
-                tiles: [
-                  'yellow',
+                tiles: %i[
+                  yellow
                 ],
                 operating_rounds: 1,
               },
@@ -1926,8 +1938,8 @@ module Engine
               {
                 name: 'Yellow',
                 train_limit: 2,
-                tiles: [
-                  'yellow',
+                tiles: %i[
+                  yellow
                 ],
                 operating_rounds: 1,
               },

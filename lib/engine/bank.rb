@@ -10,10 +10,11 @@ module Engine
     include ShareHolder
     include Spender
 
-    attr_reader :companies
+    attr_reader :companies, :added_cash
 
     def initialize(cash, log: [], check: true)
       @cash = cash
+      @added_cash = 0
       @log = log
       @broken = false
       @companies = []
@@ -28,6 +29,11 @@ module Engine
       return unless (@cash - amount).negative?
 
       break!
+    end
+
+    def add_cash(cash)
+      @cash += cash
+      @added_cash += cash
     end
 
     def break!

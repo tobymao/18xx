@@ -123,8 +123,8 @@ module Engine
           def help
             return if !@round.active_train_loan && !can_take_loan?(current_entity)
 
-            'Once a loan is taken, a train must be purchased. Use the undo button to return the loans' \
-              ' in order to pass without purchasing a train.'
+            'Once a loan is taken, a train must be purchased. Use the undo button to return the loans ' \
+              'in order to pass without purchasing a train.'
           end
         end
       end

@@ -9,16 +9,16 @@ module Engine
             sym: 'DAYS_OFF',
             name: 'Days off',
             value: 3,
-            desc: 'During the SR you can choose a family (company), and its reputation mark (share value) increases!'\
-                  ' It goes one space to the right',
+            desc: 'During the SR you can choose a family (company), and its reputation mark (share value) increases! '\
+                  'It goes one space to the right',
             abilities: [{ type: 'no_buy', owner_type: 'player' }],
           },
           {
             sym: 'MIDAS',
             name: 'Midas',
             value: 1,
-            desc: 'During the SR you can take the priority: when priority is assigned by “more money” criteria,'\
-                  ' you are assigned 1st spot',
+            desc: 'During the SR you can take the priority: when priority is assigned by “more money” criteria, '\
+                  'you are assigned 1st spot',
             abilities: [{ type: 'no_buy', owner_type: 'player' }],
           },
           {
@@ -40,24 +40,24 @@ module Engine
             sym: 'IT_S_ALL_GREEK_TO_ME',
             name: 'It’s all greek to me',
             value: 1,
-            desc: 'After your turn in an SR, you get another turn - it means you can play twice in a row in a SR:'\
-                  ' “who said you can steal a company?”',
+            desc: 'After your turn in an SR, you get another turn - it means you can play twice in a row in a SR: '\
+                  '“who said you can steal a company?”',
             abilities: [{ type: 'no_buy', owner_type: 'player' }],
           },
           {
             sym: 'WHATSUP',
             name: 'Whatsup',
             value: 3,
-            desc: 'During the SR, a family (company) can buy the first available squirrel (train), deactivated.'\
-                  ' Reputation (share value) moves one space to the right',
+            desc: 'During the SR, a family (company) can buy the first available squirrel (train), deactivated. '\
+                  'Reputation (share value) moves one space to the right',
             abilities: [{ type: 'no_buy', owner_type: 'player' }],
           },
           {
             sym: 'RABBITS',
             name: 'Rabbits',
             value: 3,
-            desc: 'The family (company) gets two bonus upgrades, that can be placed even illegally'\
-                  ' (mountains and water pool) or before the correct phase',
+            desc: 'The family (company) gets two bonus upgrades, that can be placed even illegally '\
+                  '(mountains and water pool) or before the correct phase',
             abilities: [
               {
                 type: 'tile_lay',
@@ -78,8 +78,8 @@ module Engine
             sym: 'MOLES',
             name: 'Moles',
             value: 2,
-            desc: 'The family (company) gets 4 special tiles, that can be used to upgrade any plain tiles,'\
-                  ' even illegally (mountains and water pool)',
+            desc: 'The family (company) gets 4 special tiles, that can be used to upgrade any plain tiles, '\
+                  'even illegally (mountains and water pool)',
             abilities: [
               {
                 type: 'tile_lay',
@@ -136,8 +136,8 @@ module Engine
             sym: 'ON_A_DIET',
             name: 'On a diet',
             value: 1,
-            desc: 'The family (company) can place a station in addition to the allowed spaces'\
-                  ' - no one can block you out',
+            desc: 'The family (company) can place a station in addition to the allowed spaces '\
+                  '- no one can block you out',
             abilities: [
               {
                 type: 'token',
@@ -182,9 +182,9 @@ module Engine
             sym: 'THAT_S_MINE',
             name: "That's mine!",
             value: 2,
-            desc: 'The family (company) reserves an open place on a station tile anywhere'\
-                  ' (irrespective of connectivity) - it is reserved and open for all to run through,'\
-                  ' until the family puts a token there',
+            desc: 'The family (company) reserves an open place on a station tile anywhere '\
+                  '(irrespective of connectivity) - it is reserved and open for all to run through, '\
+                  'until the family puts a token there',
             abilities: [
               {
                 type: 'assign_hexes',
@@ -198,8 +198,8 @@ module Engine
             sym: 'WORK_IN_PROGRESS',
             name: 'Work in progress',
             value: 2,
-            desc: 'The family (company) blocks a free place on a station tile anywhere'\
-                  ' (irrespective of connectivity)',
+            desc: 'The family (company) blocks a free place on a station tile anywhere '\
+                  '(irrespective of connectivity)',
             abilities: [
               {
                 type: 'assign_hexes',
@@ -232,8 +232,8 @@ module Engine
             sym: 'TWO_BARRELS',
             name: 'Two barrels',
             value: 2,
-            desc: 'The family (company) can use this power on two separate occasions to double the value of all'\
-                  ' O tiles – but the downside is that family doesn\'t collect in treasury the usual 1$N for each O',
+            desc: 'The family (company) can use this power on two separate occasions to double the value of all '\
+                  'O tiles – but the downside is that family doesn\'t collect in treasury the usual 1$N for each O',
             abilities: [
               {
                 type: 'description',
@@ -249,17 +249,17 @@ module Engine
             sym: 'A_SQUEEZE',
             name: 'A squeeze',
             value: 3,
-            desc: 'The family (company) gets an additional 3$N if at least one of its squirrels (train)'\
-                  ' runs through or to a O',
+            desc: 'The family (company) gets an additional 3$N if at least one of its squirrels (train) '\
+                  'runs through or to a O',
           },
           {
             sym: 'PATCH',
             name: 'Patch',
             value: 2,
-            desc: 'Save from rust: at the phase change the player or the family can choose to mark a squirrel'\
-                  ' (train) so that it won\'t rust; it becomes, and run as, a 1S. The 1S cannot be sold.'\
-                  ' The PATCH on 1S can be discarded anytime. If the PATCH stays on, the family (company)'\
-                  ' cannot purchase new squirrels (trains)',
+            desc: 'Save from rust: at the phase change the player or the family can choose to mark a squirrel '\
+                  '(train) so that it won\'t rust; it becomes, and run as, a 1S. The 1S cannot be sold. '\
+                  'The PATCH on 1S can be discarded anytime. If the PATCH stays on, the family (company) '\
+                  'cannot purchase new squirrels (trains)',
           },
           {
             sym: 'WINGS',
