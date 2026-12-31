@@ -63,12 +63,35 @@ describe Engine::Game::G1870::Game do
       expect(game.round.active_step).to be_a(Engine::Game::G1870::Step::ConnectionToken)
     end
 
+    it 'does not recheck when the blocked city is also the destination of the waiting company' do
+      game = fixture_at_action(1346, clear_cache: true)
+      game.optional_rules << :station_wars
+      mp = game.corporation_by_id('MP')
+      sp = game.corporation_by_id('SP')
+      tp = game.corporation_by_id('TP')
+      new_orleans = game.hex_by_id('N17')
+      city = new_orleans.tile.cities.first
+
+      [sp, tp].each do |corporation|
+        corporation.tokens.find { |t| t.city == city }.destroy!
+        new_orleans.assign!(corporation)
+      end
+      city.place_token(mp, Engine::Token.new(mp), free: true)
+      game.graph.clear
+
+      game.process_action(Engine::Action::Pass.new(game.current_entity), add_auto_actions: true).maybe_raise!
+      game.process_action(Engine::Action::Choose.new(sp, choice: 'Map'), add_auto_actions: true).maybe_raise!
+
+      expect(city.blocks?(tp)).to be(true)
+      expect(game.round.connection_runs.keys).to eq([sp, tp])
+    end
+
     it 'loads saved connection checks without walking from destinations' do
       data = JSON.parse(File.read(File.join(FIXTURES_DIR, '1870/1870_game_end_bank.json')))
       allow_any_instance_of(Engine::Game::G1870::Step::CheckConnection)
         .to receive(:destination?).and_raise('destination? called during load')
 
-      expect { Engine::Game.load(data) }.not_to raise_error
+      expect(Engine::Game.load(data).exception).to be_nil
     end
   end
 end
