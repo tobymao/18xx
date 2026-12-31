@@ -492,6 +492,16 @@ module Engine
                 expect(fc_token.type).to eq(:neutral)
               end
 
+              it 'offers the rental on the new tile when B11 is upgraded before a commissioner is used' do
+                game.export_train_to_fc! until game.phase.tiles.include?(:brown)
+                expect(step.choices.keys).to eq([city('B11').id])
+                hex = game.hex_by_id('B11')
+                tile = step.potential_tiles(ms, hex).first
+                act(Action::LayTile, tile: tile, hex: hex, rotation: step.legal_tile_rotations(ms, hex, tile).first)
+
+                expect(step.choices.keys).to eq([tile.cities.first.id])
+              end
+
               it 'keeps the FC marker when the rented B11 itself is upgraded' do
                 game.export_train_to_fc! until game.phase.tiles.include?(:brown)
                 act(Action::Choose, choice: city('B11').id)

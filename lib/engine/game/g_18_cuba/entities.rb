@@ -11,8 +11,9 @@ module Engine
             type: :commission,
             value: 0,
             revenue: 0,
-            desc: 'Marquis de la Cañada. Funding Amount: 30. Yellow plain track tile '\
-                  '(standard or narrow gauge including sugar cane field tiles)',
+            desc: 'Marquis de la Cañada. Lay an extra yellow plain track tile (standard or narrow gauge, including '\
+                  'sugar cane fields) during the track step of a company you direct. The bank then pays you $30 and '\
+                  'this card leaves the game.',
             meta: { funding: 30 },
             abilities: [
               {
@@ -35,7 +36,8 @@ module Engine
             type: :commission,
             value: 0,
             revenue: 0,
-            desc: 'Sociedad Económica. Funding Amount: 35. Yellow city tile (without Y city tiles or Havana)',
+            desc: 'Sociedad Económica. Lay an extra yellow city tile (no Y city tiles, not in Havana) during the '\
+                  'track step of a company you direct. The bank then pays you $35 and this card leaves the game.',
             meta: { funding: 35 },
             abilities: [
               {

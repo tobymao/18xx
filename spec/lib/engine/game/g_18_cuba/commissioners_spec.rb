@@ -63,6 +63,20 @@ module Engine
           expect(game.round.active_step).not_to be_a(G18Cuba::Step::Track)
         end
 
+        it 'ends the track step when the remaining commissioner has no legal tile' do
+          act(Action::Pass)
+          act(Action::Bid, company: c1, price: 0)
+          act(Action::Pass) until c1.owner
+          win_auction(c2)
+          float_minor!(ju, player, hex_id: 'C4')
+          advance_to_track(ju)
+
+          lay_tile(ju, 'L52', 'C4', 5)
+
+          expect(c2.owner).to eq(player)
+          expect(game.round.active_step).not_to be_a(G18Cuba::Step::Track)
+        end
+
         it 'lets the same player use another commissioner for a major in the same OR' do
           [c1, c2].each { |company| win_auction(company) }
           float_minor!(ju, player, hex_id: 'C4')
