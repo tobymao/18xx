@@ -15,7 +15,7 @@ module Engine
 
           def remove_extra_slots(cities)
             cities.compact.each do |city|
-              city.tokens.delete_at(city.tokens.index(nil)) if city.slots > city.normal_slots && city.tokens.include?(nil)
+              city.delete_token!(nil, remove_slot: true) if city.slots > city.normal_slots
             end
           end
         end
