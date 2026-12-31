@@ -3,6 +3,7 @@
 require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
+require_relative 'share_pool'
 require_relative '../base'
 require_relative '../stubs_are_restricted'
 module Engine
@@ -900,14 +901,52 @@ module Engine
           remove_trajekt_icon(tile) if RHINE_METROPOLIS_HEXES.include?(tile.hex.id) && tile.color == :brown
         end
 
-        def shares_for_presidency_swap(shares, num_shares)
-          # The shares to exchange might contain a double share.
-          # If so, return that unless more than 2 certificates.
-          twenty_percent = shares.find(&:double_cert)
-          return super unless twenty_percent
-          return [twenty_percent] if shares.size <= num_shares && twenty_percent
+        def init_share_pool
+          G18Rhl::SharePool.new(self)
+        end
 
-          super(shares - [twenty_percent], num_shares)
+        def bundles_for_corporation(share_holder, corporation, shares: nil)
+          super.select { |bundle| returns_change_after_swap?(share_holder, bundle) }
+        end
+
+        def sell_shares_and_change_price(bundle, allow_president_change: true, swap: nil, movement: nil)
+          raise GameError, "Cannot sell #{bundle.percent}% of #{bundle.corporation.name}" unless
+            returns_change_after_swap?(bundle.owner, bundle)
+
+          super
+        end
+
+        def returns_change_after_swap?(holder, bundle)
+          return true unless bundle.partial?
+
+          corporation = bundle.corporation
+          return false if !bundle.presidents_share ||
+            bundle.shares.sum(&:percent) - bundle.percent != corporation.share_percent
+
+          successor = next_president(holder, bundle)
+          return false unless successor
+
+          swap = shares_for_presidency_swap(successor.shares_of(corporation).reject(&:president),
+                                            corporation.presidents_percent / corporation.share_percent)
+          (bundle.shares + swap).any? { |share| share.percent == corporation.share_percent }
+        end
+
+        def next_president(holder, bundle)
+          corporation = bundle.corporation
+          others = corporation.player_share_holders.reject { |player, _| player == holder }
+          top = others.values.max || 0
+          return if top < corporation.presidents_percent || top <= holder.percent_of(corporation) - bundle.percent
+
+          players = others.select { |_, percent| percent == top }.keys
+          players.min_by { |player| share_pool.distance(holder, player) }
+        end
+
+        def shares_for_presidency_swap(shares, num_shares)
+          regular = shares.reject(&:double_cert).take(num_shares)
+          return regular if regular.size == num_shares
+
+          double = shares.find(&:double_cert)
+          double ? [double] : super
         end
 
         def reset_all_token_blocking
