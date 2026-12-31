@@ -27,17 +27,12 @@ module Engine
         def move_down_for_sale(corporation, num_shares)
           hit_soft_ledge = false
           num_shares.times do
-            if hit_soft_ledge
-              move_down(corporation)
-              hit_soft_ledge = false
-            end
+            move_down(corporation) if hit_soft_ledge
 
             r, c = corporation.share_price.coordinates
-            if corporation.share_price.type != :ignore_one_sale && @market.dig(r + 1, c)&.type == :ignore_one_sale
-              hit_soft_ledge = true
-            else
-              move_down(corporation)
-            end
+            hit_soft_ledge = corporation.share_price.type != :ignore_one_sale &&
+                             @market.dig(r + 1, c)&.type == :ignore_one_sale
+            move_down(corporation) unless hit_soft_ledge
           end
           hit_soft_ledge
         end
