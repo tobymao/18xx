@@ -48,11 +48,6 @@ module Engine
             super
           end
 
-          def lay_tile_action(action, entity: nil, spender: nil)
-            lay_tile(action, spender: spender)
-            @round.laid_hexes << action.hex
-          end
-
           def process_lay_tile(action)
             if action.entity == @game.trajektanstalt && action.tile.color == :brown
               # Private 4 can only be used to upgrade to green
