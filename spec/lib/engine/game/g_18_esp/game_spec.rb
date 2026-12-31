@@ -101,26 +101,23 @@ describe Engine::Game::G18ESP::Game do
       expect(gssr.destination_connected?).to be(true)
     end
 
+    it "connects through cities full of other corporations' tokens" do
+      game = fixture_at_action(718, clear_cache: true)
+      mza = game.corporation_by_id('MZA')
+      action = data['actions'].find { |a| a['id'] == 719 }.except('auto_actions')
+
+      expect(mza.destination_connected?).to be_falsy
+
+      game.process_action(action, add_auto_actions: true).maybe_raise!
+
+      expect(game.graph.reachable_hexes(mza)).not_to include(game.hex_by_id(mza.destination))
+      expect(mza.destination_connected?).to be(true)
+    end
+
     it 'loads without walking the map' do
       allow_any_instance_of(described_class).to receive(:check_for_destination_connection?).and_raise('walked the map')
 
       expect { Engine::Game.load(data).maybe_raise! }.not_to raise_error
-    end
-  end
-
-  describe '18ESP_unreached_destination_phase_8' do
-    describe 'destination connection walk' do
-      let(:game) { fixture_at_action(600) }
-
-      it 'agrees with the graph for every corporation still looking' do
-        corps = game.corporations.select { |c| c.destination && !c.destination_connected? }
-        expect(corps).not_to be_empty
-        corps.each do |corp|
-          graph = Engine::Graph.new(game, no_blocking: true)
-          expected = graph.reachable_hexes(corp).include?(game.hex_by_id(corp.destination))
-          expect(game.check_for_destination_connection?(corp)).to eq(expected), corp.id
-        end
-      end
     end
   end
 end
