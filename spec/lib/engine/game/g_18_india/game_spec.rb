@@ -47,6 +47,47 @@ describe Engine::Game::G18India::Game do
     end
   end
 
+  describe '#price_movement_chart' do
+    let(:guaranty_corporation) { game.corporations.find(&:guaranty_warrant?) }
+    let(:corporation) { game.corporations.find { |c| !c.guaranty_warrant? } }
+
+    def dividend_changes(corporation, price, revenues)
+      corporation.share_price = game.stock_market.market.first.find { |p| p.price == price }
+      step = game.send(:operating_round, 1).steps.find { |s| s.is_a?(Engine::Step::Dividend) }
+      revenues.map do |revenue|
+        change = step.share_price_change(corporation, revenue)
+        next 'none' if change.empty?
+
+        "#{change[:share_times]} #{change[:share_direction] == :right ? '→' : '←'}"
+      end
+    end
+
+    def charted_changes(*labels)
+      game.price_movement_chart.to_h.fetch_values(*labels)
+    end
+
+    [[100, [50, 51]], [71, [35, 36]]].each do |price, revenues|
+      it "charts dividends around half a share price of #{price} as they move the price" do
+        expect(dividend_changes(corporation, price, revenues))
+          .to eq(charted_changes('Dividend ≤ 1/2 share price', 'Dividend > 1/2 share price'))
+      end
+    end
+
+    it 'charts larger dividends as they move the price' do
+      expect(dividend_changes(corporation, 100, [100, 199, 200, 299, 300, 399, 400]))
+        .to eq(charted_changes('Dividend > 1/2 share price', 'Dividend > 1/2 share price',
+                               'Dividend ≥ 2x share price', 'Dividend ≥ 2x share price',
+                               'Dividend ≥ 3x share price', 'Dividend ≥ 3x share price',
+                               'Dividend ≥ 4x share price'))
+    end
+
+    it 'charts paying nothing with and without a Guaranty Warrant' do
+      expect(dividend_changes(corporation, 100, [0])).to eq(charted_changes('Dividend 0 or withheld'))
+      expect(dividend_changes(guaranty_corporation, 100, [0]))
+        .to eq(charted_changes('Dividend 0 or withheld with a Guaranty Warrant'))
+    end
+  end
+
   describe '#connection_bonus' do
     # connection_bonus uses the `stops` parameter (paid stops), not visited_stops.
     # A 4E train visits unlimited cities but only pays for 4. This test verifies
