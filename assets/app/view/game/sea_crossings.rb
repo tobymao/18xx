@@ -188,13 +188,16 @@ module View
         @instances = {}
 
         def self.for(game)
-          @instances[game] ||= new(game.hexes)
+          @instances[game] ||= new(game)
         end
 
-        def initialize(hexes)
-          @hexes = hexes
+        def initialize(game)
+          @game = game
+          @hexes = game.hexes
+          @zone_by_hex = @hexes.to_h { |hex| [hex, game.sea_zone(hex.id)] }
           @paths = {}
           @straightened = {}
+          @neighbors = {}
         end
 
         def path(from_hex, to_hex, crossing)
@@ -236,37 +239,158 @@ module View
         end
 
         def step_cost(hex, crossing)
-          return crossing.channel_passage_cost unless crossing.sea_hex?(hex)
+          @step_costs ||= {}
+          @step_costs[hex] ||= if crossing.sea_hex?(hex)
+                                 shortfall = [self.class::CLEARANCE - land_distance(hex, crossing), 0].max
+                                 1 + (self.class::COAST_COST * shortfall)
+                               else
+                                 crossing.channel_passage_cost
+                               end
+        end
 
-          shortfall = [self.class::CLEARANCE - land_distance(hex, crossing), 0].max
-          1 + (self.class::COAST_COST * shortfall)
+        def corridor(from_hex, to_hex)
+          from_zone = @game.sea_zone(from_hex.id)
+          to_zone = @game.sea_zone(to_hex.id)
+          return unless from_zone
+          return unless to_zone
+
+          distance = @game.sea_zone_distance(from_zone, to_zone)
+          zones = {}
+          layers = {}
+          @game.sea_zone_neighbors.each_key do |zone|
+            from_distance = @game.sea_zone_distance(from_zone, zone)
+            to_distance = @game.sea_zone_distance(zone, to_zone)
+            next unless from_distance
+            next unless to_distance
+            next unless from_distance + to_distance - 1 == distance
+
+            zones[zone] = true
+            layers[zone] = from_distance
+          end
+          { from_zone: from_zone, zones: zones, layers: layers }
+        end
+
+        def passage_links
+          @passage_links ||= begin
+            arrows = @hexes.filter_map do |hex|
+              angle = hex.tile.icons.filter_map { |icon| icon.image[/channel_passage_(\d+)/, 1] }.first
+              [hex, angle.to_i] if angle
+            end
+            links = {}
+            arrows.combination(2) do |(first, first_angle), (second, second_angle)|
+              next unless ((first_angle - second_angle).abs % 360) == 180
+              next unless passage_zones?(first, second)
+
+              (links[first.id] ||= []) << second
+              (links[second.id] ||= []) << first
+            end
+            links
+          end
+        end
+
+        def passage_zones?(first, second)
+          first_zone = @game.sea_zone(first.id)
+          second_zone = @game.sea_zone(second.id)
+          return true if first_zone && first_zone == second_zone
+          return true if first_zone && second_zone && @game.sea_zone_neighbors[first_zone].include?(second_zone)
+
+          (first_zone.nil? && first.tile.color == :blue) || (second_zone.nil? && second.tile.color == :blue)
+        end
+
+        def water_transit_links
+          @water_transit_links ||= begin
+            blue = @hexes.select { |hex| hex.tile.color == :blue && !@game.sea_zone(hex.id) }
+            links = {}
+            @hexes.each do |hex|
+              next unless hex.tile.color == :red
+              next if @game.sea_zone(hex.id)
+
+              adjacent = hex.all_neighbors.values.select { |neighbor| blue.include?(neighbor) }
+              adjacent.combination(2) do |first, second|
+                (links[first.id] ||= []) << second
+                (links[second.id] ||= []) << first
+              end
+            end
+            links
+          end
+        end
+
+        def neighbors(hex)
+          @neighbors[hex] ||= begin
+            list = hex.all_neighbors.values
+            links = passage_links[hex.id]
+            list += links if links
+            links = water_transit_links[hex.id]
+            list += links if links
+            list
+          end
         end
 
         def cheapest_path(from_hex, to_hex, crossing)
-          costs = { from_hex => 0 }
+          return [from_hex] if from_hex == to_hex
+
+          corridor = corridor(from_hex, to_hex)
+          return [from_hex, to_hex] unless corridor
+
+          zones = corridor[:zones]
+          layers = corridor[:layers]
+          start = from_hex
+          costs = { start => 0 }
           previous = {}
-          frontier = [from_hex]
+          buckets = [[]]
+          buckets[0] << start
+          max_cost = 0
+          cost_now = 0
           done = {}
-          until frontier.empty?
-            current = frontier.min_by.with_index { |hex, index| [costs[hex], index] }
-            frontier.delete(current)
-            next if done[current]
+          goal = nil
+          while cost_now <= max_cost
+            bucket = buckets[cost_now]
+            if !bucket || bucket.empty?
+              cost_now += 1
+              next
+            end
+
+            current = bucket.shift
+            next if done[current] || costs[current] != cost_now
 
             done[current] = true
-            break if current == to_hex
+            hex = current.is_a?(Array) ? current[0] : current
+            zone = current.is_a?(Array) ? current[1] : @zone_by_hex[hex]
+            if hex == to_hex
+              goal = current
+              break
+            end
 
-            current.all_neighbors.each_value do |neighbor|
-              cost = costs[current] + step_cost(neighbor, crossing)
-              next if costs[neighbor] && costs[neighbor] <= cost
+            neighbors(hex).each do |neighbor|
+              neighbor_zone = @zone_by_hex[neighbor]
+              if neighbor_zone
+                next unless zones[neighbor_zone]
 
-              costs[neighbor] = cost
-              previous[neighbor] = current
-              frontier << neighbor
+                unless neighbor_zone == zone
+                  next unless layers[neighbor_zone] == layers[zone] + 1
+                  next unless @game.sea_zone_neighbors[zone].include?(neighbor_zone)
+                end
+                state = neighbor
+              else
+                next if neighbor.tile.color != :blue && neighbor.tile.color != :red
+
+                state = [neighbor, zone]
+              end
+
+              cost = cost_now + step_cost(neighbor, crossing)
+              next if costs[state] && costs[state] <= cost
+
+              costs[state] = cost
+              previous[state] = current
+              (buckets[cost] ||= []) << state
+              max_cost = cost if cost > max_cost
             end
           end
-          found = [to_hex]
+          return [from_hex, to_hex] unless goal
+
+          found = [goal]
           found.unshift(previous[found.first]) while previous[found.first]
-          found
+          found.map { |state| state.is_a?(Array) ? state[0] : state }
         end
 
         def straighten_path(path, crossing)
@@ -276,10 +400,21 @@ module View
           while index < path.size - 1
             jump = (path.size - 1).downto(index + 1).find do |candidate|
               line = line_hexes(path[index], path[candidate])
-              next unless line.all? { |hex| hex && (crossing.sea_hex?(hex) || allowed[hex]) }
+              slice = path[index..candidate]
+              slice_zones = {}
+              slice.each do |hex|
+                zone = @game.sea_zone(hex.id)
+                slice_zones[zone] = true if zone
+              end
+              next unless line.all? do |hex|
+                next false unless hex
+
+                zone = @game.sea_zone(hex.id)
+                zone ? slice_zones[zone] : allowed[hex]
+              end
 
               line.map { |hex| land_distance(hex, crossing) }.min >=
-                path[index..candidate].map { |hex| land_distance(hex, crossing) }.min
+                slice.map { |hex| land_distance(hex, crossing) }.min
             end
             index = jump || (index + 1)
             result << path[index]

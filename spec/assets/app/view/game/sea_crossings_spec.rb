@@ -303,6 +303,72 @@ module View
           expect(raw_path(to_hex, from_hex)).to equal(raw_path(to_hex, from_hex))
         end
       end
+
+      describe 'crossing zone drawing' do
+        include G18OESpecHelpers
+
+        def zone_sequence(game, hexes)
+          hexes.filter_map { |hex| game.sea_zone(hex.id) }.chunk_while { |a, b| a == b }.map(&:first)
+        end
+
+        def crossing_for(game, from, to)
+          nodes = [from, to].map { |hex_id, _| game.hex_by_id(hex_id)&.tile&.nodes&.first }
+          return if nodes.any?(&:nil?)
+
+          game.sea_crossing(:crossing, from, to, nodes)
+        end
+
+        it 'draws London to New York through the counted zones, not the North Sea' do
+          game = new_game(%w[a b])
+          crossing = crossing_for(game, ['M28', :offshore], ['N1', 5])
+          path_finder = SeaCrossings::Path.for(game)
+          raw = path_finder.path(*crossing.hexes, crossing)
+          straight = path_finder.straighten(raw, crossing)
+
+          expect(zone_sequence(game, raw)).to eq(['English Channel', 'Celtic Sea', 'North Atlantic Ocean'])
+          expect(zone_sequence(game, straight)).not_to include('North Sea')
+        end
+
+        it 'draws every port crossing through its counted sea zones on the full map and every scenario' do
+          classes = Engine::Game.constants.filter_map do |name|
+            mod = Engine::Game.const_get(name)
+            next unless mod.is_a?(Module)
+            next unless mod.const_defined?(:Game, false)
+
+            klass = mod.const_get(:Game)
+            klass if klass < Engine::Game::G18OE::Game
+          end.sort_by(&:name)
+          mismatches = []
+          classes.each do |klass|
+            game = new_game(%w[a b], klass: klass)
+            finder = SeaCrossings::Path.for(game)
+            anchors = game.ports.flat_map do |hex_id, exits|
+              exits.select { |_, data| data[:port] }.map { |exit, _| [hex_id, exit] }
+            end
+            anchors.each_with_index do |from, i|
+              anchors.each_with_index do |to, j|
+                next if j <= i || to[0] == from[0]
+
+                crossing = crossing_for(game, from, to)
+                next unless crossing&.units
+                next unless crossing.hexes.all?
+
+                path = finder.path(*crossing.hexes, crossing)
+                zones = zone_sequence(game, path)
+                extra = game.port_sea_zones(from) + game.port_sea_zones(to) - 2
+                if zones.size != crossing.units - extra
+                  mismatches << "#{klass}: #{from.inspect}->#{to.inspect} counted #{crossing.units - extra} drew " \
+                                "#{zones.size} (#{zones.join(' > ')})"
+                end
+                land = path.map(&:id).reject { |id| game.sea_zone(id) || game.hex_by_id(id).tile.color == :blue }
+                mismatches << "#{klass}: #{from.inspect}->#{to.inspect} crossed land #{land.inspect}" if land.any?
+              end
+            end
+          end
+
+          expect(mismatches).to eq([])
+        end
+      end
     end
   end
 end
