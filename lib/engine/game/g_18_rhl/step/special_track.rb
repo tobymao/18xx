@@ -48,11 +48,6 @@ module Engine
             super
           end
 
-          def get_tile_lay(_entity)
-            # Base code caused a crash for 18Rhl so this solves it.
-            { lay: true, upgrade: true, cost: 0, upgrade_cost: 0, cannot_reuse_same_hex: false }
-          end
-
           def process_lay_tile(action)
             if action.entity == @game.trajektanstalt && action.tile.color == :brown
               # Private 4 can only be used to upgrade to green
