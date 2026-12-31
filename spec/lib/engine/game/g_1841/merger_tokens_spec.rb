@@ -607,21 +607,28 @@ describe Engine::Game::G1841::Game do
   end
 
   describe 'Ferdinandea Secession with a frozen IRSFF' do
-    it "moves both successors' president's shares to the share pool" do
-      data = fixture_json('132002')
-      game = Engine::Game.load(fixture_prefix(data, 325), strict: true).maybe_raise!
-      irsff = game.corporation_by_id('IRSFF')
-      president_share, *ordinary_shares = game.players.flat_map { |player| player.shares_of(irsff) }.sort_by(&:index)
-      ordinary_shares.zip(game.players + [game.share_pool]).each { |share, owner| game.transfer_share(share, owner) }
-      game.transfer_share(president_share, game.share_pool)
-      irsff.owner = game.share_pool
+    [
+      [0, { 'IRSFF' => [], 'SB' => [20], 'SFL' => [20] }],
+      [3, { 'IRSFF' => [], 'SB' => [20], 'SFL' => [20, 10] }],
+    ].each do |pool_shares, holdings|
+      it "exchanges the president's share and #{pool_shares} other shares in the share pool" do
+        data = fixture_json('132002')
+        game = Engine::Game.load(fixture_prefix(data, 325), strict: true).maybe_raise!
+        irsff = game.corporation_by_id('IRSFF')
+        president_share, *ordinary_shares = game.players.flat_map { |player| player.shares_of(irsff) }.sort_by(&:index)
+        recipients = Array.new(pool_shares, game.share_pool) + game.players
+        ordinary_shares.zip(recipients).each { |share, owner| game.transfer_share(share, owner) }
+        game.transfer_share(president_share, game.share_pool)
+        irsff.owner = game.share_pool
 
-      process(game, data['actions'].find { |action| action['id'] == 326 })
+        process(game, data['actions'].find { |action| action['id'] == 326 })
+        while (step = game.round.active_step).pending_type == :pick_exchange_corp
+          process(game, Engine::Action::Choose.new(step.current_entity, choice: :b))
+        end
 
-      %w[SB SFL].each do |id|
-        corporation = game.corporation_by_id(id)
-        expect(corporation.presidents_share.owner).to eq(game.share_pool)
-        expect(corporation.owner).to eq(game.share_pool)
+        expect(holdings.to_h { |id, _| [id, game.share_pool.shares_of(game.corporation_by_id(id)).map(&:percent)] })
+          .to eq(holdings)
+        expect(%w[SB SFL].map { |id| game.corporation_by_id(id).owner }).to all(eq(game.share_pool))
       end
     end
   end
