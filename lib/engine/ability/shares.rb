@@ -12,6 +12,13 @@ module Engine
         @shares = Array(shares)
         @corporations = corporations
       end
+
+      def claim!
+        return [] if used?
+
+        use!
+        @shares
+      end
     end
   end
 end

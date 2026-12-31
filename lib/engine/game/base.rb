@@ -1180,16 +1180,13 @@ module Engine
 
       def after_buy_company(player, company, _price)
         abilities(company, :shares) do |ability|
-          next if ability.used?
-
-          ability.shares.each do |share|
+          ability.claim!.each do |share|
             if share.president
               share.corporation.par_pending = true
               @round.companies_pending_par << company
             end
             share_pool.buy_shares(player, share, exchange: :free)
           end
-          ability.use!
         end
         abilities(company, :acquire_company) do |ability|
           acquired_company = company_by_id(ability.company)

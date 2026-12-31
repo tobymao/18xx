@@ -413,15 +413,12 @@ module Engine
 
         def after_buy_company(player, company, _price)
           abilities(company, :shares) do |ability|
-            next if ability.used?
-
-            ability.shares.each do |share|
+            ability.claim!.each do |share|
               corporation = share.corporation
               corporation.forced_share_percent = 100 if corporation == lfk
               share_pool.buy_shares(player, share, exchange: :free)
               @bank.spend(corporation.par_price.price * share.percent / 10, corporation) unless corporation == lfk
             end
-            ability.use!
           end
 
           # PLP company is only a temporary holder for the L presidency
