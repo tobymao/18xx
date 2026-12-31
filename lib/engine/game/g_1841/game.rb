@@ -1371,10 +1371,10 @@ module Engine
           tp = total_percent(entity, @merger_corpa, @merger_corpb)
           pres_share = @merger_target.shares_of(@merger_target).find(&:president)
           if @merger_state == :exchange_pass1
-            if tp >= 40 || !pres_share || !entity.player? || !afford_upgrade_to_pres?(entity, tp, @merger_target)
+            if tp >= 40 || !pres_share || !entity.player || !afford_upgrade_to_pres?(entity, tp, @merger_target)
               merger_do_exchange(:no)
             else
-              # ask to see if the player wants to upgrade to president's share
+              # ask to see if the shareholder wants to upgrade to the president's share
               @round.pending_options << {
                 title: @merger_title,
                 entity: entity,
@@ -1391,7 +1391,7 @@ module Engine
             current_shares = entity.shares_of(@merger_target)
 
             options = [:cash]
-            options << :pres if entity.player? && pres_share && afford_upgrade_to_pres?(entity, tp, @merger_target)
+            options << :pres if entity.player && pres_share && afford_upgrade_to_pres?(entity, tp, @merger_target)
             options << :full if entity.player && normal_share && afford_upgrade_to_full?(entity, @merger_target)
             if entity.player && !normal_share && pres_share && !current_shares.empty? &&
                 afford_upgrade_to_full?(entity, @merger_target)
@@ -1424,8 +1424,8 @@ module Engine
           share_list = (entity.shares_of(@merger_corpa) + entity.shares_of(@merger_corpb)).sort_by(&:percent).reverse
           tp = total_percent(entity, @merger_corpa, @merger_corpb)
           if tp > 10
-            # player/corp has at least one pair of shares. Answer indicates whether the player
-            # wants to upgrade to a president's share (always no for corps)
+            # shareholder has at least one pair of shares. Answer indicates whether they
+            # want to upgrade to a president's share
 
             if answer == :pres
               # upgrade to president's share
