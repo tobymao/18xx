@@ -111,11 +111,11 @@ module Engine
           end
 
           def choice_available?(entity)
-            first_bond(entity) && @game.phase.status.include?('convert_bonds') && can_afford_conversion(entity) &&
+            first_bond(entity) && @game.can_convert_bonds? && can_afford_conversion?(entity) &&
               !at_cert_limit?(entity) && @round.current_actions.empty?
           end
 
-          def can_afford_conversion(entity)
+          def can_afford_conversion?(entity)
             entity.cash >= @game.railroad_bond_convert_cost
           end
 
@@ -249,14 +249,10 @@ module Engine
               log_purchase("a share of #{company.name}", location, price)
               corp.make_manager(entity) if corp.owner.nil?
               share.buyable = true
-              already_floated = corp.floated?
               # use transfer share to send payment to corporation
               bundle = ShareBundle.new(share)
               @game.share_pool.transfer_shares(bundle, entity, spender: entity, receiver: corp, price: price)
-              if corp.floatable && corp.floated? && (already_floated == false)
-                @game.float_corporation(corp)
-                maybe_place_home_token(corp)
-              end
+              @game.float_if_ready!(corp)
               log_new_president(corp.owner, old_pres, corp)
             when :president
               share = company.treasury
@@ -301,7 +297,10 @@ module Engine
           def process_buy_shares(action)
             # Assign Manager if none yet
             corp = action.bundle.corporation
-            corp.make_manager(action.entity) if corp.owner.nil?
+            if corp.owner.nil?
+              corp.make_manager(action.entity)
+              @game.float_corporation(corp) if corp.floated?
+            end
             super
             @round.bought_from_market = true
           end
@@ -328,7 +327,7 @@ module Engine
             end
 
             bundle = min_share&.to_bundle
-            return unless bundle
+            return false unless bundle
 
             available_cash(entity) >= modify_purchase_price(bundle) && can_gain?(entity, bundle)
           end
@@ -336,7 +335,7 @@ module Engine
           # Returns if a share can be bought via a normal buy actions
           # Modified to remove prior sold restriction.
           def can_buy?(entity, bundle)
-            return unless bundle&.buyable
+            return false unless bundle&.buyable
             return false if entity == bundle.owner
             return false if bundle.owner.corporation? && !buying_proxy? # buy IPO shares via company proxy
 
@@ -353,7 +352,7 @@ module Engine
 
           # modified to remove sell limit checks, can't sell Manager's share (in can_dump?)
           def can_sell?(entity, bundle)
-            return unless bundle
+            return false unless bundle
             return false unless selling_round?
             return false if entity != bundle.owner
 
@@ -404,7 +403,7 @@ module Engine
           end
 
           # Manager's 0% share may NOT be sold (it is only transfered if another player has a higher percent owned)
-          def bundle_has_manager_share(bundle)
+          def bundle_has_manager_share?(bundle)
             return false unless bundle.presidents_share
 
             bundle.presidents_share.percent.zero?

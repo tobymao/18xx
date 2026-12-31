@@ -171,7 +171,7 @@ module Engine
           # no-one can afford to buy it... The rules does not cover this but I decided to implement that the auctioner
           # gets to buy the target for whatever cash that player holds. If it ever happens - good for that player...
           def forced_purchaser(target, candidate, price, first_candidate)
-            return { buyer: candidate,  price: price } unless price > candidate.cash
+            return { buyer: candidate, price: price } unless price > candidate.cash
 
             @game.log << "#{candidate.name} would be forced to buy #{target.name} but cannot afford "\
                          "#{@game.format_currency(price)}"

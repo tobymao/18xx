@@ -32,6 +32,20 @@ module Engine
           shares = to.shares_of(corporation).select { |s| s.percent == 10 }.take(2)
           shares.each { |s| move_share(s, from) }
         end
+
+        def swap_up_presidency_and_double_share(presidents_share, double_share)
+          old_pres = presidents_share.owner
+          old_double = double_share.owner
+
+          move_share(presidents_share, old_double)
+          move_share(double_share, old_pres)
+          old_double
+        end
+
+        def exchange_up_shares_for_presidency(presidents_share, player, shares)
+          move_share(presidents_share, player)
+          shares&.each { |s| move_share(s, self) }
+        end
       end
     end
   end

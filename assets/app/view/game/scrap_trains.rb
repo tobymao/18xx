@@ -6,6 +6,7 @@ module View
   module Game
     class ScrapTrains < Snabberb::Component
       include Actionable
+
       needs :corporation, default: nil
 
       def render

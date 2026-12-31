@@ -21,9 +21,9 @@ module Engine
           {
             sym: :extra_three_train,
             short_name: 'Extra 3 Train',
-            desc: 'Players wishing to try the optional trains might add a single 3'\
-                  ' train in the four-player game, and either two 3 trains or a 3 train'\
-                  ' and the 4 train in the five or six-player game.',
+            desc: 'Players wishing to try the optional trains might add a single 3 '\
+                  'train in the four-player game, and either two 3 trains or a 3 train '\
+                  'and the 4 train in the five or six-player game.',
           },
           {
             sym: :second_extra_three_train,

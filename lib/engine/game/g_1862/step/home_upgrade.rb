@@ -27,7 +27,7 @@ module Engine
           def actions(entity)
             return [] unless entity == current_entity
             return [] if !entity || !@round.upgrade_before_token.include?(entity)
-            return [] if entity.company?
+            return [] if entity.company? || @game.skip_round[entity]
 
             %w[lay_tile]
           end
@@ -43,7 +43,7 @@ module Engine
 
           def add_token(hex, entity)
             token = entity.find_token_by_type
-            hex.tile.cities.first.place_token(entity, token)
+            @game.place_token!(hex.tile.cities.first, entity, token)
             @game.remove_marker(entity)
             @log << "#{entity.name} places home token on #{hex.name}"
           end

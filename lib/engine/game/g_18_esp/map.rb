@@ -102,27 +102,27 @@ module Engine
           {
             'count' => 2,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:0,b:_0;path=a:5,b:_0',
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:5,b:_0;path=a:0,b:_0',
           },
           'L92' =>
           {
             'count' => 2,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:0,b:_0,track:narrow;'\
-                      'path=a:5,b:_0,track:narrow',
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:5,b:_0,track:narrow;'\
+                      'path=a:0,b:_0,track:narrow',
           },
           'L90' =>
           {
             'count' => 4,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:0,b:_0;path=a:4,b:_0',
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:4,b:_0;path=a:0,b:_0',
           },
           'L93' =>
           {
             'count' => 4,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:0,b:_0,track:narrow;'\
-                      'path=a:4,b:_0,track:narrow',
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:4,b:_0,track:narrow;'\
+                      'path=a:0,b:_0,track:narrow',
           },
           'L91' =>
           {
@@ -143,28 +143,28 @@ module Engine
             'count' => 2,
             'color' => 'yellow',
             'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;town=revenue:10;'\
-                      'path=a:0,b:_0;path=a:5,b:_0;path=a:0,b:_1;path=a:5,b:_1',
+                      'path=a:5,b:_0;path=a:0,b:_0;path=a:0,b:_1;path=a:5,b:_1',
           },
           'L98' =>
           {
             'count' => 2,
             'color' => 'yellow',
             'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;town=revenue:10;'\
-                      'path=a:0,b:_0,track:narrow;path=a:5,b:_0,track:narrow;'\
+                      'path=a:5,b:_0,track:narrow;path=a:0,b:_0,track:narrow;'\
                       'path=a:0,b:_1,track:narrow;path=a:5,b:_1,track:narrow',
           },
           'L96' =>
           {
             'count' => 3,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:5,revenue:20;town=revenue:10,loc:1;'\
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:4,revenue:20;town=revenue:10,loc:1;'\
                       'path=a:0,b:_0;path=a:4,b:_0;path=a:0,b:_1;path=a:4,b:_1',
           },
           'L99' =>
           {
             'count' => 3,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:5,revenue:20;town=revenue:10,loc:1;'\
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:4,revenue:20;town=revenue:10,loc:1;'\
                       'path=a:0,b:_0,track:narrow;path=a:4,b:_0,track:narrow;'\
                       'path=a:0,b:_1,track:narrow;path=a:4,b:_1,track:narrow',
           },
@@ -723,11 +723,14 @@ module Engine
             %w[E7] => 'halt=symbol:⚒,route:mandatory;town=revenue:0;upgrade=cost:30,terrain:mine;icon=image:18_esp/CFLG,sticky:1',
             %w[B26 C27] => 'city=revenue:0;upgrade=cost:20,terrain:river',
             ['L22'] => 'city=revenue:0;upgrade=cost:20,terrain:river;icon=image:18_esp/AVT,sticky:1',
-            %w[D6] => 'city=revenue:0;city=revenue:0;upgrade=cost:10,terrain:river;label=OO;future_label=label:Y,color:brown',
+            %w[D6] => 'city=revenue:0;city=revenue:0;upgrade=cost:10,terrain:river;label=OO;'\
+                      'future_label=label:Y,color:brown,size:13,x:-44,y:31',
             %w[J20] => 'city=revenue:0;city=revenue:0;upgrade=cost:20,terrain:river;' \
-                       'icon=image:18_esp/ZPB,sticky:1;label=OO;future_label=label:Y,color:brown',
+                       'icon=image:18_esp/ZPB,sticky:1;label=OO;'\
+                       'future_label=label:Y,color:brown,size:13,x:-44,y:31',
             %w[C31] => 'city=revenue:0;city=revenue:0;upgrade=cost:20,terrain:river;'\
-                       'icon=image:18_esp/A,sticky:1;label=OO;future_label=label:Y,color:brown',
+                       'icon=image:18_esp/A,sticky:1;label=OO;'\
+                       'future_label=label:Y,color:brown,size:13,x:-44,y:31',
             %w[E21] => 'city=revenue:0;upgrade=cost:20,terrain:river;icon=image:18_esp/N,sticky:1',
             %w[F4 F6] => 'town=revenue:0;upgrade=cost:10,terrain:river',
             %w[K21] => 'upgrade=cost:20,terrain:river',

@@ -18,12 +18,12 @@ module Engine
         CERT_LIMIT = { 2 => 40, 3 => 26, 4 => 20, 5 => 16, 6 => 13, 7 => 11 }.freeze
         STARTING_CASH = { 2 => 1000, 3 => 700, 4 => 525, 5 => 420, 6 => 350, 7 => 300 }.freeze
         BIDDING_TOKENS = {
-          '2': 7,
-          '3': 6,
-          '4': 5,
-          '5': 4,
-          '6': 3,
-          '7': 3,
+          '2' => 7,
+          '3' => 6,
+          '4' => 5,
+          '5' => 4,
+          '6' => 3,
+          '7' => 3,
         }.freeze
 
         DOUBLE_HEX = %w[G13 I15 AB22 AG13 AH10].freeze
@@ -81,7 +81,6 @@ module Engine
         TRACK_RESTRICTION = :permissive
 
         EXTRA_TRAIN_GRAIN = 'G'
-        EXTRA_TRAINS = %w[2P P LP G].freeze
         EXTRA_TRAIN_PULLMAN = 'P'
 
         GRAIN_ELEVATORS = %w[G13 H16 I11 I15 I17 J16 K13 K17 L16 M17].freeze
@@ -397,7 +396,7 @@ module Engine
           self.class::COMPANIES_EXTRA_TRACK_LAYS.include?(company.id)
         end
 
-        def sell_movement(_corporation)
+        def sell_movement(_corporation = nil)
           @sell_movement ||= @players.size == 2 ? :left_share_pres : :left_per_10_if_pres_else_left_one
         end
 
@@ -502,7 +501,7 @@ module Engine
           return unless receives_sawmill_bonus?(routes[0].train.owner)
 
           sawmill_bonuses = routes.map { |r| calculate_sawmill_bonus(r) }.compact
-          sawmill_bonuses.sort_by { |v| v[:revenue] }.reverse&.first
+          sawmill_bonuses.reverse.max_by { |v| v[:revenue] }
         end
 
         def calculate_sawmill_bonus(route)
@@ -597,14 +596,14 @@ module Engine
           description = ''
           if train == @train_with_grain
             port_bonus = 20 * ports
-            description += " + Port#{ports == 1 ? '' : 's'} ($#{port_bonus})" if port_bonus.positive?
+            description += " + Port#{'s' unless ports == 1} ($#{port_bonus})" if port_bonus.positive?
             { revenue: port_bonus, description: description }
           else
             grain_bonus = 10 * grain_elevators
             description += " + Grain ($#{grain_bonus})"
 
             port_bonus = 10 * ports
-            description += " + Port#{ports == 1 ? '' : 's'} ($#{port_bonus})" if port_bonus.positive?
+            description += " + Port#{'s' unless ports == 1} ($#{port_bonus})" if port_bonus.positive?
 
             { revenue: grain_bonus + port_bonus, description: description }
           end
@@ -740,6 +739,17 @@ module Engine
           end
 
           update_home(qmoo, tile_trigger: true) if hex == quebec_hex
+
+          replace_pending_destination_tokens!
+        end
+
+        def replace_pending_destination_tokens!
+          return if @pending_destination_tokens.empty?
+
+          @pending_destination_tokens.each do |token, city|
+            place_destination_token(token.corporation, city.hex, token, city, log: false)
+          end
+          @pending_destination_tokens.clear
         end
 
         def after_place_token(_entity, city)
@@ -823,8 +833,8 @@ module Engine
             return unless @destination_hexes.include?(hex.id)
 
             # pick up "cheater" destination tokens to remove the extra slot, put
-            # them back down in action_processed() so that after the upgrade
-            # they use an extra slot onlly if they need it
+            # them back down in after_lay_tile so that after the upgrade they
+            # use an extra slot only if they need it
             @pending_destination_tokens = old_tile.cities.each_with_object([]) do |city, tokens|
               city.tokens.each do |token|
                 tokens << [token, city_map[city]] if token&.type == :destination && token.cheater
@@ -853,12 +863,6 @@ module Engine
               end
               @city_slot_icons.clear
             end
-
-            # put down destination tokens that were in extra slots
-            @pending_destination_tokens.each do |token, city|
-              place_destination_token(token.corporation, city.hex, token, city, log: false)
-            end
-            @pending_destination_tokens.clear
           end
         end
 

@@ -18,7 +18,7 @@ module Engine
         BRITAIN_MINE_BONUS_VAL_HEX = 'G12'
         BRITAIN_N_MINE_BONUS_VAL_HEX = 'D5'
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_britain_x1_tile(count)
           {
             'X1' =>
@@ -29,9 +29,8 @@ module Engine
             },
           }
         end
-        # rubocop:enable Layout/LineLength
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_britain_x2_tile(count)
           {
             'X2' =>
@@ -42,7 +41,6 @@ module Engine
             },
           }
         end
-        # rubocop:enable Layout/LineLength
 
         def map_britain_game_tiles(tiles)
           tiles['8'] = 6
@@ -167,7 +165,7 @@ module Engine
           }
         end
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_britain_south_red_hexes
           {
             %w[I2] => 'offboard=revenue:yellow_20|green_20|brown_30|gray_30;path=a:3,b:_0;path=a:4,b:_0;path=a:5,b:_0;icon=image:port',
@@ -176,7 +174,6 @@ module Engine
             %w[K10] => 'offboard=revenue:yellow_40|green_50|brown_70|gray_100;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0',
           }
         end
-        # rubocop:enable Layout/LineLength
 
         def map_britain_north_green_hexes
           {
@@ -197,7 +194,7 @@ module Engine
           }
         end
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_britain_north_white_hexes
           {
             %w[B5 C4] => '',
@@ -218,9 +215,8 @@ module Engine
             %w[F11] => 'city=revenue:0;upgrade=cost:20,terrain:water',
           }
         end
-        # rubocop:enable Layout/LineLength
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_britain_south_white_hexes
           {
             %w[H11 I10 J7 K6 K12 L3 L9] => '',
@@ -242,7 +238,6 @@ module Engine
             %w[L5 L7] => 'city=revenue:0',
           }
         end
-        # rubocop:enable Layout/LineLength
 
         def map_britain_game_hexes
           {
@@ -710,8 +705,7 @@ module Engine
         def map_britain_modify_tile_lay(_entity, action)
           return unless action
 
-          if action[:lay_replaced] && @round.upgraded_track &&
-              (@round.laid_hexes.first.tile.color == :green)
+          if action[:lay_replaced] && @round.upgraded_track && @round.replaced_yellow_tile_run_out
             action[:lay_replaced] = true
             action[:lay] = true
           else
@@ -726,10 +720,16 @@ module Engine
           hex = action.hex
           old_tile = hex.tile
 
-          if tile_lay[:lay_replaced] && ((@round.last_old_tile != tile) ||
-              (@tiles.count { |t| t.name == tile.name } != 1) ||
-              (tile.color != :yellow))
-            raise GameError, 'Must lay yellow tile just replaced'
+          if tile_lay[:lay_replaced]
+            if (@round.last_old_tile != tile) ||
+                (@tiles.count { |t| t.name == tile.name } != 1) ||
+                (tile.color != :yellow)
+              raise GameError, 'Must lay yellow tile just replaced'
+            end
+          else
+            @round.replaced_yellow_tile_run_out =
+              old_tile.color == :yellow && tile.color == :green &&
+              !old_tile.preprinted && @tiles.none? { |t| t.name == old_tile.name }
           end
 
           @round.last_old_tile = old_tile

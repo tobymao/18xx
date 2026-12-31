@@ -43,7 +43,7 @@ module Engine
 
           # illegal to buy and then sell stock in same corporation in the same turn
           def can_sell?(entity, bundle)
-            return unless bundle
+            return false unless bundle
             return false if entity != bundle.owner
 
             corp = bundle.corporation

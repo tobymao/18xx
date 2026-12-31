@@ -10,6 +10,7 @@ module Engine
         class Dividend < Engine::Step::Dividend
           include Engine::Step::HalfPay
           include Engine::Step::MinorHalfPay
+
           DIVIDEND_TYPES = %i[payout half withhold].freeze
 
           def share_price_change(entity, revenue = 0)

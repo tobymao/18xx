@@ -8,8 +8,8 @@ module Engine
       module Meta
         include Game::Meta
 
-        DEV_STAGE = :prealpha
-        DEPENDS_ON = '1850'
+        DEV_STAGE = :alpha
+        DEPENDS_ON = '1870'
 
         GAME_SUBTITLE = 'The South'
         GAME_DESIGNER = 'W. R. Dixon'
@@ -33,17 +33,11 @@ module Engine
                   '5-trains are permanent.',
           },
           {
-            sym: :southern_bank,
-            short_name: 'Southern Bank',
-            desc: 'Adds P6, the Southern Bank private company. Starting capital increases to '\
-                  '$2400 divided by the number of players. This private currently does not do '\
-                  'anything special except give revenue of $10 per round.',
-          },
-          {
             sym: :historical_order,
             short_name: 'Historical Order',
-            desc: 'Corporations must start in historical order. A corporation\'s 6th share may not '\
-                  'be purchased until all predecessor corporations have sold 6 shares.',
+            desc: 'Corporations must float in historical order: ACL, SALR, CG, GRR, SOU, A&WP, N&W, L&N, '\
+                  'GMO, FECR. The 6th certificate of a corporation may not be bought from the initial '\
+                  'offering until every corporation before it has floated.',
           },
           {
             sym: :no_mergers,

@@ -8,6 +8,8 @@ gem 'argon2'
 # base64 -> opal's source map builder, bigdecimal -> sequel, logger -> newrelic.
 gem 'base64'
 gem 'bigdecimal'
+# rubocop also needs json. Without this, dev and test would load json 3 while production loads ruby 3.4's 2.9.
+gem 'json', '~> 2.9.1'
 gem 'logger'
 gem 'message_bus'
 gem 'mini_racer'

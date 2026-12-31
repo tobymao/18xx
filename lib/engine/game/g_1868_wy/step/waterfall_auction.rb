@@ -60,7 +60,7 @@ module Engine
             resolve_bids unless @bids[@cheapest].empty?
           end
 
-          def resolve_bids_for_company(company)
+          def resolve_bids_for_company!(company)
             super unless @choosing
           end
 

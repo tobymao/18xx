@@ -2,14 +2,26 @@
 
 require_relative '../../../step/tracker'
 require_relative '../../../step/track'
+require_relative 'rent_fc_station'
+require_relative 'skip_for_national'
 
 module Engine
   module Game
     module G18Cuba
       module Step
         class Track < Engine::Step::Track
+          include RentFcStation
+          include SkipForNational
+
+          def can_rent_fc_station?(entity)
+            super && can_lay_tile?(entity)
+          end
+
+          def fc_rental_useful?(entity)
+            @game.fc_rental_opens_hex?(entity)
+          end
+
           def tracker_available_hex(entity, hex)
-            # TODO: FC logic with fee payments
             corp = entity.corporation? ? entity : @game.current_entity
 
             # 18Cuba: minors cannot build cities except on their home hex
@@ -17,12 +29,18 @@ module Engine
                           !hex.tile.cities.empty? &&
                           hex != corp.tokens.first.hex
 
-            # Majors may only lay on sugar cane hexes after the sugar_cane_open_for_majors event
-            return nil if corp.type == :major &&
-                          @game.sugar_cane_hex?(hex) &&
-                          !@game.sugar_cane_open_for_majors?
+            return nil if corp.type == :major && @game.hex_closed_to_majors?(hex)
 
             super
+          end
+
+          def process_lay_tile(action)
+            if !@game.loading && !available_hex(action.entity, action.hex)
+              raise GameError, "#{action.entity.name} cannot lay a tile in #{action.hex.id}"
+            end
+
+            super
+            @game.after_lay_tile(action.hex, action.tile)
           end
 
           def potential_tiles(entity, hex)

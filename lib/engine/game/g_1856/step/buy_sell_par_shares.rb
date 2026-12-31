@@ -25,7 +25,7 @@ module Engine
             actions << 'sell_shares' if can_sell_any?(entity)
             actions << 'buy_shares' if can_buy_any?(entity)
             # Force player to sell shares
-            failed_to_raise_money(entity) if actions.empty? && !national_buy_liquidity(entity)
+            failed_to_raise_money(entity) if actions.empty? && !national_buy_liquidity?(entity)
 
             actions
           end
@@ -43,7 +43,7 @@ module Engine
             @game.end_game!(:bankrupt)
           end
 
-          def national_buy_liquidity(player)
+          def national_buy_liquidity?(player)
             national_price = @game.national.share_price.price
 
             # Can't buy from possibly cheaper IPO if market is above limit
@@ -93,8 +93,8 @@ module Engine
           end
 
           def can_gain?(entity, bundle, exchange: false)
-            return if !bundle || !entity
-            return if bundle.owner&.player?
+            return false if !bundle || !entity
+            return false if bundle.owner&.player?
 
             corporation = bundle.corporation
 
@@ -171,7 +171,7 @@ module Engine
 
             corporation.par!
             @log << "#{corporation.name} is parred as a #{corporation.capitalization_type_desc} cap corporation"
-            @game.stock_market.set_par(corporation, share_price)
+            @game.par_corporation(corporation, share_price)
             share = corporation.shares.first
             buy_shares(entity, share.to_bundle)
             @game.after_par(corporation)
@@ -192,10 +192,10 @@ module Engine
           def activate_program_buy_shares(entity, program)
             corporation = program.corporation
             if actions(entity).include?('buy_shares') &&
-                (program.until_condition == 'float' && !@game.phase.status.include?('facing_6')) && corporation.floatable?
+                program.until_condition == 'float' && !@game.phase.status.include?('facing_6') && corporation.floatable?
               return [Action::ProgramDisable.new(
-                entity, reason: "#{corporation.name} has enough shares sold to operate next OR"\
-                                " unless all of the #{train_to_operate} trains are sold out"
+                entity, reason: "#{corporation.name} has enough shares sold to operate next OR "\
+                                "unless all of the #{train_to_operate} trains are sold out"
               )]
             end
             super

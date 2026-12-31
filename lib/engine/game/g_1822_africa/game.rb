@@ -13,14 +13,12 @@ module Engine
         include G1822Africa::Entities
         include G1822Africa::Map
 
-        attr_accessor :gold_mine_token
-
         CERT_LIMIT = { 2 => 99, 3 => 99, 4 => 99 }.freeze
 
         BIDDING_TOKENS = {
-          '2': 3,
-          '3': 2,
-          '4': 2,
+          '2' => 3,
+          '3' => 2,
+          '4' => 2,
         }.freeze
 
         EXCHANGE_TOKENS = {
@@ -60,14 +58,13 @@ module Engine
         ).freeze
 
         ASSIGNMENT_TOKENS = {
-          P15: '/icons/1822_africa/coffee.svg',
+          'P15' => '/icons/1822_africa/coffee.svg',
         }.freeze
 
         TOKEN_PRICE = 100
 
         PRIVATES_IN_GAME = 12
 
-        EXTRA_TRAINS = %w[2P P+ LP S].freeze
         EXTRA_TRAIN_PERMANENTS = %w[2P LP].freeze
 
         PRIVATE_TRAINS = %w[P1 P2 P3 P4 P18].freeze
@@ -322,12 +319,14 @@ module Engine
           },
           {
             name: '2P',
+            extra: true,
             distance: 2,
             num: 2,
             price: 0,
           },
           {
             name: 'LP',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -345,6 +344,7 @@ module Engine
           },
           {
             name: 'P+',
+            extra: true,
             distance: [
               {
                 'nodes' => ['city'],
@@ -391,6 +391,7 @@ module Engine
           },
           {
             name: 'S',
+            extra: true,
             distance: 2,
             num: 1,
             price: 0,
@@ -402,6 +403,7 @@ module Engine
         ].freeze
 
         UPGRADE_COST_L_TO_2 = 70
+        UPGRADE_COST_L_TO_2_PHASE_2 = 70
 
         @bidbox_cache = []
         @bidbox_companies_size = false
@@ -464,7 +466,7 @@ module Engine
           # Only reorder if next concession is not the first company
           return companies if index.zero?
 
-          head = companies[0..index - 1]
+          head = companies[0..(index - 1)]
           tail = companies[index..-1]
 
           tail + head
@@ -669,10 +671,12 @@ module Engine
           )
         end
 
-        def gold_mine_bonus(route, stops)
-          return 0 unless @gold_mine_token
+        def gold_mine_token
+          gold_mine_corp.tokens.first
+        end
 
-          gold_stop = stops&.find { |s| s.hex == @gold_mine_token.hex }
+        def gold_mine_bonus(route, stops)
+          gold_stop = stops&.find { |s| s.hex == gold_mine_token.hex }
 
           return 0 unless gold_stop
           return 0 if train_type(route.train) == :etrain && !gold_stop.tokened_by?(route.train.owner)
@@ -856,6 +860,7 @@ module Engine
 
         def company_made_choice_recycled_train(company, choice)
           train = @recycled_trains.find { |t| t.name.start_with?(choice) }
+          train.buyable = true
           buy_train(company.owner, train)
           @log << "#{company.owner.name} buys a recycled #{train.name} train for #{format_currency(train.price)}"
 
@@ -921,7 +926,7 @@ module Engine
         end
 
         def room?(entity)
-          entity.trains.count { |t| !extra_train?(t) } < train_limit(entity)
+          num_corp_trains(entity) < train_limit(entity)
         end
 
         def company_status_game_specific(company)

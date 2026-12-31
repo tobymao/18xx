@@ -9,6 +9,7 @@ module Engine
       module Step
         class HomeTrack < Engine::Step::Base
           include Engine::Game::G1860::Tracker
+
           ACTIONS = %w[lay_tile].freeze
           ALL_ACTIONS = %w[pass lay_tile].freeze
 

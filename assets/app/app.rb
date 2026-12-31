@@ -39,6 +39,7 @@ class App < Snabberb::Component
 
   def render
     setup_logger
+    update_root_colors
 
     props = {
       props: { id: 'app' },
@@ -47,7 +48,6 @@ class App < Snabberb::Component
         color: color_for(:font) || 'currentColor',
         minHeight: '98vh',
         padding: '0 2vmin 2vmin 2vmin',
-        transition: 'background-color 1s ease',
       },
     }
 
@@ -57,6 +57,16 @@ class App < Snabberb::Component
       h(View::Confirm),
       render_content,
     ])
+  end
+
+  def update_root_colors
+    %x{
+      var root = document.documentElement;
+      if (root && root.style) {
+        root.style.setProperty('--bg', #{color_for(:bg)});
+        root.style.setProperty('--font', #{color_for(:font)});
+      }
+    }
   end
 
   def render_content
@@ -113,7 +123,7 @@ class App < Snabberb::Component
         enter_game(id: match[2], mode: match[1] == 'game' ? :muti : :hotseat, pin: @pin)
       end
     elsif %w[new archived].include?(@game_data['status'])
-      return h(View::GameCardPage, user: @user, game: @game_data)
+      return h(View::GameCardPage, user: @user, game: @game_data, turnstile_sitekey: @turnstile_sitekey)
     elsif !@game_data['loaded'] && !@game_data['loading']
       enter_game(@game_data)
     end
@@ -130,7 +140,7 @@ class App < Snabberb::Component
       var self = this
 
       if (!window.onpopstate) {
-        window.onpopstate = function(event) { self.$on_hash_change(event.state) }
+        window.onpopstate = function(event) { self.$on_hash_change(event.state || {}) }
         self.$store_app_route()
       }
 
@@ -144,7 +154,7 @@ class App < Snabberb::Component
 
   def on_hash_change(state)
     game_data = Hash.new(state)
-    store(:game_data, game_data, skip: true) if game_data
+    store(:game_data, game_data, skip: true) unless game_data['id'] == @game_data&.dig('id')
     store_app_route(skip: false)
   end
 

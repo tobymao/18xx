@@ -262,11 +262,11 @@ module Engine
 
         EDELSWARD_PLAYER_ID = -1
 
-        def oscarian_era
+        def oscarian_era?
           @optional_rules&.include?(:oscarian_era)
         end
 
-        def two_player_variant
+        def two_player_variant?
           # The two player variant will add a third, bot, so need to remember original player count
           @original_player_count ||= @players.size
           @original_player_count == 2
@@ -279,7 +279,7 @@ module Engine
           corporations.delete(to_close)
           @log << "Removed corporation: #{to_close.full_name} (#{to_close.name})"
 
-          return corporations unless oscarian_era
+          return corporations unless oscarian_era?
 
           # Make all corporations full cap
           corporations.map do |c|
@@ -314,12 +314,12 @@ module Engine
         end
 
         def game_corporations
-          self.class::CORPORATIONS.each { |c| c[:always_market_price] = !oscarian_era }
+          self.class::CORPORATIONS.each { |c| c[:always_market_price] = !oscarian_era? }
           self.class::CORPORATIONS
         end
 
         def game_phases
-          return self.class::PHASES unless oscarian_era
+          return self.class::PHASES unless oscarian_era?
 
           self.class::PHASES.map do |p|
             p[:status] -= ['fullcap']
@@ -384,15 +384,19 @@ module Engine
         end
 
         def bot_corporation?(entity)
-          two_player_variant && entity&.corporation? && bot_player?(entity.player)
+          two_player_variant? && entity&.corporation? && bot_player?(entity.player)
         end
 
         def bot_player?(player)
-          two_player_variant && player&.id == EDELSWARD_PLAYER_ID
+          two_player_variant? && player&.id == EDELSWARD_PLAYER_ID
         end
 
         def ipo_name(entity)
           entity&.capitalization == :incremental ? 'Treasury' : 'IPO'
+        end
+
+        def can_buy_treasury_shares?
+          true
         end
 
         def setup
@@ -438,7 +442,7 @@ module Engine
           @sj_tokens_passable = false
           @requisition_turn = 0
 
-          if two_player_variant
+          if two_player_variant?
             @log << 'The rules for "A.W. Edelswärd 2 Player Variant" is used when playing at 2'
             @log << 'Here an A.W. Edelswärd "bot" plays the 3rd player. See rule book for details'
             @edelsward = Player.new(EDELSWARD_PLAYER_ID, 'A.W. Edelswärd')
@@ -447,11 +451,11 @@ module Engine
 
           @stockholm_tile_gray ||= @tiles.find { |t| t.name == '131' }
 
-          return unless oscarian_era
+          return unless oscarian_era?
 
           # Remove full cap event as all corporations are full cap
           @depot.trains.each do |t|
-            t.events = t.events.reject { |e| e[:type] == 'full_cap' }
+            t.events = t.events.reject { |e| e['type'] == 'full_cap' }
           end
         end
 
@@ -474,7 +478,7 @@ module Engine
               new_operating_round
             when Engine::Round::Stock
               reorder_players
-              if two_player_variant && @turn.even? && @requisition_turn < turn
+              if two_player_variant? && @turn.even? && @requisition_turn < turn
                 G18SJ::Round::Choices.new(self, [
                   G18SJ::Step::Requisition,
                 ], round_num: @round.round_num)
@@ -570,7 +574,7 @@ module Engine
         end
 
         def reorder_players(order = nil, log_player_order: false)
-          return super unless two_player_variant
+          return super unless two_player_variant?
 
           player = @round.entities[@round.entity_index]
           @players.rotate!(@players.index(player))
@@ -689,6 +693,7 @@ module Engine
 
           @sj.tokens.each { |t| t.type = :neutral }
           @sj_tokens_passable = true
+          clear_graph
         end
 
         def make_sj_tokens_impassable
@@ -696,6 +701,7 @@ module Engine
 
           @sj.tokens.each { |t| t.type = :blocking }
           @sj_tokens_passable = false
+          clear_graph
         end
 
         def require_automa_trains(entity)
@@ -767,9 +773,9 @@ module Engine
         def perform_nationalization
           @pending_nationalization = false
           candidates = @corporations.select { |c| !c.closed? && c.operated? && c.trains.empty? }
-          candidates.reject! { |c| bot_corporation?(c) } if two_player_variant
+          candidates.reject! { |c| bot_corporation?(c) } if two_player_variant?
           if candidates.empty?
-            extra = two_player_variant ? " (excluding any run by #{@edelsward.name})" : ''
+            extra = two_player_variant? ? " (excluding any run by #{@edelsward.name})" : ''
             @log << "Nationalization skipped as no trainless floated corporations#{extra}"
             return
           end
@@ -832,7 +838,7 @@ module Engine
           @log << "#{operator_for_edelsward_requisition.name} selects #{requisited.name} to be requisited by #{@edelsward.name}"
           shares = requisited.ipo_shares
           @share_pool.transfer_shares(Engine::ShareBundle.new(shares), @edelsward, price: 0)
-          @stock_market.set_par(requisited, @stock_market.par_prices.find { |p| p.price == 67 })
+          par_corporation(requisited, @stock_market.par_prices.find { |p| p.price == 67 })
 
           # Give the company free tile lays.
           ability = Engine::Ability::TileLay.new(type: 'tile_lay', tiles: [], hexes: [], closed_when_used_up: false,
@@ -870,7 +876,7 @@ module Engine
         end
 
         def result
-          return super unless two_player_variant
+          return super unless two_player_variant?
 
           @players.reject { |p| bot_player?(p) }
             .map { |p| [p.id, player_value(p)] }
@@ -881,12 +887,12 @@ module Engine
 
         def operator_for_edelsward_corporation
           # The player to act as bot during OR has the highest value (with nearest to PD as tie breaker)
-          @players.reject { |p| bot_player?(p) }.min_by { |p| [-p.value, @players.index(p)] }
+          @players.reject { |p| bot_player?(p) }.min_by { |p| [-player_value(p), @players.index(p)] }
         end
 
         def operator_for_edelsward_requisition
           # The player to select requisition has the lowest value (with nearest to PD as tie breaker)
-          @players.reject { |p| bot_player?(p) }.min_by { |p| [p.value, @players.index(p)] }
+          @players.reject { |p| bot_player?(p) }.min_by { |p| [player_value(p), @players.index(p)] }
         end
 
         def gkb_bonuses_details(route)
@@ -907,7 +913,7 @@ module Engine
         end
 
         def connects_main_line?(hex)
-          return unless (orientation = MAIN_LINE_ORIENTATION[hex.name])
+          return false unless (orientation = MAIN_LINE_ORIENTATION[hex.name])
 
           paths = hex.tile.paths
           exits = [orientation[0], orientation[1]]
@@ -1140,7 +1146,7 @@ module Engine
         def player_count
           # Two player variant will add a third player during setup but we need
           # to handle setup of cash and cert limit so that it includes the bot.
-          two_player_variant ? 3 : @players.size
+          two_player_variant? ? 3 : @players.size
         end
 
         def ensure_route_does_not_passthrough_blocked_city(route, stops)

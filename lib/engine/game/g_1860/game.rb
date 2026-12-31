@@ -262,7 +262,7 @@ module Engine
 
         TILE_LAYS = [{ lay: true, upgrade: true }, { lay: :not_if_upgraded_or_city, upgrade: false }].freeze
 
-        GAME_END_CHECK = { stock_market: :current_or, bank: :current_or, nationalization: :immediate }.freeze
+        GAME_END_CHECK = { stock_market: :current_or, bank: :current_or, nationalization: :current_or }.freeze
         GAME_END_REASONS_TEXT = Base::GAME_END_REASONS_TEXT.merge(
           nationalization: 'Nationalization complete'
         )
@@ -348,6 +348,20 @@ module Engine
             @tiles.reject! { |t| t.id == ot }
             @all_tiles.reject! { |t| t.id == ot }
           end
+        end
+
+        def price_movement_chart
+          [
+            ['Action', 'Share Price Change'],
+            ['Dividend 0 or withheld', '1 ←'],
+            ['Dividend < share price', 'none'],
+            ['Dividend ≥ share price', '1 →'],
+            ['Dividend ≥ 2x share price', '2 →'],
+            ['Dividend ≥ 3x share price', '3 →'],
+            ['Dividend ≥ 4x share price', '4 →'],
+            ['Per share sold', '1 ↙ or ↖ (zigzag movement)'],
+            ['Sold out at end of SR', 'none'],
+          ]
         end
 
         def setup
@@ -814,8 +828,8 @@ module Engine
                          when :full_or
                            " : Game Ends at conclusion of #{round_end.short_name} #{turn}.#{operating_rounds}"
                          when :one_more_full_or_set
-                           " : Game Ends at conclusion of #{round_end.short_name}"\
-                           " #{@final_turn}.#{final_operating_rounds}"
+                           " : Game Ends at conclusion of #{round_end.short_name} "\
+                           "#{@final_turn}.#{final_operating_rounds}"
                          end
           end
 
@@ -832,7 +846,7 @@ module Engine
         def train_help(_entity, trains, _routes)
           help = []
 
-          if trains.select { |t| t.owner == @depot }.any? && !option_original_insolvency?
+          if trains.any? { |t| t.owner == @depot } && !option_original_insolvency?
             help << 'Leased trains ignore town/halt allowance.'
             if option_simplified_insolvency?
               help << "Simplified insolvency revenue: #{@depot.min_depot_train.name} train runs
@@ -842,7 +856,7 @@ module Engine
               help << "Max revenue possible: #{format_currency(40 + (@depot.min_depot_train.distance[0]['pay'] * 20))}"
             end
           end
-          if trains.select { |t| t.owner == @depot }.any? && option_original_insolvency?
+          if trains.any? { |t| t.owner == @depot } && option_original_insolvency?
             help << 'Leased trains run for half revenue (but full subsidies).'
           end
 
@@ -920,7 +934,7 @@ module Engine
             actual_routes.each_with_index do |s, is|
               next if ir == is
 
-              intersects[ir] << is if (r.visited_stops & s.visited_stops).any?
+              intersects[ir] << is if r.visited_stops.intersect?(s.visited_stops)
             end
             intersects[ir].uniq!
           end
@@ -1077,7 +1091,7 @@ module Engine
           route.halts = nil if halts.empty? || ignore_halts? || ignore_halt_subsidies?(route) || halt_max.zero?
           route.halts = nil if route.halts && route.halts > halt_max
 
-          num_halts = [halts.size, (route.halts || 0)].min
+          num_halts = [halts.size, route.halts || 0].min
           if num_halts.positive?
             stops.concat(halts.take(num_halts))
             th_allowance -= num_halts

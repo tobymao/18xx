@@ -13,11 +13,11 @@ module Engine
           incremental: 'Incremental',
           escrow: 'Escrow',
         }.freeze
-        def initialize(game, sym:, name:, **opts)
+        def initialize(game, sym:, name:, **)
           @game = game
           @started = false
           @escrow = nil
-          super(sym: sym, name: name, **opts)
+          super(sym: sym, name: name, **)
           @capitalization = nil
           @destinated = false
         end

@@ -27,7 +27,7 @@ module Engine
             exchangables.map(&:owner)
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
 

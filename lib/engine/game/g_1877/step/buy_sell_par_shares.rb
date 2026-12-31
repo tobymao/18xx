@@ -25,7 +25,7 @@ module Engine
             entity.trains.size < @game.train_limit(entity)
           end
 
-          def can_buy_train?(entity)
+          def can_buy_train?(entity, _shell = nil)
             return false unless entity.corporation?
             return false if entity.operated?
             return false unless entity.owned_by?(current_entity)
@@ -41,17 +41,25 @@ module Engine
             @depot.depot_trains.select { |train| train.price <= corporation.cash }
           end
 
+          def depot_train_price(_entity, train, list_price)
+            @game.discard_discount(train, list_price)
+          end
+
           def must_buy_train?(_entity)
             false
           end
 
-          def should_buy_train?(entity); end
+          def train_buy_obligation(entity); end
 
           def issuable_shares(_entity)
             []
           end
 
           def president_may_contribute?(_entity, _shell = nil)
+            false
+          end
+
+          def show_president_contributions?(_entity, _shell = nil)
             false
           end
 
@@ -118,6 +126,7 @@ module Engine
             train = action.train
             price = action.price
 
+            raise GameError, 'Not a buyable train' unless buyable_trains(entity).include?(train)
             raise GameError, 'Not a buyable train' unless buyable_train_variants(train,
                                                                                  entity).include?(train.variant)
             raise GameError, 'Must pay face value' if price != train.price

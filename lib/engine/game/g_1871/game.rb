@@ -118,8 +118,8 @@ module Engine
           mainline.full_name = mainline.full_name[0..-2] + 'ML'
           mainline.float_percent = 50
           shortline.full_name = shortline.full_name[0..-2] + 'SL'
-          stock_market.set_par(mainline, stock_market.share_price([1, 1]))
-          stock_market.set_par(shortline, stock_market.share_price([2, 1]))
+          par_corporation(mainline, stock_market.share_price([1, 1]))
+          par_corporation(shortline, stock_market.share_price([2, 1]))
 
           # Mainline and Shortline tokens start on the board
           @hexes.each do |hex|
@@ -179,6 +179,10 @@ module Engine
           @log << "Mainline: #{mainline.full_name} (#{mainline.name})"
           @log << "Shortline: #{shortline.full_name} (#{shortline.name})"
           @log << "Union Bank Share: #{random_corporation.full_name} (#{random_corporation.name})"
+        end
+
+        def market_par_rows
+          []
         end
 
         def setup
@@ -355,6 +359,12 @@ module Engine
           bank_company.owner
         end
 
+        def same_acting_player?(owner_a, owner_b)
+          return false if !owner_a || !owner_b
+
+          super || acting_for_player(owner_a) == acting_for_player(owner_b)
+        end
+
         # Returns the player that should be the current peir owner
         def peir_owner
           # Get all of the share holders
@@ -468,7 +478,7 @@ module Engine
         # The base route_distance just counts the visited stops on a route. This
         # is valid but only for non-hex trains.
         def hex_route_distance(route)
-          route.chains.sum { |conn| hex_edge_cost(conn, route.train) }
+          route.chains.sum { |conn| hex_edge_cost(conn) }
         end
 
         def route_distance(route)
@@ -495,15 +505,21 @@ module Engine
           super
         end
 
-        def can_go_bankrupt?(player, corporation)
-          return false if player == @union_bank
+        def value_for_dumpable(player, corporation)
+          max_bundle = bundles_for_corporation(player, corporation)
+            .select do |bundle|
+              bundle.percent <= self.class::TURN_SELL_LIMIT &&
+                can_dump?(player, bundle) &&
+                @share_pool&.fit_in_bank?(bundle)
+            end
+            .max_by(&:price)
+          max_bundle&.price || 0
+        end
 
-          if corporation.owner == @union_bank && company_by_id('UB').owner == player
-            total_emr_buying_power(player, corporation) +
-              total_emr_buying_power(@union_bank, corporation) < @depot.min_depot_price
-          else
-            super
-          end
+        def total_emr_buying_power(player, corporation)
+          return super unless corporation&.owner == @union_bank
+
+          super(@union_bank, corporation) + liquidity(company_by_id('UB').owner, emergency: true)
         end
 
         def purchasable_companies(entity = nil)
@@ -528,13 +544,12 @@ module Engine
           candidates.reject(&:closed?)
         end
 
-        # Normally this only calls value on the player, but we want to add the
-        # bank to the proper player. Update the bank's private value in place so
-        # it will display correctly on the player card.
+        # Update the bank's private value in place so it will display correctly
+        # on the player card.
         def player_value(player)
           bank = company_by_id('UB')
-          bank.value = @union_bank&.value || 0 if bank.owner == player
-          player.value
+          bank.value = @union_bank ? player_value(@union_bank) : 0 if bank.owner == player
+          super
         end
 
         # Need to redefine this in order to add in union bank to the mix after
@@ -577,17 +592,17 @@ module Engine
         end
 
         # Allow a company to split, if the owner has >= 40 percent, at least two
-        # tokens out and there is a tranch available
-        def can_split?(corporation, spliter)
+        # tokens out and there is a tranch available. The UB owner splits for the UB.
+        def can_split?(corporation, splitter)
           return false unless tranch_available?
           return false if corporation.name == 'PEIR'
           return false unless corporation.ipoed
 
-          # Have to own the company in question
-          return false unless corporation.owner == spliter
+          # Have to control the corp in question
+          return false unless acting_for_entity(corporation) == splitter
 
           # Have to own at least 40 percent
-          return false unless spliter.percent_of(corporation) >= 40
+          return false unless corporation.owner.percent_of(corporation) >= 40
 
           # Have to have two tokens of this corporation out on the map
           corporation.placed_tokens.size >= 2

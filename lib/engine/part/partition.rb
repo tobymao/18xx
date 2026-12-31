@@ -14,6 +14,7 @@ module Engine
       }.freeze
 
       def initialize(a, b, type, restrict, length: nil)
+        super()
         # a and b are vertices of the hex. 0 represents the bottom one and then you go clockwise
         # The sign tells if the partition should be drawn a little bit before or after the vertex,
         # but doesn't have any impact on the game.

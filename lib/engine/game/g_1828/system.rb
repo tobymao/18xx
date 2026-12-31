@@ -11,7 +11,7 @@ module Engine
 
         def initialize(sym:, name:, **opts)
           opts[:always_market_price] = true
-          super(sym: sym, name: name, **opts)
+          super
 
           @corporations = opts[:corporations]
           @name = @corporations.first.name

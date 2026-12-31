@@ -43,18 +43,20 @@ module Engine
           %w[50 60 70 80 90],
         ].freeze
 
-        PHASES = [{ name: '2', train_limit: 4, tiles: [:yellow], operating_rounds: 2 },
+        STATION_BONUS = { '2' => 0, '3' => 10, '4' => 10, '5' => 20, '3D' => 30 }.freeze
+
+        PHASES = [{ name: '2', train_limit: 2, tiles: [:yellow], operating_rounds: 2 },
                   {
                     name: '3',
                     on: '3',
-                    train_limit: 4,
+                    train_limit: 2,
                     tiles: %i[yellow green],
                     operating_rounds: 2,
                   },
                   {
                     name: '4',
                     on: '4',
-                    train_limit: 3,
+                    train_limit: 2,
                     tiles: %i[yellow green],
                     operating_rounds: 2,
                   },
@@ -80,7 +82,7 @@ module Engine
                                { 'nodes' => ['town'], 'pay' => 99, 'visit' => 99 }],
                     price: 100,
                     rusts_on: '4',
-                    num: 9,
+                    num: 14,
                   },
                   {
                     name: '3',
@@ -88,17 +90,7 @@ module Engine
                                { 'nodes' => ['town'], 'pay' => 99, 'visit' => 99 }],
                     price: 200,
                     rusts_on: '3D',
-                    num: 4,
-                  },
-                  # this train is reserved for the NYC
-                  {
-                    name: '3(NYC)',
-                    distance: [{ 'nodes' => %w[city offboard], 'pay' => 3, 'visit' => 3 },
-                               { 'nodes' => ['town'], 'pay' => 99, 'visit' => 99 }],
-                    price: 0,
-                    rusts_on: '3D',
-                    num: 1,
-                    reserved: true,
+                    num: 5,
                   },
                   {
                     name: '4',
@@ -139,11 +131,10 @@ module Engine
         SCRANTON_MARKER_ICON = 'mine'
         SCRANTON_MARKER_COST = 40
         DOUBLING_TOKEN_CORPS = %w[B&A ERIE PRR].freeze
-        MINOR_UPGRADES = %w[yellow green].freeze
 
         def new_auction_round
           Engine::Round::Auction.new(self, [
-            Engine::Step::SelectionAuction,
+            G18PA::Step::PrivateAuction,
           ])
         end
 
@@ -152,7 +143,7 @@ module Engine
             Engine::Step::DiscardTrain,
             Engine::Step::Exchange,
             Engine::Step::SpecialTrack,
-            Engine::Step::BuySellParShares,
+            G18PA::Step::BuySellParShares,
           ])
         end
 
@@ -161,8 +152,9 @@ module Engine
             Engine::Step::Bankrupt,
             Engine::Step::SpecialToken,
             G18PA::Step::Track,
+            G18PA::Step::BuyMiningToken,
             Engine::Step::Token,
-            Engine::Step::Route,
+            G18PA::Step::Route,
             G18PA::Step::Dividend,
             Engine::Step::DiscardTrain,
             Engine::Step::BuyTrain,
@@ -170,15 +162,59 @@ module Engine
         end
 
         def setup
-          @scranton_marker_ability = Engine::Ability::Description.new(type: 'description', description: 'Scranton Token')
+          @scranton_marker_ability = Engine::Ability::Description.new(
+            type: 'description', description: 'Scranton +$40 (once per OR; no 3D)'
+          )
+
+          @minors.each do |minor|
+            train = @depot.upcoming.first
+            train.reserved = true
+            train.buyable = false
+            buy_train(minor, train, :free)
+          end
+
+          nyc_train = @depot.trains.reverse.find { |train| train.name == '3' }
+          nyc_train.reserved = true
+          nyc_train.buyable = false
+          buy_train(corporation_by_id('NYC'), nyc_train, :free)
 
           # place the home station for all corporations and minors except NYC.
-          @corporations.each do |corporation|
+          (@minors + @corporations).each do |corporation|
             next if corporation.id == 'NYC'
 
             tile = hex_by_id(corporation.coordinates).tile
             tile.cities[corporation.city || 0].place_token(corporation, corporation.tokens.first, free: true)
           end
+        end
+
+        def minor_for(company)
+          minor_by_id(company.id.delete_prefix('P'))
+        end
+
+        def after_buy_company(player, company, _price)
+          minor = minor_for(company)
+          minor.owner = player
+          minor.float!
+        end
+
+        def buyable_bank_owned_companies
+          @companies.reject { |company| company.closed? || company.owner }
+        end
+
+        def reorder_players(order = nil, **)
+          super(@round.auction? ? :most_cash : order, **)
+        end
+
+        def cert_limit(_player = nil)
+          self.class::CERT_LIMIT.fetch(@players.size).fetch(0)
+        end
+
+        def revenue_for(route, stops)
+          bonus = self.class::STATION_BONUS.fetch(route.phase.name)
+          return super if bonus.zero?
+
+          stations = route.corporation.tokens.reject { |token| token.status == :flipped }.map(&:city)
+          super + ((stations & stops).size * bonus)
         end
 
         def scranton_marker_available?
@@ -199,17 +235,17 @@ module Engine
           graph.reachable_hexes(entity).include?(hex_by_id(SCRANTON_HEX))
         end
 
-        def can_buy_scranton_marker?(entity)
+        def can_buy_scranton_marker?(entity, check_graph = true)
           return false if !entity.corporation? || entity.type == :minor
 
           scranton_marker_available? &&
             !scranton_marker?(entity) &&
-            buying_power(entity) >= SCRANTON_MARKER_COST &&
-            connected_to_scranton?(entity)
+            entity.cash >= SCRANTON_MARKER_COST &&
+            (!check_graph || connected_to_scranton?(entity))
         end
 
         def buy_scranton_marker(entity)
-          return unless can_buy_scranton_marker?(entity)
+          raise GameError, 'Cannot buy a Scranton mining rights token' unless can_buy_scranton_marker?(entity, !loading)
 
           entity.spend(SCRANTON_MARKER_COST, @bank)
           entity.add_ability(@scranton_marker_ability.dup)
@@ -217,6 +253,23 @@ module Engine
 
           tile_icons = hex_by_id(SCRANTON_HEX).tile.icons
           tile_icons.delete_at(tile_icons.index { |icon| icon.name == SCRANTON_MARKER_ICON })
+        end
+
+        def extra_revenue(entity, routes)
+          return 0 unless scranton_marker?(entity)
+
+          qualifies = routes.any? do |route|
+            route.train.name != '3D' && route.visited_stops.any? { |stop| stop.hex.id == SCRANTON_HEX }
+          end
+          qualifies ? SCRANTON_MARKER_COST : 0
+        end
+
+        def submit_revenue_str(routes, show_subsidy)
+          bonus = routes.empty? ? 0 : extra_revenue(routes.first.corporation, routes)
+          return super if bonus.zero?
+
+          revenue = routes_revenue(routes)
+          "#{format_currency(revenue + bonus)} (#{format_currency(revenue)} routes + #{format_currency(bonus)} Scranton)"
         end
       end
     end

@@ -124,6 +124,8 @@ module Engine
             {
               'count' => 1,
               'color' => 'yellow',
+              'location_name_locs' => { 0 => :center, 5 => :top },
+              'upgrade_locs' => { 0 => 'e4', 5 => 'center' },
               'code' =>
                 'city=revenue:30,groups:Montreal;city=revenue:30,groups:Montreal,slots:2;path=a:0,b:_1;path=a:1,b:_1;'\
                 'path=a:2,b:_0;path=a:3,b:_0;label=M;upgrade=cost:40',
@@ -132,6 +134,8 @@ module Engine
             {
               'count' => 1,
               'color' => 'green',
+              'location_name_locs' => { 0 => :center, 5 => :top },
+              'upgrade_locs' => { 0 => 'e4', 5 => 'center' },
               'code' =>
                 'city=revenue:40,groups:Montreal;city=revenue:40,groups:Montreal,slots:2,loc:0;path=a:0,b:_1;path=a:1,b:_1;'\
                 'path=a:5,b:_1;path=a:2,b:_0;path=a:3,b:_0;label=M;upgrade=cost:60',
@@ -148,6 +152,8 @@ module Engine
             {
               'count' => 1,
               'color' => 'brown',
+              'location_name_locs' => { 0 => :center, 5 => :top },
+              'upgrade_locs' => { 0 => 'e4', 5 => 'center' },
               'code' =>
                 'city=revenue:60,groups:Montreal;city=revenue:60,groups:Montreal,slots:2,loc:0;path=a:0,b:_1;path=a:1,b:_1;'\
                 'path=a:5,b:_1;path=a:2,b:_0;path=a:3,b:_0;label=M;upgrade=cost:80',
@@ -618,7 +624,7 @@ module Engine
               'upgrade=cost:20;label=O;border=edge:2,type:water,cost:20;'\
               'border=edge:3,type:water,cost:20',
             ['AF12'] =>
-              'city=revenue:20,groups:Montreal,slots:2;city=revenue:20,groups:Montreal;path=a:0,b:_0;upgrade=cost:20;'\
+              'city=revenue:20,groups:Montreal,slots:2;city=revenue:20,groups:Montreal;path=a:0,b:_0;upgrade=cost:20,loc:e2;'\
               'label=M;border=edge:4,type:water,cost:20;border=edge:5,type:water,cost:20',
             ['AG13'] =>
               'city=revenue:20,loc:center;town=revenue:10,loc:4;path=a:_0,b:_1;'\

@@ -8,6 +8,7 @@ module View
       include Actionable
 
       needs :entity, default: nil
+      needs :routes, default: [], store: true
 
       def render
         step = @game.round.active_step
@@ -15,6 +16,8 @@ module View
 
         choices = if step.respond_to?(:entity_choices)
                     step.entity_choices(@entity)
+                  elsif step.respond_to?(:choices_for_routes)
+                    step.choices_for_routes(@routes)
                   else
                     step.choices
                   end
@@ -34,6 +37,7 @@ module View
               process_action(Engine::Action::Choose.new(
                 @game.current_entity,
                 choice: choice,
+                target: @entity,
               ))
             end
 
@@ -60,6 +64,9 @@ module View
         if step.respond_to?(:choice_explanation) && (explanation = step.choice_explanation)
           paragraphs = explanation.map { |text_block| h(:p, text_block) }
           children << h(:div, { style: { marginTop: '0.5rem' } }, paragraphs)
+        end
+        if step.respond_to?(:choice_view) && (view = step.choice_view)
+          children << h(View::Game.const_get(view), game: @game)
         end
         h(:div, children)
       end

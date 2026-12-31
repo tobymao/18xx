@@ -12,6 +12,7 @@ module Engine
       end
 
       def initialize(num)
+        super()
         @num = num.to_i
       end
 

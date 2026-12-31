@@ -123,10 +123,7 @@ module Engine
               old_price = @game.union_pacific.share_price
 
               swap = @game.up_protection_player_bundle
-
-              @game.share_pool.move_share(@game.up_presidency, player)
-              swap&.shares&.each { |s| @game.share_pool.move_share(s, @game.share_pool) }
-              @game.union_pacific.owner = player
+              @game.exchange_up_shares_for_presidency!(player, swap&.shares)
 
               cost = protect[:buy_at_price].price * protect[:num_buyable]
               player.spend(cost, @game.bank) if cost.positive?

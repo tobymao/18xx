@@ -37,8 +37,8 @@ module Engine
 
             loan_msg = if @round.receivership_loan.positive?
                          " #{current_entity.name} has spent #{@game.format_currency(@round.receivership_loan)} "\
-                           'on track, tokens and/or a leased train that must be repaid out of the route '\
-                           ' revenue. In the event that the revenue will not cover this cost, you must UNDO '\
+                           'on track, tokens and/or a leased train that must be repaid out of the route  '\
+                           'revenue. In the event that the revenue will not cover this cost, you must UNDO '\
                            'the moves that cannot be afforded.'
                        else
                          ''

@@ -93,8 +93,7 @@ module Engine
           },
           'F2-N6-tiles' => %w[F2 E1 D2 C3 C5 D6 D8 C9 B8 A9 A11 B12 B14 C15 C17 C19 D20 E19 F20 G21 G23 H24 I23 J22
                               K21 L20 M21 N20 N18 N16 N14 N12 N10 N8 N6],
-          'F2-N6' => {
-          },
+          'F2-N6' => {},
           'J20-N6-tiles' => %w[J20 K21 L20 M21 N20 N18 N16 N14 N12 N10 N8 N6],
           'J20-N6' => {
             %w[J22] => 'path=a:3,b:4,lanes:2',

@@ -4,6 +4,7 @@ require_relative 'meta'
 require_relative '../base'
 require_relative '../company_price_50_to_150_percent'
 require_relative '../cities_plus_towns_route_distance_str'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -14,6 +15,8 @@ module Engine
         include CitiesPlusTownsRouteDistanceStr
         include Entities
         include Map
+        include PriceMovementChart
+
         include_meta(G18AL::Meta)
 
         CURRENCY_FORMAT_STR = '$%s'
@@ -396,7 +399,7 @@ module Engine
             next unless abilities(routes.first.corporation, type)
 
             possible_bonuses = routes.map { |r| bonus_for_route(r, type) }.compact
-            best_bonus = possible_bonuses.max { |b| b[:revenue] }
+            best_bonus = possible_bonuses.max_by { |b| b[:revenue] }
             next unless best_bonus
 
             best_bonus

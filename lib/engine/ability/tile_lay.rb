@@ -18,8 +18,8 @@ module Engine
         @tiles = tiles
         @free = free
         @discount = discount || 0
-        @special = special.nil? ? true : special
-        @connect = connect.nil? ? true : connect
+        @special = special.nil? || special
+        @connect = connect.nil? || connect
         @closed_when_used_up = closed_when_used_up || false
         @blocks = !!blocks
         @reachable = !!reachable

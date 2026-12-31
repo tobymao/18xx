@@ -42,7 +42,7 @@ module Engine
     end
 
     def future
-      @phases[@index + 1..-1]
+      @phases[(@index + 1)..-1]
     end
 
     def train_limit(entity)

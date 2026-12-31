@@ -2,6 +2,7 @@
 
 require 'view/game/part/base'
 require 'view/game/part/multi_revenue'
+require 'view/game/part/single_revenue'
 require 'view/game/part/small_item'
 
 module View
@@ -77,7 +78,7 @@ module View
           @cities = @tile.cities.size
           stops = @tile.stops
           @hide = stops.any?(&:hide)
-          @rows = (@tile.offboards&.first&.rows || 1)
+          @rows = @tile.offboards&.first&.rows || 1
           @revenue = @tile.revenue_to_render.first
         end
 
@@ -95,8 +96,20 @@ module View
           if multi_revenue?
             h(MultiRevenue, revenues: @revenue, transform: transform, rows: @rows)
           else
+            record_revenue_circle if @revenue_circles
             h(SingleRevenue, revenue: @revenue, transform: transform)
           end
+        end
+
+        def record_revenue_circle
+          angle = angle_for_layout * Math::PI / 180
+          x = render_location[:x]
+          y = render_location[:y]
+          @revenue_circles << {
+            x: (x * Math.cos(angle)) - (y * Math.sin(angle)),
+            y: (x * Math.sin(angle)) + (y * Math.cos(angle)),
+            r: SingleRevenue.radius_for_revenue(@revenue),
+          }
         end
       end
     end

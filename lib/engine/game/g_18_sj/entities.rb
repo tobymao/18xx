@@ -26,9 +26,9 @@ module Engine
             value: 40,
             revenue: 15,
             desc: 'When Göta kanalbolag is purchsed by a corporation The president of the corporation places the '\
-                  'three Göta kanal bonus tokens (50/30/20) on up to three of the Göta kanalbolag hexes (E8, C8, C12'\
-                  ' and C16).'\
-                  '  When this corporation operates, if any of the hexes are included in a route, the route is '\
+                  'three Göta kanal bonus tokens (50/30/20) on up to three of the Göta kanalbolag hexes (E8, C8, C12 '\
+                  'and C16).  '\
+                  'When this corporation operates, if any of the hexes are included in a route, the route is '\
                   'increased by the sum of all Göta kanal bonuses that are reached by that route. After operating '\
                   'trains, the largest numbered Göta kanal bonus token that was included in a route is removed from '\
                   'play.  The tokens only affect the corporation that owns the Göta kanalbolag private company.',
@@ -136,8 +136,8 @@ module Engine
             value: 140,
             revenue: 0,
             desc: 'Buy gives control of minor corporation with same name. The minor starts with a 2 train '\
-                  'and a home token and splits revenue evenly with owner. The minor may never buy or sell trains.'\
-                  '  KHJ pays no revenue after the 2 train are rusted.',
+                  'and a home token and splits revenue evenly with owner. The minor may never buy or sell trains.  '\
+                  'KHJ pays no revenue after the 2 train are rusted.',
             sym: 'KHJ',
           },
           {

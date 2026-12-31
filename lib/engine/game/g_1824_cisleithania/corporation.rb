@@ -6,8 +6,8 @@ module Engine
   module Game
     module G1824Cisleithania
       class Corporation < G1824::Corporation
-        def initialize(sym:, name:, **opts)
-          super(sym: sym, name: name, **opts)
+        def initialize(sym:, name:, **)
+          super
 
           # Used for 2 player variant initial SR
           @stack = nil

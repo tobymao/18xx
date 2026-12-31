@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative '../../../round/operating'
-require_relative '../../../step/route'
 
 module Engine
   module Game
@@ -12,11 +11,12 @@ module Engine
           attr_reader :paid_interest, :took_loan, :redeemed_loan,
                       :interest_penalty, :player_interest_penalty,
                       :cash_crisis_due_to_interest, :cash_crisis_due_to_forced_repay,
-                      :after_track
+                      :after_track, :route_skipped
 
           def after_setup
             @paid_interest = {}
             @after_track = {}
+            @route_skipped = {}
             @redeemed_loan = {}
             @took_loan = {}
             @interest_penalty = {}
@@ -52,6 +52,7 @@ module Engine
             # Keep track of last_player for Cash Crisis
             entity = @entities[@entity_index]
             @cash_crisis_player = entity.player
+            route_skipped.delete(entity)
             pay_interest!(entity)
             after_track[entity] = true if step_passed?(G1856::Step::Track)
             force_repay_loans!(entity)
@@ -139,6 +140,7 @@ module Engine
             @log << "#{entity.name} cannot afford remaining "\
                     "#{owed_fmt} interest and president must cover the difference"
             @cash_crisis_due_to_interest = entity
+            @cash_crisis_player = entity.owner
             entity.owner.spend(owed, bank, check_cash: false)
           end
         end

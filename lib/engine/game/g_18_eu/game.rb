@@ -6,6 +6,7 @@ require_relative 'entities'
 require_relative 'market'
 require_relative 'trains'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -17,6 +18,7 @@ module Engine
         include G18EU::Market
         include G18EU::Trains
         include CitiesPlusTownsRouteDistanceStr
+        include PriceMovementChart
 
         attr_accessor :corporations_operated, :minor_exchange, :minor_exchange_priority
 
@@ -28,6 +30,10 @@ module Engine
         MIN_BID_INCREMENT = 5
         MUST_BID_INCREMENT_MULTIPLE = true
         TOKENS_FEE = 100
+
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
+
+        TRAIN_AUTOROUTE_GROUPS = [['P']].freeze
 
         BIDDING_BOX_MINOR_COLOR = '#c6e9af'
 
@@ -343,7 +349,9 @@ module Engine
           return [] unless minor_tile
 
           parts = graph.connected_nodes(exchange_ability.owner).keys
-          connected = parts.select(&:city?).flat_map { |city| city.tokens.compact.map(&:corporation) }
+          connected = parts.select(&:city?).flat_map do |city|
+            city.tokens.compact.reject { |token| token.type == :neutral }.map(&:corporation)
+          end
 
           colocated = corporations.select do |c|
             c.tokens.any? { |t| t.city&.tile == minor_tile }
@@ -358,7 +366,7 @@ module Engine
           corporation.spend(TOKENS_FEE, @bank)
         end
 
-        def check_overlap(routes)
+        def check_route_combination(routes)
           super
 
           pullman_stop = routes.find { |r| pullman?(r.train) }&.visited_stops&.first
@@ -375,10 +383,8 @@ module Engine
           raise GameError, "Pullman must reuse another route's city or off-board" unless matching_stop
         end
 
-        def check_route_token(route, token)
-          return if pullman?(route.train)
-
-          super
+        def route_requires_token?(train)
+          !pullman?(train)
         end
 
         def check_connected(route, corporation)

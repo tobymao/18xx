@@ -117,6 +117,7 @@ module Engine
               reachable: true,
               closed_when_used_up: true,
               hexes: [],
+              special: true,
               tiles: %w[7 8 9 80 81 82 83 544 545 546 60 169],
               combo_entities: %w[P11],
             },
@@ -143,6 +144,7 @@ module Engine
                 reachable: true,
                 closed_when_used_up: true,
                 hexes: [],
+                special: true,
                 tiles: %w[7 8 9 80 81 82 83 544 545 546 60 169],
                 combo_entities: %w[P11],
               },
@@ -357,10 +359,10 @@ module Engine
             sym: 'P18',
             value: 0,
             revenue: 10,
-            desc: 'MAJOR/MINOR, Phase 3. Close this private to upgrade '\
-                  'any plain yellow track tile to the special $30 boom town tile '\
-                  '(PNW3). This tile ignores any tile\'s normal tile '\
-                  'placement restrictions.',
+            desc: 'MAJOR/MINOR, Phase 3. Close this private to use the owning '\
+                  'company\'s tile upgrade action to upgrade any plain yellow '\
+                  'track tile to the special $30 boom town tile (PNW3). This tile '\
+                  'ignores any tile\'s normal tile placement restrictions.',
             abilities: [
               {
                 type: 'tile_lay',
@@ -378,17 +380,16 @@ module Engine
             sym: 'P19',
             value: 0,
             revenue: 10,
-            desc: 'MAJOR/MINOR, Phase 3. Use this private to use a yellow track '\
-                  'placement to place the Rockport Coal special tile (PNW4) in '\
-                  'any mountain hex. The owning company must be able to trace to '\
-                  'the hex the mine is placed on. Only the owning company can run a '\
-                  'train through the city spot on the Rockport Coal special tile '\
-                  '(PNW4). Any company can pay the upgrade cost or use '\
-                  'building cubes to upgrade the Rockport Coal Special tile '\
-                  '(PNW4) to include the pass around route tile (PNW5). No '\
-                  'other private bonus can combine with this one. Once '\
-                  'used, this private no longer pays revenue to the '\
-                  'company.',
+            desc: 'MAJOR/MINOR, Phase 3. Use this private to place the Rockport '\
+                  'Coal special tile (PNW4) in any mountain hex. This tile lay '\
+                  'replaces the company\'s normal build actions for the turn. The owning '\
+                  'company must be able to trace to the hex the mine is placed on. '\
+                  'Only the owning company can run a train through the city spot on '\
+                  'the Rockport Coal special tile (PNW4). Any company can pay the '\
+                  'upgrade cost or use building cubes to upgrade the Rockport Coal '\
+                  'Special tile (PNW4) to include the pass around route tile (PNW5). '\
+                  'No other private bonus can combine with this one. Once used, this '\
+                  'private no longer pays revenue to the company.',
             abilities: [
               {
                 type: 'tile_lay',

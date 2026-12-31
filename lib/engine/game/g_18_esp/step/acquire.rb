@@ -34,7 +34,7 @@ module Engine
           end
 
           def can_merge?(entity)
-            return unless @game.can_acquire_minors
+            return false unless @game.can_acquire_minors
 
             entity.type != :minor &&
             !@game.north_corp?(entity) &&
@@ -107,12 +107,12 @@ module Engine
             entity.id == 'MZ' && @game.corporations.any? { |c| c.id == 'MZA' }
           end
 
-          def show_other_players
+          def show_other_players?
             false
           end
 
           def show_other
-            @merging ? @merging.last : nil
+            @merging&.last
           end
 
           def log_skip(_entity); end

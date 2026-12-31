@@ -9,6 +9,7 @@ module Engine
       module Step
         class SelectionAuction < Engine::Step::Base
           include Engine::Step::PassableAuction
+
           ACTIONS = %w[bid pass].freeze
           ACTIONS_NO_PASS = %w[bid].freeze
 
@@ -132,13 +133,13 @@ module Engine
           private
 
           def add_bid(bid)
-            super(bid)
+            super
             company = bid.company
             entity = bid.entity
             price = bid.price
 
-            @log << "#{entity.name} bids #{@game.format_currency(price)} for #{bid.company.name},"\
-                    " bank will provide #{@game.format_currency(seed_money_provided(company, price))}"
+            @log << "#{entity.name} bids #{@game.format_currency(price)} for #{bid.company.name}, "\
+                    "bank will provide #{@game.format_currency(seed_money_provided(company, price))}"
           end
 
           def seed_money_provided(company, price)
@@ -158,8 +159,8 @@ module Engine
             @log <<
               if @seed_money && seed.positive?
                 "#{player.name} wins the auction for #{company.name} "\
-                  "with a bid of #{@game.format_currency(price)} spending"\
-                  " #{@game.format_currency(seed)} seed money, #{@game.format_currency(@seed_money)} seed money remains"
+                  "with a bid of #{@game.format_currency(price)} spending "\
+                  "#{@game.format_currency(seed)} seed money, #{@game.format_currency(@seed_money)} seed money remains"
               else
                 "#{player.name} wins the auction for #{company.name} "\
                   "with a bid of #{@game.format_currency(price)}"

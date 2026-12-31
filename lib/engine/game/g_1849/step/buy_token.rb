@@ -24,7 +24,7 @@ module Engine
             @game.buy_tokens_enabled &&
               !@bought_token &&
               !available_tokens(entity).empty? &&
-              MIN_PRICE <= buying_power(entity)
+              buying_power(entity) >= MIN_PRICE
           end
 
           def available_tokens(entity)
