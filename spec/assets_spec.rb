@@ -1637,17 +1637,16 @@ describe 'Assets' do
     it 'links to and shows the last action that worked' do
       steps = run_1889_script(<<~RUBY) do |data|
         app = App.new(nil, app_route: '/game/314', game_data: game_data)
-        steps = [nil, 89, 90].map do |action_id|
-          `globalThis.URLSearchParams = function() { this.get = function() { return \#{action_id ? action_id.to_s : `null`} } }`
-          app.store(:app_route, "/game/314\#{"?action=\#{action_id}" if action_id}", skip: true)
+        [nil, 89, 90].map do |action_id|
+          `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? \#{action_id.to_n} : null } }`
+          app.store(:app_route, Lib::Params.add('/game/314', 'action', action_id), skip: true)
           html = app.html
           [
             html.include?('this game cannot be continued'),
             html[%r{this link \\(<a href="[^"]*(/game/314[^"]*)"}, 1],
             html[/href="([^"]*)"[^>]*title="Previous Action/, 1],
           ]
-        end
-        steps.map { |step| step.map(&:to_n) }.to_n
+        end.to_n
       RUBY
         illegal_run = { 'type' => 'run_routes', 'entity' => 'KO', 'entity_type' => 'corporation', 'id' => 90, 'routes' => [] }
         data['actions'] = data['actions'].take(89) << illegal_run
