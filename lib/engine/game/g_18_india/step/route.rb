@@ -20,7 +20,7 @@ module Engine
           def help
             help_str = []
             help_str << 'Route Bonus Key:'
-            help_str << '?+ = Variable city Bonus'
+            help_str << '?+ = Variable Value City base value (added to the bonus printed on the map)'
             help_str << 'R+ = Route Connection Bonus'
             help_str << 'C+ = Commodity Delivery Bonus'
             return help_str if @game.gauge_change_markers.empty?
