@@ -239,6 +239,7 @@ AUTO_ACTIONS_TEST_CASES = [
    [[7, 'buy_to_float', [
     'Auto Buy Shares',
     'KO',
+    'Unconditionally Buy',
    ]]],
    ['1817',
     15_528,
@@ -1601,12 +1602,12 @@ describe 'Assets' do
   end
 
   describe 'AutoRouter#compute' do
-    def run_autorouter_script(body, at_action: 374, fixture: '1889/962')
-      title = File.dirname(fixture)
+    def run_autorouter_script(body, at_action: 374, fixture: '1889/962', titles: ['1889'])
       data = File.read("public/fixtures/#{fixture}.json")
+      requires = titles.map { |title| "require_tree 'engine/game/#{Engine.meta_by_title(title).fs_name}'" }.join("\n")
       script = <<~RUBY
         # backtick_javascript: true
-        require_tree 'engine/game/#{Engine.meta_by_title(title).fs_name}'
+        #{requires}
         `globalThis.performance = { now: function() { return Date.now(); } }`
         `globalThis.pendingFrames = []`
         `globalThis.requestAnimationFrame = function(callback) { pendingFrames.push(callback); return pendingFrames.length; }`
@@ -1643,7 +1644,7 @@ describe 'Assets' do
         graph = game.graph_for_entity(corp)
         #{body}
       RUBY
-      assets_for([title]).context([title]).eval(Opal.compile(script))
+      assets_for(titles).context(titles).eval(Opal.compile(script))
     end
 
     it 'walks one slow start node per frame after the paint, and finds the same routes as #path' do
@@ -1708,7 +1709,7 @@ describe 'Assets' do
     end
 
     it 'picks the routes with the most subsidy among those with the best revenue' do
-      result = run_autorouter_script(<<~RUBY, at_action: 162, fixture: '18ESP/18ESP_game_end_second_eight')
+      result = run_autorouter_script(<<~RUBY, at_action: 162, fixture: '18ESP/18ESP_game_end_second_eight', titles: ['18ESP'])
         result = []
         `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
 
@@ -1719,6 +1720,116 @@ describe 'Assets' do
       RUBY
 
       expect(result).to eq(['FdC', 100, 40])
+    end
+
+    [
+      ['adds connection and coal bonuses to the total in 18NY 1st Edition',
+       '18NY1stEdition/18NY1stEdition_game_end_bank', 653, ['18NY', '18NY 1st Edition'], 620],
+      ['adds connection and coal bonuses to the total in 18NY', '18NY/110841', 1402, ['18NY'], 500],
+    ].each do |description, fixture, at_action, titles, expected|
+      it "finds the best routes when the game #{description}" do
+        result = run_autorouter_script(<<~RUBY, at_action: at_action, fixture: fixture, titles: titles)
+          result = `{ revenue: null }`
+          `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+
+          router = Engine::AutoRouter.new(game)
+          router.compute(corp, route_timeout: 1_000_000, callback: lambda { |routes|
+            `result.revenue = \#{game.routes_revenue(routes)}` unless router.running
+          })
+          result
+        RUBY
+
+        expect(result['revenue']).to eq(expected)
+      end
+    end
+
+    it 'reports an error from a game while preparing the search, stops, and calls back once' do
+      result = run_autorouter_script(<<~RUBY)
+        result = `{ flashes: null, running: null, callbacks: 0, routes: null }`
+        `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+        game.define_singleton_method(:routes_revenue) { |_| raise StandardError, 'broken setup' }
+
+        flashes = []
+        router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+        router.compute(corp, callback: lambda { |routes|
+          `result.callbacks += 1`
+          `result.flashes = \#{flashes}`
+          `result.running = \#{router.running}`
+          `result.routes = \#{routes.size}`
+        })
+        result
+      RUBY
+
+      expect(result['flashes']).to contain_exactly(
+        match(/\AAuto route selection failed to complete \(.*broken setup\)\z/)
+      )
+      expect(result['running']).to be(false)
+      expect(result['callbacks']).to eq(1)
+      expect(result['routes']).to eq(0)
+    end
+
+    it 'reports an error from a game during the route search, stops, and calls back once' do
+      result = run_autorouter_script(<<~RUBY)
+        result = `{ flashes: null, running: null, callbacks: 0, routes: null }`
+        `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+        flashes = []
+        router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+        searching = false
+        real_revenue = router.method(:real_revenue)
+        router.define_singleton_method(:real_revenue) do |routes|
+          searching = true
+          real_revenue.call(routes)
+        end
+        routes_revenue = game.method(:routes_revenue)
+        game.define_singleton_method(:routes_revenue) do |routes|
+          raise StandardError, 'broken search' if searching
+
+          routes_revenue.call(routes)
+        end
+        router.compute(corp, callback: lambda { |routes|
+          `result.callbacks += 1`
+          `result.flashes = \#{flashes}`
+          `result.running = \#{router.running}`
+          `result.routes = \#{routes.size}`
+        })
+        result
+      RUBY
+
+      expect(result['flashes']).to contain_exactly(
+        match(/\AAuto route selection failed to complete \(.*broken search\)\z/)
+      )
+      expect(result['running']).to be(false)
+      expect(result['callbacks']).to eq(1)
+      expect(result['routes']).to eq(0)
+    end
+
+    it 'reports an error from the final route revenue calculation, stops, and calls back once' do
+      result = run_autorouter_script(<<~RUBY)
+        result = `{ flashes: null, running: null, callbacks: 0, routes: null }`
+        `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+        flashes = []
+        router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
+        routes_revenue = game.method(:routes_revenue)
+        game.define_singleton_method(:routes_revenue) do |routes|
+          raise StandardError, 'broken final revenue' unless router.running
+
+          routes_revenue.call(routes)
+        end
+        router.compute(corp, route_timeout: 1_000_000, callback: lambda { |routes|
+          `result.callbacks += 1`
+          `result.flashes = \#{flashes}`
+          `result.running = \#{router.running}`
+          `result.routes = \#{routes.size}`
+        })
+        result
+      RUBY
+
+      expect(result['flashes']).to contain_exactly(
+        match(/\AAuto route selection failed to complete \(.*broken final revenue\)\z/)
+      )
+      expect(result['running']).to be(false)
+      expect(result['callbacks']).to eq(1)
+      expect(result['routes']).to be > 0
     end
 
     it 'stops walking between frames once stopped mid-walk' do

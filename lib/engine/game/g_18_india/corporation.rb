@@ -116,6 +116,22 @@ module Engine
         def mangaged_company?
           presidents_share.percent.zero?
         end
+
+        def floated?
+          return false unless @floatable
+
+          @floated ||= percent_sold >= @float_percent
+        end
+
+        def percent_to_float
+          return 0 if floated?
+
+          [@float_percent - percent_sold, share_percent].max
+        end
+
+        def percent_sold
+          share_holders.values.sum - share_holders[@ipo_owner]
+        end
       end
     end
   end

@@ -338,7 +338,7 @@ module Engine
         expect(game.current_entity).to eq(player)
       end
 
-      it 'does not auto-pass when another player takes an action that disables the program' do
+      def sell_and_pass_before_rival(unconditional:)
         game = fixture_at_action(146, clear_cache: true)
         player = game.current_entity
         rival = game.players.find { |p| p.name == 'Player 3' }
@@ -347,7 +347,8 @@ module Engine
           rival,
           corporation: nyc,
           until_condition: 1,
-          auto_pass_after: true
+          auto_pass_after: true,
+          unconditional: unconditional
         )
         game.process_action(program).maybe_raise!
 
@@ -356,10 +357,23 @@ module Engine
                             add_auto_actions: true).maybe_raise!
         pass = Action::Pass.new(player)
         game.process_action(pass, add_auto_actions: true).maybe_raise!
+        [game, rival, actions_for(pass.auto_actions, rival)]
+      end
 
-        expect(actions_for(pass.auto_actions, rival).map(&:type)).to eq(['program_disable'])
-        expect(actions_for(pass.auto_actions, rival).first.reason).to eq('Shares were sold')
+      it 'does not auto-pass when another player takes an action that disables the program' do
+        game, rival, rival_actions = sell_and_pass_before_rival(unconditional: false)
+
+        expect(rival_actions.map(&:type)).to eq(['program_disable'])
+        expect(rival_actions.first.reason).to eq('Shares were sold')
         expect(game.programmed_actions[rival]).to be_empty
+      end
+
+      it 'keeps buying after another player sells when unconditional, then auto-passes conditionally' do
+        game, rival, rival_actions = sell_and_pass_before_rival(unconditional: true)
+
+        expect(rival_actions.map(&:type)).to eq(%w[buy_shares program_disable program_share_pass pass])
+        expect(rival.num_shares_of(game.corporation_by_id('NYC'))).to eq(1)
+        expect(game.programmed_actions[rival].map(&:unconditional)).to eq([false])
       end
     end
 
