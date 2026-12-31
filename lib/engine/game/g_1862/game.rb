@@ -1360,7 +1360,7 @@ module Engine
           max_stops = nil
           possibilities.each do |p|
             rev = stop_revenues(unique_stops(p.flatten), routes[0]) # any route will do here
-            if rev > max_rev && rev.positive?
+            if rev > max_rev
               max_rev = rev
               max_stops = p
             end
@@ -1489,7 +1489,7 @@ module Engine
               ends = {}
               grouping.each_with_index { |set, index| set.each { |r| ends[r] = choices[index] } }
               stops = global_optimize(routes, ends)
-              rev = stops ? stop_revenues(unique_stops(stops.flatten), routes[0]) : 0
+              rev = stop_revenues(unique_stops(stops.flatten), routes[0])
               rev += grouping.each_with_index.sum do |set, index|
                 hex_crow_distance(set, *choices[index]) * freight_bonus(choices[index])
               end
@@ -1860,9 +1860,7 @@ module Engine
 
         # find which stop was left out of an M/N train route
         def missing_stop(route)
-          @global_stops ||= global_optimize(route.routes)
-
-          used_stops = @global_stops[route.routes.index(route)].select { |n| n.city? || n.offboard? }
+          used_stops = route.stops.select { |n| n.city? || n.offboard? }
           all_stops = route.visited_stops.select { |n| n.city? || n.offboard? }
           (all_stops - used_stops).first if all_stops != used_stops
         end
