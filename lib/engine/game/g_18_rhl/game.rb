@@ -907,6 +907,8 @@ module Engine
         def change_for_partial_sale?(bundle)
           corporation = bundle.corporation
           seller = bundle.owner
+          return false unless bundle.can_dump?(seller)
+
           new_director = (possible_presidents - [seller])
             .min_by { |player| [-player.percent_of(corporation), share_pool.distance(seller, player)] }
 

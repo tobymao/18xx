@@ -58,5 +58,12 @@ module Engine
 
       expect(offered_bundles.map(&:percent)).to eq([10, 20, 30])
     end
+
+    it 'offers no director sale when every other player is bankrupt' do
+      give(director, 'KEG_0', 'KEG_1')
+      (game.players - [director]).each { |player| player.bankrupt = true }
+
+      expect(offered_bundles.map(&:percent)).to eq([10])
+    end
   end
 end
