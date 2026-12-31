@@ -234,12 +234,8 @@ module View
               store(:selected_company, nil, skip: true)
               process_action(action)
             else
-              coords = Hex.coordinates(@tile.hex)
-              coords[0] += @city_render_location[:x] if @city_render_location
-              coords[1] += @city_render_location[:y] if @city_render_location
-
-              store(:tile_selector,
-                    Lib::TokenSelector.new(@tile.hex, coords, @city, @slot_index))
+              offset = @city_render_location ? @city_render_location.values_at(:x, :y) : [0, 0]
+              store(:tile_selector, Lib::TokenSelector.new(@tile.hex, offset, @city, @slot_index))
             end
           end
         end

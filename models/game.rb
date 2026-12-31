@@ -55,13 +55,45 @@ class Game < Base
     FROM (
       SELECT g.*
       FROM games g
-      LEFT JOIN user_games ug
-        ON g.id = ug.id
-      WHERE (ug.id IS NOT NULL OR g.user_id = :user_id)
+      WHERE g.id IN (
+          SELECT id FROM user_games
+          UNION
+          SELECT id FROM games WHERE user_id = :user_id
+        )
         AND g.status IN :status
       ORDER BY g.id DESC
       LIMIT :limit
     ) personal_games
+  SQL
+
+  # The active game that has waited longest for the user. To avoid replaying each
+  # game, the wait starts at the last action by anyone else. Chat and Auto
+  # settings only count when they carry auto actions, which can end a turn. If
+  # nobody else has acted, the wait starts when the game was last updated.
+  # games.acting has no index, so start from the user's own games.
+  NEXT_FOR_USER_QUERY = <<~SQL
+    SELECT g.*
+    FROM game_users gu
+    JOIN games g
+      ON g.id = gu.game_id
+    LEFT JOIN LATERAL (
+      SELECT a.created_at
+      FROM actions a
+      WHERE a.game_id = g.id
+        AND a.user_id <> :user_id
+        AND (
+          (a.action->>'type' <> 'message' AND a.action->>'type' NOT LIKE 'program%')
+          OR a.action->>'auto_actions' IS NOT NULL
+        )
+      ORDER BY a.action_id DESC
+      LIMIT 1
+    ) last_action ON true
+    WHERE gu.user_id = :user_id
+      AND g.status = 'active'
+      AND g.acting @> ARRAY[:user_id]::integer[]
+      AND g.id <> :current_game_id
+    ORDER BY COALESCE(last_action.created_at, g.updated_at), g.id
+    LIMIT 1
   SQL
 
   # rubocop:disable Style/FormatString
@@ -133,6 +165,12 @@ class Game < Base
               .reject { |g| g.status == 'new' && g.settings['unlisted'] }
       to_h_safe(games)
     end
+  end
+
+  def self.next_for_user(user, current_game_id)
+    return unless user
+
+    fetch(NEXT_FOR_USER_QUERY, user_id: user.id, current_game_id: current_game_id).first
   end
 
   def self.to_h_safe(games)
