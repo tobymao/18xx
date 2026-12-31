@@ -5,6 +5,7 @@
 require 'game_manager'
 require 'lib/params'
 require 'lib/storage'
+require 'view/link'
 
 module View
   module Game
