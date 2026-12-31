@@ -28,7 +28,7 @@ module Engine
           end
 
           def placing_gipr_home?
-            pending_entity == @game.gipr && token.corporation == @game.gipr && !placing_oo_token?
+            pending_entity == @game.gipr && token.corporation == @game.gipr && !placing_on_two_city_home_hex?
           end
 
           def any_open_cities?
@@ -45,28 +45,28 @@ module Engine
             "Lay home token in open city or upgrade town for #{pending_entity.name}"
           end
 
-          def placing_oo_token?
+          def placing_on_two_city_home_hex?
             hexes = pending_token[:hexes]
-            hexes&.one? && @game.oo_home_hex?(hexes.first)
+            hexes&.one? && @game.two_city_home_hex?(hexes.first)
           end
 
           def available_city?(_entity, city)
-            !placing_oo_token? || @game.oo_cities_for(token.corporation, city.hex).include?(city)
+            !placing_on_two_city_home_hex? || @game.home_hex_cities_for(token.corporation, city.hex).include?(city)
           end
 
           def can_replace_token?(entity, slot_token)
-            placing_oo_token? && available_city?(entity, slot_token.city)
+            placing_on_two_city_home_hex? && available_city?(entity, slot_token.city)
           end
 
           def process_place_token(action)
-            return super unless placing_oo_token?
+            return super unless placing_on_two_city_home_hex?
 
             city = action.city
             if !available_hex(action.entity, city.hex) || !available_city?(action.entity, city)
               raise GameError, "Cannot place token on #{city.hex.name} city #{city.index}"
             end
 
-            @game.place_oo_token!(token, city)
+            @game.place_token_on_home_hex!(token, city)
             @round.pending_tokens.shift
           end
 
@@ -85,9 +85,9 @@ module Engine
           end
 
           def auto_actions(entity)
-            return unless placing_oo_token?
+            return unless placing_on_two_city_home_hex?
 
-            cities = @game.oo_cities_for(token.corporation, pending_token[:hexes].first)
+            cities = @game.home_hex_cities_for(token.corporation, pending_token[:hexes].first)
             return unless cities.one?
 
             [Engine::Action::PlaceToken.new(entity, city: cities.first, tokener: token.corporation)]
@@ -110,7 +110,7 @@ module Engine
           end
 
           def potential_tiles(_entity_or_entities, hex)
-            return if @game.oo_home_hex?(hex)
+            return [] if @game.two_city_home_hex?(hex)
 
             @game.tiles.select { |t| %w[13 12 206 205].include?(t.name) }.uniq(&:name)
           end

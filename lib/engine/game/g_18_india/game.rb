@@ -118,7 +118,7 @@ module Engine
           'gauge_change_removal' => ['Gauge Change may be removed', 'Gauge Change markers may be removed as a track action.'],
         ).freeze
 
-        OO_HOME_HEXES = %w[G8 P17].freeze
+        TWO_CITY_HOME_HEXES = %w[D23 G8 M10 P17].freeze
         VARIABLE_VALUE_CITY_MIN_BASE_VALUE = 20
 
         COMMODITY_NAMES = %w[OIL ORE1 COTTON SPICES GOLD OPIUM TEA1 ORE2 TEA2 RICE JEWELRY].freeze
@@ -501,7 +501,7 @@ module Engine
             G18India::Step::Assign, # used by P6
             G18India::Step::SpecialChoose, # Used by P4
             G18India::Step::SpecialTrack, # used by P2 & P3 (track lay & track upgrade)
-            G18India::Step::SpecialToken, # use for P5
+            Engine::Step::SpecialToken, # use for P5
             G18India::Step::Track,
             G18India::Step::Token,
             G18India::Step::Route,
@@ -733,18 +733,18 @@ module Engine
           return place_gipr_home_token(corporation) if corporation == gipr
 
           hex = hex_by_id(corporation.coordinates)
-          return super unless oo_home_hex?(hex)
+          return super unless two_city_home_hex?(hex)
           return if @round.pending_tokens.any? { |p| p[:token].corporation == corporation }
           return super unless hex.tile.paths.empty?
 
-          place_oo_token!(corporation.find_token_by_type, oo_cities_for(corporation, hex).first)
+          place_token_on_home_hex!(corporation.find_token_by_type, home_hex_cities_for(corporation, hex).first)
         end
 
-        def oo_home_hex?(hex)
-          self.class::OO_HOME_HEXES.include?(hex.id)
+        def two_city_home_hex?(hex)
+          self.class::TWO_CITY_HOME_HEXES.include?(hex.id)
         end
 
-        def oo_cities_for(corporation, hex)
+        def home_hex_cities_for(corporation, hex)
           cities = cities_without_partner(corporation, hex)
           open_cities = cities.select { |city| open_slot?(city) }
           open_cities.empty? ? cities : open_cities
@@ -758,7 +758,7 @@ module Engine
           partner ? cities.reject { |city| city.tokened_by?(partner) } : cities
         end
 
-        def place_oo_token!(token, city)
+        def place_token_on_home_hex!(token, city)
           corporation = token.corporation
           city.place_token(corporation, token, free: true, check_tokenable: false, cheater: !open_slot?(city))
           @log << "#{corporation.name} places a token on #{city.hex.name} (#{city.hex.location_name})"
@@ -767,14 +767,6 @@ module Engine
 
         def open_slot?(city)
           city.tokens.include?(nil)
-        end
-
-        def hold_last_slot_for_home_token!(city, operator)
-          tile = city.tile
-          return if oo_home_hex?(tile.hex)
-          return if !open_slot?(city) || !tile.token_blocked_by_reservation?(operator)
-
-          city.add_reservation!(tile.reservations.shift, city.tokens.index(nil))
         end
 
         def place_gipr_home_token(corporation)
