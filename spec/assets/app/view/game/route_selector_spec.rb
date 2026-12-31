@@ -82,6 +82,20 @@ describe View::Game::RouteSelector do
       end
     end
 
+    context 'when the entity has no route trains' do
+      let(:running) { false }
+      let(:game) do
+        fixture = 'public/fixtures/18Uruguay/18Uruguay_game_end_bankrupt.json'
+        Engine::Game.load(JSON.parse(File.read(fixture)), at_action: 374)
+      end
+      let(:game_data) { { 'mode' => :hotseat } }
+
+      it 'does not offer Auto' do
+        expect(buttons).not_to have_key('Auto')
+        expect(buttons).to have_key('Submit $0')
+      end
+    end
+
     context 'when Auto has been clicked' do
       let(:running) { false }
       let(:found_routes) { [double('route', paths: [])] }

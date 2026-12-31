@@ -1188,8 +1188,8 @@ module Engine
           close_corporation(entity, quiet: true)
         end
 
-        def hex_blocked_by_ability?(_entity, abilities, hex, _tile = nil)
-          Array(abilities).any? { |ability| ability.hexes.include?(hex.id) }
+        def hex_blocked_by_ability?(_entity, _ability, hex, _tile = nil)
+          hex.tile.preprinted && super
         end
 
         def action_processed(_action); end

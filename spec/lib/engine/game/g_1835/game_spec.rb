@@ -745,6 +745,23 @@ describe Engine::Game::G1835::Game do
   end
 
   describe 'offer_fold_into_prussian_in_SR_and_have_swap_choice_in_OR' do
+    it 'numbers rounds when the start packet is not sold in the first draft' do
+      game = fixture_at_action(23)
+
+      expect(game.turn).to eq(3)
+      expect(game.round).to be_a(Engine::Round::Stock)
+      expect(game.log.map(&:message).grep(/^-- (?:Stock|Operating|Draft) Round/)).to eq(
+        [
+          '-- Operating Round 1.1 (of 1) --',
+          '-- Draft Round 2 --',
+          '-- Operating Round 2.1 (of 1) --',
+          '-- Draft Round 3 --',
+          '-- Stock Round 3 --',
+        ]
+      )
+      expect(game.players.first.history.map(&:round)).to eq(['DR 1', 'OR 1.1', 'DR 2', 'OR 2.1', 'DR 3'])
+    end
+
     it 'marks only the owner of the converting entity as active' do
       game = fixture_at_action(345)
       step = game.round.active_step

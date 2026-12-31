@@ -118,8 +118,8 @@ module Engine
           'gauge_change_removal' => ['Gauge Change may be removed', 'Gauge Change markers may be removed as a track action.'],
         ).freeze
 
-        VARIABLE_CITY_HEXES = %w[A16 D3 D23 G36 K30 K40 M10 Q10 R17].freeze
-        VARIABLE_CITY_NAMES = %w[KARACHI LAHORE MUMBAI KOCHI CHENNAI COLOMBO NEPAL CHINA DHAKA].freeze
+        OO_HOME_HEXES = %w[G8 P17].freeze
+        VARIABLE_VALUE_CITY_MIN_BASE_VALUE = 20
 
         COMMODITY_NAMES = %w[OIL ORE1 COTTON SPICES GOLD OPIUM TEA1 ORE2 TEA2 RICE JEWELRY].freeze
         COMMODITY_DESTINATIONS = %w[KARACHI LAHORE MUMBAI KOCHI CHENNAI COLOMBO NEPAL CHINA HALDIA VISAKHAPATNAM].freeze
@@ -488,18 +488,15 @@ module Engine
         end
 
         def stock_round
-          # Test if home token step resolves issues of placing token when company floats
           Engine::Round::Stock.new(self, [
-            G18India::Step::HomeTrack, # for GIPR Home Track / Token
-            Engine::Step::HomeToken,
+            G18India::Step::HomeTrack,
             G18India::Step::SellOnceThenBuyCerts,
           ])
         end
 
         def operating_round(round_num)
           Engine::Round::Operating.new(self, [
-            G18India::Step::HomeTrack, # for GIPR Home Track / Token
-            Engine::Step::HomeToken,
+            G18India::Step::HomeTrack,
             G18India::Step::ExchangeToken, # for GIPR Exchange Tokens
             G18India::Step::Assign, # used by P6
             G18India::Step::SpecialChoose, # Used by P4
@@ -710,7 +707,7 @@ module Engine
         end
 
         def open_city_hexes
-          @cities.reject { |c| c.available_slots.zero? }
+          @cities.reject { |c| c.available_slots.zero? || c.tile.token_blocked_by_reservation?(gipr) }
                  .map { |c| c.tile.hex }
                  .compact
                  .uniq
@@ -726,26 +723,59 @@ module Engine
 
         # Home hexes for GIPR
         def home_token_locations(corporation)
-          raise NotImplementedError unless corporation.name == 'GIPR'
+          raise NotImplementedError unless corporation == gipr
 
           open_city_hexes + town_to_green_city_hexes
         end
 
         def place_home_token(corporation)
-          return super unless corporation.name == 'GIPR'
-          # If a corp has laid it's first token assume it's their home token
           return if corporation.tokens.first&.used
+          return place_gipr_home_token(corporation) if corporation == gipr
 
-          # slect which hex to place home token
+          hex = hex_by_id(corporation.coordinates)
+          return super unless oo_home_hex?(hex)
+          return if @round.pending_tokens.any? { |p| p[:token].corporation == corporation }
+          return super unless hex.tile.paths.empty?
+
+          place_oo_token!(corporation.find_token_by_type, oo_cities_for(corporation, hex).first)
+        end
+
+        def oo_home_hex?(hex)
+          self.class::OO_HOME_HEXES.include?(hex.id)
+        end
+
+        def oo_cities_for(corporation, hex)
+          cities = cities_without_partner(corporation, hex)
+          open_cities = cities.select { |city| open_slot?(city) }
+          open_cities.empty? ? cities : open_cities
+        end
+
+        def cities_without_partner(corporation, hex)
+          cities = hex.tile.cities
+          return cities if cities.one? || corporation.coordinates != hex.id
+
+          partner = @corporations.find { |c| c != corporation && c.coordinates == hex.id }
+          partner ? cities.reject { |city| city.tokened_by?(partner) } : cities
+        end
+
+        def place_oo_token!(token, city)
+          corporation = token.corporation
+          city.place_token(corporation, token, free: true, check_tokenable: false, cheater: !open_slot?(city))
+          @log << "#{corporation.name} places a token on #{city.hex.name} (#{city.hex.location_name})"
+          clear_graph_for_entity(corporation)
+        end
+
+        def open_slot?(city)
+          city.tokens.include?(nil)
+        end
+
+        def place_gipr_home_token(corporation)
           @log << "#{corporation.name} (#{corporation.owner.name}) must choose Open City or Town tile for home location"
-          hexes = home_token_locations(corporation)
-
           @round.pending_tokens << {
             entity: corporation,
-            hexes: hexes,
+            hexes: home_token_locations(corporation),
             token: corporation.find_token_by_type,
           }
-
           @round.clear_cache!
         end
 
@@ -753,6 +783,14 @@ module Engine
         def float_corporation(corporation)
           @log << "#{corporation.name} floats. Share price marker placed at #{corporation.share_price.price}"
           corporation.share_price.corporations << corporation
+        end
+
+        def float_if_ready!(corporation)
+          return if corporation.closed? || !corporation.floated?
+          return if corporation.share_price.corporations.include?(corporation)
+
+          float_corporation(corporation)
+          place_home_token(corporation)
         end
 
         # Modified to allow yellow towns to be upgraded to SINGLE slot city green tiles
@@ -775,6 +813,10 @@ module Engine
           !@phase.status.include?('gipr_may_not_operate') && gipr.floated?
         end
 
+        def can_convert_bonds?
+          @phase.status.include?('convert_bonds') && !gipr.closed?
+        end
+
         def convert_bond_to_gipr(entity, bond)
           entity.companies.delete(bond)
           bond.close!
@@ -784,18 +826,21 @@ module Engine
           gipr.share_holders[entity] += new_gipr_share.percent
           entity.spend(railroad_bond_convert_cost, @bank) if railroad_bond_convert_cost.positive? # Pay conversion cost
           @bank.spend(bond.value, gipr) # Bank pays GIPR $100
-          @log << "#{entity.name} converts a Railrod Bond to a GIPR Share for #{format_currency(railroad_bond_convert_cost)}"
+          @log << "#{entity.name} converts a Railroad Bond to a GIPR Share for #{format_currency(railroad_bond_convert_cost)}"
           @log << "The Bank pays GIPR #{format_currency(bond.value)}"
-          # Check if if there is new Manager for GIPR
-          check_manager_change(entity, gipr) if entity.player?
+          update_gipr_manager!(entity) if entity.player?
+          float_if_ready!(gipr)
         end
 
-        def check_manager_change(entity, corporation)
-          return unless entity.percent_of(corporation) > gipr.owner.percent_of(corporation)
-
-          @share_pool.change_president(corporation.presidents_share, corporation.owner, entity)
-          corporation.owner = entity
-          @log << "#{entity.name} is the new Manager of #{corporation.name}"
+        def update_gipr_manager!(player)
+          if gipr.owner.nil?
+            gipr.make_manager(player)
+            @log << "#{player.name} becomes the Manager of #{gipr.name}"
+          elsif player.percent_of(gipr) > gipr.owner.percent_of(gipr)
+            @share_pool.change_president(gipr.presidents_share, gipr.owner, player)
+            gipr.owner = player
+            @log << "#{player.name} is the new Manager of #{gipr.name}"
+          end
         end
 
         def gipr_exchange_tokens
@@ -821,7 +866,7 @@ module Engine
             next unless token.city.tokenable?(gipr, free: true, tokens: [exchange_token], cheater: true, same_hex_allowed: true)
 
             if index.zero?
-              token.swap!(exchange_token)
+              token.swap!(exchange_token, check_tokenable: false)
               @log << "GIPR replaced home token of #{corporation.name} with exchange token."
               gipr.tokens << exchange_token
               token.remove!
@@ -999,7 +1044,7 @@ module Engine
         # modify to include variable value cities and route bonus
         def revenue_for(route, stops)
           stops.sum { |stop| stop.route_revenue(route.phase, route.train) } +
-            variable_city_revenue(route, stops) +
+            variable_value_city_revenue(route, stops) +
             connection_bonus(route, stops) +
             commodity_bonus(route)
         end
@@ -1007,7 +1052,8 @@ module Engine
         def revenue_str(route)
           str = route.hexes.map(&:name).join('-')
           str += ' Gauge:' + border_crossings(route).to_s if border_crossings(route).positive?
-          str += ' ?+' + variable_city_revenue(route, route.stops).to_s if variable_city_revenue(route, route.stops).positive?
+          variable_revenue = variable_value_city_revenue(route, route.stops)
+          str += ' ?+' + variable_revenue.to_s if variable_revenue.positive?
           str += ' R+' + connection_bonus(route, route.stops).to_s if connection_bonus(route, route.stops).positive?
           str += ' C+' + commodity_bonus(route).to_s if commodity_bonus(route).positive?
           str
@@ -1018,18 +1064,15 @@ module Engine
           0
         end
 
-        # calculate addional revenue if non-variable city base value > 20
-        def variable_city_revenue(route, stops)
-          non_variable_stops = route.visited_stops.reject { |stop| stop.revenue_to_render.zero? || stop.tile.color == :red }
-          return 0 if non_variable_stops.empty?
+        def variable_value_city_revenue(route, stops)
+          non_variable_revenues = route.visited_stops.reject { |stop| variable_value_city?(stop) }.map(&:revenue_to_render)
+          base_value = [self.class::VARIABLE_VALUE_CITY_MIN_BASE_VALUE, *non_variable_revenues].max
 
-          max_non_variable_value = non_variable_stops.map { |e| e.revenue_to_render - 20 }.max
-          stop_location_names = stops.map { |stop| stop.tile.location_name }.compact
-          variable_city_stops = stop_location_names & VARIABLE_CITY_NAMES
+          stops.count { |stop| variable_value_city?(stop) } * base_value * (route.train.multiplier || 1)
+        end
 
-          train_multiplier = route.train.multiplier || 1
-
-          variable_city_stops.count * [max_non_variable_value, 0].max * train_multiplier
+        def variable_value_city?(stop)
+          stop.tile.color == :red
         end
 
         def connection_bonus(_route, stops)

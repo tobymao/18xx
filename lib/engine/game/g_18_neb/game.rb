@@ -2,6 +2,7 @@
 
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -12,6 +13,7 @@ module Engine
         include_meta(G18Neb::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         attr_reader :cattle_token_hex
 
@@ -34,6 +36,7 @@ module Engine
         MUST_SELL_IN_BLOCKS = true
 
         SOLD_OUT_TOP_ROW_MOVEMENT = :down_right
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
 
         NEXT_SR_PLAYER_ORDER = :first_to_pass
 

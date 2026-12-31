@@ -574,4 +574,35 @@ describe Engine::Game::G1841::Game do
       end
     end
   end
+
+  describe 'Ferdinandea Secession token purchases' do
+    it 'does not offer additional tokens to a frozen successor corporation' do
+      data = fixture_json('132002')
+      game = Engine::Game.load(fixture_prefix(data, 325), strict: true).maybe_raise!
+      irsff = game.corporation_by_id('IRSFF')
+      irsff.instance_variable_set(:@cash, 1000)
+      old_owner = irsff.owner
+      ordinary_shares = game.players.flat_map { |player| player.shares_of(irsff) }.reject(&:president)
+      recipients = (game.players - [old_owner]) + [game.share_pool]
+      ordinary_shares.zip(recipients).each { |share, owner| game.transfer_share(share, owner) }
+      process(game, data['actions'].find { |action| action['id'] == 326 })
+
+      loop do
+        step = game.round.active_step
+        break if step.is_a?(Engine::Game::G1841::Step::BuyNewTokens)
+
+        choice = { pick_exchange_pres: :a, pick_exchange_corp: :a, offer_again: :n, share_offer: :no }.fetch(step.pending_type)
+        process(game, Engine::Action::Choose.new(step.current_entity, choice: choice))
+      end
+
+      step = game.round.active_step
+      expect(step.pending_corp).to eq(game.corporation_by_id('SB'))
+      process(game, Engine::Action::Choose.new(step.pending_entity, choice: 0))
+
+      expect(game.log.map(&:message)).to include('SFL is frozen and cannot buy additional tokens')
+      expect(game.round.buy_tokens).to be_empty
+      expect(game.round.active_step).not_to be_a(Engine::Game::G1841::Step::BuyNewTokens)
+      expect(game.frozen?(game.corporation_by_id('SFL'))).to be(true)
+    end
+  end
 end

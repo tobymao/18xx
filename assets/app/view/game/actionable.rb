@@ -106,6 +106,7 @@ module View
 
         game = @game.process_action(action, add_auto_actions: true).maybe_raise!
 
+        action.to_h['user'] = @user['id'] if !hotseat? && participant?
         @game_data[:actions] << action.to_h
         store(:game_data, @game_data, skip: true)
 
