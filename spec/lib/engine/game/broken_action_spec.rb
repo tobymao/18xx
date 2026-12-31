@@ -34,13 +34,41 @@ describe Engine::Game::Base do
       expect(data['actions'].last(3).map { |action| action['id'] }).to eq([90, 91, 92])
     end
 
-    it 'undoes only the broken action, which is still saved' do
-      data['actions'] << illegal_run.merge('id' => 90)
+    it 'reports the first auto action that broke' do
+      data['actions'] << pass.merge('auto_actions' => [illegal_run, illegal_run.merge('type' => 'pass')])
+
+      expect(game.broken_action).to be_a(Engine::Action::RunRoutes)
+    end
+
+    it 'keeps the broken action when asked for a later one' do
+      data['actions'] << illegal_run.merge('id' => 90) << pass.merge('id' => 91)
+      game = Engine::Game.load(data, at_action: 90)
+
+      expect { game.process_to_action(91) }.not_to(change { [game.broken_action.id, game.exception] })
+    end
+
+    def expect_undo_to_remove_only(broken_action)
+      data['actions'] << broken_action.merge('id' => 90)
+      expect(game.exception).not_to be_nil
       undone = game.process_action({ 'type' => 'undo', 'entity' => 'KO', 'entity_type' => 'corporation' })
 
       expect(undone.exception).to be_nil
       expect(undone.last_processed_action).to eq(89)
       expect(undone.raw_actions.last).to include('type' => 'undo', 'id' => 91)
+    end
+
+    it 'undoes only the broken action, which is still saved' do
+      expect_undo_to_remove_only(illegal_run)
+    end
+
+    it 'undoes only the broken action when it cannot be read' do
+      expect_undo_to_remove_only(
+        'type' => 'buy_train', 'entity' => 'KO', 'entity_type' => 'corporation', 'train' => 'missing-0', 'price' => 1
+      )
+    end
+
+    it 'undoes only the broken action when two of its auto actions broke' do
+      expect_undo_to_remove_only(pass.merge('auto_actions' => [illegal_run, illegal_run]))
     end
   end
 end

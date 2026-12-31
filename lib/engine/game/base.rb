@@ -937,8 +937,10 @@ module Engine
             @raw_actions[-1] = action.to_h
           end
         else
-          action.auto_actions.each { |a| process_single_action(a) }
-          return self if @exception
+          action.auto_actions.each do |a|
+            process_single_action(a)
+            return self if @exception
+          end
         end
         @last_processed_action = action.id
 
@@ -1061,12 +1063,17 @@ module Engine
       def process_to_action(id)
         last_processed_action_id = @raw_actions.last&.fetch('id') || 0
         @raw_all_actions.each.with_index do |action, index|
+          next if @exception
           next if action['id'] <= last_processed_action_id
           break if action['id'] > id
 
-          playable = @filtered_actions[index] && !@exception
-          process_action(action) if playable
-          if playable && !@exception
+          if @filtered_actions[index]
+            process_action(action)
+            if @exception
+              @raw_actions = @raw_all_actions.take_while { |a| a['id'] <= id }
+              break
+            end
+
             # maintain original action ids
             @raw_actions.last['id'] = action['id'] unless @raw_actions.empty?
             @last_processed_action = action['id']

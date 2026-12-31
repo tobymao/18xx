@@ -1633,7 +1633,13 @@ describe 'Assets' do
     end
   end
 
-  describe 'the history of a broken game' do
+  describe 'a broken game' do
+    def break_action_90(data, last_action_id)
+      data['actions'] = data['actions'].take(last_action_id)
+      illegal_run = { 'type' => 'run_routes', 'entity' => 'KO', 'entity_type' => 'corporation', 'id' => 90, 'routes' => [] }
+      data['actions'][89] = illegal_run
+    end
+
     it 'links to and shows the last action that worked' do
       steps = run_1889_script(<<~RUBY) do |data|
         app = App.new(nil, app_route: '/game/314', game_data: game_data)
@@ -1648,8 +1654,7 @@ describe 'Assets' do
           ]
         end.to_n
       RUBY
-        illegal_run = { 'type' => 'run_routes', 'entity' => 'KO', 'entity_type' => 'corporation', 'id' => 90, 'routes' => [] }
-        data['actions'] = data['actions'].take(89) << illegal_run
+        break_action_90(data, 90)
       end
 
       expect(steps).to eq([
@@ -1657,6 +1662,34 @@ describe 'Assets' do
         [false, nil, '/game/314?action=88'],
         [true, '/game/314?action=89', '/game/314?action=89'],
       ])
+    end
+
+    it 'offers a copy of the game that ends with the last action that worked' do
+      ids = run_1889_script(<<~RUBY) { |data| break_action_90(data, 91) }
+        game = Engine::Game.load(game_data)
+        html = View::Game::Tools.html(game: game, game_data: game_data, user: nil, app_route: '/game/314')
+        download = html[/charset=utf-8,([^"]*)"/, 1]
+        JSON.parse(`decodeURI(download)`)['actions'].map { |action| action['id'] }.to_n
+      RUBY
+
+      expect(ids).to eq((1..89).to_a)
+    end
+
+    it 'loads the game again when another action arrives' do
+      results = run_1889_script(<<~RUBY) { |data| break_action_90(data, 92) }
+        next_action = game_data['actions'].pop
+        requests = []
+        receive = nil
+        connection = Object.new
+        connection.define_singleton_method(:subscribe) { |_path, &block| receive = block }
+        connection.define_singleton_method(:get) { |path, &_block| requests << path }
+        app = App.new(nil, connection: connection, app_route: '/game/314', game_data: game_data)
+        app.html
+        receive.call(next_action)
+        [requests, game_data['actions'].size].to_n
+      RUBY
+
+      expect(results).to eq([['/game/314'], 91])
     end
   end
 
