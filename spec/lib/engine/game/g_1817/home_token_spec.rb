@@ -10,7 +10,7 @@ describe Engine::Game::G1817::Game do
       game = fixture_at_action(85)
       action = Engine::Action::Base.action_from_h(data['actions'].find { |a| a['id'] == 86 }, game)
 
-      expect(game.active_step).to be_a(Engine::Step::HomeToken)
+      expect(game.round.current_entity).to eq(action.entity)
       expect(game.active_players.map(&:id)).to eq([1594])
       expect(game.valid_actors(action).map(&:id)).to eq([1594])
     end

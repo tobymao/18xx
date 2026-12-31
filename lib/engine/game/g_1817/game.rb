@@ -423,15 +423,6 @@ module Engine
           end
         end
 
-        def active_players
-          step = @round.active_step
-          if step.is_a?(Engine::Step::HomeToken) && !step.pending_entity.player
-            [@round.last_to_act]
-          else
-            super
-          end
-        end
-
         def redeemable_shares(entity)
           return [] unless entity.corporation?
           return [] unless round.steps.find { |step| step.is_a?(Engine::Step::BuySellParShares) }.active?
@@ -948,7 +939,7 @@ module Engine
 
           G1817::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
-            Engine::Step::HomeToken,
+            G1817::Step::HomeToken,
             G1817::Step::BuySellParShares,
           ])
         end
