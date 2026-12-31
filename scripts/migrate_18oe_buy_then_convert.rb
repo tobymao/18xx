@@ -7,8 +7,6 @@ DEPLOYED_AT = Integer(ENV.fetch('DEPLOYED_AT') do
   raise 'Set DEPLOYED_AT to version_epochtime from https://18xx.games/assets/version.json for this deploy'
 end)
 
-STOP_ERRORS = [SignalException, *(IRB::Abort if defined?(IRB::Abort))].freeze
-
 $broken = {}
 $skipped = []
 
@@ -147,7 +145,7 @@ def reorder_conversion(game, convert, queue, stats)
   end
 
   done, auto = queue[done_idx]
-  raise Exception, "unexpected #{done['type']} after buying #{convert['entity']}" unless
+  raise "unexpected #{done['type']} after buying #{convert['entity']}" unless
     done['type'] == 'pass' && done['entity'] == player.id
 
   queue[done_idx] = [done, auto, :done_after_purchase]
@@ -276,7 +274,7 @@ def migrate_db_actions_in_mem(data, debug=false)
 end
 
 def migrate_db_actions(data, pin=nil, dry_run=false, debug=false, pry_db: false, require_pin: false)
-  raise Exception, "pin is not valid" if !pin && require_pin
+  raise "pin is not valid" if !pin && require_pin
 
   puts "\nGame #{data.id}"
 
@@ -319,9 +317,7 @@ def migrate_db_actions(data, pin=nil, dry_run=false, debug=false, pry_db: false,
       end
     end
     return actions || original_actions
-  rescue *STOP_ERRORS
-    raise
-  rescue Exception => e
+  rescue StandardError, ScriptError, SystemStackError => e
     $broken[data.id]=e
     puts e.backtrace if debug
     puts "    #{e}"
