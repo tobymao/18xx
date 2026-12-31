@@ -67,6 +67,22 @@ describe Engine::Game::G18USA::Game do
       end
     end
 
+    context 'when the Free Station subsidy tries to place a token on the Company Town' do
+      let(:game) { fixture_at_action(369, clear_cache: true) }
+      let(:s9) { game.company_by_id('S9') }
+      let(:company_town) { game.hex_by_id('F18') }
+
+      it 'refuses the token placement' do
+        step = game.round.steps.find { |s| s.is_a?(Engine::Game::G18USA::Step::SpecialToken) }
+        expect(step.available_hex(s9, company_town)).to be_falsy
+
+        action = Engine::Action::PlaceToken.new(s9, city: company_town.tile.cities.first, slot: true, tokener: s9.owner)
+        expect { game.process_action(action).maybe_raise! }.to raise_error(Engine::GameError, 'Cannot place token on F18')
+        expect(company_town.tile.cities.first.tokens.map { |t| t.corporation.id }).to eq(%w[N SR])
+        expect(s9).not_to be_closed
+      end
+    end
+
     context 'resource tile revenue' do
       let(:game) { fixture_at_action(244, clear_cache: true) }
 

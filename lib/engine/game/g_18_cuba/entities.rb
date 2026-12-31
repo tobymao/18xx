@@ -288,6 +288,7 @@ module Engine
             text_color: :black,
             type: :national,
             floatable: false,
+            always_market_price: true,
           },
           {
             float_percent: 60,

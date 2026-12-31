@@ -11,6 +11,7 @@ require_relative 'stock_market'
 require_relative 'round/stock'
 require_relative 'round/operating'
 require_relative 'round/voting'
+require_relative 'round/final_resolution'
 require_relative 'step/buy_sell_par_shares'
 require_relative 'step/choose_factions'
 require_relative 'step/choose_influence'
@@ -67,15 +68,7 @@ module Engine
           { lay: :not_if_upgraded, upgrade: false },
         ].freeze
 
-        GAME_END_CHECK = { bank: :full_or, custom: :one_more_full_or_set }.freeze
-
-        GAME_END_REASONS_TEXT = Base::GAME_END_REASONS_TEXT.merge(
-          custom: 'First D train is purchased'
-        )
-
-        GAME_END_REASONS_TIMING_TEXT = Base::GAME_END_REASONS_TIMING_TEXT.merge(
-          one_more_full_or_set: 'Finish current OR, then 1 more full set (SR + Voting + ORs)'
-        )
+        GAME_END_CHECK = { bank: :full_or }.freeze
 
         EBUY_OWNER_MUST_HELP = false
 
@@ -287,6 +280,7 @@ module Engine
         SUPPORTER_BYPASS_MARK = '◆'
 
         SUPPORTER_BYPASS_CHOICE = 'diamond'
+        FINAL_INFLUENCE_PER_TOKEN = 4
 
         BLIZZARD_SURVIVING_COLORS = %i[green brown gray].freeze
 
@@ -358,9 +352,60 @@ module Engine
         }.freeze
 
         def end_now?(after)
-          @bank_broken_trigger ||= true if after == :full_or && @bank.broken?
+          return true if @round.is_a?(GFrost1831::Round::FinalResolution)
 
           super
+        end
+
+        def end_game!(game_end_reason)
+          return super if %i[manually_ended dnf].include?(game_end_reason)
+          return if start_final_resolution!
+
+          move_final_influence!
+          convert_final_influence!
+          super
+        end
+
+        def start_final_resolution!
+          return false if @final_resolution
+
+          @final_resolution = true
+          @log << '-- Final Resolution --'
+          @log << '-- Event: Endgame Turmoil! --'
+          start_turmoil!
+          return false if !turmoil_player && !turmoil_station_loss?
+
+          @round = GFrost1831::Round::FinalResolution.new(self, [
+            GFrost1831::Step::PreTurmoilInfluence,
+            GFrost1831::Step::TurmoilStationLoss,
+          ])
+          true
+        end
+
+        def move_final_influence!
+          @corporations.reject { |c| faction?(c) || c.closed? }.each do |corporation|
+            corporation_influence(corporation).each do |faction_sym, count|
+              next unless count.positive?
+
+              @faction_influence[faction_sym] += count
+              @log << "#{corporation.name} moves #{count} Influence to #{faction_display_name(faction_sym)}"
+            end
+            @corporation_influence[corporation.id] = {}
+          end
+        end
+
+        def convert_final_influence!
+          factions.each do |faction|
+            tokens = [(faction_influence(faction.id).to_f / self.class::FINAL_INFLUENCE_PER_TOKEN).floor,
+                      faction.tokens_available].min
+            next unless tokens.positive?
+
+            influence = faction_influence(faction.id)
+            tokens.times { @stock_market.move_right(faction) }
+            @log << "#{faction.full_name} has #{influence} Influence and converts into #{tokens} "\
+                    "token#{'s' unless tokens == 1}. #{faction.name}'s value increases to "\
+                    "#{format_currency(faction.share_price.price)}"
+          end
         end
 
         def info_train_name(train)
@@ -368,27 +413,12 @@ module Engine
           thematic ? "#{super} (#{thematic})" : super
         end
 
-        def game_end_check_custom?
-          @d_train_bought
-        end
-
-        def game_end_check_values
-          { bank: :full_or }
-        end
-
         def game_ending_description
           reason, after = game_end_check
-          return unless after
+          return if !after || reason != :bank
+          return "Game ends at conclusion of OR #{@turn}.#{operating_rounds}" if @round.is_a?(Engine::Round::Operating)
 
-          if @d_train_bought && @final_turn
-            "Game ends at conclusion of OR #{@final_turn}.#{@phase.operating_rounds}"
-          elsif reason == :bank
-            if @round.is_a?(Engine::Round::Operating)
-              "Game ends at conclusion of OR #{@turn}.#{operating_rounds}"
-            else
-              'Game ends at conclusion of the next full OR set'
-            end
-          end
+          'Game ends at conclusion of the next full OR set'
         end
 
         def share_price_changed(entity, from)

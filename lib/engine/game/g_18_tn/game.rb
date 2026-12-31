@@ -3,6 +3,7 @@
 require_relative 'meta'
 require_relative '../base'
 require_relative '../company_price_50_to_150_percent'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -13,6 +14,7 @@ module Engine
         include_meta(G18TN::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -255,6 +257,10 @@ module Engine
           @recently_floated << corporation
 
           super
+        end
+
+        def dividend_price_movements
+          [*super, ['Civil War affects a corporation with one train', 'none']]
         end
 
         def stock_round
