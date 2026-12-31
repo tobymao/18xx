@@ -145,12 +145,16 @@ module View
             }
             json['meta'] = meta
           end
-          @connection.post_in_order(GameManager.url(@game_data, '/action'), json) do |data|
+          unsaved = @connection.unsaved_actions
+          params = json.merge('last_saved_id' => (unsaved.first || json)['id'] - 1, 'unsaved_actions' => unsaved.dup)
+          unsaved << json
+          @connection.post(GameManager.url(@game_data, '/action'), params) do |data|
             if (error = data['error'])
               store(:flash_opts, "The server did not accept this action due to: #{error}... refreshing.")
               `setTimeout(function() { location.reload() }, 5000)`
             elsif (saved = data['action'])
               if saved['id'] == action.id
+                unsaved.delete(json)
                 apply_saved_action_timestamps!(action, saved)
                 store(:game, game) if store['game'].equal?(game)
               else

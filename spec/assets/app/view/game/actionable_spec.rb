@@ -120,8 +120,8 @@ describe View::Game::Actionable do
     let(:pending) { [] }
     let(:connection) do
       pending_requests = pending
-      Object.new.tap do |conn|
-        conn.define_singleton_method(:post_in_order) do |_url, json, &block|
+      Struct.new(:unsaved_actions).new([]).tap do |conn|
+        conn.define_singleton_method(:post) do |_url, json, &block|
           pending_requests << [json, block]
         end
       end
@@ -170,7 +170,7 @@ describe View::Game::Actionable do
       entity = game.current_entity
       server_actions = [
         { 'type' => 'message', 'entity' => 2, 'entity_type' => 'player', 'message' => 'hi', 'id' => 1 },
-        { 'type' => 'pass', 'entity' => entity.id, 'entity_type' => 'player', 'id' => 2 },
+        { 'type' => 'pass', 'entity' => entity.id, 'entity_type' => 'player', 'id' => 2, 'user' => 1 },
       ]
       connection.define_singleton_method(:get) { |_url, &block| block.call('id' => 1, 'actions' => server_actions) }
       host.process_action(Engine::Action::Pass.new(entity))
@@ -181,11 +181,33 @@ describe View::Game::Actionable do
       expect(host.store_data['game'].raw_actions.map { |a| a['id'] }).to eq([1, 2])
     end
 
+    it 'keeps a move the fetched game does not have yet' do
+      fetched = []
+      connection.define_singleton_method(:get) { |_url, &block| fetched << block }
+      2.times { host.process_action(Engine::Action::Pass.new(game.current_entity)) }
+      json, callback = pending.first
+      callback.call('action' => json.merge('id' => 2, 'created_at' => 5))
+
+      message = { 'type' => 'message', 'entity' => 2, 'entity_type' => 'player', 'message' => 'hi', 'id' => 1, 'user' => 2 }
+      fetched.first.call('id' => 1, 'actions' => [message, json.merge('id' => 2)])
+
+      expect(host.store_data['game'].raw_actions.map { |a| a['type'] }).to eq(%w[pass pass])
+    end
+
     it 'does not fetch the game when the server saved the move under the sent id' do
       expect(connection).not_to receive(:get)
       host.process_action(Engine::Action::Pass.new(game.current_entity))
 
       respond(0)
+    end
+
+    it 'sends every move at once with the moves it follows that are not saved yet' do
+      3.times { host.process_action(Engine::Action::Pass.new(game.current_entity)) }
+      respond(0)
+      host.process_action(Engine::Action::Undo.new(game.current_entity))
+
+      follows = pending.map { |json, _| [json['id'], json['last_saved_id'], json['unsaved_actions'].map { |a| a['id'] }] }
+      expect(follows).to eq([[1, 0, []], [2, 0, [1]], [3, 0, [1, 2]], [4, 1, [2, 3]]])
     end
 
     it 'leaves a game replaced by another player\'s undo alone' do

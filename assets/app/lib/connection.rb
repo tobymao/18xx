@@ -6,11 +6,12 @@ require 'lib/storage'
 
 module Lib
   class Connection
+    attr_reader :unsaved_actions
+
     def initialize(root)
       @root = root
-      @queue = []
+      @unsaved_actions = []
       start_message_bus
-      warn_before_leaving
     end
 
     # rubocop:disable-next Lint/UnusedMethodArgument
@@ -38,22 +39,6 @@ module Lib
       send(path, 'POST', data, '/api', block)
     end
 
-    def post_in_order(path, data)
-      send_post = lambda do
-        post(path, data) do |response|
-          yield(response)
-          @refused = response['error']
-          post_next unless @refused
-        end
-      end
-      @queue << send_post
-      send_post.call if @queue.one?
-    end
-
-    def unsent_moves?
-      @queue.size > 1 && !@refused
-    end
-
     def safe_get(path, prefix = '/api', &block)
       get(path, prefix) do |data|
         if (error = data['error'])
@@ -75,11 +60,6 @@ module Lib
     end
 
     private
-
-    def post_next
-      @queue.shift
-      @queue.first&.call
-    end
 
     def send(path, method, data, prefix, block) # rubocop:disable Lint/UnusedMethodArgument
       data = data&.merge(_client_id: `MessageBus.clientId`)
@@ -116,14 +96,6 @@ module Lib
       %x{
         window.MessageBus.start()
         window.MessageBus.callbackInterval = 1000
-      }
-    end
-
-    def warn_before_leaving
-      %x{
-        window.addEventListener('beforeunload', event => {
-          if (#{unsent_moves?}) event.preventDefault()
-        })
       }
     end
   end

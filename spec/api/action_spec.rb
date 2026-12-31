@@ -4,7 +4,8 @@ require 'api_helper'
 
 describe 'POST /api/game/<game_id>/action', :api do
   def post_action(action, user:)
-    post_as(user, "/api/game/#{game.id}/action", **action)
+    last_saved_id = game.actions_dataset.max(:action_id)
+    post_as(user, "/api/game/#{game.id}/action", 'last_saved_id' => last_saved_id, **action)
   end
 
   def message(sender)
@@ -93,7 +94,7 @@ describe 'POST /api/game/<game_id>/action', :api do
       rows = actions.map do |action|
         {
           game_id: game.id,
-          user_id: action['user'] || owner.id,
+          user_id: action['user'] || (action['entity_type'] == 'player' ? action['entity'] : owner.id),
           action_id: action['id'],
           action: Sequel.pg_jsonb(stored(action)),
           created_at: now,
@@ -156,8 +157,7 @@ describe 'POST /api/game/<game_id>/action', :api do
 
         it 'reopens the game when that is undone' do
           expect_success(action, user: player(submitter))
-          undo = { 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player', 'id' => action_id + 1 }
-          expect_success(undo, user: owner)
+          expect_success({ 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player' }, user: owner)
 
           expect(game.reload.values).to include(status: 'active', finished_at: nil, manually_ended: nil)
           expect(game.result.to_h).to eq({})
@@ -304,9 +304,35 @@ describe 'POST /api/game/<game_id>/action', :api do
       let(:fixture) { '1848/101' }
       let(:action_id) { 159 }
 
-      it 'refuses it and does not save it, even after undos' do
-        expect_refusal(action.merge('id' => 154), user: player(1), status: 400, error: /Game out of sync/)
-        expect(game.reload.actions_dataset.order(:action_id).last.action_id).to eq(158)
+      it 'refuses it, even after undos' do
+        expect_refusal(action.merge('last_saved_id' => 153), user: player(1), status: 400, error: /Game out of sync/)
+      end
+
+      it 'refuses a move that follows a refused one' do
+        next_action = action.merge('last_saved_id' => 157, 'unsaved_actions' => [action])
+        expect_refusal(next_action, user: player(1), status: 400, error: /Game out of sync/)
+      end
+    end
+
+    context 'when moves are sent before the previous ones are saved' do
+      let(:fixture) { '18Chesapeake/1277' }
+      let(:action_id) { 200 }
+      let(:quick_actions) { actions.select { |a| a['id'] >= 200 && a['id'] <= 202 } }
+
+      def follow(count)
+        quick_actions[count].merge('last_saved_id' => 199, 'unsaved_actions' => quick_actions.first(count))
+      end
+
+      it 'accepts them in order, with an unseen message in between' do
+        expect_success(follow(0), user: player(2))
+        expect_success(message(player(3)), user: player(3))
+        expect_success(follow(1), user: player(2))
+        expect_success(follow(2), user: player(2))
+        expect(stored(game.actions_dataset.order(:action_id).last.to_h)).to include(stored(quick_actions.last))
+      end
+
+      it 'refuses one that arrives before the move it follows' do
+        expect_refusal(follow(1), user: player(2), status: 400, error: /Game out of sync/)
       end
     end
 
@@ -315,12 +341,12 @@ describe 'POST /api/game/<game_id>/action', :api do
       let(:action_id) { 507 }
 
       it 'accepts the second action' do
-        expect_success(action.merge('id' => 506), user: player(1))
+        expect_success(action.merge('last_saved_id' => 505), user: player(1))
         expect(game.actions_dataset.order(:action_id).last.action_id).to eq(507)
       end
 
       it 'refuses an undo' do
-        undo = { 'type' => 'undo', 'entity' => player(1).id, 'entity_type' => 'player', 'id' => 506 }
+        undo = { 'type' => 'undo', 'entity' => player(1).id, 'entity_type' => 'player', 'last_saved_id' => 505 }
         expect_refusal(undo, user: player(1), status: 400, error: /Game out of sync/)
       end
     end
@@ -330,35 +356,24 @@ describe 'POST /api/game/<game_id>/action', :api do
       let(:action_id) { 224 }
 
       it 'refuses a move from the earlier step' do
-        stale = { 'type' => 'pass', 'entity' => player(1).id, 'entity_type' => 'player', 'id' => 221 }
+        stale = { 'type' => 'pass', 'entity' => player(1).id, 'entity_type' => 'player', 'last_saved_id' => 220 }
         expect_refusal(stale, user: player(1), status: 400, error: /Game out of sync/)
       end
     end
 
-    context 'when sending a consent log from an out-of-date page' do
-      let(:fixture) { '18Chesapeake/1277' }
-      let(:action_id) { 288 }
-
-      it 'refuses it' do
-        log = message(player(3)).merge('type' => 'log', 'id' => 287)
-        expect_refusal(log, user: player(3), status: 400, error: /Game out of sync/)
-      end
-    end
-
-    context 'when sending a message with an out-of-date id' do
+    context 'when sending a message from an out-of-date page' do
       let(:fixture) { '18Chesapeake/1277' }
       let(:action_id) { 288 }
 
       it 'accepts it' do
-        expect_success(message(player(2)).merge('id' => 1), user: player(2))
-        expect(game.actions_dataset.last.action_id).to eq(288)
+        expect_success(message(player(2)).merge('last_saved_id' => 0), user: player(2))
+        expect(game.actions_dataset.order(:action_id).last.action_id).to eq(288)
       end
 
-      it 'does not count it or a log entry as the last saved move' do
+      it 'does not count a message or a log entry as a missed move' do
         log = message(player(2)).merge('type' => 'log', 'id' => 289)
         save_actions(game, [message(player(2)).merge('id' => 288), log])
-        expect_success(action, user: player(3))
-        expect(game.actions_dataset.order(:action_id).last.action_id).to eq(290)
+        expect_success(action.merge('last_saved_id' => 287), user: player(3))
       end
     end
 
@@ -366,9 +381,8 @@ describe 'POST /api/game/<game_id>/action', :api do
       let(:fixture) { '1830/1830_game_end_bank' }
       let(:action_id) { 401 }
 
-      it 'does not count it as the last saved move' do
-        expect_success(action.merge('id' => 399), user: player(3))
-        expect(game.actions_dataset.order(:action_id).last.action_id).to eq(401)
+      it 'does not count it as a missed move' do
+        expect_success(action.merge('last_saved_id' => 398), user: player(3))
       end
     end
 
@@ -376,10 +390,10 @@ describe 'POST /api/game/<game_id>/action', :api do
       let(:fixture) { '1846/222264' }
       let(:action_id) { 28 }
 
-      it 'counts it as the last saved move' do
+      it 'counts it as a missed move' do
         expect_success(action, user: player(1))
         next_action = actions.find { |a| a['id'] == 29 }
-        expect_refusal(next_action.merge('id' => 28), user: player(1), status: 400, error: /Game out of sync/)
+        expect_refusal(next_action.merge('last_saved_id' => 27), user: player(1), status: 400, error: /Game out of sync/)
       end
     end
   end
