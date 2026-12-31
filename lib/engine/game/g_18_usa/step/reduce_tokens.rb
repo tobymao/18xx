@@ -32,7 +32,7 @@ module Engine
 
           def process_remove_token(action)
             super
-            @game.remove_extra_slot(action.city)
+            @game.remove_extra_slot!(action.city)
           end
 
           def process_choose(action)

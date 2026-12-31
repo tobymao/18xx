@@ -1014,7 +1014,7 @@ module Engine
           stops[1..-2].find { |node| node.city? && node.blocks?(corporation) }
         end
 
-        def remove_extra_slot(city)
+        def remove_extra_slot!(city)
           city.delete_token!(nil, remove_slot: true) if city.slots > city.normal_slots
         end
 
