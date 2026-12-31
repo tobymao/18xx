@@ -774,9 +774,7 @@ module Engine
           return if oo_home_hex?(tile.hex)
           return if !open_slot?(city) || !tile.token_blocked_by_reservation?(operator)
 
-          corporation = tile.reservations.first
-          tile.remove_reservation!(corporation)
-          tile.add_reservation!(corporation, city.index, city.tokens.index(nil))
+          city.add_reservation!(tile.reservations.shift, city.tokens.index(nil))
         end
 
         def place_gipr_home_token(corporation)

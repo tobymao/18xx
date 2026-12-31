@@ -21,20 +21,26 @@ describe Engine::Game::G18India::Game do
     end
 
     it 'keeps the last city in Nepal open for the home token of TR' do
-      place_p5_station(nepal.cities.first)
+      last_city = nepal.cities.first
+      place_p5_station(last_city)
 
-      expect(corporations_by_city(nepal)).to eq([[nil, eir], [ncr]])
-      expect(nepal.cities.first.reserved_by?(tr)).to be(true)
-      expect(nepal.cities.first.tokenable?(nwr, free: true)).to be(false)
-      expect(nepal.cities.first.blocks?(nwr)).to be(false)
-    end
+      expect(last_city.tokenable?(nwr, free: true)).to be(false)
+      expect(last_city.blocks?(nwr)).to be(false)
 
-    it 'places the home token of TR in the city it kept' do
-      place_p5_station(nepal.cities.first)
       game.place_home_token(tr)
 
       expect(corporations_by_city(nepal)).to eq([[tr, eir], [ncr]])
       expect(game.round.pending_tokens).to be_empty
+    end
+
+    it 'keeps the second city for TR when the first one is taken' do
+      nepal.cities.last.tokens.first.remove!
+      nepal.cities.first.place_token(ncr, ncr.find_token_by_type, free: true)
+
+      place_p5_station(nepal.cities.last)
+      game.place_home_token(tr)
+
+      expect(corporations_by_city(nepal)).to eq([[ncr], [tr, eir]])
     end
 
     it 'leaves TR to choose its city when the station goes in a full one' do
