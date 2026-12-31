@@ -1,15 +1,12 @@
 # frozen_string_literal: true
 
 require_relative '../../../step/reduce_tokens'
-require_relative 'remove_extra_slots'
 
 module Engine
   module Game
     module G18USA
       module Step
         class ReduceTokens < Engine::Step::ReduceTokens
-          include RemoveExtraSlots
-
           def actions(entity)
             actions = super.dup
             actions << 'choose' if !actions.empty? && owns_p8?(entity)
@@ -35,7 +32,7 @@ module Engine
 
           def process_remove_token(action)
             super
-            remove_extra_slots([action.city])
+            @game.remove_extra_slot(action.city)
           end
 
           def process_choose(action)

@@ -1014,6 +1014,10 @@ module Engine
           stops[1..-2].find { |node| node.city? && node.blocks?(corporation) }
         end
 
+        def remove_extra_slot(city)
+          city.delete_token!(nil, remove_slot: true) if city.slots > city.normal_slots
+        end
+
         def pullmans_available?
           # Pullmans are available in phase 5, using the availability of brown track as an easy signal of this
           phase_5_or_later?

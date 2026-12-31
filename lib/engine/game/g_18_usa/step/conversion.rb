@@ -1,14 +1,12 @@
 # frozen_string_literal: true
 
 require_relative '../../g_1817/step/conversion'
-require_relative 'remove_extra_slots'
 require_relative 'scrap_train_module'
 module Engine
   module Game
     module G18USA
       module Step
         class Conversion < G1817::Step::Conversion
-          include RemoveExtraSlots
           include ScrapTrainModule
 
           def actions(entity)
@@ -17,6 +15,12 @@ module Engine
 
             actions << 'scrap_train' if can_scrap_train?(entity)
             actions
+          end
+
+          def remove_duplicate_tokens(surviving, others)
+            cities = surviving.tokens.filter_map(&:city)
+            super
+            cities.each { |city| @game.remove_extra_slot(city) }
           end
         end
       end

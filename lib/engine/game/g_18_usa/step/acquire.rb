@@ -1,14 +1,12 @@
 # frozen_string_literal: true
 
 require_relative '../../g_1817/step/acquire'
-require_relative 'remove_extra_slots'
 require_relative 'scrap_train_module'
 module Engine
   module Game
     module G18USA
       module Step
         class Acquire < G1817::Step::Acquire
-          include RemoveExtraSlots
           include ScrapTrainModule
 
           def actions(entity)
@@ -31,10 +29,16 @@ module Engine
             super
           end
 
-          def process_bank_liquidate(acquired_corp)
-            cities = acquired_corp.tokens.map(&:city)
+          def remove_duplicate_tokens(surviving, others)
+            cities = surviving.tokens.filter_map(&:city)
             super
-            remove_extra_slots(cities)
+            cities.each { |city| @game.remove_extra_slot(city) }
+          end
+
+          def process_bank_liquidate(acquired_corp)
+            cities = acquired_corp.tokens.filter_map(&:city)
+            super
+            cities.each { |city| @game.remove_extra_slot(city) }
           end
 
           def process_scrap_train(action)
