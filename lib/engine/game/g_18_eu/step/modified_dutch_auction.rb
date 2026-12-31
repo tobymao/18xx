@@ -220,12 +220,11 @@ module Engine
             auction_entity(target) unless @auctioning
             entities.each(&:unpass!) if @bids[@auctioning].none?
 
-            super
-
             bidder = bid.entity
             price = bid.price
 
             @log << "#{bidder.name} bids #{@game.format_currency(price)} for #{target.name}"
+            super
 
             resolve_bids
           end

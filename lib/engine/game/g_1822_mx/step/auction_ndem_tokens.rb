@@ -75,6 +75,7 @@ module Engine
           end
 
           def corp_can_purchase_token?(corporation, token, price = @available_ndem_tokens[token])
+            corporation.floated? &&
             corporation.cash >= price &&
             !@game.exchange_tokens(corporation).zero? &&
             token.hex.tile.cities.none? { |c| c.tokened_by?(corporation) }

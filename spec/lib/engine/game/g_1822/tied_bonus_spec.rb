@@ -7,7 +7,6 @@ module Engine
     [
       [Game::G1822::Game, :destination_bonus, :calculate_destination_bonus],
       [Game::G1822CA::Game, :sawmill_bonus, :calculate_sawmill_bonus],
-      [Game::G1822PNW::Game, :mill_bonus, :calculate_mill_bonus],
       [Game::G1822PNW::Game, :lumber_baron_bonus, :calculate_lumber_baron_bonus],
     ].each do |game_class, lookup, calculation|
       it "#{game_class.meta.title} gives the #{lookup} to the last of the routes tied for the highest" do

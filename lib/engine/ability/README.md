@@ -220,6 +220,8 @@ This company comes with a share of a corporation when acquired.
 
 Lay a tile and place a station token without connectivity.
 
+- `consume_tile_lay`: If true, using this private counts as a corporations tile
+  lay and must follow lay/upgrade rules. Default true.
 - `cost`: Cost to use the teleport ability.
 - `extra_action`: If true, this ability may be used in addition to the turn's
   normal token placement step. Default false.

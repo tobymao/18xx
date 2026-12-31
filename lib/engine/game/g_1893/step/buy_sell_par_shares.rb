@@ -61,7 +61,7 @@ module Engine
             return false if first_sr_passed?(entity)
             return false unless bundle
             return false unless @game.buyable?(bundle.corporation)
-            return true if rag_exchangable(entity, bundle.corporation) && !bought?
+            return true if !bundle.corporation.ipoed && rag_exchangable(entity, bundle.corporation) && !bought?
 
             super
           end

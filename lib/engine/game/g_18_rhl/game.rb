@@ -217,12 +217,7 @@ module Engine
           return trains unless optional_ratingen_variant?
 
           # Inject remove_tile_block event
-          trains.each do |t|
-            next unless t[:name] == '3'
-
-            t[:events] = [{ 'type' => 'remove_tile_block' }]
-          end
-          trains
+          trains.map { |t| t[:name] == '3' ? t.merge(events: [{ 'type' => 'remove_tile_block' }]) : t }
         end
 
         def num_trains(train)
