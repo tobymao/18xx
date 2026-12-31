@@ -239,6 +239,7 @@ AUTO_ACTIONS_TEST_CASES = [
    [[7, 'buy_to_float', [
     'Auto Buy Shares',
     'KO',
+    'Unconditionally Buy',
    ]]],
    ['1817',
     15_528,
