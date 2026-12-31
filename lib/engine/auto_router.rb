@@ -9,6 +9,7 @@ module Engine
   class AutoRouter
     TIMEOUT_CHECK_INTERVAL = 256
     FRAME_SLICE_SECONDS = 0.03
+    REVENUE_WEIGHT = 100_000
     RESCUED = (defined?(JS::Error) ? [StandardError, JS::Error] : [StandardError]).freeze
 
     attr_accessor :running
@@ -42,6 +43,11 @@ module Engine
       @game.routes_revenue(routes)
     rescue GameError
       -1
+    end
+
+    def score(routes)
+      revenue = real_revenue(routes)
+      revenue.negative? ? revenue : weighted_score(revenue, routes)
     end
 
     def path(trains, corporation, **)
@@ -458,12 +464,17 @@ module Engine
       end
 
       @train_routes.each do |train, routes|
-        @train_routes[train] = routes.sort_by(&:revenue).reverse.take(@route_limit)
+        routes.each { |route| route.router_score = weighted_score(route.revenue, [route]) }
+        @train_routes[train] = routes.sort_by(&:router_score).reverse.take(@route_limit)
       end
 
       result = [@train_routes, @path_walk_timed_out]
       clear_path_search
       result
+    end
+
+    def weighted_score(revenue, routes)
+      (revenue * REVENUE_WEIGHT) + @game.routes_subsidy(routes)
     end
 
     def clear_path_search
@@ -535,18 +546,18 @@ module Engine
           // does not overlap the routes already chosen for its train group.
           // This is tighter than always using each train's single best route,
           // and is still an upper bound on any completion of this prefix.
-          let revenue = routes_metadata.estimate_revenue;
+          let score = routes_metadata.estimate_score;
           for (let train_data = current_train_data; train_data; train_data = train_data.next_train_data) {
             const group_bits = routes_metadata.bitfield[train_data.train_group];
-            const next_trains_revenue = train_data.next_train_data?.max_revenue ?? 0;
-            // finish_path_search sorts routes by revenue, so the first one that fits is the best
+            const next_trains_score = train_data.next_train_data?.max_score ?? 0;
+            // finish_path_search sorts routes by score, so the first one that fits is the best
             for (const route of train_data.routes) {
-              const revenue_with_route = revenue + route_revenue(route);
-              if (revenue_with_route + next_trains_revenue <= this.best_revenue_so_far) {
+              const score_with_route = score + route_score(route);
+              if (score_with_route + next_trains_score <= this.best_score_so_far) {
                 return false;
               }
               if (!route || !js_route_bitfield_conflicts(route.bitfield, group_bits)) {
-                revenue = revenue_with_route;
+                score = score_with_route;
                 break;
               }
             }
@@ -568,8 +579,8 @@ module Engine
               bitfield[train_group],
           );
           return {
-            estimate_revenue:
-              metadata.estimate_revenue + route.estimate_revenue,
+            estimate_score:
+              metadata.estimate_score + route.router_score,
             bitfield,
           };
         }
@@ -577,21 +588,17 @@ module Engine
         // This is the base case metadata that should match the structure of add_train_to_routes_metadata
         get_empty_metadata(number_train_groups) {
           return {
-            estimate_revenue: 0,
+            estimate_score: 0,
             bitfield: new Array(number_train_groups).fill(null).map(() => []),
           };
         }
 
         async autoroute() {
           this.start_of_all = this.start_of_execution_tick = performance.now();
-          this.best_revenue_so_far = 0; // the best revenue we have found for a valid set of trains
+          this.best_score_so_far = 0; // the best score (revenue, then subsidy) we have found for a valid set of trains
           this.best_routes = []; // the best set of routes
-          let trains_to_routes = Array.from(this.trains_to_routes_map).map(([train, routes]) => {
-            for (const route of routes) {
-              route.estimate_revenue = route.revenue;
-            }
-            return [...routes, null]; // add a null route to the end for the "no route for this train" case
-          });
+          // add a null route to the end for the "no route for this train" case
+          let trains_to_routes = Array.from(this.trains_to_routes_map).map(([train, routes]) => [...routes, null]);
 
           if (trains_to_routes.length === 0) {
             this.router.running = false;
@@ -618,7 +625,7 @@ module Engine
               routes,
               train_group,
               next_train_data: train_data,
-              max_revenue: route_revenue(routes[0]) + (train_data?.max_revenue ?? 0),
+              max_score: route_score(routes[0]) + (train_data?.max_score ?? 0),
             };
           });
           this.find_best_combo([], this.get_empty_metadata(number_train_groups), train_data).then(() => {
@@ -652,12 +659,12 @@ module Engine
           starting_combo_metadata,
           current_train_data,
         ) {
-          const next_trains_revenue = current_train_data.next_train_data?.max_revenue ?? 0;
+          const next_trains_score = current_train_data.next_train_data?.max_score ?? 0;
 
           for (let route of current_train_data.routes) {
-            // routes are sorted by revenue, so no later route can beat the best either
-            const max_revenue = starting_combo_metadata.estimate_revenue + route_revenue(route) + next_trains_revenue;
-            if (max_revenue <= this.best_revenue_so_far) {
+            // routes are sorted by score, so no later route can beat the best either
+            const max_score = starting_combo_metadata.estimate_score + route_score(route) + next_trains_score;
+            if (max_score <= this.best_score_so_far) {
               break;
             }
 
@@ -684,9 +691,9 @@ module Engine
 
             // if we have selected a route for every train, let's evaluate the route combo
             if (current_train_data.next_train_data === null) {
-              let revenue = this.router.$real_revenue(route_combo);
-              if (revenue > this.best_revenue_so_far) {
-                this.best_revenue_so_far = revenue;
+              let score = this.router.$score(route_combo);
+              if (score > this.best_score_so_far) {
+                this.best_score_so_far = score;
                 this.best_routes = route_combo.map((r) => r.$clone());
                 this.render = true;
               }
@@ -722,9 +729,9 @@ module Engine
         }
       }
 
-      function route_revenue(route) {
+      function route_score(route) {
         "use strict";
-        return route && route.estimate_revenue > 0 ? route.estimate_revenue : 0;
+        return route && route.router_score > 0 ? route.router_score : 0;
       }
 
       function js_route_bitfield_conflicts(a, b) {

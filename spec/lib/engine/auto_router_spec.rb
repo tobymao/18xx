@@ -40,6 +40,46 @@ describe Engine::AutoRouter do
       expect(built.map(&:train).uniq).to match_array(trains)
       expect(tokenless.map(&:train).uniq).to eq([trains.first])
     end
+
+    it 'sorts routes by revenue, then by subsidy' do
+      fixture = JSON.parse(File.read('public/fixtures/18ESP/18ESP_game_end_second_eight.json'))
+      game = Engine::Game.load(fixture, at_action: 162)
+      corporation = game.round.current_entity
+      train_routes, = described_class.new(game).path(game.route_trains(corporation), corporation, path_timeout: 600)
+
+      train_routes.each_value do |routes|
+        earnings = routes.map { |route| [route.revenue, route.subsidy] }
+
+        expect(earnings.group_by(&:first).values.map(&:uniq)).to include(have_attributes(size: be > 1))
+        expect(earnings).to eq(earnings.sort.reverse)
+      end
+    end
+  end
+
+  describe '#score' do
+    let(:game) { Engine::Game.load(JSON.parse(File.read('public/fixtures/1862/1862_game_end_bank.json')), at_action: 104) }
+    let(:corporation) { game.round.current_entity }
+    let(:router) { described_class.new(game) }
+    let(:routes) do
+      train_routes, = router.path(game.route_trains(corporation), corporation, path_timeout: 600)
+      hexes = [%w[D9 E10 F11], %w[D9 C10]]
+      train_routes.values.zip(hexes).map { |candidates, ids| candidates.find { |route| route.hexes.map(&:id) == ids } }
+    end
+
+    it 'recalculates subsidies that depend on the other routes' do
+      expect(routes.sum(&:subsidy)).to eq(50)
+
+      score = router.score(routes)
+
+      expect(game.routes_subsidy(routes)).to eq(40)
+      expect(score).to eq((game.routes_revenue(routes) * described_class::REVENUE_WEIGHT) + 40)
+    end
+
+    it 'keeps an illegal combination below every legal one' do
+      allow(game).to receive(:routes_revenue).and_raise(Engine::GameError, 'illegal')
+
+      expect(router.score(routes)).to eq(-1)
+    end
   end
 
   describe '#path with routes passed in' do

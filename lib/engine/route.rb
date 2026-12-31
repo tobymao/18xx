@@ -4,7 +4,7 @@ require_relative 'game_error'
 
 module Engine
   class Route
-    attr_accessor :halts, :routes, :bitfield
+    attr_accessor :halts, :routes, :bitfield, :router_score
     attr_reader :last_node, :phase, :train, :abilities, :router_cost
 
     def initialize(game, phase, train, **opts)
@@ -59,6 +59,7 @@ module Engine
       @node_signatures = nil if all
       @revenue = nil
       @revenue_str = nil
+      @subsidy = nil
       @check_distance = nil
       @stops = nil
 
@@ -70,7 +71,6 @@ module Engine
       @distance = nil
       @hexes = nil
       @paths = nil
-      @subsidy = nil
       @visited_stops = nil
       @check_connected = nil
     end

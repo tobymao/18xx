@@ -1601,11 +1601,11 @@ describe 'Assets' do
   end
 
   describe 'AutoRouter#compute' do
-    def run_autorouter_script(body, at_action: 374)
-      data = File.read('public/fixtures/1889/962.json')
+    def run_autorouter_script(body, at_action: 374, title: '1889', fixture: '1889/962')
+      data = File.read("public/fixtures/#{fixture}.json")
       script = <<~RUBY
         # backtick_javascript: true
-        require_tree 'engine/game/g_1889'
+        require_tree 'engine/game/#{Engine.meta_by_title(title).fs_name}'
         `globalThis.performance = { now: function() { return Date.now(); } }`
         `globalThis.pendingFrames = []`
         `globalThis.requestAnimationFrame = function(callback) { pendingFrames.push(callback); return pendingFrames.length; }`
@@ -1642,7 +1642,7 @@ describe 'Assets' do
         graph = game.graph_for_entity(corp)
         #{body}
       RUBY
-      subject.context(['1889']).eval(Opal.compile(script))
+      assets_for([title]).context([title]).eval(Opal.compile(script))
     end
 
     it 'walks one slow start node per frame after the paint, and finds the same routes as #path' do
@@ -1704,6 +1704,22 @@ describe 'Assets' do
       expect(callback_result['running_callbacks']).to be > 0
       expect(callback_result['routes']).to match_array(expected)
       expect(callback_result['running']).to be(false)
+    end
+
+    it 'picks the routes with the most subsidy among those with the best revenue' do
+      result = run_autorouter_script(<<~RUBY, at_action: 162, title: '18ESP', fixture: '18ESP/18ESP_game_end_second_eight')
+        result = `{ entity: null, revenue: null, subsidy: null }`
+        `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
+
+        Engine::AutoRouter.new(game).compute(corp, callback: lambda { |routes|
+          `result.entity = \#{corp.id}`
+          `result.revenue = \#{game.routes_revenue(routes)}`
+          `result.subsidy = \#{game.routes_subsidy(routes)}`
+        })
+        result
+      RUBY
+
+      expect(result).to eq('entity' => 'FdC', 'revenue' => 100, 'subsidy' => 40)
     end
 
     it 'stops walking between frames once stopped mid-walk' do
