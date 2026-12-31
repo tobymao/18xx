@@ -1010,7 +1010,7 @@ module Engine
         def mill_bonus?(route)
           mill_hex = route.hexes.find { |hex| mill_hex?(hex) }
           return false unless mill_hex
-          return true if train_type(route.train) == :normal
+          return true if train_type(route.train) != :express
 
           mill_hex.tile.cities[0].tokened_by?(route.train.owner)
         end
