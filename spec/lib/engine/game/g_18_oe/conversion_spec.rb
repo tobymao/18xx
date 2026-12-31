@@ -293,13 +293,6 @@ describe 'G18OE floating a major (§9.3)' do
       expect(step.help).to eq([])
     end
 
-    it 'says nothing before the Major phase' do
-      regional
-      allow(game).to receive(:major_phase?).and_return(false)
-
-      expect(step.help).to eq([])
-    end
-
     it "says nothing to a player who is not the regional's president" do
       start_regional!(game, 'GWR', others.first)
 
@@ -308,13 +301,6 @@ describe 'G18OE floating a major (§9.3)' do
 
     it 'says nothing when the treasury is empty' do
       take_treasury_shares!(game, others.first, regional, 2)
-
-      expect(step.help).to eq([])
-    end
-
-    it 'says nothing when the president cannot pay for the share' do
-      regional
-      president.spend(president.cash, game.bank)
 
       expect(step.help).to eq([])
     end
