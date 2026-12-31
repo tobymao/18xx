@@ -116,6 +116,10 @@ module Engine
           end
         end
 
+        it 'ends only when the Bank breaks' do
+          expect(Game::GAME_END_CHECK).to eq(bank: :full_or)
+        end
+
         it 'shows the thematic train names in the Info tab' do
           game = new_game(3)
           names = %w[2 3 4 5 6 D].map { |name| game.info_train_name(game.depot.upcoming.find { |t| t.name == name }) }

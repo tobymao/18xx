@@ -239,6 +239,12 @@ module Engine
           %w[P12 P13].include?(entity.id)
         end
 
+        def port_hex_layable?(hex)
+          hex.tile.color == :blue &&
+            !port_tile?(hex) &&
+            hex.tile.paths.any? { |path| path.terminal == '1' && path.exits.one? }
+        end
+
         def cube_company?(entity)
           entity.id == 'P10'
         end
