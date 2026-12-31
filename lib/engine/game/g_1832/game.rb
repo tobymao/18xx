@@ -99,7 +99,7 @@ module Engine
           'companies_buyable' => ['Companies become buyable', 'All companies may now be bought in by corporation'],
           'final_merger_chance' => ['Final Merger Chance', 'Last opportunity for mergers and takeovers'],
           'remove_tokens' => ['Remove Tokens', 'Remove private company tokens'],
-          'remove_key_west_token' => ['Remove Key West Token', 'FECR loses the Key West'],
+          'remove_key_west_token' => ['Remove Key West Token', 'The Key West token is removed from Miami'],
           'miami_pays_printed_value' => ['Miami Pays Printed Value', 'Miami no longer scores $0 on its first run']
         ).freeze
 
