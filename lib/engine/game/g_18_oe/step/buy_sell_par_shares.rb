@@ -445,9 +445,7 @@ module Engine
           end
 
           def can_buy_any_set_aside_share?(entity)
-            @game.corporations.any? do |corporation|
-              corporation.ipo_shares.any? { |share| !share.buyable && can_buy?(entity, share.to_bundle) }
-            end
+            @game.set_aside_shares.any? { |share| !share.buyable && can_buy?(entity, share.to_bundle) }
           end
 
           def can_buy?(entity, bundle)

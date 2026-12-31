@@ -7,6 +7,8 @@ DEPLOYED_AT = Integer(ENV.fetch('DEPLOYED_AT') do
   raise 'Set DEPLOYED_AT to version_epochtime from https://18xx.games/assets/version.json for this deploy'
 end)
 
+STOP_ERRORS = [SignalException, *(IRB::Abort if defined?(IRB::Abort))].freeze
+
 $broken = {}
 $skipped = []
 
@@ -172,9 +174,9 @@ def missing_pass(game, corporation, purchase, auto, queue)
   [pass, auto]
 end
 
-def repair(game, actions)
+def repair(game, actions, data)
   return unless game.is_a?(Engine::Game::G18OE::Game)
-  return report_skipped(game, actions) if played_since_deploy?(actions)
+  return report_skipped(game, actions) if played_since_deploy?(actions) && !Engine::Game.load(data).exception
 
   filtered_actions, _active_undos = game.class.filtered_actions(actions)
   queue = filtered_actions.compact.flat_map do |action|
@@ -232,10 +234,10 @@ def regroup_actions(migrated)
   end
 end
 
-def attempt_repair(actions, _debug, _data, pry_db: false)
+def attempt_repair(actions, _debug, data, pry_db: false)
   game = yield
   game.instance_variable_set(:@loading, true)
-  migrated = repair(game, actions)
+  migrated = repair(game, actions, data)
   [migrated, nil] if migrated
 end
 
@@ -317,7 +319,7 @@ def migrate_db_actions(data, pin=nil, dry_run=false, debug=false, pry_db: false,
       end
     end
     return actions || original_actions
-  rescue SignalException
+  rescue *STOP_ERRORS
     raise
   rescue Exception => e
     $broken[data.id]=e
