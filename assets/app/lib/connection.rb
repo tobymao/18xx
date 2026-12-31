@@ -10,6 +10,7 @@ module Lib
       @root = root
       @queue = []
       start_message_bus
+      warn_before_leaving
     end
 
     # rubocop:disable-next Lint/UnusedMethodArgument
@@ -41,11 +42,16 @@ module Lib
       send_post = lambda do
         post(path, data) do |response|
           yield(response)
-          post_next unless response['error']
+          @refused = response['error']
+          post_next unless @refused
         end
       end
       @queue << send_post
       send_post.call if @queue.one?
+    end
+
+    def unsent_moves?
+      @queue.size > 1 && !@refused
     end
 
     def safe_get(path, prefix = '/api', &block)
@@ -110,6 +116,14 @@ module Lib
       %x{
         window.MessageBus.start()
         window.MessageBus.callbackInterval = 1000
+      }
+    end
+
+    def warn_before_leaving
+      %x{
+        window.addEventListener('beforeunload', event => {
+          if (#{unsent_moves?}) event.preventDefault()
+        })
       }
     end
   end
