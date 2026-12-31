@@ -10,11 +10,13 @@ module Engine
         class FinalExchange < Engine::Step::Base
           include MinorExchange
 
-          def actions(entity)
-            player = entity.minor? ? entity.owner : entity
-            return [] if player != current_entity || !@game.owns_any_minor?(player)
+          ACTIONS = %w[choose buy_shares].freeze
 
-            choice_available?(entity) ? %w[choose buy_shares] : %w[buy_shares]
+          def actions(entity)
+            return [] if entity.corporation? || entity.player != current_entity
+            return [] unless @game.owns_any_minor?(current_entity)
+
+            ACTIONS
           end
 
           def description
@@ -69,8 +71,6 @@ module Engine
           end
 
           def can_discard?(minor)
-            return true if @game.loading
-
             connected = connected_corporations(minor)
             return true if connected.empty?
 
