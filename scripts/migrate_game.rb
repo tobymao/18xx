@@ -280,17 +280,17 @@ def migrate_db_actions(data, pin=nil, dry_run=false, debug=false, pry_db: false,
       Engine::Game.load(data, actions: []).maybe_raise!
     end
     if actions && !dry_run
-      if repairs
-        puts '    saving changed actions'
-        repairs.each do |action|
-          # Find the action index
-          idx = actions.index(action)
-          data.actions[idx].action = action
-          data.actions[idx].save
-        end
-      else # Full rewrite.
-        puts '    game fixed, rewriting all actions'
-        DB.transaction do
+      DB.transaction do
+        if repairs
+          puts '    saving changed actions'
+          repairs.each do |action|
+            # Find the action index
+            idx = actions.index(action)
+            data.actions[idx].action = action
+            data.actions[idx].save
+          end
+        else # Full rewrite.
+          puts '    game fixed, rewriting all actions'
           Action.where(game: data).delete
           game = Engine::Game.load(data, actions: []).maybe_raise!
           # Set back to loading
@@ -307,10 +307,10 @@ def migrate_db_actions(data, pin=nil, dry_run=false, debug=false, pry_db: false,
             )
           end
         end
-      end
 
-      data.update_state_from_engine(Engine::Game.load(data, actions: actions))
-      data.save_changes
+        data.update_state_from_engine(Engine::Game.load(data, actions: actions))
+        data.save_changes
+      end
     end
     return actions || original_actions
   rescue Exception => e
@@ -318,6 +318,7 @@ def migrate_db_actions(data, pin=nil, dry_run=false, debug=false, pry_db: false,
     puts e.backtrace if debug
     puts "    #{e}"
     if !dry_run
+      data.refresh
       if pin == :delete || pin == :archive
         puts "    Archiving #{data.id}"
         data.archive!
@@ -361,15 +362,20 @@ def migrate_db_to_json(id, filename)
   File.write(filename, JSON.pretty_generate(json))
 end
 
+def migrate_games(scope, pin=nil, dry_run=false, debug=false, pry_db: false, require_pin: false)
+  scope.select_map(:id).each do |id|
+    DB.with_advisory_lock(:action_lock, id) do
+      Game.eager(:user, :players, :actions).where(id: scope.where(id: id).select(:id)).each do |data|
+        migrate_db_actions(data, pin, dry_run, debug, pry_db: pry_db, require_pin: require_pin)
+      end
+    end
+  end
+end
+
 # Pass pin=:archive to archive failed games
 def migrate_title(title, pin, dry_run=false, debug = false, require_pin: false)
-  DB[:games].order(:id).where(Sequel.pg_jsonb_op(:settings).has_key?('pin') => false, status: %w[active finished], title: title).select(:id).paged_each(rows_per_fetch: 1) do |game|
-    games = Game.eager(:user, :players, :actions).where(id: [game[:id]]).all
-    games.each {|data|
-      migrate_db_actions(data, pin, dry_run, debug, require_pin: require_pin)
-    }
-
-  end
+  scope = DB[:games].order(:id).where(Sequel.pg_jsonb_op(:settings).has_key?('pin') => false, status: %w[active finished], title: title)
+  migrate_games(scope, pin, dry_run, debug, require_pin: require_pin)
 end
 
 def migrate_all(pin=nil, dry_run=false, debug = false, pry_db: false, game_ids: nil, require_pin: false, status: %w[active finished])
@@ -383,11 +389,6 @@ def migrate_all(pin=nil, dry_run=false, debug = false, pry_db: false, game_ids: 
   }
   where_args[:id] = game_ids if game_ids
 
-  DB[:games].order(:id).where(**where_args).select(:id).paged_each(rows_per_fetch: 1) do |game|
-    games = Game.eager(:user, :players, :actions).where(id: [game[:id]]).all
-    games.each {|data|
-      migrate_db_actions(data, pin, dry_run, debug, pry_db: pry_db, require_pin: require_pin)
-    }
-
-  end
+  scope = DB[:games].order(:id).where(**where_args)
+  migrate_games(scope, pin, dry_run, debug, pry_db: pry_db, require_pin: require_pin)
 end
