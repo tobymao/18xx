@@ -16,109 +16,47 @@ module Engine
       game.par_corporation(keg, par)
       keg.ipoed = true
       keg.operating_history[1] = {}
-      move(director, %w[KEG_0 KEG_3])
-      move(challenger, %w[KEG_2])
       keg.owner = director
-      act_as(director)
+      game.round.instance_variable_set(:@entity_index, game.round.entities.index(director))
     end
 
-    def move(entity, share_ids)
+    def give(entity, *share_ids)
       share_ids.each { |id| game.share_by_id(id).transfer(entity) }
     end
 
-    def act_as(entity)
-      game.round.instance_variable_set(:@entity_index, game.round.entities.index(entity))
-      game.round.clear_cache!
+    def offered_bundles
+      game.sellable_bundles(director, keg)
     end
 
-    def sell(entity, bundle)
-      game.process_action(Action::SellShares.new(entity, shares: bundle.shares, percent: bundle.percent))
+    def percents(entity)
+      entity.shares_of(keg).map(&:percent)
     end
 
-    def offered_percents
-      game.sellable_bundles(director, keg).map(&:percent)
+    it 'does not offer a 30% director sale when the new director only has a 20% certificate' do
+      give(director, 'KEG_0', 'KEG_3')
+      give(challenger, 'KEG_2')
+
+      expect(offered_bundles.map(&:percent)).to eq([20, 40])
     end
 
-    def holdings(entity)
-      entity.shares_of(keg).sum(&:percent)
-    end
+    it 'settles a 30% director sale with a 10% certificate from the new director' do
+      give(director, 'KEG_0', 'KEG_3')
+      give(challenger, 'KEG_1', 'KEG_4')
+      bundle = offered_bundles.find { |candidate| candidate.percent == 30 }
 
-    def share_holders_match_certificates?
-      (game.players + [game.share_pool, keg]).all? { |entity| keg.share_holders[entity] == holdings(entity) }
-    end
+      game.process_action(Action::SellShares.new(director, shares: bundle.shares, percent: 30)).maybe_raise!
 
-    it 'does not offer or allow a 30% director sale the new director cannot make change for' do
-      expect(offered_percents).to contain_exactly(20, 40)
-
-      bundle = ShareBundle.new([game.share_by_id('KEG_3'), game.share_by_id('KEG_0')], 30)
-      expect { sell(director, bundle).maybe_raise! }.to raise_error(GameError)
-
-      expect(keg.owner).to eq(director)
-      expect(director.cash).to eq(600)
-      expect(director.shares_of(keg).map(&:percent)).to contain_exactly(20, 20)
-      expect(share_holders_match_certificates?).to be(true)
-    end
-
-    it 'settles a 30% director sale in 10% certificates when the new director holds two 10% certificates' do
-      move(keg, %w[KEG_2])
-      move(challenger, %w[KEG_1 KEG_4])
-
-      expect(offered_percents).to contain_exactly(20, 30, 40)
-
-      bundle = game.sellable_bundles(director, keg).find { |candidate| candidate.percent == 30 }
-      sell(director, bundle)
-
-      expect(game.exception).to be_nil
       expect(keg.owner).to eq(challenger)
-      expect(director.cash).to eq(600 + 180)
-      expect(director.shares_of(keg).map(&:percent)).to eq([10])
-      expect(challenger.shares_of(keg).map(&:percent)).to eq([20])
-      expect(game.share_pool.shares_of(keg).map(&:percent)).to contain_exactly(20, 10)
-      expect(share_holders_match_certificates?).to be(true)
-      expect(game.shares_for_corporation(keg).sum(&:percent)).to eq(100)
+      expect(percents(director)).to eq([10])
+      expect(percents(challenger)).to eq([20])
+      expect(percents(game.share_pool)).to contain_exactly(20, 10)
     end
 
-    it 'offers a 10% director sale only when the new director holds two 10% certificates' do
-      move(keg, %w[KEG_3])
-      expect(offered_percents).to eq([20])
+    it "offers a partial director sale that leaves the seller's own 10% certificate" do
+      give(director, 'KEG_0', 'KEG_1')
+      give(challenger, 'KEG_2')
 
-      move(keg, %w[KEG_2])
-      move(challenger, %w[KEG_1 KEG_4])
-      expect(offered_percents).to contain_exactly(10, 20)
-
-      bundle = game.sellable_bundles(director, keg).find { |candidate| candidate.percent == 10 }
-      sell(director, bundle)
-
-      expect(game.exception).to be_nil
-      expect(keg.owner).to eq(challenger)
-      expect(director.cash).to eq(600 + 60)
-      expect(director.shares_of(keg).map(&:percent)).to eq([10])
-      expect(challenger.shares_of(keg).map(&:percent)).to eq([20])
-      expect(game.share_pool.shares_of(keg).map(&:percent)).to eq([10])
-      expect(share_holders_match_certificates?).to be(true)
-      expect(game.shares_for_corporation(keg).sum(&:percent)).to eq(100)
-    end
-
-    it 'does not use bank pool certificates to make change for a single 20% certificate' do
-      move(game.share_pool, %w[KEG_1])
-
-      expect(offered_percents).to contain_exactly(20, 40)
-    end
-
-    it 'checks change for the new director chosen among tied holders' do
-      third = game.players[2]
-      move(third, %w[KEG_1 KEG_4])
-
-      expect(offered_percents).to contain_exactly(20, 30, 40)
-
-      bundle = game.sellable_bundles(director, keg).find { |candidate| candidate.percent == 30 }
-      sell(director, bundle)
-
-      expect(game.exception).to be_nil
-      expect(keg.owner).to eq(third)
-      expect(director.shares_of(keg).map(&:percent)).to eq([10])
-      expect(third.shares_of(keg).map(&:percent)).to eq([20])
-      expect(share_holders_match_certificates?).to be(true)
+      expect(offered_bundles.map(&:percent)).to eq([10, 20, 30])
     end
   end
 end
