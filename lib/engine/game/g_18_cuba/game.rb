@@ -117,7 +117,7 @@ module Engine
           Engine::Round::Operating.new(self, [
             Engine::Step::Bankrupt,
             Engine::Step::Exchange,
-            Engine::Step::SpecialTrack,
+            G18Cuba::Step::SpecialTrack,
             Engine::Step::SpecialToken,
             G18Cuba::Step::BuyCompany,
             Engine::Step::HomeToken,
@@ -274,6 +274,14 @@ module Engine
           @log << "#{@fc.name} places a token on #{hex.name}"
           tile.cities.first.place_token(@fc, @fc.next_token, free: true)
           tile.icons.reject! { |icon| icon.name == @fc.id }
+        end
+
+        def company_closing_after_using_ability(company, silent = false)
+          if (funding = company.meta[:funding])
+            @bank.spend(funding, company.owner)
+            @log << "#{company.owner.name} receives #{format_currency(funding)} from #{company.name}"
+          end
+          super
         end
 
         def init_graph
@@ -461,7 +469,7 @@ module Engine
         end
 
         def all_potential_upgrades(tile, tile_manifest: false, selected_company: nil)
-          corp = selected_company || @round&.current_entity&.corporation
+          corp = @round&.current_entity&.corporation
 
           super.reject do |t|
             # Hex not available for selector, therefore passing nil and ignoring home hex check for minors
@@ -477,7 +485,7 @@ module Engine
 
         def upgrade_cost(tile, hex, entity, spender)
           # Minors lay on sugar cane hexes at no cost
-          return 0 if entity&.type == :minor && sugar_cane_hex?(hex)
+          return 0 if spender.type == :minor && sugar_cane_hex?(hex)
 
           super
         end

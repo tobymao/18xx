@@ -282,6 +282,7 @@ module Engine
                                  .flat_map { |t| step.legal_tile_rotations(ms, hex, t).map { |r| [t, r] } }
                                  .find { |t, r| exit.nil? || t.rotate!(r).exits.include?(exit) }
             act(Action::LayTile, tile: tile, hex: hex, rotation: rotation)
+            pass_track_step
           end
 
           it 'places the first FC marker in Havana city 1 at setup and keeps seven unplaced' do
@@ -552,6 +553,7 @@ module Engine
               expect(game).not_to receive(:fc_rental_opens_city?)
 
               act(Action::LayTile, tile: game.tiles.find { |t| t.name == '57' }, hex: game.hex_by_id('B9'), rotation: 1)
+              pass_track_step
 
               expect(game.round.active_step.actions(ms)).to include('choose', 'skip')
             end
@@ -560,6 +562,7 @@ module Engine
               float_major!(ms)
               advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)
               act(Action::LayTile, tile: game.tiles.find { |t| t.name == '57' }, hex: game.hex_by_id('B9'), rotation: 1)
+              pass_track_step
               cash = ms.cash
 
               expect(game.round.active_step).not_to be_a(G18Cuba::Step::Token)

@@ -13,6 +13,20 @@ module Engine
             revenue: 0,
             desc: 'Marquis de la Cañada. Funding Amount: 30. Yellow plain track tile '\
                   '(standard or narrow gauge including sugar cane field tiles)',
+            meta: { funding: 30 },
+            abilities: [
+              {
+                type: 'tile_lay',
+                when: 'owning_player_track',
+                owner_type: 'player',
+                tiles: %w[7 8 9 77 78 79 L48 L49 L50],
+                hexes: [],
+                count: 1,
+                closed_when_used_up: true,
+                reachable: true,
+                special: false,
+              },
+            ],
             color: nil,
           },
           {
@@ -22,6 +36,20 @@ module Engine
             value: 0,
             revenue: 0,
             desc: 'Sociedad Económica. Funding Amount: 35. Yellow city tile (without Y city tiles or Havana)',
+            meta: { funding: 35 },
+            abilities: [
+              {
+                type: 'tile_lay',
+                when: 'owning_player_track',
+                owner_type: 'player',
+                tiles: %w[5 6 57 L52 L53 L54 L55 L56 L57 L58 L59 L60 L61],
+                hexes: [],
+                count: 1,
+                closed_when_used_up: true,
+                reachable: true,
+                special: false,
+              },
+            ],
             color: nil,
           },
           {

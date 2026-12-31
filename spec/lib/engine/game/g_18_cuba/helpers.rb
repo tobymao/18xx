@@ -44,6 +44,10 @@ module G18CubaSpecHelpers
     end
   end
 
+  def pass_track_step
+    act(Engine::Action::Pass) if game.round.active_step.is_a?(Engine::Step::Track)
+  end
+
   def depot_train(name)
     game.depot.depot_trains.find { |t| t.name == name } ||
       game.depot.upcoming.find { |t| t.name == name }
