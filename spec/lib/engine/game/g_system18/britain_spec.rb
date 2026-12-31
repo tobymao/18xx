@@ -60,8 +60,9 @@ describe Engine::Game::GSystem18::Game do
       expect(game.round.active_step).to be_a(Engine::Game::GSystem18::Step::Track)
       expect(game.round.actions_for(corporation)).to include('lay_tile')
       hex = game.hex_by_id('C6')
-      tile = game.round.active_step.upgradeable_tiles(corporation, hex).find { |t| t.name == '7' }
-      expect(tile).not_to be_nil
+      tiles = game.round.active_step.upgradeable_tiles(corporation, hex)
+      expect(tiles.map(&:name)).to eq(['7'])
+      tile = tiles.first
 
       game.process_action(Engine::Action::LayTile.new(corporation, tile: tile, hex: hex, rotation: tile.rotation))
         .maybe_raise!
@@ -78,7 +79,7 @@ describe Engine::Game::GSystem18::Game do
       upgrade_hex('B7')
 
       hex = game.hex_by_id('C6')
-      tile = game.round.active_step.upgradeable_tiles(corporation, hex).find { |t| t.name == '8' }
+      tile = game.tiles.find { |t| t.name == '8' }
       expect do
         game.process_action(Engine::Action::LayTile.new(corporation, tile: tile, hex: hex, rotation: tile.rotation))
           .maybe_raise!
