@@ -215,7 +215,7 @@ module Engine
           G1835::Round::Draft.new(self, [
             G1835::Step::SwapChoice, # we don't actually swap during Draft, but need the round state to be set
             G1835::Step::Draft,
-            ], round_num: @turn, reverse_order: @turn == 1 && option_clemens?)
+            ], reverse_order: @turn == 1 && option_clemens?)
         end
 
         def new_draft_round
@@ -223,24 +223,19 @@ module Engine
           init_round
         end
 
-        def next_round!
+        def new_stock_round
           return super if all_drafted?
 
+          new_draft_round
+        end
+
+        def next_round!
+          return super if all_drafted? || !@round.is_a?(G1835::Round::Draft)
+
           clear_programmed_actions
-          @round =
-            case @round
-            when G1835::Round::Draft
-              @operating_rounds = @phase.operating_rounds
-              reorder_players
-              new_operating_round
-            when G1835::Round::Operating
-              if @round.round_num < @operating_rounds
-                new_operating_round(@round.round_num + 1)
-              else
-                @turn += 1
-                new_draft_round
-              end
-            end
+          @operating_rounds = @phase.operating_rounds
+          reorder_players
+          @round = new_operating_round
         end
 
         def operating_round(round_num)
