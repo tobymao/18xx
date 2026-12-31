@@ -799,13 +799,10 @@ module Engine
         end
 
         def can_earn_interconnection?(route, main_run, ordered_stops)
-          passed_locations = location_names(ordered_stops[0..-2])
+          passed_locations = location_names(ordered_stops[main_run.size..-2])
           destinations = interconnections_from(route, main_run).map { |connection| connection[:pair].last }
-          (destinations - passed_locations).intersect?(reachable_locations(route.corporation))
-        end
-
-        def reachable_locations(corporation)
-          location_names(extension_graph.connected_nodes(corporation).keys)
+          unused_stops = extension_graph.connected_nodes(route.corporation).keys - ordered_stops[0..-2]
+          (destinations - passed_locations).intersect?(location_names(unused_stops))
         end
 
         def includes_token?(route, stops)
@@ -813,7 +810,9 @@ module Engine
         end
 
         def train_can_run?(route, stops)
-          stops[1..-2].none? { |stop| stop.blocks?(route.corporation) } && fits_train?(route, stops)
+          stops[1..-2].none? { |stop| stop.blocks?(route.corporation) } &&
+            stops.uniq(&:hex).size == stops.size &&
+            fits_train?(route, stops)
         end
 
         def fits_train?(route, stops)
