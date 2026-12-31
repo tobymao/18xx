@@ -95,11 +95,10 @@ module Engine
           end
 
           def add_bid(bid)
-            super
-
             @log << "#{bid.entity.name} bids " \
                     "#{@game.format_currency(bid.price)} " \
                     "for #{minor_name(bid_target(bid))}"
+            super
           end
 
           def win_bid(bid, minor)

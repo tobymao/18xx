@@ -95,6 +95,12 @@ module Engine
                     "of #{bundle.corporation.name} for #{@game.format_currency(price)}"
           end
 
+          def activate_program_buy_shares(entity, program)
+            return if program.unconditional
+
+            super
+          end
+
           def skip!
             process_pass(nil, true) while price_protection && !can_buy?(price_protection_entity, price_protection)
           end
@@ -104,22 +110,7 @@ module Engine
 
             corporation = bundle.corporation
             old_price = corporation.share_price
-
-            hit_soft_ledge = false
-            bundle.num_shares.times do
-              if hit_soft_ledge
-                @game.stock_market.move_down(corporation)
-                hit_soft_ledge = false
-              end
-
-              r, c = corporation.share_price.coordinates
-              if corporation.share_price.type != :ignore_one_sale &&
-                  @game.stock_market.market.dig(r + 1, c)&.type == :ignore_one_sale
-                hit_soft_ledge = true
-              else
-                @game.stock_market.move_down(corporation)
-              end
-            end
+            hit_soft_ledge = @game.stock_market.move_down_for_sale(corporation, bundle.num_shares)
 
             verb = forced ? 'can\'t' : 'doesn\'t'
             num_presentation = @game.share_pool.num_presentation(bundle)
