@@ -7,6 +7,13 @@ module Engine
     module G1849
       module Step
         class Bankrupt < Engine::Step::Bankrupt
+          def actions(entity)
+            return [] unless entity.corporation?
+            return ACTIONS if entity.cash.negative?
+
+            super
+          end
+
           def process_bankrupt(action)
             corp = action.entity
             player = corp.owner
@@ -34,6 +41,8 @@ module Engine
 
             # player cash given to corp, corp closed
             player.spend(player.cash, corp) if player.cash.positive?
+            corp.loans.clear
+            corp.set_cash(0, @game.bank)
             @game.close_corporation(corp)
 
             @game.reorder_corps
