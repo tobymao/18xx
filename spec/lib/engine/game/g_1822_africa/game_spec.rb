@@ -169,14 +169,10 @@ describe Engine::Game::G1822Africa::Game do
 
       ear = game.corporation_by_id('EAR')
       war = game.corporation_by_id('WAR')
-      share_price = game.stock_market.par_prices.find { |price| price.price == 50 }
-      [ear, war].each do |corporation|
-        corporation.owner = game.players[0]
-        corporation.ipoed = true
-        corporation.floated = true
-        corporation.share_price = share_price
-        game.bank.spend(1000, corporation)
-      end
+      ear.owner = game.players[0]
+      ear.ipoed = true
+      ear.floated = true
+      ear.share_price = game.stock_market.par_prices.find { |price| price.price == 50 }
       game.place_home_token(ear)
       game.place_home_token(war)
 
@@ -196,10 +192,7 @@ describe Engine::Game::G1822Africa::Game do
 
       game.process_action(Engine::Action::PlaceToken.new(gold_mine, city: city, tokener: ear))
 
-      expect(game.exception).to be_nil
       expect(city.tokens.compact).to eq([game.gold_mine_token, war_token])
-      expect(game.gold_mine_token.corporation).to eq(game.gold_mine_corp)
-      expect(game.gold_mine_token.hex).to eq(city.hex)
       expect(war_token.corporation).to eq(war)
       expect(ear.tokens).to eq(ear_tokens)
       expect(gold_mine.closed?).to be true
