@@ -998,7 +998,7 @@ module Engine
         end
 
         def mill_bonus(route)
-          route == route.routes.find { |r| earns_mill_bonus?(r) } ? mill_bonus_amount : 0
+          route == route.routes.reverse.find { |r| earns_mill_bonus?(r) } ? mill_bonus_amount : 0
         end
 
         def mill_hex?(hex)

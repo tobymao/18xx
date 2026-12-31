@@ -302,14 +302,14 @@ describe Engine::Game::G1822PNW::Game do
         expect(etrain_route.revenue_str).not_to include('Mill')
       end
 
-      it 'pays only one of several trains running through the mill city' do
+      it 'pays only the last of several trains running through the mill city' do
         six_train = cpr.trains.find { |train| train.name == '6' }
         six_train_route = auto_router.path([six_train], cpr).first[six_train].first
         routes = [six_train_route, etrain_route]
         auto_router.real_revenue(routes)
 
         expect(routes.map(&:hexes)).to all(include(game.hex_by_id('H19')))
-        expect(routes.count { |route| route.revenue_str.include?('Mill') }).to eq(1)
+        expect(routes.map { |route| route.revenue_str.include?('Mill') }).to eq([false, true])
       end
     end
   end
