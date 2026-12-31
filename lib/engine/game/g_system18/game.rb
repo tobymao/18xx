@@ -615,7 +615,7 @@ module Engine
               home_city = hex.tile.cities.find do |city|
                 city.reserved_by?(corporation) || city.tokened_by?(corporation)
               end
-              [hex, home_city] if home_city
+              [hex, home_city] if home_city || hex.tile.reserved_by?(corporation)
             end
           end
 
