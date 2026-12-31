@@ -78,7 +78,8 @@ module Engine
           {
             'count' => 1,
             'color' => 'green',
-            'code' => 'city=revenue:50,slots:2,loc:0;city=revenue:50;path=a:0,b:_0;path=a:4,b:_1;path=a:5,b:_0;label=Mo',
+            'code' => 'city=revenue:50,slots:2,loc:0,groups:Montreal;city=revenue:50,groups:Montreal;'\
+                      'path=a:0,b:_0;path=a:4,b:_1;path=a:5,b:_0;label=Mo',
           },
           'N26' =>
           {
@@ -303,8 +304,8 @@ module Engine
             ['I26'] => 'town=revenue:0;label=label:Cape Cod,loc:e0',
           },
           yellow: {
-            ['B3'] => 'city=revenue:30,loc:5;city=revenue:30,loc:2;path=a:4,b:_1;path=a:5,b:_0;'\
-                      'upgrade=cost:40,terrain:water;label=Mo',
+            ['B3'] => 'city=revenue:30,loc:5,groups:Montreal;city=revenue:30,loc:2,groups:Montreal;'\
+                      'path=a:4,b:_1;path=a:5,b:_0;upgrade=cost:40,terrain:water;label=Mo',
             ['B11'] => 'town=revenue:20;path=a:1,b:_0;path=a:3,b:_0;upgrade=cost:40,terrain:water;'\
                        'border=edge:4,type:impassable;label=We',
             ['C24'] => 'city=revenue:20;path=a:0,b:_0;path=a:4,b:_0',
@@ -321,16 +322,18 @@ module Engine
             ['B7'] => 'path=a:0,b:2;path=a:0,b:3;path=a:2,b:5',
             ['F3'] => 'town=revenue:10;path=a:0,b:2;path=a:2,b:_0;path=a:3,b:_0',
             ['G4'] => 'path=a:1,b:3',
-            ['H25'] => 'city=revenue:20;city=revenue:30;path=a:3,b:_0;path=a:1,b:_1;path=a:5,b:_1',
+            ['H25'] => 'city=revenue:20,groups:NewBedfordPlymouth;city=revenue:30,groups:NewBedfordPlymouth;'\
+                       'path=a:3,b:_0;path=a:1,b:_1;path=a:5,b:_1',
           },
           red: {
             ['A6'] => 'offboard=revenue:yellow_10|brown_30|gray_10;path=a:5,b:_0',
             ['A12'] => 'offboard=revenue:yellow_40|brown_70|gray_80;path=a:4,b:_0',
             ['A18'] => 'border=edge:0;border=edge:4',
-            ['A20'] => 'offboard=revenue:yellow_40|brown_30|gray_0;path=a:5,b:_0;border=edge:3',
+            ['A20'] => 'offboard=revenue:yellow_40|brown_30|gray_0,groups:AlbanyTroy;path=a:5,b:_0;border=edge:3',
             ['A24'] => 'offboard=revenue:yellow_10|brown_40|gray_30;path=a:5,b:_0',
             ['A28'] => 'offboard=revenue:brown_20|gray_90;path=a:4,b:_0',
-            ['B17'] => 'offboard=revenue:yellow_30|brown_50|gray_40;path=a:0,b:_0;path=a:3,b:_0;path=a:5,b:_0;border=edge:1',
+            ['B17'] => 'offboard=revenue:yellow_30|brown_50|gray_40,groups:AlbanyTroy;'\
+                       'path=a:0,b:_0;path=a:3,b:_0;path=a:5,b:_0;border=edge:1',
             ['F1'] => 'offboard=revenue:yellow_30|brown_20|gray_0,groups:EasternTownships;path=a:0,b:_0;border=edge:5',
             ['G2'] => 'offboard=revenue:yellow_30|brown_20|gray_0,groups:EasternTownships;path=a:0,b:_0;border=edge:2',
             ['J11'] => 'offboard=revenue:yellow_20|brown_30|gray_20;path=a:2,b:_0',

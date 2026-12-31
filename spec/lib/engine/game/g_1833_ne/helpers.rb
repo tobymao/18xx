@@ -44,6 +44,8 @@ module G1833NESpecHelpers
       end
     end
     edges.each do |id, exits|
+      next if stops[id] == :printed
+
       code = if stops[id]
                ([stops[id]] + exits.uniq.map { |edge| "path=a:#{edge},b:_0" }).join(';')
              else

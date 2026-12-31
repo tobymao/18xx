@@ -22,6 +22,13 @@ describe 'G1833NE Montreal and New Haven/Norwich bonus' do
     expect(route_through(train, 'B3', 'E26').revenue).to eq(50 + 20 + 50)
   end
 
+  it 'is paid once when the route runs from New Haven to Norwich' do
+    route = route_through(train, 'B3', 'E26')
+    run = [stop('C26'), stop('B3'), stop('E26')]
+
+    expect(game.direct_connection_bonuses(route, run)).to eq([['Montreal and New Haven/Norwich direct bonus', 50]])
+  end
+
   it 'is not paid when the route passes through Norwich' do
     expect(route_through(train, 'B3', 'E26', 'F25').revenue).to eq(50 + 20 + 20)
   end
