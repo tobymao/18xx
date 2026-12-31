@@ -65,5 +65,11 @@ describe Engine::Game::GSystem18::Game do
       expect(corporation.cash).to eq(0)
       expect(director.cash).to eq(220)
     end
+
+    it 'offers no tiles for a red off-board hex' do
+      red_tile = game.hex_by_id('F9').tile
+
+      expect(game.tiles.select { |tile| game.upgrades_to?(red_tile, tile) }).to be_empty
+    end
   end
 end

@@ -2160,12 +2160,9 @@ module Engine
             return
           end
 
-          # IRSFF pres cert is in share pool - move both newa and newb pres cert to share pool
           @share_pool.transfer_shares(presa.to_bundle, @share_pool, allow_president_change: true)
-          @share_pool.transfer_shares(presa.to_bundle, @share_pool, allow_president_change: true)
-
-          # by definition, no one else has a pair of IRSFF shares, so go to single share exchange
-          secession_exchange_singles
+          simple_transfer_share(@share_pool.shares_of(old).find(&:president), old)
+          secession_exchange_pairs(newb)
         end
 
         # build a list of stockholders that own percent shares of the old company

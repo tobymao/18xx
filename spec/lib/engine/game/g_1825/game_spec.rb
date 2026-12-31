@@ -3,6 +3,16 @@
 require 'spec_helper'
 
 describe Engine::Game::G1825::Game do
+  it 'does not carry reserved hexes over to games with other units or variants' do
+    players = %w[a b c]
+    described_class.new(players, optional_rules: %i[unit_12 db2])
+    midland = described_class.new(players, optional_rules: [:unit_2]).corporation_by_id('MR')
+    secr = described_class.new(players, optional_rules: [:unit_1]).corporation_by_id('SECR')
+
+    expect(midland.abilities.flat_map(&:hexes).map(&:id)).to eq(['Q15'])
+    expect(secr.abilities).to be_empty
+  end
+
   describe 141_331 do
     it 'blocks LNWR from a hex reserved for Midland' do
       game = fixture_at_action(193, clear_cache: true)
