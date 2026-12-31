@@ -1055,16 +1055,6 @@ module Engine
         @last_game_action_id || 0
       end
 
-      def previous_action_id_from(action_id)
-        # Skips messages and undone actions
-        @filtered_actions.reverse.find { |a| a && a['id'] < action_id && a['type'] != 'message' }&.fetch('id') || 0
-      end
-
-      def next_action_id_from(action_id)
-        # Skips messages and undone actions
-        @filtered_actions.find { |a| a && a['id'] > action_id && a['type'] != 'message' }&.fetch('id')
-      end
-
       def process_to_action(id)
         last_processed_action_id = @raw_actions.last&.fetch('id') || 0
         @raw_all_actions.each.with_index do |action, index|

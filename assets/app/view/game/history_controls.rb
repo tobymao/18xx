@@ -9,12 +9,11 @@ module View
     class HistoryControls < Snabberb::Component
       include Actionable
 
-      needs :last_action_id, default: 0
       needs :game, store: true
       needs :round_history, default: nil, store: true
 
       def render
-        return h(:div) if @last_action_id.zero?
+        return h(:div) if @game_data['actions'].empty?
 
         divs = [h(:h3, { style: { margin: '0', justifySelf: 'left' } }, 'History')]
         cursor = Lib::Params['action']&.to_i
@@ -31,16 +30,14 @@ module View
             if @game.exception
               @game.last_processed_action
             else
-              @game.previous_action_id_from(cursor || @game.last_game_action_id)
+              previous_action_id(cursor || @game.last_game_action_id)
             end
           divs << history_link('<', 'Previous Action', prev_action,
                                { gridColumnStart: '4', **style_extra }, true, 'ArrowLeft')
         end
 
         if cursor && !@game.exception
-          next_action_id = @game.next_action_id_from(cursor)
-          next_action_id = nil if @last_action_id == next_action_id
-          divs << history_link('>', 'Next Action', next_action_id,
+          divs << history_link('>', 'Next Action', next_action_id(cursor),
                                { gridColumnStart: '5', **style_extra }, true, 'ArrowRight')
           store(:round_history, @game.round_history, skip: true) unless @round_history
           if (next_round = @round_history.find { |rh| rh > cursor })
@@ -59,7 +56,41 @@ module View
           },
         }
 
-        h(:div, props, divs)
+        children = [h(:div, props, divs)]
+        if (last_turn = my_last_action_id) && last_turn != cursor
+          children << history_link('Review from My Last Turn', 'See what happened since your last move', last_turn,
+                                   { padding: '0.2rem 0.5rem' }, true, 'Shift+ArrowLeft')
+        end
+
+        h(:div, { style: { display: 'flex', flexWrap: 'wrap', gap: '0.3rem 0.5rem' } }, children)
+      end
+
+      private
+
+      def previous_action_id(current_id)
+        game_actions.reverse.find { |action| action['id'] < current_id }&.fetch('id') || 0
+      end
+
+      def next_action_id(current_id)
+        action_id = game_actions.find { |action| action['id'] > current_id }&.fetch('id')
+        action_id unless action_id == last_action_id
+      end
+
+      def my_last_action_id
+        return if hotseat? || !@user
+
+        action_id = game_actions.reverse.find { |action| action['user'] == @user['id'] }&.fetch('id')
+        action_id unless action_id == last_action_id
+      end
+
+      def last_action_id
+        game_actions.last&.fetch('id')
+      end
+
+      def game_actions
+        @game_actions ||= @game.class.filtered_actions(@game_data['actions']).first.select do |action|
+          action && action['type'] != 'message'
+        end
       end
     end
   end
