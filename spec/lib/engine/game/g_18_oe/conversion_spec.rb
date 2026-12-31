@@ -271,7 +271,7 @@ describe 'G18OE floating a major (§9.3)' do
 
   describe 'help on buying a regional share before converting' do
     let(:before_line) do
-      'To buy a share of a regional at its regional price before it converts, click Convert first, then buy.'
+      'To buy a share and convert in the same turn, click Convert first.'
     end
 
     it 'says to click Convert first' do
@@ -283,7 +283,7 @@ describe 'G18OE floating a major (§9.3)' do
     it 'offers the share once Convert is clicked' do
       act!(round, Engine::Action::Convert.new(regional))
 
-      expect(step.help).to eq(['You may now buy one share of LNWR at its regional price, or click Done to convert.'])
+      expect(step.help).to eq(['You may buy one LNWR share at £60, or click Done to convert.'])
     end
 
     it 'says nothing once the share is bought' do

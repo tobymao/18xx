@@ -51,7 +51,7 @@ describe 'G18OE consolidation (§5.1.5, §10.6)' do
     player = round.current_entity
 
     expect(round.active_step.help).to eq(
-      ['To buy a share of a regional at its regional price before it converts, click Convert first, then buy.',
+      ['To buy a share and convert in the same turn, click Convert first.',
        "#{player.name} cannot pass until:",
        "Convert to a major: #{own_regional(player).name}"]
     )

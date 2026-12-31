@@ -726,9 +726,10 @@ module Engine
             if @converting
               return [] unless can_buy_conversion_share?(player, @converting)
 
-              ["You may now buy one share of #{@converting.name} at its regional price, or click Done to convert."]
+              price = @game.format_currency(@converting.ipo_shares.first.price)
+              ["You may buy one #{@converting.name} share at #{price}, or click Done to convert."]
             elsif @game.corporations.any? { |c| buyable_before_conversion?(player, c) }
-              ['To buy a share of a regional at its regional price before it converts, click Convert first, then buy.']
+              ['To buy a share and convert in the same turn, click Convert first.']
             else
               []
             end
