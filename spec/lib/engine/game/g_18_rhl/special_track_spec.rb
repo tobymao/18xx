@@ -15,27 +15,38 @@ describe Engine::Game::G18Rhl::Step::SpecialTrack do
     process(Engine::Action::LayTile.new(entity, hex: game.hex_by_id(hex_id), tile: tile, rotation: tile.rotation))
   end
 
+  def lay_normal_tile
+    lay_tile(dee, 'D11', game.round.active_step.upgradeable_tiles(dee, game.hex_by_id('D11')).first)
+  end
+
   {
     'Tjt' => { hex_id: 'D9', tile_id: 'X925-0', token_cost: 60 },
     'KEO' => { hex_id: 'E8', tile_id: '935-0', token_cost: 0 },
   }.each do |company_id, lay|
     describe company_id do
-      before do
-        company = game.company_by_id(company_id)
-        company.owner = dee.player
-        lay_tile(company, lay[:hex_id], game.tile_by_id(lay[:tile_id]))
-      end
+      let(:company) { game.company_by_id(company_id) }
+      let(:tile) { game.tile_by_id(lay[:tile_id]) }
+
+      before { company.owner = dee.player }
 
       it 'keeps the normal tile lay and token when its token is skipped' do
+        lay_tile(company, lay[:hex_id], tile)
         process(Engine::Action::Pass.new(dee))
         expect(game.round.active_step).to be_a(Engine::Game::G18Rhl::Step::Track)
 
-        tile = game.round.active_step.upgradeable_tiles(dee, game.hex_by_id('D11')).first
-        lay_tile(dee, 'D11', tile)
+        lay_normal_tile
+        expect(game.round.active_step).to be_a(Engine::Game::G18Rhl::Step::Token)
+      end
+
+      it 'can be used after the normal tile lay' do
+        lay_normal_tile
+        lay_tile(company, lay[:hex_id], tile)
+        process(Engine::Action::Pass.new(dee))
         expect(game.round.active_step).to be_a(Engine::Game::G18Rhl::Step::Token)
       end
 
       it 'forbids the normal tile lay and token after placing its token' do
+        lay_tile(company, lay[:hex_id], tile)
         city = game.hex_by_id(lay[:hex_id]).tile.cities.find { |c| c.tokenable?(dee, free: true) }
         expect { process(Engine::Action::PlaceToken.new(dee, city: city, slot: 0)) }
           .to change(dee, :cash).by(-lay[:token_cost])
