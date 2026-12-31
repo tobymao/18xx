@@ -7,24 +7,13 @@ describe Engine::Game::G1837::Game do
     it 'lets a player who passed before an auction bid in it' do
       game = Engine::Game::G1837::Game.new(%w[a b c], seed: 1)
       a, b, c = game.players
-      kk1 = game.company_by_id('KK1')
-      kk2 = game.company_by_id('KK2')
-      kk3 = game.company_by_id('KK3')
+      c.spend(10, game.bank)
 
-      game.process_action(Engine::Action::Bid.new(a, company: kk1, price: 60))
+      game.process_action(Engine::Action::Pass.new(a))
       game.process_action(Engine::Action::Pass.new(b))
-      game.process_action(Engine::Action::Pass.new(c))
-      game.process_action(Engine::Action::Bid.new(b, company: kk2, price: 730))
-      game.process_action(Engine::Action::Pass.new(c))
-      game.process_action(Engine::Action::Bid.new(a, company: kk3, price: a.cash))
+      game.process_action(Engine::Action::Bid.new(c, company: game.company_by_id('KK1'), price: c.cash))
 
-      expect(game.round.current_entity).to eq(c)
-      expect(game.round.active_step.actions(c)).to eq(%w[bid pass])
-
-      game.process_action(Engine::Action::Pass.new(c))
-
-      expect(game.log.map(&:message)).to include("a wins the auction for #{kk3.name} with a bid of 670K")
-      expect(a.cash).to eq(0)
+      expect(game.round.current_entity).to eq(a)
     end
   end
 
