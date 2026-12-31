@@ -303,7 +303,7 @@ module Engine
         end
 
         def subsidy_for(_route, stops)
-          stops.any? { |s| s.hex.id == MINE_HEX && s.hex.tile.name = MINE_TILE } ? MINE_SUBSIDY : 0
+          stops.any? { |s| s.hex.id == MINE_HEX && s.hex.tile.name == MINE_TILE } ? MINE_SUBSIDY : 0
         end
 
         def routes_subsidy(routes)
