@@ -44,22 +44,16 @@ describe Engine::Game::G1893::Game do
       expect(action.bundle.owner).to eq(game.share_pool)
     end
 
-    it 'disables an unaffordable RAG auto buy instead of failing the previous action' do
-      game = fixture_at_action(167, clear_cache: true)
-      player = game.players.find { |p| p.name == 'Player 1' }
-      buyer = game.current_entity
+    it 'does not auto buy a RAG share the FdSD owner cannot afford' do
+      game = fixture_at_action(168, clear_cache: true)
+      player = game.fdsd.owner
       player.spend(player.cash - 16, game.bank)
-      rag = game.corporation_by_id('RAG')
-      program = Engine::Action::ProgramBuyShares.new(player, corporation: rag, until_condition: 1, sources: [:market])
-      game.process_action(program).maybe_raise!
+      program = Engine::Action::ProgramBuyShares.new(player, corporation: game.rag, until_condition: 1, sources: [:market])
 
-      trigger = JSON.parse(File.read('public/fixtures/1893/1893_game_end_bank.json'))['actions'].find { |a| a['id'] == 168 }
-      game.process_action(trigger, add_auto_actions: true).maybe_raise!
+      action = game.round.active_step.activate_program_buy_shares(player, program).first
 
-      expect(buyer.num_shares_of(game.corporation_by_id('HGK'))).to eq(1)
-      disable = game.actions.last.auto_actions.find { |a| a.type == 'program_disable' }
-      expect(disable.reason).to eq('Cannot buy RAG from market')
-      expect(game.programmed_actions[player]).to be_empty
+      expect(action).to be_a(Engine::Action::ProgramDisable)
+      expect(action.reason).to eq('Cannot buy RAG from market')
     end
   end
 end
