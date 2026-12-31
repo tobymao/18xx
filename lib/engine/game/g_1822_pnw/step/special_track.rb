@@ -7,7 +7,6 @@ module Engine
     module G1822PNW
       module Step
         class SpecialTrack < Engine::Game::G1822::Step::SpecialTrack
-          PORT_TILES = %w[P1-0 P2-0].freeze
           def round_state
             super.merge(
               {
@@ -27,7 +26,7 @@ module Engine
 
             if @game.port_company?(entity)
               return nil unless abilities(entity).hexes.include?(hex.id)
-              return [hex.tile.exits] if hex.tile.color == :blue && !PORT_TILES.include?(hex.tile.id)
+              return [hex.tile.exits] if @game.port_hex_layable?(hex)
 
               return nil
             end
@@ -48,7 +47,7 @@ module Engine
             entity, *_combo_entities = entities
 
             if @game.port_company?(entity)
-              return [] if PORT_TILES.include?(hex.tile.id)
+              return [] unless @game.port_hex_layable?(hex)
 
               tile_ability = abilities(entity)
               tile = @game.tiles.find { |t| t.name == tile_ability.tiles[0] }

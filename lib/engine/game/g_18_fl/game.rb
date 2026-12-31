@@ -160,13 +160,7 @@ module Engine
         HOME_TOKEN_TIMING = :operating_round
         SELL_BUY_ORDER = :sell_buy
         SELL_MOVEMENT = :left_block
-        DIVIDEND_PRICE_MOVEMENTS = [
-          ['Dividend 0 or withheld', '1 ←'],
-          ['Dividend < share price', 'none'],
-          ['Dividend ≥ share price', '1 →'],
-          ['Dividend ≥ 2x share price', '2 →'],
-          ['Dividend paid by a 5-share corporation at its maximum price', 'none'],
-        ].freeze
+        DIVIDEND_PRICE_MULTIPLES = [1, 2].freeze
         SELL_AFTER = :operate
         EBUY_FROM_OTHERS = :value
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = false
@@ -191,6 +185,11 @@ module Engine
         ASSIGNMENT_TOKENS = {
           'POSC' => '/icons/1846/sc_token.svg',
         }.freeze
+
+        def dividend_price_movements
+          [*super, ['Dividend paid by a 5-share corporation at its maximum price', 'none']]
+        end
+
         def stock_round
           Engine::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
@@ -216,7 +215,7 @@ module Engine
             G18FL::Step::SpecialToken,
             G18FL::Step::Token,
             Engine::Step::Route,
-            G18FL::Step::Dividend,
+            Engine::Step::Dividend,
             Engine::Step::DiscardTrain,
             G18FL::Step::BuyTrain,
             [Engine::Step::BuyCompany, { blocks: true }],
