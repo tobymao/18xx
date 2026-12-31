@@ -1,14 +1,15 @@
 # frozen_string_literal: true
 
 require_relative '../../../step/special_buy_train'
-require_relative 'buyable_trains'
 
 module Engine
   module Game
     module G18Mag
       module Step
         class SpecialBuyTrain < Engine::Step::SpecialBuyTrain
-          include G18Mag::Step::BuyableTrains
+          def buyable_trains(entity)
+            @round.active_step.buyable_trains(entity)
+          end
         end
       end
     end
