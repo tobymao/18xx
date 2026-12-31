@@ -119,6 +119,15 @@ module Engine
       expect(moves(by_hand).map { |move| move['type'] }).to eq(%w[buy_train pass])
     end
 
+    it 'replays without the log line of an earlier replay, and with the train that is on top now' do
+      game = buy_extra_train(undo(game_at(46), action_id: 25))
+      game = undo(play(game, *described_class.new(game).actions), action_id: 25)
+
+      expect(moves(play(game, original[26])).map { |move| move['type'] }.tally).to eq(
+        'par' => 1, 'pass' => 13, 'buy_shares' => 3, 'lay_tile' => 1, 'buy_train' => 2
+      )
+    end
+
     it 'can undo and replay again inside the replayed moves' do
       game = buy_extra_train(undo(game_at(46), action_id: 25))
       game = play(game, *described_class.new(game).actions)
@@ -167,6 +176,21 @@ module Engine
       expect(moves(game)).to be_empty
     end
 
+    it 'offers nothing when another player now runs a later company' do
+      sale = original[53].merge('type' => 'sell_shares', 'shares' => %w[KO_3 KO_6], 'percent' => 20)
+      game = play(undo(game_at(48), action_id: 27), sale, original[28])
+
+      expect(game.corporation_by_id('KO').owner.id).to eq(90)
+      expect(moves(game)).to be_empty
+    end
+
+    it 'offers nothing when a later share purchase would now pay the company too' do
+      game = Game.load(fixture('1856/move_up_price_sr1'), at_action: 11)
+      game = play(undo(game, action_id: 9), { 'type' => 'pass', 'entity' => 3, 'entity_type' => 'player' })
+
+      expect(moves(game)).to be_empty
+    end
+
     it 'offers nothing when a pass would no longer end the turn' do
       expect(moves(Game.load(fixture('1817NA/25351'), at_action: 842))).to be_empty
     end
@@ -196,7 +220,7 @@ module Engine
       expect(log['entity']).to eq(90)
       expect(log['message']).to eq(
         'undid moves and changed what KO did. Now: KO buys a 2 train for ¥80 from The Depot. '\
-        'Player 1 replayed the 20 moves after it.'
+        'Player 1 replayed the 20 moves that followed.'
       )
     end
   end

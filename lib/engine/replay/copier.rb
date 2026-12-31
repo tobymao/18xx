@@ -3,7 +3,17 @@
 module Engine
   class Replay
     class Copier
-      ITEMS = { 'train' => :trains, 'tile' => :tiles, 'city' => :cities, 'shares' => :shares }.freeze
+      ITEMS = {
+        'train' => :trains,
+        'trains' => :trains,
+        'exchange' => :trains,
+        'base' => :trains,
+        'additional_train' => :trains,
+        'tile' => :tiles,
+        'city' => :cities,
+        'shares' => :shares,
+        'swap' => :shares,
+      }.freeze
 
       def initialize(old_game, new_game)
         @old_game = old_game
@@ -27,17 +37,17 @@ module Engine
       end
 
       def matching_id(id, type)
-        original = describe(@old_game.public_send(type).find { |item| item.id == id })
-        matches = @new_game.public_send(type).select { |item| describe(item) == original }.map(&:id) - @used
+        original = describe(@old_game, @old_game.public_send(type).find { |item| item.id == id })
+        matches = @new_game.public_send(type).select { |item| describe(@new_game, item) == original }.map(&:id) - @used
         @used << (matches.include?(id) ? id : matches.first || id)
         @used.last
       end
 
-      def describe(item)
+      def describe(game, item)
         case item
         when Tile then item.name
-        when Part::City then [item.hex&.id, item.tile.name, item.index]
-        when Train then [item.name, item.owner&.name]
+        when Part::City then [item.hex&.id, item.tile.cities.one? || [item.tile.name, item.tile.rotation, item.index]]
+        when Train then [item.name, item.owner&.name, game.depot.depot_trains.include?(item)]
         when Share then [item.corporation.id, item.percent, item.president, item.owner&.name]
         end
       end

@@ -3,13 +3,13 @@
 module Engine
   class Replay
     class Line
-      Move = Struct.new(:action, :entity, :position, :price, :log) do
+      Move = Struct.new(:action, :entity, :player, :position, :log, :payments) do
         def program?
           Step::Program::ACTIONS.include?(action['type'])
         end
 
         def same_as?(other)
-          [position, price, log] == [other.position, other.price, other.log]
+          [player, position, log, payments] == [other.player, other.position, other.log, other.payments]
         end
       end
 
@@ -23,11 +23,13 @@ module Engine
 
       def play(action, **)
         entity = @game.get(action['entity_type'], action['entity'])
-        move = Move.new(action, entity, position, current_price(action))
+        move = Move.new(action, entity, entity.player&.id, position)
         @places << place unless move.program?
         log_size = @game.log.size
+        cash_before = cash
         @game.process_action(action, **)
         move.log = @game.log.drop(log_size).map { |entry| text(entry.message) }
+        move.payments = cash.to_h { |id, amount| [id, amount - cash_before[id].to_i] }.reject { |_, amount| amount.zero? }
         move.action = action.merge(@game.raw_actions.last.to_h)
         @moves << move
         move
@@ -41,6 +43,19 @@ module Engine
         [*@places, place].map(&:first).uniq.size
       end
 
+      def offer(action)
+        return action['subsidy'].to_i if action['type'] == 'run_routes'
+
+        action = Action::Base.action_from_h(action, @game)
+        step = @game.round.step_for(action.entity, action.type)
+        case action
+        when Action::PlaceToken then step.token_cost_override(action.entity, action.city, action.slot, action.token)
+        when Action::HexToken then step.token_cost_override(action.entity, action.hex, nil, action.token)
+        when Action::BuyShares then share_price(step, action.bundle)
+        when Action::SpecialBuy then step.buyable_items(action.entity).include?(action.item)
+        end
+      end
+
       private
 
       def place
@@ -48,14 +63,13 @@ module Engine
         [@game.turn_start_action_id, *@game.turn_round_num, round.class, round.active_step.class, round.current_entity&.id]
       end
 
-      def current_price(action)
-        return action['subsidy'].to_i if action['type'] == 'run_routes'
-        return @game.share_by_id(action['shares'].first).corporation.share_price&.id if action['shares'] && action['share_price']
-        return unless action['cost']
+      def cash
+        (@game.players + @game.corporations + @game.minors).to_h { |entity| [entity.id, entity.cash] }
+      end
 
-        token = Action::Base.action_from_h(action, @game)
-        place = action['city'] ? token.city : token.hex
-        @game.round.step_for(token.entity, token.type).token_cost_override(token.entity, place, action['slot'], token.token)
+      def share_price(step, bundle)
+        price = step.modify_purchase_price(bundle) if step.respond_to?(:modify_purchase_price)
+        bundle.share_price ? [price, bundle.corporation.share_price&.id] : price
       end
 
       def text(message)

@@ -5,26 +5,24 @@ module Engine
     class Summary
       MAX_LINES = 2
 
-      def initialize(before, now)
-        @before = changed(before, now)
-        @now = changed(now, before)
+      def initialize(old_moves, new_moves)
+        @moves = old_moves + new_moves
+        @old_log = old_moves.flat_map(&:log)
+        @new_log = new_moves.flat_map(&:log)
       end
 
       def to_s
-        names = (@before + @now).map { |move| move.entity.name }.uniq.join(', ')
-        changes = " and changed what #{names} did" unless names.empty?
-        ["undid moves#{changes}.", *lines('Before', @before), *lines('Now', @now)].join(' ')
+        shared = @old_log & @new_log
+        names = @moves.reject { |move| (move.log - shared).empty? }.map { |move| move.entity.name }.uniq.join(', ')
+        return 'undid moves and played the same ones again.' if names.empty?
+
+        ["undid moves and changed what #{names} did.", *lines('Before', @old_log - shared), *lines('Now', @new_log - shared)]
+          .join(' ')
       end
 
       private
 
-      def changed(moves, others)
-        unchanged_logs = [[], *others.map(&:log)]
-        moves.reject { |move| unchanged_logs.include?(move.log) }
-      end
-
-      def lines(label, moves)
-        log = moves.flat_map(&:log)
+      def lines(label, log)
         return if log.empty?
 
         more = "; and #{log.size - MAX_LINES} more" if log.size > MAX_LINES
