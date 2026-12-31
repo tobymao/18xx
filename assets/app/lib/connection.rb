@@ -8,6 +8,7 @@ module Lib
   class Connection
     def initialize(root)
       @root = root
+      @queue = []
       start_message_bus
     end
 
@@ -36,6 +37,17 @@ module Lib
       send(path, 'POST', data, '/api', block)
     end
 
+    def post_in_order(path, data)
+      send_post = lambda do
+        post(path, data) do |response|
+          yield(response)
+          post_next unless response['error']
+        end
+      end
+      @queue << send_post
+      send_post.call if @queue.one?
+    end
+
     def safe_get(path, prefix = '/api', &block)
       get(path, prefix) do |data|
         if (error = data['error'])
@@ -57,6 +69,11 @@ module Lib
     end
 
     private
+
+    def post_next
+      @queue.shift
+      @queue.first&.call
+    end
 
     def send(path, method, data, prefix, block) # rubocop:disable Lint/UnusedMethodArgument
       data = data&.merge(_client_id: `MessageBus.clientId`)

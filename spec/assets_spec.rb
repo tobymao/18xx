@@ -1587,7 +1587,7 @@ describe 'Assets' do
         game_data['actions'].each { |action| action['user'] = user['id'] }
         posted = []
         connection = Object.new
-        connection.define_singleton_method(:post) { |_url, params| posted << params['type'] }
+        connection.define_singleton_method(:post_in_order) { |_url, params| posted << params['type'] }
         page = Class.new(Snabberb::Component) do
           include View::Game::Actionable
           def store(*, **); end

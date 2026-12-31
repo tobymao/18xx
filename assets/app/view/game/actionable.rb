@@ -5,10 +5,13 @@
 require 'game_manager'
 require 'lib/params'
 require 'lib/storage'
+require 'view/game/refetchable'
 
 module View
   module Game
     module Actionable
+      include Refetchable
+
       def self.included(base)
         base.needs :game_data, default: {}, store: true
         base.needs :game, store: true
@@ -142,7 +145,7 @@ module View
             }
             json['meta'] = meta
           end
-          @connection.post(GameManager.url(@game_data, '/action'), json) do |data|
+          @connection.post_in_order(GameManager.url(@game_data, '/action'), json) do |data|
             if (error = data['error'])
               store(:flash_opts, "The server did not accept this action due to: #{error}... refreshing.")
               `setTimeout(function() { location.reload() }, 5000)`
@@ -151,7 +154,7 @@ module View
                 apply_saved_action_timestamps!(action, saved)
                 store(:game, game) if store['game'].equal?(game)
               else
-                refetch_game(game)
+                refetch_game
               end
             end
           end
@@ -172,15 +175,6 @@ module View
         `setTimeout(function() { self['$store']('game', Opal.nil) }, 10)`
       end
 
-      def refetch_game(game)
-        @connection.get(GameManager.url(@game_data)) do |new_data|
-          unless new_data['error']
-            store(:game_data, new_data, skip: true)
-            store(:game, game.clone(new_data['actions']))
-          end
-        end
-      end
-
       def apply_saved_action_timestamps!(action, saved)
         action.created_at = saved['created_at']
         action.to_h['created_at'] = saved['created_at']
@@ -194,10 +188,8 @@ module View
       end
 
       def clear_ui_state
-        store(:selected_company, nil, skip: true)
+        clear_selection
         store(:selected_combos, [], skip: true)
-        store(:selected_corporation, nil, skip: true)
-        store(:tile_selector, nil, skip: true)
         store(:selected_action_id, nil, skip: true)
         store(:show_hand, false, skip: true)
       end

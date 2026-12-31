@@ -121,10 +121,9 @@ class Api
 
                 game.save
               else
-                saved_actions = actions_h(game)
-                halt(400, 'Game out of sync') if out_of_date?(game, users, saved_actions, r.params)
+                engine = Engine::Game.load(game, actions: actions_h(game))
+                halt(400, 'Game out of sync') if out_of_date?(game, engine, users, r.params)
 
-                engine = Engine::Game.load(game, actions: saved_actions)
                 prev = game.acting_users(engine, users)
 
                 r.params['user'] = user.id
@@ -264,15 +263,20 @@ class Api
     game.actions(reload: true).map(&:to_h)
   end
 
-  def out_of_date?(game, users, saved_actions, action)
-    return false if !action['id'] || !game_move?(action)
+  def out_of_date?(game, engine, users, action)
+    return false if action['type'] != 'log' && !game_move?(action)
 
     action_id = action['id'].to_i
-    last_move = saved_actions.reverse.find { |saved| game_move?(saved) }
+    last_move = engine.raw_actions.reverse.find { |saved| game_move?(saved) }
     return false if !last_move || action_id > last_move['id']
+    return true if %w[undo redo].include?(action['type'])
 
-    page_actions = saved_actions.take_while { |saved| saved['id'] < action_id }
-    game.acting_users(Engine::Game.load(game, actions: page_actions), users).size < 2
+    page = Engine::Game.load(game, actions: engine.raw_actions.take_while { |saved| saved['id'] < action_id })
+    game.acting_users(page, users).size < 2 || !same_step?(page, engine)
+  end
+
+  def same_step?(page, engine)
+    page.round_history == engine.round_history && page.active_step.instance_of?(engine.active_step.class)
   end
 
   def game_move?(action)

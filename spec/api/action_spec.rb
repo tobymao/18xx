@@ -156,7 +156,8 @@ describe 'POST /api/game/<game_id>/action', :api do
 
         it 'reopens the game when that is undone' do
           expect_success(action, user: player(submitter))
-          expect_success({ 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player' }, user: owner)
+          undo = { 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player', 'id' => action_id + 1 }
+          expect_success(undo, user: owner)
 
           expect(game.reload.values).to include(status: 'active', finished_at: nil, manually_ended: nil)
           expect(game.result.to_h).to eq({})
@@ -317,15 +318,30 @@ describe 'POST /api/game/<game_id>/action', :api do
         expect_success(action.merge('id' => 506), user: player(1))
         expect(game.actions_dataset.order(:action_id).last.action_id).to eq(507)
       end
+
+      it 'refuses an undo' do
+        undo = { 'type' => 'undo', 'entity' => player(1).id, 'entity_type' => 'player', 'id' => 506 }
+        expect_refusal(undo, user: player(1), status: 400, error: /Game out of sync/)
+      end
     end
 
-    context 'when the action has no id' do
+    context 'when players could act at the same time before the step changed' do
+      let(:fixture) { 'RollingStock/108770' }
+      let(:action_id) { 224 }
+
+      it 'refuses a move from the earlier step' do
+        stale = { 'type' => 'pass', 'entity' => player(1).id, 'entity_type' => 'player', 'id' => 221 }
+        expect_refusal(stale, user: player(1), status: 400, error: /Game out of sync/)
+      end
+    end
+
+    context 'when sending a consent log from an out-of-date page' do
       let(:fixture) { '18Chesapeake/1277' }
       let(:action_id) { 288 }
 
-      it 'accepts it' do
-        expect_success(action.except('id'), user: player(3))
-        expect(game.actions_dataset.last.action_id).to eq(288)
+      it 'refuses it' do
+        log = message(player(3)).merge('type' => 'log', 'id' => 287)
+        expect_refusal(log, user: player(3), status: 400, error: /Game out of sync/)
       end
     end
 
