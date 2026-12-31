@@ -113,15 +113,17 @@ describe Engine::Game::G1822PNW::Game do
       expect(actual).to eq(%w[17 20])
       expect(actual).not_to include('1', '7', '8', '18')
     end
+  end
 
+  describe '165580' do
     it 'does not highlight regular hexes after the normal tile lays are used while P12 is unused' do
-      game = fixture_at_action(595)
+      game = fixture_game('165580', 595)
 
       expect(game).to have_available_hexes([])
     end
 
     it 'only highlights hexes where P12 can lay a port tile' do
-      game = fixture_at_action(595)
+      game = fixture_game('165580', 595)
       p12 = game.company_by_id('P12')
       special_track = game.round.active_step(p12)
 
