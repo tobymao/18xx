@@ -161,6 +161,9 @@ module Engine
           [
             ['Action', 'Share Price Change'],
             *dividend_price_movements,
+            ['RPTLA in phase 2: any dividend or none', 'none'],
+            ['RPTLA from phase 3: dividend < share price', 'none'],
+            ['RPTLA from phase 3: dividend ≥ 2x share price', '2 →'],
             ['One or more shares sold (Except RPTLA)', '1 ↓'],
             ['Corporation sold out at end of SR', '1 ↑'],
           ]

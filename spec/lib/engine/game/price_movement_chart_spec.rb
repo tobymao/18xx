@@ -223,6 +223,24 @@ module Engine
       expect(dividend_movement(game, corporation, 0)).to eq(charted_movement(change))
     end
 
+    [
+      ['2', 0, 'RPTLA in phase 2: any dividend or none'],
+      ['2', 2, 'RPTLA in phase 2: any dividend or none'],
+      ['3', 0, 'Dividend 0 or withheld'],
+      ['3', 0.5, 'RPTLA from phase 3: dividend < share price'],
+      ['3', 1, 'Dividend paid'],
+      ['3', 2, 'RPTLA from phase 3: dividend ≥ 2x share price'],
+    ].each do |phase, rate, label|
+      it "charts an RPTLA dividend of #{rate}x its share price in phase #{phase} in 18Uruguay" do
+        game = new_game(Engine.game_by_title('18Uruguay'))
+        game.phase.next! until game.phase.name == phase
+        revenue = (game.rptla.share_price.price * rate).to_i
+
+        expect(dividend_movement(game, game.rptla, revenue))
+          .to eq(charted_movement(game.price_movement_chart.to_h.fetch(label)))
+      end
+    end
+
     it 'charts corporations sold out in the top row in 18Neb' do
       game = new_game(Engine.game_by_title('18Neb'))
       corporation = start_corporation(game, game.stock_market.market[0][5])
