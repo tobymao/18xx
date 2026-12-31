@@ -49,7 +49,7 @@ describe 'POST /api/game/<game_id>/action', :api do
     let(:action_id) { 1 }
     let(:data) { JSON.parse(File.read("#{FIXTURES_DIR}/#{fixture}.json")) }
     let(:users) { data['players'].to_h { |p| [p['id'], create_user("action_spec_#{p['id']}")] } }
-    let(:actions) { data['actions'].map { |action| with_user_ids(action) } }
+    let(:actions) { data['actions'].map { |action| with_user_ids(action.except('original_id')) } }
     let(:action) { actions.find { |a| a['id'] == action_id } }
     let(:owner) { player(1) }
     let!(:game) do
@@ -79,7 +79,7 @@ describe 'POST /api/game/<game_id>/action', :api do
     end
 
     def stored(action)
-      action.except('id', 'user', 'created_at', 'original_id')
+      action.except('id', 'user', 'created_at')
     end
 
     def without_auto_action_times(action)
@@ -311,6 +311,19 @@ describe 'POST /api/game/<game_id>/action', :api do
       it 'refuses a move that follows a refused one' do
         next_action = action.merge('id' => 159, 'unsaved_actions' => [action.merge('id' => 158)])
         expect_refusal(next_action, user: player(1), status: 400, error: /Game out of sync/)
+      end
+    end
+
+    context 'when a refused move is of the same type as the one saved from another device' do
+      let(:fixture) { '18Chesapeake/1277' }
+      let(:action_id) { 295 }
+
+      it 'refuses the refused move and the one that follows it' do
+        expect_success(action.merge('kind' => 'withhold'), user: player(2))
+        expect_refusal(action, user: player(2), status: 400, error: /Game out of sync/)
+
+        pass = actions.find { |a| a['id'] == 296 }.merge('unsaved_actions' => [action])
+        expect_refusal(pass, user: player(2), status: 400, error: /Game out of sync/)
       end
     end
 

@@ -270,7 +270,7 @@ class Api
     first_id = (unsaved_actions.first || action)['id'].to_i
     new_moves = game.actions.map(&:to_h).select { |saved| saved['id'] >= first_id && game_move?(saved) }
     own_moves, other_moves = new_moves.partition { |saved| saved['user'] == user.id }
-    return true unless same_moves?(own_moves, unsaved_actions.select { |unsaved| game_move?(unsaved) })
+    return true if move_contents(own_moves) != move_contents(unsaved_actions.select { |unsaved| game_move?(unsaved) })
     return false if other_moves.empty?
     return true if %w[undo redo].include?(action['type'])
 
@@ -278,8 +278,8 @@ class Api
     game.acting_users(page, users).size < 2 || !same_step?(page, engine)
   end
 
-  def same_moves?(saved, unsaved)
-    saved.map { |move| move.slice('type', 'entity') } == unsaved.map { |move| move.slice('type', 'entity') }
+  def move_contents(moves)
+    moves.map { |move| move.except(*Action::UNSTORED_KEYS, 'auto_actions') }
   end
 
   def same_step?(page, engine)
