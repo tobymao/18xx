@@ -66,70 +66,60 @@ describe Engine::Game::G18ESP::Game do
       end
     end
 
-    describe 'destination cache after a tile lay' do
-      it 'rechecks the connection after the tile is laid' do
-        game = fixture_at_action(96, clear_cache: true)
-        sfva = game.corporation_by_id('SFVA')
-        expect(game.check_for_destination_connection?(sfva)).to be(false)
-
+    describe 'connecting by an own tile lay' do
+      it 'frees the token and pays the cash in the same turn' do
+        game = fixture_at_action(103, clear_cache: true)
+        fdsb = game.corporation_by_id('FdSB')
+        cash = fdsb.cash
         data = JSON.parse(File.read("#{FIXTURES_DIR}/18ESP/18ESP_game_end_second_eight.json"))
-        action = data['actions'].find { |a| a['id'] == 97 }.dup
-        action.delete('auto_actions')
-        game.process_action(action)
+        lay = data['actions'].find { |a| a['id'] == 104 }.except('auto_actions')
 
-        expect(game.exception).to be_nil
-        expect(sfva.destination_connected?).to be_falsy
-        expect(game.check_for_destination_connection?(sfva)).to be(true)
+        expect(game.round.actions_for(fdsb)).not_to include('place_token')
+
+        game.process_action(lay, add_auto_actions: true).maybe_raise!
+
+        expect(fdsb.destination_connected?).to be(true)
+        expect(fdsb.cash).to be > cash
+        expect(game.round.actions_for(fdsb)).to include('place_token')
       end
     end
   end
 
-  describe '18ESP_unreached_destination_phase_8' do
-    describe 'destination connection short-circuits' do
-      let(:game) { fixture_at_action(600) }
+  describe '18ESP_destination_token_release' do
+    let(:data) { JSON.parse(File.read("#{FIXTURES_DIR}/18ESP/18ESP_destination_token_release.json")) }
 
-      def by_graph?(corp)
-        return false unless corp&.corporation?
-        return true if corp.destination_connected?
+    it "sees a connection over another corporation's track at the start of the next turn" do
+      game = fixture_at_action(904, clear_cache: true)
+      gssr = game.corporation_by_id('GSSR')
+      pass = data['actions'].find { |a| a['id'] == 905 }.except('auto_actions')
 
-        Engine::Graph.new(game, no_blocking: true).reachable_hexes(corp).include?(game.hex_by_id(corp.destination))
-      end
+      expect(gssr.destination_connected?).to be_falsy
 
-      it 'answers false for a corporation without a destination, without walking' do
-        minor = game.corporations.find { |c| !c.destination }
-        expect(minor).not_to be_nil
-        expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection?(minor)).to be(false)
-      end
+      game.process_action(pass, add_auto_actions: true).maybe_raise!
 
-      it 'answers false without walking while the destination has no track' do
-        corp = game.corporations.find do |c|
-          c.destination && !c.destination_connected? && game.hex_by_id(c.destination).tile.paths.empty?
-        end
-        expect(corp).not_to be_nil
-        expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection?(corp)).to be(false)
-      end
-
-      it 'agrees with the graph walk for every corporation' do
-        walked = 0
-        game.corporations.each do |corp|
-          destination = corp.destination && game.hex_by_id(corp.destination)
-          walked += 1 if destination && !destination.tile.paths.empty? && !corp.destination_connected?
-          expect(game.check_for_destination_connection?(corp)).to eq(by_graph?(corp)), corp.id
-        end
-        expect(walked).to be_positive
-      end
+      expect(game.round.current_entity).to eq(gssr)
+      expect(gssr.destination_connected?).to be(true)
     end
 
-    describe 'the last playable action, GSSR still short of its destination' do
-      let(:game) { fixture_at_action(1072) }
+    it 'loads without walking the map' do
+      allow_any_instance_of(described_class).to receive(:check_for_destination_connection?).and_raise('walked the map')
 
-      it 'answers without walking, with no track on the destination hex' do
-        gssr = game.corporation_by_id('GSSR')
-        expect(game.hex_by_id(gssr.destination).tile.paths).to be_empty
-        expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection?(gssr)).to be(false)
+      expect { Engine::Game.load(data).maybe_raise! }.not_to raise_error
+    end
+  end
+
+  describe '18ESP_unreached_destination_phase_8' do
+    describe 'destination connection walk' do
+      let(:game) { fixture_at_action(600) }
+
+      it 'agrees with the graph for every corporation still looking' do
+        corps = game.corporations.select { |c| c.destination && !c.destination_connected? }
+        expect(corps).not_to be_empty
+        corps.each do |corp|
+          graph = Engine::Graph.new(game, no_blocking: true)
+          expected = graph.reachable_hexes(corp).include?(game.hex_by_id(corp.destination))
+          expect(game.check_for_destination_connection?(corp)).to eq(expected), corp.id
+        end
       end
     end
   end

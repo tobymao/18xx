@@ -737,52 +737,17 @@ module Engine
         end
 
         def check_for_destination_connection?(entity)
-          return false unless entity&.corporation?
-          return true if entity.destination_connected?
-
-          return false unless (destination = hex_by_id(entity.destination))
-          return false if destination.tile.paths.empty?
-
-          @destination_connections ||= {}
-          return @destination_connections[entity] if @destination_connections.key?(entity)
-
-          @destination_connections[entity] = destination_reachable?(entity, destination)
-        end
-
-        def destination_reachable?(entity, destination)
-          roots = entity.tokens.filter_map(&:city)
-          queue = roots.flat_map(&:paths)
-          visited = {}
-          while (path = queue.pop)
-            next if visited[path]
-
-            visited[path] = true
-            if path.hex == destination
-              destination.tile.nodes.each do |node|
-                node.walk(corporation: nil, visited: {}, visited_paths: {}, converging_path: false) do |walked, _vp, _visited|
-                  return true if walked.nodes.any? { |path_node| roots.include?(path_node) }
-                end
-              end
-              return false
-            end
-            queue.concat(path.nodes.flat_map(&:paths))
-            path.edges.each do |edge|
-              neighbor = path.hex.neighbors[edge.num]
-              queue.concat(neighbor.paths[path.hex.invert(edge.num)]) if neighbor
+          hex_by_id(entity.destination).tile.nodes.each do |node|
+            node.walk do |path|
+              return true if path.nodes.any? { |path_node| path_node.city? && path_node.tokened_by?(entity) }
             end
           end
           false
         end
 
-        def new_destination_connection?(entity)
-          entity&.corporation? &&
-            !entity.destination_connected? &&
-            check_for_destination_connection?(entity)
-        end
-
         def clear_graph_for_entity(entity)
           super
-          @destination_connections&.clear
+          @round.check_destination = true if @round.respond_to?(:check_destination)
         end
 
         def check_offboard_goal(entity, routes)
@@ -1114,7 +1079,7 @@ module Engine
 
           @opened_mountain_passes << pass_hax.id
           pass_tile.cities.first.remove_tokens!
-          @graph.clear
+          clear_graph_for_entity(entity)
 
           entity_name = p4_ability ? "#{entity.name} (#{p4.name})" : entity.name
 
@@ -1160,6 +1125,7 @@ module Engine
 
           # close corp
           close_corporation(minor)
+          clear_graph_for_entity(corporation)
         end
 
         def close_corporation(corporation, quiet: false)

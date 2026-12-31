@@ -7,7 +7,6 @@ module Engine
   module Game
     module G18ESP
       module Step
-        # Emits destination_connection inline (not via CDC) so token-buy cash arrives before the same-turn spend.
         class Track < Engine::Step::TrackAndToken
           include Engine::Game::G18ESP::Tracker
 
@@ -21,8 +20,6 @@ module Engine
             actions << 'lay_tile' if can_lay
             actions << 'choose' if mountain_pass_choice_available?(entity, can_lay || can_token)
             actions << 'place_token' if can_token
-            actions << 'destination_connection' if !@game.loading && @acted &&
-                                                   @game.new_destination_connection?(entity)
             actions << 'pass' if actions.any?
             actions
           end
@@ -49,20 +46,6 @@ module Engine
             super
             @tokened = false
             @round.opened_mountain_pass = false
-          end
-
-          def auto_actions(entity)
-            return [] if @game.loading
-            return [] unless @acted
-            return [] unless @game.new_destination_connection?(entity)
-
-            [Engine::Action::DestinationConnection.new(entity, corporations: [entity])]
-          end
-
-          def process_destination_connection(action)
-            corp = action.corporations.first
-            corp.goal_reached!(:destination)
-            @game.clear_graph_for_entity(corp)
           end
 
           def process_place_token(action)
@@ -99,10 +82,6 @@ module Engine
             @game.graph_for_entity(action.entity).clear
             @round.opened_mountain_pass = true
             @game.consume_mountain_pass_hint!(action.entity)
-          end
-
-          def reactivate_for_token!
-            @passed = false unless @tokened
           end
 
           def skip!
