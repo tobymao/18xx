@@ -47,7 +47,7 @@ module Engine
             change_share_price(entity, payout)
 
             @round.connection_runs.shift
-            unless @round.connection_runs.empty?
+            if @round.connection_runs.any? && entity.tokens.last&.cheater
               @round.connection_runs.clear
               @round.steps.find { |step| step.is_a?(G1870::Step::CheckConnection) }.unpass!
             end
