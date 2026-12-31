@@ -637,17 +637,21 @@ module View
       end
 
       def render_player_certs
-        cert_limit = @game.cert_limit
-        props = { style: { color: 'red' } }
+        show_cert_limit = @game.show_game_cert_limit?
+        cert_limits = @game.players.map { |player| @game.cert_limit(player) }.uniq
+        header = show_cert_limit && cert_limits.one? ? "Certs/#{cert_limits.first}" : 'Certs'
         h(:tr, tr_default_props, [
-          h('th.left', 'Certs' + (@game.show_game_cert_limit? ? "/#{cert_limit}" : '')),
-          *@game.players.map { |player| render_player_cert_count(player, cert_limit, props) },
+          h('th.left', header),
+          *@game.players.map { |player| render_player_cert_count(player, show_cert_limit && !cert_limits.one?) },
         ])
       end
 
-      def render_player_cert_count(player, cert_limit, props)
+      def render_player_cert_count(player, show_cert_limit)
         num_certs = @game.num_certs(player)
-        h('td.padded_number', num_certs > cert_limit ? props : '', num_certs)
+        cert_limit = @game.cert_limit(player)
+        props = num_certs > cert_limit ? { style: { color: 'red' } } : ''
+        value = show_cert_limit ? "#{num_certs}/#{cert_limit}" : num_certs
+        h('td.padded_number', props, value)
       end
 
       def render_player_loans

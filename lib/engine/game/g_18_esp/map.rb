@@ -102,27 +102,27 @@ module Engine
           {
             'count' => 2,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:0,b:_0;path=a:5,b:_0',
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:5,b:_0;path=a:0,b:_0',
           },
           'L92' =>
           {
             'count' => 2,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:0,b:_0,track:narrow;'\
-                      'path=a:5,b:_0,track:narrow',
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:5,b:_0,track:narrow;'\
+                      'path=a:0,b:_0,track:narrow',
           },
           'L90' =>
           {
             'count' => 4,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:0,b:_0;path=a:4,b:_0',
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:4,b:_0;path=a:0,b:_0',
           },
           'L93' =>
           {
             'count' => 4,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:0,b:_0,track:narrow;'\
-                      'path=a:4,b:_0,track:narrow',
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;path=a:4,b:_0,track:narrow;'\
+                      'path=a:0,b:_0,track:narrow',
           },
           'L91' =>
           {
@@ -143,28 +143,28 @@ module Engine
             'count' => 2,
             'color' => 'yellow',
             'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;town=revenue:10;'\
-                      'path=a:0,b:_0;path=a:5,b:_0;path=a:0,b:_1;path=a:5,b:_1',
+                      'path=a:5,b:_0;path=a:0,b:_0;path=a:0,b:_1;path=a:5,b:_1',
           },
           'L98' =>
           {
             'count' => 2,
             'color' => 'yellow',
             'code' => 'halt=symbol:⚒,route:mandatory,loc:center,revenue:20;town=revenue:10;'\
-                      'path=a:0,b:_0,track:narrow;path=a:5,b:_0,track:narrow;'\
+                      'path=a:5,b:_0,track:narrow;path=a:0,b:_0,track:narrow;'\
                       'path=a:0,b:_1,track:narrow;path=a:5,b:_1,track:narrow',
           },
           'L96' =>
           {
             'count' => 3,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:5,revenue:20;town=revenue:10,loc:1;'\
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:4,revenue:20;town=revenue:10,loc:1;'\
                       'path=a:0,b:_0;path=a:4,b:_0;path=a:0,b:_1;path=a:4,b:_1',
           },
           'L99' =>
           {
             'count' => 3,
             'color' => 'yellow',
-            'code' => 'halt=symbol:⚒,route:mandatory,loc:5,revenue:20;town=revenue:10,loc:1;'\
+            'code' => 'halt=symbol:⚒,route:mandatory,loc:4,revenue:20;town=revenue:10,loc:1;'\
                       'path=a:0,b:_0,track:narrow;path=a:4,b:_0,track:narrow;'\
                       'path=a:0,b:_1,track:narrow;path=a:4,b:_1,track:narrow',
           },
