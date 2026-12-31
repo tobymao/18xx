@@ -33,7 +33,7 @@ describe Engine::Game::GSystem18::Game do
       expect(spx.share_price.price).to eq(110)
     end
 
-    it 'drops the price one space when issuing emergency shares in bankruptcy' do
+    it 'drops the price and resets the company in bankruptcy' do
       game = fixture_at_action(243, clear_cache: true)
       spx = game.corporation_by_id('SPX')
       player = spx.owner
@@ -49,6 +49,9 @@ describe Engine::Game::GSystem18::Game do
 
       expect(game.log.map { |e| e.message.respond_to?(:message) ? e.message.message : e.message })
         .to include("SPX's share price moves left from F110 to F100")
+      expect(game.corporation_by_id('SPX')).not_to equal(spx)
+      expect(game.corporation_by_id('SPX')).not_to be_closed
+      expect(game.corporation_by_id('SPX').ipoed).to be(false)
     end
   end
 end

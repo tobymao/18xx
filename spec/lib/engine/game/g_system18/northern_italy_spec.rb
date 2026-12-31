@@ -24,8 +24,8 @@ describe Engine::Game::GSystem18::Game do
       game.round.setup
       share_price = game.stock_market.par_prices.find { |price| price.price == 65 }
       game.process_action(Engine::Action::Par.new(player, corporation: corporation, share_price: share_price)).maybe_raise!
-      transfer_shares(player, 4)
-      transfer_shares(director, 2) if with_director
+      transfer_shares(player, with_director ? 3 : 4)
+      transfer_shares(director, 3) if with_director
       player.spend(player.cash, game.bank) if player.cash.positive?
       until game.round.is_a?(Engine::Game::GSystem18::Round::Operating)
         game.process_action(Engine::Action::Pass.new(game.current_entity)).maybe_raise!

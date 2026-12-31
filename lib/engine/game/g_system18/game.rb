@@ -637,12 +637,6 @@ module Engine
           send("map_#{cmap_name}_close_corporation_extra", corporation)
         end
 
-        def close_bankrupt_corporation(corporation)
-          return close_corporation_with_reset(corporation) unless respond_to?("map_#{cmap_name}_close_bankrupt_corporation")
-
-          send("map_#{cmap_name}_close_bankrupt_corporation", corporation)
-        end
-
         def sell_remaining_shares_for_bankruptcy(player, corporation)
           @share_pool.sell_shares(ShareBundle.new(player.shares_of(corporation)), allow_president_change: true)
 
