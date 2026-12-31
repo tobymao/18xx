@@ -321,10 +321,7 @@ module Engine
         def game_phases
           return self.class::PHASES unless oscarian_era?
 
-          self.class::PHASES.map do |p|
-            p[:status] -= ['fullcap']
-            p
-          end
+          self.class::PHASES.map { |p| p.merge(status: p[:status] - ['fullcap']) }
         end
 
         def init_starting_cash(players, bank)

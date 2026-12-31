@@ -1356,7 +1356,7 @@ module Engine
             corporation.trains << train
 
             # Before Italy is formed AHE can access the Lombardy-Venetia region
-            corporation.coordinates.concat(corporation_by_id('LV').coordinates) if national == 'AHE'
+            corporation.coordinates += corporation_by_id('LV').coordinates if national == 'AHE'
           end
 
           # Setup the infrastructure depot
