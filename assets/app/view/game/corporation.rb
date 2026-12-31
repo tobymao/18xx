@@ -713,7 +713,7 @@ module View
             }
           end
 
-          children = [h('div.nowrap', ability_props, ability.description)]
+          children = [h(:div, ability_props, ability.description)]
           if ability.desc_detail
             children << @hidden_divs["#{@corporation.name}_#{i}"] = h(:div, hidden_props, ability.desc_detail)
           end

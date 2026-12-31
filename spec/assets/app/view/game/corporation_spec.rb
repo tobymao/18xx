@@ -33,6 +33,22 @@ describe View::Game::Corporation do
     expect(rendered).not_to include('SC')
   end
 
+  describe '#render_abilities' do
+    def tags_for(node, text)
+      return [] unless node.is_a?(Array)
+      return [node[0]] if node[2] == text
+
+      node.flat_map { |part| tags_for(part, text) }
+    end
+
+    it 'lets a long description wrap instead of cutting it off' do
+      description = 'Commodities: GOLD COTTON JEWELRY TEA SPICES ORE'
+      ability = Engine::Ability::Description.new(type: 'description', description: description)
+
+      expect(tags_for(component.render_abilities([ability]), description)).to eq([:div])
+    end
+  end
+
   describe '#render_revenue_history' do
     def record_run(routes, kind, revenue)
       action = Engine::Action::Dividend.new(corporation, kind: kind)
