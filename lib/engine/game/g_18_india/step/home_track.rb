@@ -110,7 +110,7 @@ module Engine
           end
 
           def potential_tiles(_entity_or_entities, hex)
-            return [] if @game.two_city_home_hex?(hex)
+            return [] unless @game.town_to_green_city_hexes.include?(hex)
 
             @game.tiles.select { |t| %w[13 12 206 205].include?(t.name) }.uniq(&:name)
           end

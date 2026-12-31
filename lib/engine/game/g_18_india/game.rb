@@ -746,7 +746,14 @@ module Engine
         def home_hex_cities_for(corporation, hex)
           cities = cities_without_partner(corporation, hex)
           open_cities = cities.select { |city| open_slot?(city) }
-          open_cities.empty? ? cities : open_cities
+          return open_cities unless open_cities.empty?
+
+          p5_cities = cities.select { |city| city.tokens.any? { |token| p5_station?(token) } }
+          p5_cities.empty? ? cities : p5_cities
+        end
+
+        def p5_station?(token)
+          token.price.zero? && token != token.corporation.tokens.first && token.type != :exchange
         end
 
         def cities_without_partner(corporation, hex)

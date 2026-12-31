@@ -339,13 +339,13 @@ describe Engine::Game::G18India::Game do
       game.process_action(Engine::Action::PlaceToken.new(p5, city: city, tokener: eir)).maybe_raise!
     end
 
-    it 'lets TR place its home token when P5 took the last city in Nepal' do
+    it 'places TR alongside the P5 station when P5 took the last city in Nepal' do
       place_p5_station(nepal.cities.first)
       game.place_home_token(tr)
 
-      expect(step.auto_actions(tr)).to be_nil
-      nepal.cities.each { |city| expect(step.can_replace_token?(tr, city.tokens.first)).to be(true) }
-      game.process_action(Engine::Action::PlaceToken.new(tr, city: nepal.cities.first)).maybe_raise!
+      expect(step.can_replace_token?(tr, nepal.cities.first.tokens.first)).to be(true)
+      expect(step.can_replace_token?(tr, nepal.cities.last.tokens.first)).to be(false)
+      game.process_action(step.auto_actions(tr).first).maybe_raise!
 
       expect(corporations_by_city).to eq([[eir, tr], [ncr]])
       expect(game.round.pending_tokens).to be_empty
@@ -366,8 +366,13 @@ describe Engine::Game::G18India::Game do
       nepal.cities.each { |city| expect(city.tokenable?(nwr, free: true)).to be(false) }
     end
 
-    it 'offers no home tiles for GIPR in Nepal' do
-      expect(step.potential_tiles(game.gipr, nepal.hex)).to eq([])
+    it 'offers GIPR green city tiles on towns but not on cities' do
+      offered = ->(hex) { !step.potential_tiles(game.gipr, hex).empty? }
+
+      expect(game.town_to_green_city_hexes).to all(satisfy(&offered))
+      expect(game.open_city_hexes).not_to be_empty
+      expect(game.open_city_hexes).to all(satisfy { |hex| !offered.call(hex) })
+      expect(offered.call(nepal.hex)).to be(false)
     end
   end
 
@@ -376,7 +381,7 @@ describe Engine::Game::G18India::Game do
     let(:mumbai) { game.hex_by_id('D23').tile }
     let(:br) { game.corporation_by_id('BR') }
 
-    it 'lets BR use either city in Mumbai when both are full' do
+    it 'lets BR use either city in Mumbai when both are full without a P5 station' do
       2.times { game.next_round! }
       others = game.corporations - [br, game.gipr]
       mumbai.cities.each do |city|
