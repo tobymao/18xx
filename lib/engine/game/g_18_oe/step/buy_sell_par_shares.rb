@@ -436,7 +436,7 @@ module Engine
           end
 
           def can_buy_any_from_ipo?(entity)
-            return true if can_buy_custodial_share?(entity)
+            return true if can_buy_any_set_aside_share?(entity)
             return super if @game.major_phase?
 
             @game.corporations.any? do |corporation|
@@ -444,11 +444,10 @@ module Engine
             end
           end
 
-          def can_buy_custodial_share?(entity)
-            return false if entity != @game.bbbt_owner
-            return false unless (share = @game.active_custodial_share)
-
-            can_buy?(entity, share.to_bundle)
+          def can_buy_any_set_aside_share?(entity)
+            @game.corporations.any? do |corporation|
+              corporation.ipo_shares.any? { |share| !share.buyable && can_buy?(entity, share.to_bundle) }
+            end
           end
 
           def can_buy?(entity, bundle)
@@ -693,12 +692,6 @@ module Engine
               !can_buy?(entity, shares.to_bundle) && !swap && !exchange
           end
 
-          def activate_program_buy_shares(entity, program)
-            actions = super
-            actions << Action::Pass.new(entity) if convert_after_buy?(entity) && actions.last.is_a?(Action::ProgramDisable)
-            actions
-          end
-
           def pass!
             @converted = nil
 
@@ -744,8 +737,7 @@ module Engine
           end
 
           def convert_after_buy?(player)
-            corporation = regional_bought_before_convert(player)
-            !!corporation && can_convert?(corporation, player)
+            bought? && can_convert_any?(player)
           end
 
           def treasury_share_off_sale?(bundle)

@@ -3,7 +3,12 @@
 
 require_relative 'scripts_helper'
 
+DEPLOYED_AT = Integer(ENV.fetch('DEPLOYED_AT') do
+  raise 'Set DEPLOYED_AT to version_epochtime from https://18xx.games/assets/version.json for this deploy'
+end)
+
 $broken = {}
+$skipped = []
 
 def switch_actions(actions, first, second)
   first_idx = actions.index(first)
@@ -62,10 +67,30 @@ def move_auto_actions(actions, from, to)
 end
 
 OFF_TURN_ACTIONS = %w[message end_game log].freeze
-MIGRATION_MARKER = '18oe_buy_then_convert'
+REGIONAL_SHARE_PERCENT = 25
 
 def turn_action?(action)
   !OFF_TURN_ACTIONS.include?(action['type']) && !action['type'].start_with?('program_')
+end
+
+def played_since_deploy?(actions)
+  actions.any? do |action|
+    (turn_action?(action) || action['auto_actions']) && action['created_at'].to_i >= DEPLOYED_AT
+  end
+end
+
+def report_skipped(game, actions)
+  moves = actions.flat_map { |action| [action, *action['auto_actions']] }
+  return unless moves.any? do |move|
+    move['type'] == 'convert' || (move['type'] == 'buy_shares' && move['percent'] == REGIONAL_SHARE_PERCENT)
+  end
+
+  $skipped << game.id
+  puts '    skipped: played since the deploy, check it by hand'
+end
+
+def same_turn?(game, action)
+  game.current_entity.id == action['entity'] && !game.round.current_actions.empty?
 end
 
 def next_turn_action(queue)
@@ -112,17 +137,18 @@ def reorder_conversion(game, convert, queue, stats)
   return [[convert, false, :reordered]] unless step_one_purchase?(game, follow, convert, player)
 
   queue.delete_at(purchase_idx)
+  follow['user'] ||= convert['user'] if convert['user']
   done_idx = next_turn_action(queue)
   unless done_idx
     stats[:bought_without_done] += 1
     return [[follow, false, :keep_open]]
   end
 
-  done, = queue[done_idx]
+  done, auto = queue[done_idx]
   raise Exception, "unexpected #{done['type']} after buying #{convert['entity']}" unless
     done['type'] == 'pass' && done['entity'] == player.id
 
-  queue.delete_at(done_idx)
+  queue[done_idx] = [done, auto, :done_after_purchase]
   stats[:convert_buy_done] += 1
   [[follow, false], [convert, false, :reordered]]
 end
@@ -148,7 +174,7 @@ end
 
 def repair(game, actions)
   return unless game.is_a?(Engine::Game::G18OE::Game)
-  return if actions.any? { |action| action['migration'] == MIGRATION_MARKER }
+  return report_skipped(game, actions) if played_since_deploy?(actions)
 
   filtered_actions, _active_undos = game.class.filtered_actions(actions)
   queue = filtered_actions.compact.flat_map do |action|
@@ -166,6 +192,8 @@ def repair(game, actions)
       queue.unshift(*reorder_conversion(game, action, queue, stats))
       next
     end
+
+    next if state == :done_after_purchase && !same_turn?(game, action)
 
     corporation = own_regional_bought(game, action)
     following_idx = next_turn_action(queue)
@@ -195,15 +223,13 @@ def repair(game, actions)
 end
 
 def regroup_actions(migrated)
-  regrouped = migrated.each_with_object([]) do |(action, auto), actions|
+  migrated.each_with_object([]) do |(action, auto), actions|
     if auto
       (actions.last['auto_actions'] ||= []) << action
     else
       actions << action.merge('original_id' => action['original_id'] || action['id'], 'id' => actions.size + 1)
     end
   end
-  regrouped.first['migration'] = MIGRATION_MARKER
-  regrouped
 end
 
 def attempt_repair(actions, _debug, _data, pry_db: false)
@@ -341,12 +367,14 @@ end
 
 # Pass pin=:archive to archive failed games
 def migrate_title(title, pin, dry_run=false, debug = false, require_pin: false)
-  DB[:games].order(:id).where(Sequel.pg_jsonb_op(:settings).has_key?('pin') => false, status: %w[active finished], title: title).select(:id).paged_each(rows_per_fetch: 1) do |game|
-    games = Game.eager(:user, :players, :actions).where(id: [game[:id]]).all
-    games.each {|data|
-      migrate_db_actions(data, pin, dry_run, debug, require_pin: require_pin)
-    }
-
+  ids = DB[:games].order(:id).where(Sequel.pg_jsonb_op(:settings).has_key?('pin') => false, status: %w[active finished], title: title).select_map(:id)
+  ids.each do |id|
+    DB.with_advisory_lock(:action_lock, id) do
+      games = Game.eager(:user, :players, :actions).where(id: [id]).all
+      games.each {|data|
+        migrate_db_actions(data, pin, dry_run, debug, require_pin: require_pin)
+      }
+    end
   end
 end
 

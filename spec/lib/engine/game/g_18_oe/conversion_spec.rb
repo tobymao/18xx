@@ -293,7 +293,6 @@ describe 'G18OE floating a major (§9.3)' do
 
     it "allows it for the president's reserved share" do
       game.reserve_share!(regional)
-      start_major!(game, 'PLM', others.first)
       take_treasury_shares!(game, others.first, regional, 1)
       convert_after_buying!
 
@@ -347,18 +346,30 @@ describe 'G18OE floating a major (§9.3)' do
       expect(round.current_entity).not_to eq(president)
     end
 
-    [3, 4].each do |goal|
-      it "does not leave Auto Buy of #{goal} shares waiting on the open turn" do
-        regional
-        program = Engine::Action::ProgramBuyShares.new(
-          president, corporation: regional, until_condition: goal, auto_pass_after: false
-        )
-        game.process_action(program, add_auto_actions: true).maybe_raise!
+    def auto_buy!(goal)
+      regional
+      program = Engine::Action::ProgramBuyShares.new(
+        president, corporation: regional, until_condition: goal, auto_pass_after: false
+      )
+      game.process_action(program, add_auto_actions: true).maybe_raise!
+    end
 
-        expect(president.percent_of(regional)).to eq(75)
-        expect(regional.type).to eq(:regional)
-        expect(round.current_entity).not_to eq(president)
-      end
+    it 'leaves Convert or Pass to the player when Auto Buy reaches its goal with that share' do
+      auto_buy!(3)
+
+      expect(president.percent_of(regional)).to eq(75)
+      expect(game.programmed_actions[president]).to be_empty
+      expect(round.current_entity).to eq(president)
+      expect(step.actions(president)).to eq(['pass'])
+      expect(step.actions(regional)).to eq(%w[convert pass])
+    end
+
+    it 'does not leave Auto Buy short of its goal waiting on the open turn' do
+      auto_buy!(4)
+
+      expect(president.percent_of(regional)).to eq(75)
+      expect(regional.type).to eq(:regional)
+      expect(round.current_entity).not_to eq(president)
     end
   end
 end
