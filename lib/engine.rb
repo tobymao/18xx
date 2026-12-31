@@ -4,6 +4,7 @@ require_relative 'engine/debug'
 require_relative 'engine/deep_freeze'
 require_relative 'engine/jaro_winkler'
 require_relative 'engine/logger'
+require_relative 'engine/replay'
 
 if RUBY_ENGINE == 'opal'
   require_tree 'engine/game'
