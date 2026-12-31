@@ -615,7 +615,7 @@ module Engine
 
         def close_corporation_with_reset(corporation, quiet: false, reset: true)
           if reset
-            home_hexes = Array(corporation.coordinates).filter_map do |coord|
+            home_locations = Array(corporation.coordinates).filter_map do |coord|
               hex = hex_by_id(coord)
               home_city = hex.tile.cities.find do |city|
                 city.reserved_by?(corporation) || city.tokened_by?(corporation)
@@ -628,7 +628,7 @@ module Engine
 
           if reset
             corporation = reset_corporation(corporation)
-            home_hexes.each do |hex, home_city|
+            home_locations.each do |hex, home_city|
               city = corporation.city ? home_city.index : nil
               hex.tile.add_reservation!(corporation, city)
             end
