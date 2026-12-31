@@ -1,11 +1,5 @@
 # frozen_string_literal: true
 
-if ENV['RACK_ENV'] == 'production'
-  # New Relic can only trace queries if the database is loaded first
-  require_relative 'db'
-  require 'newrelic_rpm'
-end
-
 # In development, Rack::Lint is active and rejects capitalized response header
 # names (Rack 3 requires lowercase). Some dependencies still emit them
 # (e.g. message_bus sends 'Cache-Control'), which 500s the long-poll endpoint.
