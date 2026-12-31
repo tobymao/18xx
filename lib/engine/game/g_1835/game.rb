@@ -165,7 +165,6 @@ module Engine
             corp.shares.reject(&:president).each { |share| share.double_cert = (share.percent == 20) }
           end
 
-          @draft_round_num = 1
           @preussen_may_float = false
 
           @corporations.select { |corp| major?(corp) }.each do |corp|
@@ -213,11 +212,10 @@ module Engine
         end
 
         def init_round
-          round_num = @draft_round_num || 1
           G1835::Round::Draft.new(self, [
             G1835::Step::SwapChoice, # we don't actually swap during Draft, but need the round state to be set
             G1835::Step::Draft,
-            ], round_num: round_num, reverse_order: round_num == 1 && option_clemens?)
+            ], reverse_order: @turn == 1 && option_clemens?)
         end
 
         def new_draft_round
@@ -225,19 +223,19 @@ module Engine
           init_round
         end
 
-        def next_round!
+        def new_stock_round
           return super if all_drafted?
 
+          new_draft_round
+        end
+
+        def next_round!
+          return super if all_drafted? || !@round.is_a?(G1835::Round::Draft)
+
           clear_programmed_actions
-          @round =
-            case @round
-            when G1835::Round::Draft
-              reorder_players
-              new_operating_round(@draft_round_num)
-            when G1835::Round::Operating
-              @draft_round_num += 1
-              new_draft_round
-            end
+          @operating_rounds = @phase.operating_rounds
+          reorder_players
+          @round = new_operating_round
         end
 
         def operating_round(round_num)

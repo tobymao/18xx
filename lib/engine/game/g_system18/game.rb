@@ -637,6 +637,16 @@ module Engine
           send("map_#{cmap_name}_close_corporation_extra", corporation)
         end
 
+        def sell_remaining_shares_for_bankruptcy(player, corporation)
+          @share_pool.sell_shares(ShareBundle.new(player.shares_of(corporation)), allow_president_change: true)
+
+          return unless corporation.owner == player
+          return unless corporation.share_price.price.positive?
+
+          @log << "-- #{corporation.name} enters receivership (it has no president) --"
+          corporation.owner = @share_pool
+        end
+
         def check_other(route)
           return super unless respond_to?("map_#{cmap_name}_check_other")
 

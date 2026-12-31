@@ -4,6 +4,10 @@ module Engine
   module Game
     module GSystem18
       module MapBaseCustomization
+        def close_bankrupt_corporation(corporation)
+          close_corporation_with_reset(corporation)
+        end
+
         def map_base_game_tiles(tiles)
           tiles
         end
