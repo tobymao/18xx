@@ -102,6 +102,10 @@ module Engine
           second_eight: 'Second 8 train is bought'
         )
 
+        GAME_END_DESCRIPTION_REASON_MAP_TEXT = Base::GAME_END_DESCRIPTION_REASON_MAP_TEXT.merge(
+          second_eight: 'Second 8 train was bought/exported'
+        ).freeze
+
         MINOR_TILE_LAYS = [{ lay: true, upgrade: true, cost: 0 }].freeze
         MAJOR_TILE_LAYS = [
           { lay: true, upgrade: true, cost: 0 },
@@ -578,7 +582,7 @@ module Engine
 
           if end_game_trigger && !@game_ending
             @log << '-- Event: Endgame triggered --'
-            @log << "Finish this OR; Game ends at the end of #{@turn + 1}.#{@operating_rounds}"
+            @log << "The final stock round follows this OR. Game ends at the end of OR #{@turn + 1}.#{@operating_rounds}"
             @operating_rounds = @round.round_num
             @game_ending = true
           end
