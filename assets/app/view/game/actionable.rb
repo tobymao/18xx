@@ -83,6 +83,10 @@ module View
             Press >| to navigate to the current game action.')
         end
 
+        if action.type == 'undo' && undo_crosses_revealed_bid?(action.action_id)
+          return store(:flash_opts, 'Cannot undo a revealed auction')
+        end
+
         if !hotseat? &&
            !action.free? &&
            participant? &&
@@ -106,7 +110,7 @@ module View
         end
 
         # The local history has placeholders for the other players' unrevealed bids.
-        if action.type == 'blind_bid' && @game.round.active_step.respond_to?(:sealed_bid_ids) && !hotseat? && participant?
+        if action.type == 'blind_bid' && !@game_data.dig('settings', 'pin') && !hotseat? && participant?
           return submit_sealed_bid(action)
         end
 
@@ -175,6 +179,15 @@ module View
         clear_ui_state
         store(:flash_opts, e.message)
         `setTimeout(function() { self['$store']('game', Opal.nil) }, 10)`
+      end
+
+      def undo_crosses_revealed_bid?(action_id = nil)
+        target_id = action_id || (@game.last_game_action_id - 1)
+        @game_data['actions'].reverse_each do |action|
+          break if action['id'] <= target_id
+          return true if action['type'] == 'blind_bid' && action['reveals']
+        end
+        false
       end
 
       def submit_sealed_bid(action)

@@ -8,11 +8,12 @@ module View
       include Actionable
 
       def render
+        revealed = @game.undo_possible && undo_crosses_revealed_bid?
         h('button#undo',
           {
             attrs: {
-              disabled: !@game.undo_possible,
-              title: 'Undo – shortcut: ctrl+z',
+              disabled: !@game.undo_possible || revealed,
+              title: revealed ? 'Cannot undo a revealed auction' : 'Undo – shortcut: ctrl+z',
             },
             on: {
               click: -> { process_action(Engine::Action::Undo.new(@game.current_entity)) },

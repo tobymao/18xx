@@ -164,22 +164,6 @@ describe 'POST /api/game/<game_id>/action', :api do
       end
     end
 
-    it 'reveals only the sealed bids used to close an auction' do
-      bid = { 'type' => 'blind_bid', 'entity_type' => 'player', 'entity' => owner.id, 'sealed' => true }
-      save_actions(game, [
-        bid.merge('id' => 1, 'bids' => [15]),
-        { 'id' => 2, 'type' => 'undo', 'entity_type' => 'player', 'entity' => owner.id },
-        bid.merge('id' => 3, 'bids' => [10]),
-      ])
-      expect(game.actions_h(include_actions: true).filter_map { |a| a['bids'] }).to eq([[0], [0]])
-
-      closing = bid.merge('id' => 4, 'entity' => player(2).id, 'bids' => [5], 'reveals' => [3, 4])
-      save_actions(game, [closing])
-      history = game.reload.actions_h(include_actions: true)
-      expect(history.filter_map { |a| a['bids'] }).to eq([[0], [10], [5]])
-      expect(history.last).not_to include('sealed', 'reveals')
-    end
-
     context 'when the next action needs another player' do
       it 'broadcasts the action and notifies that player' do
         sent = broadcasts(action, user: player(1))
@@ -330,25 +314,13 @@ describe 'POST /api/game/<game_id>/action', :api do
       end
     end
 
-    it 'still broadcasts the original bids by default' do
-      expect(broadcasts(bids.first, user: owner)["/game/#{game.id}"]).to include('bids' => bids.first['bids'])
-      expect(game.reload.actions_h(include_actions: true).first['bids']).to eq(bids.first['bids'])
+    let(:undo) { { 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player' } }
+
+    def visible_bids
+      game.reload.actions_h(include_actions: true).filter_map { |action| action['bids'] }
     end
 
     it 'masks bids until the last player bids and prevents undoing the reveal' do
-      # Opt in for this example only. The regular 1841 auction is unchanged.
-      sealed = Class.new(Engine::Game::G1841::Step::BlindAuction) do
-        def sealed_bid_ids
-          @game.actions.grep(Engine::Action::BlindBid).map(&:id)
-        end
-
-        def active?
-          show_companies?
-        end
-      end
-      stub_const('Engine::Game::G1841::Step::BlindAuction', sealed)
-
-      expect_refusal(bids.first, user: players[1], status: 403, error: /Only the bidder/)
       sent = broadcasts(bids.first, user: owner)
       expect(sent["/game/#{game.id}"]).to eq(id: 1, refresh: true, _client_id: nil)
       status, pending = post_action(bids[1], user: players[1])
@@ -360,14 +332,58 @@ describe 'POST /api/game/<game_id>/action', :api do
       status, closed = post_action(bids.last, user: players.last)
       expect(status).to eq(200)
       expect(closed['actions'].map { |a| a['bids'] }).to eq(bids.map { |a| a['bids'] })
+      expect(closed['actions'].last).to include('reveals' => true)
+      expect(closed['actions'].last).not_to have_key('sealed')
       expect(game.reload.actions_h(include_actions: true)).to eq(closed['actions'])
-      undo = { 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player' }
       expect_refusal(undo, user: owner, status: 400, error: /revealed auction/)
 
       current = players.find { |player| player.id == game.reload.acting.first }
       expect_success({ 'type' => 'pass', 'entity' => current.id, 'entity_type' => 'player' }, user: current)
       expect_refusal(undo.merge('action_id' => 0), user: owner, status: 400, error: /revealed auction/)
       expect_success(undo, user: owner)
+    end
+
+    it 'reveals the bids that counted even if previous actions are removed and the bids are renumbered' do
+      expect_success(message(owner), user: owner)
+      expect_success(bids.first, user: owner)
+      expect_success(undo, user: owner)
+      bids.zip(players) { |bid, player| expect_success(bid, user: player) }
+      amounts = bids.map { |bid| bid['bids'] }
+      expected = [Array.new(amounts.first.size, 0), *amounts]
+      expect(visible_bids).to eq(expected)
+
+      game.actions_dataset.where(action_id: 1).delete
+      game.actions_dataset.order(:action_id).select_map(:action_id).each do |id|
+        game.actions_dataset.where(action_id: id).update(action_id: id - 1)
+      end
+
+      expect(visible_bids).to eq(expected)
+    end
+
+    it 'lets a participant submit a blind bid for an absent player in master mode' do
+      expect_success(bids.first, user: owner)
+      expect_success(bids[1], user: owner)
+
+      expect(game.actions_dataset.last.to_h).to include('user' => owner.id, 'entity' => players[1].id)
+      expect(visible_bids.last).to eq(Array.new(bids[1]['bids'].size, 0))
+    end
+
+    it 'exposes the earlier bids and accepts the usual client metadata when an auction is pinned' do
+      expect_success(bids.first, user: owner)
+      expect(visible_bids.first).to eq(Array.new(bids.first['bids'].size, 0))
+
+      game.update(settings: game.settings.merge('pin' => 'abc123'))
+      expect(visible_bids.first).to eq(bids.first['bids'])
+      meta = {
+        'game_result' => {},
+        'game_status' => 'active',
+        'active_players' => [players.last.id],
+        'turn' => 1,
+        'round' => 'Auction Round',
+      }
+      sent = broadcasts(bids[1].merge('id' => 2, 'meta' => meta), user: players[1])
+      expect(sent["/game/#{game.id}"]).to include('bids' => bids[1]['bids'], 'id' => 2)
+      expect(visible_bids).to eq(bids.take(2).map { |bid| bid['bids'] })
     end
   end
 

@@ -1652,7 +1652,7 @@ describe 'Assets' do
       expect(subscribed_paths('95')).to eq(['/game/314'])
     end
 
-    def action_types_after_conflicting_update(refresh:)
+    def action_types_after_live_update(refresh:, local_message: true)
       run_1889_script(<<~RUBY)
         server_data = game_data.merge('actions' => game_data['actions'].dup)
         move = game_data['actions'].pop
@@ -1664,22 +1664,98 @@ describe 'Assets' do
         app.html
 
         game = app.store[:game]
-        game.process_action({ 'type' => 'message', 'entity_type' => 'player',
-                              'entity' => game.players.first.id, 'message' => 'Local chat' })
-        local_action = game.raw_actions.last
-        app.store[:game_data]['actions'] << local_action
+        prior_id = game.current_action_id
+        if #{local_message}
+          game.process_action({ 'type' => 'message', 'entity_type' => 'player',
+                                'entity' => game.players.first.id, 'message' => 'Local chat' })
+          local_action = game.raw_actions.last
+          app.store[:game_data]['actions'] << local_action
+          prior_id = local_action['id']
+        end
         notice = #{refresh} ? { 'id' => move['id'], 'refresh' => true } : move
         receive.call(notice)
-        [local_action['id'] == move['id'], app.store[:game].raw_actions.last['type']].to_n
+        [move['id'] - prior_id, app.store[:game].raw_actions.last['type']].to_n
       RUBY
     end
 
     it 'loads the server move when a local message has already used its id' do
-      expect(action_types_after_conflicting_update(refresh: false)).to eq([true, 'bankrupt'])
+      expect(action_types_after_live_update(refresh: false)).to eq([0, 'bankrupt'])
     end
 
     it 'applies a sealed-bid refresh when a local message has already used its id' do
-      expect(action_types_after_conflicting_update(refresh: true)).to eq([true, 'bankrupt'])
+      expect(action_types_after_live_update(refresh: true)).to eq([0, 'bankrupt'])
+    end
+
+    it 'fetches the next move when a sealed-bid notification arrives with just its id' do
+      expect(action_types_after_live_update(refresh: true, local_message: false)).to eq([1, 'bankrupt'])
+    end
+
+    def run_1841_auction_script(body, pin: nil)
+      fixture = JSON.parse(File.read('public/fixtures/1841/132002.json'))
+      data = fixture.merge('status' => 'active', 'loaded' => true, 'actions' => [],
+                           'settings' => fixture['settings'].merge('optional_rules' => ['version_1'], 'pin' => pin))
+      script = <<~RUBY
+        # backtick_javascript: true
+        require 'app'
+        require_tree 'engine/game/g_1841'
+        `globalThis.URLSearchParams = function() { this.get = function() { return null } }`
+        game_data = JSON.parse(#{data.to_json.inspect})
+        engine = Engine::Game.load(game_data)
+        #{body}
+      RUBY
+      assets_for(['1841']).context(['1841']).eval(Opal.compile(script))
+    end
+
+    [nil, 'abc123'].each do |pin|
+      it "submits a blind bid through the #{pin ? 'pinned' : 'server-resolved'} game path" do
+        posted, amount = run_1841_auction_script(<<~RUBY, pin: pin)
+          entity = engine.current_entity
+          user = { 'id' => entity.id, 'name' => entity.name, 'settings' => { 'consent' => true } }
+          bid = Engine::Action::BlindBid.new(entity, bids: [20, *Array.new(engine.companies.size - 1, 0)])
+          confirmed = engine.process_action(bid, add_auto_actions: true).raw_actions.last
+          confirmed = confirmed.merge('bids' => Array.new(bid.bids.size, 0))
+          server_data = game_data.merge('actions' => [confirmed])
+
+          posted = nil
+          app = nil
+          connection = Object.new
+          connection.define_singleton_method(:subscribe) { |_, &_receive| }
+          connection.define_singleton_method(:safe_post) do |url, params, &complete|
+            posted = [url, params['type'], params['bids'].first, params.key?('meta'), app.store[:game].current_action_id]
+            complete.call(server_data)
+          end
+          connection.define_singleton_method(:post) do |url, params, &_complete|
+            posted = [url, params['type'], params['bids'].first, params.key?('meta'), app.store[:game].current_action_id]
+          end
+          app = App.new(nil, connection: connection, app_route: '/game/132002', game_data: game_data, user: user)
+          app.html
+          game = app.store[:game]
+          form = View::Game::BlindBid.new(app, game: game, game_data: game_data, user: user, connection: connection)
+          form.process_action(Engine::Action::BlindBid.new(game.current_entity, bids: bid.bids))
+          [posted, app.store[:game].raw_actions.last['bids'].first].to_n
+        RUBY
+
+        expect(posted).to eq(['/game/132002/action', 'blind_bid', 20, !pin.nil?, pin ? 1 : 0])
+        expect(amount).to eq(pin ? 20 : 0)
+      end
+    end
+
+    it 'disables Undo after bids are revealed' do
+      disabled = run_1841_auction_script(<<~RUBY)
+        bids = [20, *Array.new(engine.companies.size - 1, 0)]
+        engine.players.size.times do
+          engine.process_action(Engine::Action::BlindBid.new(engine.current_entity, bids: bids), add_auto_actions: true)
+        end
+        actions = engine.raw_actions
+        render = lambda do |history|
+          data = game_data.merge('actions' => history)
+          button = View::Game::UndoButton.new(nil, game: Engine::Game.load(data), game_data: data)
+          button.render.JS['data'].JS['attrs'].JS['disabled']
+        end
+        [render.call(actions), render.call(actions[0...-1] + [actions.last.merge('reveals' => true)])].to_n
+      RUBY
+
+      expect(disabled).to eq([false, true])
     end
   end
 
