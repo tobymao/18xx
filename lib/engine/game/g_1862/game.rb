@@ -1860,9 +1860,7 @@ module Engine
 
         # find which stop was left out of an M/N train route
         def missing_stop(route)
-          @global_stops ||= global_optimize(route.routes)
-
-          used_stops = @global_stops[route.routes.index(route)].select { |n| n.city? || n.offboard? }
+          used_stops = route.stops.select { |n| n.city? || n.offboard? }
           all_stops = route.visited_stops.select { |n| n.city? || n.offboard? }
           (all_stops - used_stops).first if all_stops != used_stops
         end

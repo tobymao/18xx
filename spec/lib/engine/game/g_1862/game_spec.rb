@@ -529,6 +529,23 @@ describe Engine::Game::G1862::Game do
         end
       end
     end
+
+    context 'when manually routing two trains after the autorouter' do
+      it 'labels the omitted stop without stale stops from the autorouter' do
+        game = fixture_at_action(224, clear_cache: true)
+        corporation = game.corporation_by_id('Y&N')
+        trains = game.route_trains(corporation)
+        Engine::AutoRouter.new(game).path(trains.sort_by(&:price), corporation)
+        hexes = %w[F5 E6 D7 D9 E10 E12]
+        routes = build_routes(game, corporation, [
+          ['2/3L', connections_from_hexes(hexes)],
+          ['2/3L', connections_from_hexes(hexes)],
+        ])
+
+        expect { routes.last.revenue }.to raise_error(Engine::GameError, 'At least one route must include home token')
+        expect(routes.last.revenue_str).to eq('F5-E6-D7-[D9]-E10-E12')
+      end
+    end
   end
 
   describe 'unique stops' do
