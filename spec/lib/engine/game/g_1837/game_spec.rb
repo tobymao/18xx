@@ -3,6 +3,20 @@
 require 'spec_helper'
 
 describe Engine::Game::G1837::Game do
+  describe 'start packet auction' do
+    it 'lets a player who passed before an auction bid in it' do
+      game = Engine::Game::G1837::Game.new(%w[a b c], seed: 1)
+      a, b, c = game.players
+      c.spend(10, game.bank)
+
+      game.process_action(Engine::Action::Pass.new(a))
+      game.process_action(Engine::Action::Pass.new(b))
+      game.process_action(Engine::Action::Bid.new(c, company: game.company_by_id('KK1'), price: c.cash))
+
+      expect(game.round.current_entity).to eq(a)
+    end
+  end
+
   describe '231580' do
     it 'offers upgrades for a tile whose track reaches the removed Italian border' do
       game = fixture_at_action(635, clear_cache: true)
