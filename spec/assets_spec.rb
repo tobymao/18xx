@@ -500,6 +500,22 @@ describe 'Assets' do
       expect(htmls.last).to include('translate(-13 -13)"><g transform="translate(60 0)">')
     end
 
+    it 'keeps the 18ESP L96 mine symbol clear of the revenue circle' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_esp'
+        game = Engine::Game::G18ESP::Game.new(%w[Alice Bob Carol], id: 1, seed: 1)
+        tile = game.tile_by_id('L96-0').dup
+        hex = Engine::Hex.new('A1', layout: :flat, tile: tile)
+        View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+      RUBY
+      html = subject.context(['18ESP']).eval(Opal.compile(script))
+
+      expect(html).to include(
+        '<g transform="translate(20.09 11.6)"><g transform="rotate(390)">'\
+        '<g transform="translate(38 0) rotate(0)"><text class="tile__text" transform="scale(1.5), rotate(-390)">⚒'
+      )
+    end
+
     it 'renders the 18OE map and market with a supported player count' do
       expect(render(titles: ['18OE'], app_route: '/map/18OE')).not_to include('Loading game: 18OE')
       expect(render(titles: ['18OE'], app_route: '/market/18OE')).not_to include('Loading game: 18OE')
