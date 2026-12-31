@@ -15,6 +15,13 @@ module Engine
             ACTIONS
           end
 
+          def auto_actions(entity)
+            return if @round.steps.any? { |step| step.is_a?(G18ESP::Step::Acquire) && step.acted }
+            return unless @game.check_for_destination_connection?(entity)
+
+            [Engine::Action::DestinationConnection.new(entity, corporations: [entity])]
+          end
+
           def blocks?
             false
           end
