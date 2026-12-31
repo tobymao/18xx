@@ -121,13 +121,9 @@ module Engine
             return false if @game.mill_hex?(hex)
             return false if @game.ski_hex?(hex)
 
-            ability = abilities(entity)
-            return false unless ability
+            return false if !get_tile_lay(entity) || @round.num_laid_track.positive?
 
-            tile_lay = get_tile_lay(entity)
-            return false if !tile_lay || !tile_lay[:lay] || @round.num_laid_track.positive?
-
-            hex.all_neighbors.keys if ability.hexes.include?(hex.id) && @game.graph.connected_hexes(entity.owner)[hex]
+            hex.all_neighbors.keys if abilities(entity).hexes.include?(hex.id) && @game.graph.connected_hexes(entity.owner)[hex]
           end
 
           def potential_tiles_coal_company(entity, _hex)
@@ -211,8 +207,7 @@ module Engine
             raise GameError, "Cannot lay Rockport Coal Mine in Paper Mill hex #{hex.id}" if @game.mill_hex?(hex)
             raise GameError, "Cannot lay Rockport Coal Mine in Ski Haus hex #{hex.id}" if @game.ski_hex?(hex)
 
-            tile_lay = get_tile_lay(action.entity)
-            raise GameError, 'Cannot lay coal company now' if !tile_lay || !tile_lay[:lay] || @round.num_laid_track.positive?
+            raise GameError, 'Cannot lay coal company now' if !get_tile_lay(action.entity) || @round.num_laid_track.positive?
 
             lay_tile_action(action)
             @round.num_laid_track += 1
