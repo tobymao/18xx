@@ -159,7 +159,7 @@ module Engine
             G1817::Step::Loan,
             G1817::Step::SpecialTrack,
             G1817::Step::Assign,
-            Engine::Step::HomeToken,
+            G1817::Step::HomeToken,
             G1817::Step::Track,
             Engine::Step::Token,
             Engine::Step::Route,
@@ -175,7 +175,7 @@ module Engine
 
           G1817::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
-            Engine::Step::HomeToken,
+            G1817::Step::HomeToken,
             G1817DE::Step::BuySellParShares,
           ])
         end

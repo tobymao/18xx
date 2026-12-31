@@ -395,6 +395,10 @@ module Engine
           entity&.capitalization == :incremental ? 'Treasury' : 'IPO'
         end
 
+        def can_buy_treasury_shares?
+          true
+        end
+
         def setup
           # Possibly remove from map icons belonging to closed companies
           @removed_companies.each { |c| close_cleanup(c) }
@@ -689,6 +693,7 @@ module Engine
 
           @sj.tokens.each { |t| t.type = :neutral }
           @sj_tokens_passable = true
+          clear_graph
         end
 
         def make_sj_tokens_impassable
@@ -696,6 +701,7 @@ module Engine
 
           @sj.tokens.each { |t| t.type = :blocking }
           @sj_tokens_passable = false
+          clear_graph
         end
 
         def require_automa_trains(entity)

@@ -10,6 +10,8 @@ require_relative 'tiles'
 require_relative 'stock_market'
 require_relative 'round/stock'
 require_relative 'round/operating'
+require_relative 'round/voting'
+require_relative 'round/final_resolution'
 require_relative 'step/buy_sell_par_shares'
 require_relative 'step/choose_factions'
 require_relative 'step/choose_influence'
@@ -17,11 +19,18 @@ require_relative 'step/track'
 require_relative 'step/home_token'
 require_relative 'step/token'
 require_relative 'step/intervention'
+require_relative 'step/pre_turmoil_influence'
+require_relative 'step/turmoil_station_loss'
 require_relative 'step/first_operating_faction'
+require_relative 'step/first_voting_faction'
+require_relative 'step/proposal'
+require_relative 'step/vote'
 require_relative 'step/faction_action'
 require_relative 'step/faction_dividend'
 require_relative 'step/exchange'
 require_relative 'step/special_choose'
+require_relative 'step/favor'
+require_relative 'step/buy_train'
 require_relative 'step/buy_cert'
 require_relative 'step/dividend'
 require_relative 'step/special_track'
@@ -59,15 +68,7 @@ module Engine
           { lay: :not_if_upgraded, upgrade: false },
         ].freeze
 
-        GAME_END_CHECK = { bank: :full_or, custom: :one_more_full_or_set }.freeze
-
-        GAME_END_REASONS_TEXT = Base::GAME_END_REASONS_TEXT.merge(
-          custom: 'First D train is purchased'
-        )
-
-        GAME_END_REASONS_TIMING_TEXT = Base::GAME_END_REASONS_TIMING_TEXT.merge(
-          one_more_full_or_set: 'Finish current OR, then 1 more full set (SR + Voting + ORs)'
-        )
+        GAME_END_CHECK = { bank: :full_or }.freeze
 
         EBUY_OWNER_MUST_HELP = false
 
@@ -210,7 +211,7 @@ module Engine
             price: 1100,
             num: 'unlimited',
             available_on: '6',
-            discount: { '4' => 300, '5' => 300, '6' => 300, '4◆' => 300, '5◆' => 300, '6◆' => 300 },
+            discount: { '4' => 300, '5' => 300, '6' => 300 },
             events: [{ 'type' => 'turmoil' }],
           },
         ].freeze
@@ -222,24 +223,12 @@ module Engine
           '5' => 'The Queen',
           '6' => 'Nightmare',
           'D' => 'Silver Bullet',
-          '2◆' => 'Hope ◆',
-          '3◆' => 'Long John ◆',
-          '4◆' => 'Ice Breaker ◆',
-          '5◆' => 'The Queen ◆',
-          '6◆' => 'Nightmare ◆',
-          'D◆' => 'Silver Bullet ◆',
         }.freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
           'parliament_opens' => ['Parliament Opens', 'Factions become available in the next Stock Round'],
           'turmoil' => ['Turmoil', 'Political turmoil — consequences depend on Parliament state'],
           'blizzard' => ['Blizzard', 'Yellow tiles on marked hexes are removed; isolated stations are eliminated'],
-        ).freeze
-
-        STATUS_TEXT = Base::STATUS_TEXT.merge(
-          'parliament_opens' => ['Parliament Opens', 'Factions are available for purchase'],
-          'turmoil' => ['Turmoil', 'Political turmoil triggered'],
-          'blizzard' => ['Blizzard', 'Blizzard event active — marked yellow tiles removed'],
         ).freeze
 
         FACTION_NAMES = {
@@ -279,6 +268,22 @@ module Engine
 
         TURMOIL_INFLUENCE_LEVEL = 2
 
+        TURMOIL_FAVOR_LEVEL = 3
+
+        BLIZZARD_ICON = 'blizzard'
+        NEW_LONDON_LABEL = 'NL'
+        NORTH_ICON = 'N'
+        SOUTH_ICON = 'S'
+        EAST_ICON = 'E'
+        NORTH_SOUTH_BONUS = 50
+        EAST_BONUS = 70
+        SUPPORTER_BYPASS_MARK = '◆'
+
+        SUPPORTER_BYPASS_CHOICE = 'diamond'
+        FINAL_INFLUENCE_PER_TOKEN = 4
+
+        BLIZZARD_SURVIVING_COLORS = %i[green brown gray].freeze
+
         REGULATIONS = {
           'R1' => 'Track Laying',
           'R2' => 'Track Upgrade',
@@ -290,9 +295,28 @@ module Engine
         NORMAL = 1
         TIGHT = 2
 
+        REGULATION_SETTINGS = %w[Loose Normal Tight].freeze
+
+        REGULATION_EFFECTS = {
+          'R1' => ['£0 + £0', '£0 + £20', '£20 + £20'],
+          'R2' => ['£0 any', '£20 plain / £0 city', '£20 any'],
+          'R3' => ['70%', '60%', '50%'],
+          'R4' => ['-2 / -3', '-2 / -4', '-3 / -4'],
+        }.freeze
+
         REGULATION_COST = 20
 
         R3_OWNERSHIP_LIMITS = [70, 60, 50].freeze
+
+        MAX_FAVORS = 5
+
+        FAVOR_AMOUNT = 100
+
+        FAVOR_PENALTY_WITH_INFLUENCE = [2, 2, 3].freeze
+
+        FAVOR_PENALTY_WITHOUT_INFLUENCE = [3, 4, 4].freeze
+
+        FAVOR_WITHOUT_INFLUENCE = 'none'
 
         NO_CERT_LIMIT_OWNERSHIP = 100
 
@@ -328,32 +352,73 @@ module Engine
         }.freeze
 
         def end_now?(after)
-          @bank_broken_trigger ||= true if after == :full_or && @bank.broken?
+          return true if @round.is_a?(GFrost1831::Round::FinalResolution)
 
           super
         end
 
-        def game_end_check_custom?
-          @d_train_bought
+        def end_game!(game_end_reason)
+          return super if %i[manually_ended dnf].include?(game_end_reason)
+          return if start_final_resolution!
+
+          move_final_influence!
+          convert_final_influence!
+          super
         end
 
-        def game_end_check_values
-          { bank: :full_or }
+        def start_final_resolution!
+          return false if @final_resolution
+
+          @final_resolution = true
+          @log << '-- Final Resolution --'
+          @log << '-- Event: Endgame Turmoil! --'
+          start_turmoil!
+          return false if !turmoil_player && !turmoil_station_loss?
+
+          @round = GFrost1831::Round::FinalResolution.new(self, [
+            GFrost1831::Step::PreTurmoilInfluence,
+            GFrost1831::Step::TurmoilStationLoss,
+          ])
+          true
+        end
+
+        def move_final_influence!
+          @corporations.reject { |c| faction?(c) || c.closed? }.each do |corporation|
+            corporation_influence(corporation).each do |faction_sym, count|
+              next unless count.positive?
+
+              @faction_influence[faction_sym] += count
+              @log << "#{corporation.name} moves #{count} Influence to #{faction_display_name(faction_sym)}"
+            end
+            @corporation_influence[corporation.id] = {}
+          end
+        end
+
+        def convert_final_influence!
+          factions.each do |faction|
+            tokens = [(faction_influence(faction.id).to_f / self.class::FINAL_INFLUENCE_PER_TOKEN).floor,
+                      faction.tokens_available].min
+            next unless tokens.positive?
+
+            influence = faction_influence(faction.id)
+            tokens.times { @stock_market.move_right(faction) }
+            @log << "#{faction.full_name} has #{influence} Influence and converts into #{tokens} "\
+                    "token#{'s' unless tokens == 1}. #{faction.name}'s value increases to "\
+                    "#{format_currency(faction.share_price.price)}"
+          end
+        end
+
+        def info_train_name(train)
+          thematic = self.class::TRAIN_NAMES[train.name]
+          thematic ? "#{super} (#{thematic})" : super
         end
 
         def game_ending_description
           reason, after = game_end_check
-          return unless after
+          return if !after || reason != :bank
+          return "Game ends at conclusion of OR #{@turn}.#{operating_rounds}" if @round.is_a?(Engine::Round::Operating)
 
-          if @d_train_bought && @final_turn
-            "Game ends at conclusion of OR #{@final_turn}.#{@phase.operating_rounds}"
-          elsif reason == :bank
-            if @round.is_a?(Engine::Round::Operating)
-              "Game ends at conclusion of OR #{@turn}.#{operating_rounds}"
-            else
-              'Game ends at conclusion of the next full OR set'
-            end
-          end
+          'Game ends at conclusion of the next full OR set'
         end
 
         def share_price_changed(entity, from)
@@ -417,6 +482,137 @@ module Engine
           move_government(faction.id)
         end
 
+        def supporter_bypass?(train)
+          @supporter_bypass_trains.key?(train.id)
+        end
+
+        def supporter_bypass_options(corporation)
+          factions = corporation_factions(corporation).select { |f| corporation_influence_for(corporation, f).positive? }
+          corporation.trains.reject { |train| supporter_bypass?(train) }.uniq(&:name).product(factions)
+        end
+
+        def supporter_bypass_choice(train, faction_sym)
+          "#{self.class::SUPPORTER_BYPASS_CHOICE}_#{train.id}_#{faction_sym}"
+        end
+
+        def supporter_bypass_label(faction_sym)
+          "Influence by #{faction_display_name(faction_sym)}"
+        end
+
+        def supporter_bypass_choices(corporation)
+          supporter_bypass_options(corporation).to_h do |train, faction_sym|
+            [supporter_bypass_choice(train, faction_sym),
+             "#{train.name} → #{train.name}#{self.class::SUPPORTER_BYPASS_MARK}: #{supporter_bypass_label(faction_sym)}"]
+          end
+        end
+
+        def move_influence_to_train!(corporation, choice)
+          available = supporter_bypass_choices(corporation).key?(choice)
+          raise GameError, "#{corporation.name} cannot use that Supporter Bypass" unless available
+
+          _, train_id, faction_sym = choice.split('_')
+          train = corporation.trains.find { |t| t.id == train_id }
+          @corporation_influence[corporation.id][faction_sym] -= 1
+          @supporter_bypass_trains[train.id] = faction_sym
+          @log << "#{corporation.name} moves 1 #{faction_display_name(faction_sym)} Influence onto a #{train.name}-train "\
+                  '(Supporter Bypass)'
+        end
+
+        def trains_str(corporation)
+          return super if corporation.trains.none? { |train| supporter_bypass?(train) }
+
+          [corporation.trains.map { |train| supporter_bypass_name(train) }.join(' ')]
+        end
+
+        def supporter_bypass_name(train)
+          supporter_bypass?(train) ? "#{train.name}#{self.class::SUPPORTER_BYPASS_MARK}" : train.name
+        end
+
+        def check_connected(route, corporation)
+          return super unless supporter_bypass?(route.train)
+
+          factions = corporation_factions(corporation)
+          connected = route.ordered_paths.each_cons(2).all? do |a, b|
+            a.connects_to?(b, corporation) || bypasses_supporter_city?(a, b, factions)
+          end
+          raise GameError, 'Route is not connected' unless connected
+        end
+
+        def bypasses_supporter_city?(path, next_path, factions)
+          [path.a, path.b].any? do |part|
+            part.city? && next_path.nodes.include?(part) &&
+              part.tokens.any? { |token| token && factions.include?(token.corporation.id) }
+          end
+        end
+
+        def graph_for_entity(entity)
+          return super unless supporter_bypass_routes?(entity)
+
+          @supporter_bypass_graph ||= Graph.new(self, no_blocking: true)
+        end
+
+        def supporter_bypass_routes?(entity)
+          return false if @finding_route_step || !entity.corporation? || entity.trains.none? { |t| supporter_bypass?(t) }
+
+          route_step_active?
+        end
+
+        def route_step_active?
+          @finding_route_step = true
+          @round.active_step.is_a?(Engine::Step::Route)
+        ensure
+          @finding_route_step = false
+        end
+
+        def clear_graph
+          super
+          @supporter_bypass_graph&.clear
+        end
+
+        def clear_graph_for_entity(entity)
+          super
+          @supporter_bypass_graph&.clear
+        end
+
+        def check_other(route)
+          hex = route.visited_stops.map(&:hex).group_by(&:itself).find { |_, visits| visits.size > 1 }&.first
+          raise GameError, "Route cannot stop twice in #{hex.name}" if hex
+        end
+
+        def revenue_for(route, stops)
+          super + route_bonuses(stops).sum { |_, amount| amount }
+        end
+
+        def revenue_str(route)
+          [super, *route_bonuses(route.visited_stops).map { |name, amount| "#{name}(+#{amount})" }].join(' + ')
+        end
+
+        def route_bonuses(stops)
+          hexes = stops.map(&:hex)
+          return [] if hexes.none? { |hex| hex.tile.label.to_s == self.class::NEW_LONDON_LABEL }
+
+          bonuses = []
+          if route_region?(hexes, self.class::NORTH_ICON) && route_region?(hexes, self.class::SOUTH_ICON)
+            bonuses << ['S-NL-N', self.class::NORTH_SOUTH_BONUS]
+          end
+          east = hexes.count { |hex| region_hexes(self.class::EAST_ICON).include?(hex) }
+          bonuses << ['NL-E', self.class::EAST_BONUS * east] if east.positive?
+          bonuses
+        end
+
+        def route_region?(hexes, icon)
+          hexes.intersect?(region_hexes(icon))
+        end
+
+        def region_hexes(icon)
+          @region_hexes ||= {}
+          @region_hexes[icon] ||= begin
+            marked = @hexes.select { |hex| hex.tile.icons.any? { |i| i.name == icon } }
+            groups = marked.flat_map { |hex| hex.tile.offboards.flat_map(&:groups) }
+            @hexes.select { |hex| marked.include?(hex) || hex.tile.offboards.any? { |o| o.groups.intersect?(groups) } }
+          end
+        end
+
         def new_london_route_icon(hex)
           hex.tile.icons.find { |icon| icon.name == self.class::INFLUENCE_ICON }
         end
@@ -438,7 +634,7 @@ module Engine
             return
           end
 
-          choice = { corporation: corporation, factions: available, reason: reason, place: place }
+          choice = { corporation: corporation, factions: available, reason: reason, place: place, moves_government: !turmoil? }
           @log << "#{corporation.name} gains 1 Influence (#{influence_reason_text(choice)})"
           @pending_influence_queue << choice
           @round&.clear_cache!
@@ -455,7 +651,7 @@ module Engine
 
         def resolve_influence_choice!(faction_sym)
           choice = @pending_influence_queue.shift
-          apply_faction_influence!(choice[:corporation], faction_sym)
+          apply_faction_influence!(choice[:corporation], faction_sym, moves_government: choice[:moves_government])
           execute_deferred_turmoil! if choice[:reason] == :d_train
         end
 
@@ -463,7 +659,7 @@ module Engine
           corporation_influence_for(corporation, faction_sym) < corporation_influence_limit
         end
 
-        attr_reader :government_marker, :intervention, :regulations
+        attr_reader :government_marker, :intervention, :regulations, :voting_regulation
 
         FACTION_TREASURY = 500
 
@@ -486,13 +682,28 @@ module Engine
           @pending_faction_choices = []
           @pending_influence_queue = []
           @deferred_turmoil = false
+          @turmoil = false
+          @turmoil_players = nil
+          @turmoil_station_loss = nil
+          @blizzard_eliminations = []
           @intervention = nil
           @first_operating_faction = nil
           @intervention_certificates = Hash.new(0)
           @intervention_cards_given = 0
           @corporations_removed = 0
+          @favors_used = Hash.new(0)
+          @favors_this_or = Hash.new(0)
+          @supporter_bypass_trains = {}
 
           setup_use_influence
+          setup_favor
+          setup_parliament_track
+        end
+
+        def setup_favor
+          @favor_company = Engine::Company.new(**self.class::FAVOR_COMPANY)
+          @companies << @favor_company
+          update_cache(:companies)
         end
 
         def setup_use_influence
@@ -576,9 +787,11 @@ module Engine
           end
 
           influence = corporation_influence(corporation)
-          corporation_factions(corporation).map do |f|
+          rows = corporation_factions(corporation).map do |f|
             ["#{faction_display_name(f)}: #{influence[f] || 0}/#{corporation_influence_limit}", '']
           end
+          rows << ["Favors: #{favors_used(corporation)}/#{self.class::MAX_FAVORS}", ''] if favors_used(corporation).positive?
+          rows
         end
 
         def float_corporation(corporation)
@@ -622,7 +835,7 @@ module Engine
           @faction_support_pool.delete_at(@faction_support_pool.index(faction_sym))
         end
 
-        def apply_faction_influence!(corporation, faction_sym)
+        def apply_faction_influence!(corporation, faction_sym, moves_government: true)
           @corporation_factions[corporation.id] ||= []
           @corporation_factions[corporation.id] << faction_sym unless @corporation_factions[corporation.id].include?(faction_sym)
 
@@ -638,7 +851,7 @@ module Engine
 
           @corporation_influence[corporation.id][faction_sym] += 1
           faction_influence_gain!(faction_sym)
-          move_government(faction_sym)
+          move_government(faction_sym) if moves_government
         end
 
         def support_factions!(corporation, factions)
@@ -679,7 +892,8 @@ module Engine
 
         def after_buy_company(player, company, _price)
           abilities(company, :shares) do |ability|
-            ability.shares.reject(&:president).each do |share|
+            ability.shares.each do |share|
+              share.corporation.par_pending = true if share.president && !share.corporation.floated?
               share_pool.buy_shares(player, share, exchange: :free)
             end
           end
@@ -788,8 +1002,48 @@ module Engine
                                       sold_out_top_row_movement: self.class::SOLD_OUT_TOP_ROW_MOVEMENT)
         end
 
+        def next_round!
+          return super if !@round.is_a?(GFrost1831::Round::Voting) && !voting_round_next?
+
+          @round =
+            if @round.is_a?(GFrost1831::Round::Voting)
+              new_operating_round
+            else
+              @operating_rounds = @phase.operating_rounds
+              reorder_players
+              new_voting_round
+            end
+        end
+
+        def voting_round_next?
+          @round.is_a?(Engine::Round::Stock) && parliament_open? && !founded_factions.empty?
+        end
+
+        def new_voting_round
+          @log << "-- #{round_description('Voting')} --"
+          setup_voting
+          voting_round
+        end
+
+        def setup_voting
+          @first_voting_faction = governing_faction_sym
+          @proposal_index = 0
+          @locked_regulations = []
+          @voting_regulation = nil
+        end
+
+        def voting_round
+          GFrost1831::Round::Voting.new(self, [
+            GFrost1831::Step::FirstVotingFaction,
+            GFrost1831::Step::SpecialChoose,
+            GFrost1831::Step::Proposal,
+            GFrost1831::Step::Vote,
+          ])
+        end
+
         def new_operating_round(round_num = 1)
           @first_operating_faction = governing_faction_sym
+          @favors_this_or = Hash.new(0)
           super
         end
 
@@ -797,12 +1051,15 @@ module Engine
           GFrost1831::Round::Operating.new(self, [
             Engine::Step::Bankrupt,
             GFrost1831::Step::HomeToken,
+            GFrost1831::Step::PreTurmoilInfluence,
+            GFrost1831::Step::TurmoilStationLoss,
             GFrost1831::Step::Intervention,
             GFrost1831::Step::FirstOperatingFaction,
             GFrost1831::Step::FactionAction,
             GFrost1831::Step::FactionDividend,
             GFrost1831::Step::ChooseInfluence,
             GFrost1831::Step::SpecialChoose,
+            GFrost1831::Step::Favor,
             GFrost1831::Step::SpecialTrack,
             Engine::Step::BuyCompany,
             GFrost1831::Step::Track,
@@ -810,13 +1067,153 @@ module Engine
             Engine::Step::Route,
             GFrost1831::Step::Dividend,
             Engine::Step::DiscardTrain,
-            Engine::Step::BuyTrain,
+            GFrost1831::Step::BuyTrain,
             [Engine::Step::BuyCompany, { blocks: true }],
           ], round_num: round_num)
         end
 
+        def favor?(company)
+          company == @favor_company
+        end
+
+        def assign_favor!(operator)
+          @favor_company.owner = faction?(operator) ? nil : operator
+        end
+
+        def after_end_of_operating_turn(_operator)
+          @favor_company.owner = nil
+        end
+
+        def favors_used(corporation)
+          @favors_used[corporation.id]
+        end
+
+        def favors_this_or(corporation)
+          @favors_this_or[corporation.id]
+        end
+
+        def can_request_favor?(corporation)
+          return false if available_favor_factions.empty?
+          return true if forced_train_purchase?(corporation)
+
+          favors_this_or(corporation).zero? && favors_used(corporation) < self.class::MAX_FAVORS
+        end
+
+        def available_favor_factions
+          factions.select { |f| f.cash >= self.class::FAVOR_AMOUNT && f.tokens_available.positive? }
+        end
+
+        def forced_train_purchase?(corporation)
+          must_buy_train?(corporation) && corporation.cash < cheapest_depot_train_price
+        end
+
+        def forced_favor?(corporation)
+          favors_this_or(corporation).positive? && forced_train_purchase?(corporation)
+        end
+
+        def depot_only_train_purchase?(corporation)
+          must_buy_train?(corporation) && favors_this_or(corporation) >= 2
+        end
+
+        def cheapest_depot_train_price
+          @depot.min_depot_train&.price || 0
+        end
+
+        def favor_market_penalty(with_influence)
+          penalties = with_influence ? self.class::FAVOR_PENALTY_WITH_INFLUENCE : self.class::FAVOR_PENALTY_WITHOUT_INFLUENCE
+          penalties[regulation_value('R4')]
+        end
+
+        def price_movement_chart
+          [
+            %w[Condition Movement],
+            ['Dividends equal to or greater than the share price', '1 →'],
+            ['Dividends above £0 but lower than the share price', 'No change'],
+            ['Withholding dividends', '1 ←'],
+            ['Each share sold by a player', '1 ↓'],
+            ['Sold Out at the end of the SR', '1 ↑'],
+            ['Main Supporter of the Governing Faction during Turmoil', '1 →'],
+            ['Main Supporter of the Opposing Faction during Turmoil', '1 ←'],
+            ['Faction Favor, sending Influence', "#{favor_market_penalty(true)} ←"],
+            ['Faction Favor, without Influence', "#{favor_market_penalty(false)} ←"],
+          ]
+        end
+
+        def favor_choices(corporation)
+          return {} unless can_request_favor?(corporation)
+
+          available_favor_factions.each_with_object({}) do |faction, choices|
+            corporation_factions(corporation).each do |influence|
+              next unless corporation_influence_for(corporation, influence).positive?
+
+              choices["#{faction.id}:#{influence}"] =
+                "Spend #{faction_display_name(influence)} Influence (←#{favor_market_penalty(true)})"
+            end
+            choices["#{faction.id}:#{self.class::FAVOR_WITHOUT_INFLUENCE}"] =
+              "Without spending Influence (←#{favor_market_penalty(false)})"
+          end
+        end
+
+        def favor_choices_by_faction(corporation)
+          choices = favor_choices(corporation)
+          available_favor_factions.each_with_object({}) do |faction, by_faction|
+            faction_choices = choices.select { |choice, _| choice.start_with?("#{faction.id}:") }
+            by_faction[faction] = faction_choices unless faction_choices.empty?
+          end
+        end
+
+        def forced_favor_help(corporation)
+          return '' unless forced_favor?(corporation)
+
+          "Forced Favor: #{corporation.name} must buy a train (#{format_currency(cheapest_depot_train_price)})"
+        end
+
+        def grant_favor!(corporation, choice)
+          raise GameError, "#{choice} is not an available Favor" unless favor_choices(corporation).include?(choice)
+
+          faction_id, influence = choice.split(':')
+          faction = faction_by_id(faction_id)
+          with_influence = influence != self.class::FAVOR_WITHOUT_INFLUENCE
+
+          faction.spend(self.class::FAVOR_AMOUNT, corporation)
+          @log << "#{corporation.name} receives Favor (#{format_currency(self.class::FAVOR_AMOUNT)}) from #{faction.name}"
+          give_favor_influence!(corporation, faction, influence) if with_influence
+          move_faction_right!(faction)
+          move_favor_penalty!(corporation, favor_market_penalty(with_influence))
+
+          @favors_used[corporation.id] += 1
+          @favors_this_or[corporation.id] += 1
+        end
+
+        def give_favor_influence!(corporation, faction, influence)
+          @corporation_influence[corporation.id][influence] -= 1
+          @log << if faction_influence_gain!(faction.id)
+                    "#{corporation.name} sends Influence from #{influence} to #{faction.name}"
+                  else
+                    "#{corporation.name} sends Influence (#{faction.name} at limit, Influence returned)"
+                  end
+        end
+
+        def move_favor_penalty!(corporation, spaces)
+          from = corporation.share_price
+          spaces.times do
+            @stock_market.move(corporation, @stock_market.left(corporation, corporation.share_price.coordinates), force: true)
+          end
+          log_share_price(corporation, from)
+        end
+
+        def exhausted?(corporation)
+          forced_train_purchase?(corporation) && !can_request_favor?(corporation)
+        end
+
+        def exhaust!(corporation)
+          raise GameError, "#{corporation.name} is not exhausted" unless exhausted?(corporation)
+
+          start_intervention!(corporation)
+        end
+
         def close_corporations_in_close_cell!
-          return if @intervention
+          return if @intervention || @turmoil_players || @turmoil_station_loss
 
           corporation = @corporations.find { |c| !faction?(c) && !c.closed? && c.share_price&.type == :close }
           return unless corporation
@@ -875,6 +1272,7 @@ module Engine
         def action_processed(action)
           repay_player_loans!
           super
+          remove_blizzard_corporations!
         end
 
         def repay_player_loans!
@@ -936,11 +1334,88 @@ module Engine
           corporation = @intervention[:corporation]
           @intervention = nil
           give_intervention_cards!(corporation.owner)
+          remove_corporation!(corporation)
+        end
+
+        def remove_corporation!(corporation)
           @corporation_influence.delete(corporation.id)
           @corporation_factions.delete(corporation.id)
+          @favors_used.delete(corporation.id)
           @log << "#{corporation.name} is removed from the game"
           close_corporation(corporation, quiet: true)
           corporation_removed!
+        end
+
+        def event_blizzard!
+          @log << '-- Event: Blizzard! --'
+          hexes = blizzard_hexes
+          stations = hexes.flat_map { |hex| blizzard_stations(hex) }
+          removed = hexes.select { |hex| clear_blizzard!(hex) }
+          destroyed = stations.map { |token| destroy_blizzard_station!(token) }
+          @log << "Tiles removed: #{removed.map(&:name).join(', ')}" unless removed.empty?
+          @log << "Stations/bases destroyed: #{destroyed.join(', ')}" unless destroyed.empty?
+          clear_graph
+
+          @blizzard_eliminations = stations.map(&:corporation).uniq.select do |corporation|
+            !faction?(corporation) && corporation.tokens.none?(&:used)
+          end
+        end
+
+        def blizzard_hexes
+          @hexes.select { |hex| hex.tile.icons.any? { |icon| icon.name == self.class::BLIZZARD_ICON } }
+        end
+
+        def blizzard_stations(hex)
+          return [] if self.class::BLIZZARD_SURVIVING_COLORS.include?(hex.tile.color)
+
+          hex.tile.cities.flat_map(&:tokens).compact
+        end
+
+        def clear_blizzard!(hex)
+          tile = hex.tile
+          yellow = tile.color == :yellow
+          if yellow
+            collected = new_london_route_icon(hex).nil?
+            hex.lay_downgrade(hex.original_tile)
+            @tiles << tile
+            hex.tile.icons.delete(new_london_route_icon(hex)) if collected
+          end
+          hex.tile.icons.reject! { |icon| icon.name == self.class::BLIZZARD_ICON }
+          yellow
+        end
+
+        def destroy_blizzard_station!(token)
+          corporation = token.corporation
+          hex = token.city.hex
+          corporation.bases_lost += 1 if faction?(corporation)
+          token.destroy!
+          "#{corporation.name} (#{hex.name})"
+        end
+
+        def blizzard_eliminated?(corporation)
+          @blizzard_eliminations.include?(corporation)
+        end
+
+        def crowded_corps
+          super.reject { |corporation| corporation.closed? || blizzard_eliminated?(corporation) }
+        end
+
+        def remove_blizzard_corporations!
+          return if @blizzard_eliminations.empty?
+
+          round_finished = @round.finished?
+          @blizzard_eliminations.each do |corporation|
+            @log << "#{corporation.name} has no stations left after the Blizzard"
+            remove_corporation!(corporation)
+          end
+          @blizzard_eliminations = []
+          skip_entity_without_actions! unless round_finished
+        end
+
+        def skip_entity_without_actions!
+          @round.clear_cache!
+          @round.skip_steps
+          @round.next_entity! unless @round.active_step
         end
 
         def give_intervention_cards!(player)
@@ -980,10 +1455,12 @@ module Engine
         def event_parliament_opens!
           @log << "-- Event: New London's Parliament opens! --"
           @parliament_open = true
+          factions.each { |faction| faction.ipoed = true }
+        end
 
+        def setup_parliament_track
           start_price = stock_market.market[FACTION_ROW].find { |p| p&.price == FACTION_START_PRICE }
           factions.each do |faction|
-            faction.ipoed = true
             faction.par_price = start_price
             faction.share_price = start_price
             start_price.corporations << faction
@@ -1003,7 +1480,15 @@ module Engine
         end
 
         def faction_operating_order
-          start = faction_order.index(@first_operating_faction) || 0
+          founded_factions_from(@first_operating_faction)
+        end
+
+        def faction_voting_order
+          founded_factions_from(@first_voting_faction)
+        end
+
+        def founded_factions_from(first_faction)
+          start = faction_order.index(first_faction) || 0
           faction_order.rotate(start).filter_map { |sym| founded_factions.find { |f| f.id == sym } }
         end
 
@@ -1011,7 +1496,11 @@ module Engine
           @first_operating_faction.nil? && founded_factions.size > 1
         end
 
-        def first_operating_faction_chooser
+        def first_voting_faction_pending?
+          @first_voting_faction.nil? && founded_factions.size > 1
+        end
+
+        def first_faction_chooser
           @players.reject(&:bankrupt).first
         end
 
@@ -1109,6 +1598,11 @@ module Engine
         def choose_first_operating_faction!(player, faction)
           @first_operating_faction = faction.id
           @log << "#{player.name} chooses #{faction.full_name} as the first Faction of the Operating Round"
+        end
+
+        def choose_first_voting_faction!(player, faction)
+          @first_voting_faction = faction.id
+          @log << "#{player.name} chooses #{faction.full_name} as the first Faction of the Voting Round"
         end
 
         def sold_shares_destination(corporation)
@@ -1211,13 +1705,47 @@ module Engine
             return
           end
 
-          execute_turmoil_consequences!
+          start_turmoil!
         end
 
         def execute_deferred_turmoil!
           return unless @deferred_turmoil
 
           @deferred_turmoil = false
+          start_turmoil!
+        end
+
+        def start_turmoil!
+          players = @players.reject { |player| use_influence_choices(player).empty? }
+          return execute_turmoil_consequences! if players.empty?
+
+          @turmoil_players = players
+
+          @log << 'Players with Influence may allocate before consequences are calculated.'
+          @round&.clear_cache!
+        end
+
+        def turmoil_player
+          @turmoil_players&.first
+        end
+
+        def use_turmoil_influence!(player, choice)
+          raise GameError, "#{choice} is not available" unless use_influence_choices(player).include?(choice)
+
+          use_player_influence!(player, choice)
+          finish_turmoil_influence!(player) if use_influence_choices(player).empty?
+        end
+
+        def pass_turmoil_influence!(player)
+          @log << "#{player.name} passes on using Influence"
+          finish_turmoil_influence!(player)
+        end
+
+        def finish_turmoil_influence!(player)
+          @turmoil_players.delete(player)
+          return unless @turmoil_players.empty?
+
+          @turmoil_players = nil
           execute_turmoil_consequences!
         end
 
@@ -1232,16 +1760,277 @@ module Engine
           level = ParliamentMovement.polarization_level(*@government_marker)
           @log << "Government: #{faction_display_name(governing)} (Level #{level})"
           @log << "Opposition: #{faction_display_name(opposition)}"
+
+          government_supporter = main_supporter(governing)
+          opposition_supporter = main_supporter(opposition)
+          @turmoil = true
+          apply_government_consequences!(faction_by_id(governing), government_supporter, level)
+          apply_opposition_consequences!(faction_by_id(opposition), opposition_supporter, faction_by_id(governing), level)
+          @turmoil = false
+        end
+
+        def turmoil?
+          @turmoil
+        end
+
+        def main_supporter(faction_sym)
+          supporters = operating_order.select do |corporation|
+            !faction?(corporation) && !corporation.closed? && corporation_factions(corporation).include?(faction_sym)
+          end
+          supporters.max_by { |c| [corporation_influence_for(c, faction_sym), -supporters.index(c)] }
+        end
+
+        def apply_government_consequences!(faction, supporter, level)
+          if supporter
+            from = supporter.share_price
+            @log << "#{supporter.name} (Government supporter) gains market value"
+            @stock_market.move_right(supporter)
+            log_share_price(supporter, from)
+          end
           return if level < self.class::TURMOIL_INFLUENCE_LEVEL
 
-          @log << "#{faction_display_name(governing)} gains 1 Influence in Parliament" if faction_influence_gain!(governing)
-          return unless faction_influence_lose!(opposition)
+          @log << if faction_influence_gain!(faction.id)
+                    "#{faction.full_name} gains 1 Influence in Parliament"
+                  else
+                    "#{faction.full_name} at Parliament limit — Influence not gained"
+                  end
+          gain_turmoil_corporation_influence!(supporter, faction) if supporter
+          grant_turmoil_favor!(supporter, faction) if supporter && level >= self.class::TURMOIL_FAVOR_LEVEL
+        end
 
-          @log << "#{faction_display_name(opposition)} loses 1 Influence in Parliament"
+        def apply_opposition_consequences!(faction, supporter, governing, level)
+          if supporter
+            from = supporter.share_price
+            @log << "#{supporter.name} (Opposition supporter) loses market value"
+            @stock_market.move_left(supporter)
+            log_share_price(supporter, from)
+          end
+          return if level < self.class::TURMOIL_INFLUENCE_LEVEL
+
+          @log << if faction_influence_lose!(faction.id)
+                    "#{faction.full_name} loses 1 Influence in Parliament"
+                  else
+                    "#{faction.full_name} has no Influence in Parliament — no loss"
+                  end
+          lose_turmoil_corporation_influence!(supporter, faction) if supporter
+          start_turmoil_station_loss!(supporter, governing) if supporter && level >= self.class::TURMOIL_FAVOR_LEVEL
+        end
+
+        def gain_turmoil_corporation_influence!(corporation, faction)
+          unless within_influence_limit?(corporation, faction.id)
+            @log << "#{corporation.name} has reached the limit of #{corporation_influence_limit} Influence for "\
+                    "#{faction.full_name} (discarded)"
+            return
+          end
+
+          add_corporation_influence!(corporation, faction.id)
+          @log << "#{corporation.name} gains 1 Influence (#{faction.full_name})"
+        end
+
+        def lose_turmoil_corporation_influence!(corporation, faction)
+          unless corporation_influence_for(corporation, faction.id).positive?
+            @log << "#{corporation.name} has no Influence for #{faction.full_name} — no loss"
+            return
+          end
+
+          @corporation_influence[corporation.id][faction.id] -= 1
+          @log << "#{corporation.name} loses 1 Influence (#{faction.full_name})"
+        end
+
+        def grant_turmoil_favor!(corporation, faction)
+          if faction.cash < self.class::FAVOR_AMOUNT
+            @log << "#{faction.full_name} cannot grant a Favor to #{corporation.name} (insufficient Treasury)"
+            return
+          end
+
+          faction.spend(self.class::FAVOR_AMOUNT, corporation)
+          @log << "#{corporation.name} receives Favor (#{format_currency(self.class::FAVOR_AMOUNT)}) from "\
+                  "#{faction.name} (no market penalty)"
+          move_faction_right!(faction) if faction.tokens_available.positive?
+          @favors_used[corporation.id] += 1
+        end
+
+        def start_turmoil_station_loss!(corporation, faction)
+          return unless turmoil_station_loss_possible?(corporation, faction)
+
+          stations = replaceable_stations(corporation, faction)
+
+          @turmoil_station_loss = { corporation: corporation, faction: faction }
+          replace_turmoil_station!(stations.first) if stations.one?
+          @round&.clear_cache!
+        end
+
+        def turmoil_station_loss_possible?(corporation, faction)
+          count = corporation.tokens.count(&:used)
+          reason = if count < 2
+                     "#{corporation.name} has only #{count} #{count == 1 ? 'station' : 'stations'} — no loss"
+                   elsif !faction.tokens_available.positive?
+                     "#{faction.full_name} has no available markers — no station loss"
+                   elsif replaceable_stations(corporation, faction).empty?
+                     "#{faction.full_name} already has bases in all #{corporation.name}'s cities — no loss"
+                   end
+          @log << reason if reason
+          reason.nil?
+        end
+
+        def turmoil_station_loss?
+          !@turmoil_station_loss.nil?
+        end
+
+        def turmoil_station_loss_corporation
+          @turmoil_station_loss&.dig(:corporation)
+        end
+
+        def turmoil_station_loss_faction
+          @turmoil_station_loss&.dig(:faction)
+        end
+
+        def turmoil_stations
+          return [] unless turmoil_station_loss?
+
+          replaceable_stations(turmoil_station_loss_corporation, turmoil_station_loss_faction)
+        end
+
+        def replaceable_stations(corporation, faction)
+          stations = corporation.tokens.select(&:used)
+          return [] if stations.size < 2 || !faction.tokens_available.positive?
+
+          stations.reject { |token| faction_base_in_hex?(faction, token.city.hex) }
+        end
+
+        def replace_turmoil_station!(token)
+          corporation = turmoil_station_loss_corporation
+          faction = turmoil_station_loss_faction
+          city = token.city
+          @turmoil_station_loss = nil
+          token.destroy!
+          city.place_token(faction, faction.next_base, check_tokenable: false)
+          @log << "#{faction.name} replaces #{corporation.name}'s station on #{city.hex.name} (Turmoil)"
+          move_faction_right!(faction)
+          clear_graph
         end
 
         def regulation_value(regulation_id)
           @regulations[regulation_id][:position]
+        end
+
+        def regulation_setting(regulation_id)
+          self.class::REGULATION_SETTINGS[regulation_value(regulation_id)]
+        end
+
+        def regulation_effect(regulation_id, value = regulation_value(regulation_id))
+          self.class::REGULATION_EFFECTS[regulation_id][value]
+        end
+
+        def voting_help
+          regulations = @regulations.keys.map do |regulation|
+            lock = locked_regulation?(regulation) ? ' 🔒' : ''
+            "#{regulation_title(regulation)}: #{regulation_setting(regulation)} (#{regulation_effect(regulation)})#{lock}"
+          end
+          order = faction_voting_order.map { |faction| "#{faction.name} (#{faction_influence(faction.id)}◆)" }
+          [*regulations, "Voting order: #{order.join(', ')}"]
+        end
+
+        def regulation_label(regulation_id)
+          "#{regulation_id} (#{@regulations[regulation_id][:name]})"
+        end
+
+        def voter_label(faction)
+          "#{faction.owner&.name} (#{faction.name})"
+        end
+
+        def regulation_title(regulation_id)
+          "#{regulation_id}. #{@regulations[regulation_id][:name]}"
+        end
+
+        def regulation_moves(regulation_id)
+          value = regulation_value(regulation_id)
+          [value - 1, value + 1].grep(self.class::LOOSE..self.class::TIGHT).map { |v| self.class::REGULATION_SETTINGS[v] }
+        end
+
+        def available_regulations
+          @regulations.keys - @locked_regulations
+        end
+
+        def locked_regulation?(regulation_id)
+          @locked_regulations.include?(regulation_id)
+        end
+
+        def proposer
+          faction_voting_order[@proposal_index]
+        end
+
+        def proposal_pending?
+          !first_voting_faction_pending? && @voting_regulation.nil? && @proposal_index < faction_voting_order.size
+        end
+
+        def voter
+          voters[@voting_turn % voters.size]
+        end
+
+        def voters
+          faction_voting_order.rotate(@proposal_index)
+        end
+
+        def free_vote?
+          @voting_turn.zero?
+        end
+
+        def can_vote?(faction)
+          faction_influence(faction.id).positive? ||
+            use_influence_choices(faction.owner).include?("#{self.class::FACTION_CHOICE}:#{faction.id}")
+        end
+
+        def propose_regulation!(faction, regulation_id)
+          raise GameError, "#{regulation_id} is not available" unless available_regulations.include?(regulation_id)
+
+          @voting_regulation = regulation_id
+          @voting_turn = 0
+          @voting_passes = 0
+          @log << "#{voter_label(faction)} chooses #{regulation_title(regulation_id)}"
+        end
+
+        def pass_proposal!(faction)
+          @log << "#{voter_label(faction)} passes on proposing"
+          next_proposal!
+        end
+
+        def vote_regulation!(faction, setting)
+          label = regulation_label(@voting_regulation)
+          raise GameError, "#{label} cannot move to #{setting}" unless regulation_moves(@voting_regulation).include?(setting)
+
+          vote = "#{voter_label(faction)} votes #{regulation_title(@voting_regulation)}: "\
+                 "#{regulation_setting(@voting_regulation)} -> #{setting}"
+          if free_vote?
+            @log << vote
+          else
+            raise GameError, "#{faction.name} has no Influence" unless faction_influence(faction.id).positive?
+
+            spend_faction_influence!(faction, 1)
+            @log << "#{vote} (spends 1 Influence)"
+          end
+          direction = self.class::REGULATION_SETTINGS.index(setting) > regulation_value(@voting_regulation) ? :up : :down
+          move_regulation(@voting_regulation, direction)
+          @voting_passes = 0
+          @voting_turn += 1
+        end
+
+        def pass_vote!(faction)
+          @log << "#{voter_label(faction)} #{can_vote?(faction) ? 'maintains' : 'auto-maintains (no influence)'}"
+          @voting_passes += 1
+          @voting_turn += 1
+          lock_regulation! if @voting_passes == voters.size
+        end
+
+        def lock_regulation!
+          @locked_regulations << @voting_regulation
+          @log << "#{regulation_label(@voting_regulation)} is locked at #{regulation_setting(@voting_regulation)}"
+          next_proposal!
+        end
+
+        def next_proposal!
+          @voting_regulation = nil
+          @proposal_index += 1
         end
 
         def move_regulation(regulation_id, direction)

@@ -12,10 +12,12 @@ module Engine
 
           ORIENT_EXPRESS_HELP = '2+2, 3 and 4 trains may be combined into one train to make an Orient Express run. '\
                                 'A combined train must run an Orient Express route; use Undo to cancel a combination.'
-          SEA_HELP = 'Click a city or town across the sea to add a crossing; each sea zone and ferry distance counts '\
-                     "against the train's city limit, less 1 per port token on the route (2 from Phase 7)."
-          POOL_HELP = " Port authorities and Minor H reduce the railroad's total, shared by its trains; "\
-                      'the trains earning most use it first.'
+          SEA_HELP = 'To cross the sea, run to a city or town at a public port (or a private one with your token), '\
+                     'then click a city or town at another port (or its lit port hex). '\
+                     "Each sea zone uses 1 of the train's city limit; ferries are public track and use their distance. "\
+                     'Each port token on the route saves %d.'
+          POOL_HELP = ' Port authorities and Minor H save zones for the whole railroad. '\
+                      'Its trains share them, highest earners first.'
 
           ADD_ON_CHOICE_SEPARATOR = ':'
 
@@ -31,6 +33,11 @@ module Engine
             actions += %w[choose] if @game.train_add_ons(entity).any? { |type| !add_on_choices(entity, type).empty? }
             actions += %w[skip] if @game.loading
             actions
+          end
+
+          def available_hex(entity, hex)
+            graph = @game.graph_for_entity(entity)
+            graph.reachable_hexes(entity)[hex] || graph.usable_port_hexes(entity)[hex]
           end
 
           def auto_actions(entity)
@@ -103,7 +110,8 @@ module Engine
           def help
             base_help = super
             extra = []
-            extra << ORIENT_EXPRESS_HELP if current_entity.type == :major && @game.non_permanent_trains?
+            combined = @round.respond_to?(:combined_trains) && !@round.combined_trains.empty?
+            extra << ORIENT_EXPRESS_HELP if combining_offered?(current_entity) || combined
             extra << sea_help if @game.sea_connectivityable?(current_entity)
             return base_help if extra.empty?
 
@@ -112,7 +120,8 @@ module Engine
 
           def sea_help
             pool = !@game.port_authorities(current_entity).empty? || @game.minor_h_reduction?(current_entity)
-            pool ? SEA_HELP + POOL_HELP : SEA_HELP
+            help = format(SEA_HELP, @game.sea_reduction(@game.phase) || 1)
+            pool ? help + POOL_HELP : help
           end
 
           def round_state

@@ -44,9 +44,11 @@ module View
       def render
         return h(:div, []) if (@layout = @game.layout) == :none
 
-        @hexes = @show_starting_map ? @game.clone([]).hexes : @game.hexes.dup
+        map_game = @show_starting_map ? @game.clone([]) : @game
+        @hexes = map_game.hexes.dup
+        @faded_hexes = map_game.map_faded_hexes
 
-        axes_hexes = @hexes.reject(&:ignore_for_axes)
+        axes_hexes = (@hexes + @faded_hexes).reject(&:ignore_for_axes)
         @cols = compute_axes(axes_hexes.map(&:x))
         @rows = compute_axes(axes_hexes.map(&:y))
 
@@ -86,6 +88,18 @@ module View
           )
         end
         @hexes.compact!
+        @faded_hexes = @faded_hexes.map do |hex|
+          h(
+            Hex,
+            hex: hex,
+            faded: true,
+            opacity: nil,
+            clickable: false,
+            actions: [],
+            routes: [],
+            start_pos: @start_pos,
+          )
+        end
 
         children = [render_map(routes)]
 
@@ -94,7 +108,9 @@ module View
           top = (@tile_selector.y + map_y) * @scale
           selector =
             if @tile_selector.is_a?(Lib::TokenSelector)
-              # 1882
+              x, y = Hex.coordinates(@tile_selector.hex, @start_pos)
+              left += x * @scale
+              top += y * @scale
               h(TokenSelector, zoom: map_zoom)
             elsif @tile_selector.is_a?(Lib::HexChoiceSelector)
               width, height = map_size
@@ -207,7 +223,7 @@ module View
 
         h(:svg, props, [
           h(:g, { attrs: { transform: "scale(#{@scale})" } }, [
-            h(:g, { attrs: { id: 'map-hexes', transform: "translate(#{map_x} #{map_y})" } }, @hexes),
+            h(:g, { attrs: { id: 'map-hexes', transform: "translate(#{map_x} #{map_y})" } }, @faded_hexes + @hexes),
             h(:g, { attrs: { id: 'map-sea-routes', transform: "translate(#{map_x} #{map_y})" } },
               [h(SeaCrossings, routes: routes, start_pos: @start_pos)]),
             h(Axis,

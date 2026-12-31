@@ -125,20 +125,31 @@ module Engine
       before do
         nhsc.owner = player
         player.companies << nhsc
-        game.round.companies_pending_par << nhsc
+        game.after_buy_company(player, nhsc, nhsc.value)
+      end
+
+      it 'gives the NHSC buyer the 30% director certificate immediately' do
+        expect(nyh.owner).to eq(player)
+        expect(player.shares_of(nyh)).to eq([nyh.presidents_share])
+        expect(nyh.presidents_share.percent).to eq(30)
+        expect(nyh.ipoed).to be(false)
+        expect(nyh.floated?).to be(false)
       end
 
       it 'offers only the $100 par price for NYH' do
         expect(game.round.active_step.get_par_prices(player, nyh).map(&:price)).to eq([100])
       end
 
-      it 'gives the NHSC buyer the 30% director certificate when NYH is parred' do
+      it 'keeps the director certificate when NYH is parred' do
         price = game.round.active_step.get_par_prices(player, nyh).first
         game.process_action(Engine::Action::Par.new(player, corporation: nyh, share_price: price))
         expect(game.exception).to be_nil
         expect(nyh.owner).to eq(player)
+        expect(nyh.ipoed).to be(true)
         expect(player.shares_of(nyh)).to eq([nyh.presidents_share])
         expect(nyh.presidents_share.percent).to eq(30)
+        expect(nyh.floated?).to be(false)
+        expect(nhsc.closed?).to be(false)
       end
     end
 

@@ -106,4 +106,37 @@ describe 'G18OE sea zones (§11.3.4, §11.3.5)' do
   it 'counts one sea zone from Kobenhavn to Malmo' do
     expect(game.port_distance(['I50', 5], ['I52', 0])).to eq(1)
   end
+
+  it 'opens Glasgow offshore port into the Celtic Sea' do
+    expect(game.sea_zone('E20')).to eq('Celtic Sea')
+    expect(game.sea_zone('F21')).to eq('Celtic Sea')
+    expect(game.sea_zone('E22')).to eq('North Sea')
+    expect(game.sea_zone('D21')).to eq('North Sea')
+    expect(game.port_sea_zone('F25', :offshore)).to eq('Celtic Sea')
+  end
+
+  it 'counts one sea zone from Glasgow to Bristol' do
+    expect(game.port_distance(['F25', :offshore], ['L25', :offshore])).to eq(1)
+  end
+
+  it 'counts two sea zones from Glasgow to Newcastle' do
+    expect(game.port_distance(['F25', :offshore], ['H29', 5])).to eq(2)
+  end
+
+  it 'draws the dashed border on both hexes of every side between two sea zones' do
+    mismatches = game.hexes.flat_map do |hex|
+      zone = game.sea_zone(hex.id)
+      next [] unless zone
+
+      hex.all_neighbors.filter_map do |edge, neighbor|
+        other = game.sea_zone(neighbor.id)
+        next unless other
+
+        drawn = hex.tile.borders.any? { |border| border.type == :province && border.edge == edge }
+        [hex.id, edge, neighbor.id] if drawn != (zone != other)
+      end
+    end
+
+    expect(mismatches).to eq([])
+  end
 end

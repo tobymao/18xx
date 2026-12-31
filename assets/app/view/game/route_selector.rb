@@ -194,6 +194,7 @@ module View
           h(:h3, 'Select Routes'),
           h('div.small_font', description),
           h('div.small_font', instructions),
+          (h('div.small_font', 'Auto skips existing routes. Clear All first to reroute.') if auto_offered?),
           train_help,
           h(:table, table_props, [
             h(:thead, [
@@ -229,6 +230,12 @@ module View
         store(:selected_route, nil, skip: true)
         store(:routes, [], skip: true)
         stop_autorouter
+      end
+
+      def auto_offered?
+        return false if @game.route_trains(@game.round.current_entity).empty?
+
+        @game_data.dig('settings', 'auto_routing') || @game_data['mode'] == :hotseat
       end
 
       def actions(render_halts)
@@ -346,7 +353,7 @@ module View
           h('button.small', { attrs: { id: 'clearall' }, on: { click: clear_all } }, 'Clear All'),
           h('button.small', { on: { click: reset_all } }, 'Reset'),
         ]
-        if @game_data.dig('settings', 'auto_routing') || @game_data['mode'] == :hotseat
+        if auto_offered?
           buttons << if @autorouter_running
                        h('button.small', { attrs: { id: 'autoroute' }, on: { click: auto_stop } }, 'Stop Auto')
                      else

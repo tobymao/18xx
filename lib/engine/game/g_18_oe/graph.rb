@@ -13,6 +13,7 @@ module Engine
         def initialize(game, **opts)
           @sea_connectivityes = {}
           @corporation_ports = nil
+          @usable_port_hexes = {}
           super
         end
 
@@ -21,6 +22,24 @@ module Engine
           @routes.clear
           @sea_connectivityes.clear
           @corporation_ports = nil
+          @usable_port_hexes.clear
+        end
+
+        def usable_port_hexes(corporation)
+          @usable_port_hexes[corporation] ||= begin
+            reachable = reachable_hexes(corporation)
+            hexes = {}
+            @game.ports.each_key do |hex_id|
+              hex = @game.hex_by_id(hex_id)
+              next unless hex
+              next unless reachable[hex]
+
+              hex.tile.nodes.each do |node|
+                @game.port_marker_hexes(node, corporation).each { |marker| hexes[marker] = true }
+              end
+            end
+            hexes
+          end
         end
 
         def sea_connectivity(corporation)
@@ -51,6 +70,18 @@ module Engine
           return walk_track(node, skip_paths: skip_paths, corporation: corporation, **, &block) if ports.empty?
 
           walk_with_sea_links(node, ports, skip_paths: skip_paths, corporation: corporation, **, &block)
+        end
+
+        def sea_route_available?(corporation)
+          sea_connectivity(corporation).token_cities.any? do |city|
+            other_stop = false
+            walk_token(city, skip_paths: @game.graph_skip_paths(corporation), corporation: corporation,
+                             links: true) do |path, _, _|
+              other_stop ||= path.nodes.any? { |node| node != city }
+              :abort if other_stop
+            end
+            other_stop
+          end
         end
 
         def can_token?(corporation, **opts)

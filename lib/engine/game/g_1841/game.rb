@@ -1593,12 +1593,12 @@ module Engine
 
           @merger_state = :select_tokens
           # delete duplicate tokens between corporations
-          @merger_dup_tokens = 0
+          @merger_dup_hexes = []
           @merger_corpb.tokens.select(&:used).each do |t|
             next unless t.city.tokened_by?(@merger_corpa)
 
             @log << "Removing duplicate token in hex #{t.city.hex.id}"
-            @merger_dup_tokens += 1
+            @merger_dup_hexes << t.city.hex
             t.remove!
           end
 
@@ -1613,11 +1613,11 @@ module Engine
           end
           return merger_tokens_finish unless oo_hex
 
-          @log << "#{@merger_corpa.name} and #{@merger_corpb.name} both have tokens in #{oo_hex.id}. Must remove one."
+          @log << "#{@merger_corpa.name} and #{@merger_corpb.name} both have tokens in #{oo_hex.id}." \
+                  "#{' Must remove one.' if @merger_tuscan}"
           unless @merger_target.player
             @log << "-- The rules do not say how to handle this. #{@merger_decider.name} will decide. --"
           end
-          @merger_dup_tokens += 1
           @round.pending_removals << {
             entity: @merger_target.player ? @merger_target : @merger_decider,
             hexes: [oo_hex],
@@ -1626,6 +1626,7 @@ module Engine
             max: 1,
             count: 0,
             oo: true,
+            target: (@merger_target unless @merger_tuscan),
           }
           @round.clear_cache!
         end
@@ -1671,33 +1672,24 @@ module Engine
               return merger_finish
             end
           else
-            total_token_cnt = @merger_corpa.tokens.size + @merger_corpb.tokens.size - @merger_dup_tokens
-            @merger_token_cnt = [total_token_cnt, 5].min
+            total_token_cnt = set_merger_token_count
             unplaced_token_cnt = total_token_cnt - map_token_cnt
 
-            max_unplaced = [unplaced_token_cnt, @merger_token_cnt - 1].min
-            min_unplaced = [@merger_token_cnt - map_token_cnt, 0].max
-
-            max_placed = @merger_token_cnt - min_unplaced
-            min_placed = @merger_token_cnt - max_unplaced
-
-            min_to_remove = map_token_cnt - max_placed
-            max_to_remove = map_token_cnt - min_placed
-
-            @log << "#{@merger_target.name} will have #{total_token_cnt} tokens. "\
-                    "Up to #{max_unplaced} tokens can be on the charter."
-            @log << "Any token of #{@merger_corpa.name} or #{@merger_corpb.name} left on the map will be "\
-                    "automatically replaced by a token of #{@merger_target.name}"
+            min_to_remove = [map_token_cnt - 5, 0].max
+            max_to_remove = [map_token_cnt - 1, map_token_cnt + unplaced_token_cnt - 2].min
+            max_to_remove = [max_to_remove, 0].max
           end
 
           if max_to_remove.positive?
-            @log << if min_to_remove == max_to_remove
-                      "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name} "\
-                        "and/or #{@merger_corpb.name} from map"
-                    else
-                      "Must remove #{min_to_remove} to #{max_to_remove} tokens of "\
-                        "#{@merger_corpa.name} and/or #{@merger_corpb.name} from map"
-                    end
+            if @merger_tuscan
+              @log << if min_to_remove == max_to_remove
+                        "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name} "\
+                          "and/or #{@merger_corpb.name} from map"
+                      else
+                        "Must remove #{min_to_remove} to #{max_to_remove} tokens of "\
+                          "#{@merger_corpa.name} and/or #{@merger_corpb.name} from map"
+                      end
+            end
             @round.pending_removals << {
               entity: @merger_target.player ? @merger_target : @merger_decider,
               hexes: hexes,
@@ -1705,11 +1697,17 @@ module Engine
               min: min_to_remove,
               max: max_to_remove,
               count: 0,
+              target: (@merger_target unless @merger_tuscan),
+              duplicate_hexes: @merger_dup_hexes,
             }
             @round.clear_cache!
           else
             merger_finish
           end
+        end
+
+        def token_word(count)
+          count == 1 ? 'token' : 'tokens'
         end
 
         def swap_token(target, old_corp, old_token)
@@ -1721,9 +1719,23 @@ module Engine
           old_corp.tokens.delete(old_token)
         end
 
+        def set_merger_token_count
+          total_token_cnt = @merger_corpa.tokens.size + @merger_corpb.tokens.size - @merger_dup_hexes.size
+          @merger_token_cnt = merger_token_limit(total_token_cnt)
+          total_token_cnt
+        end
+
+        def merger_token_limit(total_token_cnt)
+          total_token_cnt.clamp(2, 5)
+        end
+
         def merger_finish
-          # create new tokens if needed
-          (@merger_token_cnt - 2).times { @merger_target.tokens << Token.new(@merger_target, price: 0) } if @merger_token_cnt > 2
+          set_merger_token_count unless @merger_tuscan
+
+          # create new tokens
+          @merger_target.tokens.clear
+          @merger_token_cnt.times { @merger_target.tokens << Token.new(@merger_target, price: 0) }
+          @log << "#{@merger_target.name} has #{@merger_token_cnt} tokens" unless @merger_tuscan
 
           # copy tokens on map to target
           @merger_corpa.tokens.select(&:used).each { |t| swap_token(@merger_target, @merger_corpa, t) }
@@ -2384,11 +2396,17 @@ module Engine
           return secession_finish if version == 1
 
           @secession_state = :tokens
+          update_frozen!
           @secession_tokens_corp = @secession_newa
           secession_tokens
         end
 
         def secession_tokens
+          if frozen?(@secession_tokens_corp)
+            @log << "#{@secession_tokens_corp.name} is frozen and cannot buy additional tokens"
+            return secession_tokens_next
+          end
+
           token_cnt = @secession_tokens_corp.tokens.size
           if token_cnt == 5 || @secession_tokens_corp.cash < SECESSION_OPT_TOKEN_COST
             @log << "#{@secession_tokens_corp.name} cannot buy additional tokens"
@@ -2399,8 +2417,7 @@ module Engine
           max = [(@secession_tokens_corp.cash / SECESSION_OPT_TOKEN_COST).to_i, available].min
 
           @round.buy_tokens << {
-            entity: @secession_tokens_corp.player ? @secession_tokens_corp : @secession_decider,
-            corp: @secession_tokens_corp,
+            entity: @secession_tokens_corp,
             type: :secession,
             first_price: SECESSION_OPT_TOKEN_COST,
             price: SECESSION_OPT_TOKEN_COST,

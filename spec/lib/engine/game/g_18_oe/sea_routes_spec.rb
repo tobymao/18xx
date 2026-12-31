@@ -47,7 +47,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(game.sea_traffic?(game.hex_by_id('N29').tile.paths.first)).to be(true)
       expect(game.sea_traffic?(path_at('M28', 5))).to be(true)
       expect(game.sea_traffic?(path_at('AF25', 3))).to be(true)
-      expect(game.sea_traffic?(path_at('T87', 0))).to be(false)
+      expect(game.sea_traffic?(path_at('T87', 3))).to be(false)
       expect(game.sea_traffic?(path_at('I50', 1))).to be(false)
     end
 
@@ -235,9 +235,24 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
 
       expect(route.chains.first[:crossing].units).to eq(2)
       expect(game.sea_distance(route)).to eq(2)
-      expect(route.distance_str).to eq('2 + 2 sea')
+      expect(route.distance_str).to eq("2+1\u00a0+\u00a02\u00a0sea\u00a0zones")
       expect(route.revenue).to eq(60)
       expect { explicit_route(two_plus_two, city('I50'), town('K60'), city('J63')).revenue }.to raise_error(Engine::RouteTooLong)
+    end
+
+    it 'shows the cities and towns without a sea crossing' do
+      token!('J63', corp)
+      route = explicit_route(two_plus_two, city('J63'), town('K60'))
+
+      expect(route.distance_str).to eq('1+1')
+    end
+
+    it 'shows one sea zone in the singular' do
+      token!('I50', corp)
+      route = explicit_route(two_plus_two, city('I50'), town('K60'))
+
+      expect(game.sea_distance(route)).to eq(1)
+      expect(route.distance_str).to eq("1+1\u00a0+\u00a01\u00a0sea\u00a0zone")
     end
 
     it 'cancels the crossing with the København and Malmö tokens and charges the ferry (PB 4.5, row 3)' do
@@ -246,7 +261,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       route = route_through(four, city('I50'), city('I52'), town('H55'), town('K60'), city('J63'))
 
       expect(game.sea_distance(route)).to eq(1)
-      expect(route.distance_str).to eq('3 + 1 sea')
+      expect(route.distance_str).to eq("3+2\u00a0+\u00a01\u00a0sea\u00a0zone")
       expect(route.revenue).to eq(80)
       expect { route_through(three, city('I50'), city('I52'), town('H55'), town('K60'), city('J63')).revenue }
         .to raise_error(Engine::RouteTooLong)
@@ -316,7 +331,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       token!('I50', corp)
       route = explicit_route(buy_train!('5'), city('I50'), offboard('N1'))
 
-      expect(route.distance_str).to eq('2 + 3 sea')
+      expect(route.distance_str).to eq("2\u00a0+\u00a03\u00a0sea\u00a0zones")
       expect { route.revenue }.not_to raise_error
     end
 
@@ -379,7 +394,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       route = crossing_route(two_plus_two)
 
       expect(game.sea_distance(route)).to eq(0)
-      expect(route.distance_str).to eq('2')
+      expect(route.distance_str).to eq('2+1')
       expect(route.revenue).to eq(70)
     end
 
@@ -395,7 +410,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       route = ferry_route(two_plus_two)
 
       expect(game.sea_distance(route)).to eq(0)
-      expect(route.distance_str).to eq('2')
+      expect(route.distance_str).to eq('2+1')
       expect { game.check_distance(route, route.visited_stops) }.not_to raise_error
     end
 
@@ -791,6 +806,32 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
       expect(route.chains.map { |c| c[:crossing].kind }).to eq(%i[crossing ferry])
       expect { game.check_other(route) }.not_to raise_error
     end
+
+    it 'rejects using the same port or ferry track on two visits' do
+      token!('J63', corp)
+      h55 = town('H55')
+      k60 = town('K60')
+      j63 = city('J63')
+      port_twice = Engine::Route.new(game, game.phase, four, routes: [])
+      port_twice.routes = [port_twice]
+      port_twice.connection_data << port_twice.segment(port_twice.select(h55, j63).first, left: h55)
+      port_twice.connection_data << port_twice.segment(port_twice.select(j63, k60).first, left: j63)
+      port_twice.connection_data << port_twice.segment(port_twice.select(k60, h55).find { |c| c[:crossing] }, left: k60)
+      ferry_port = explicit_route(four, h55, j63, k60, h55)
+
+      [port_twice, ferry_port].each do |route|
+        expect { route.revenue }.to raise_error(
+          Engine::GameError,
+          'Route cannot use the same port or ferry track twice at Karlskrona',
+        )
+      end
+    end
+
+    it 'allows a ferry and port on the same side of one visit in both directions (§11.3.7)' do
+      token!('J63', corp)
+      expect(explicit_route(four, town('K60'), town('H55'), city('J63')).revenue).to eq(50)
+      expect(explicit_route(four, city('J63'), town('H55'), town('K60')).revenue).to eq(50)
+    end
   end
 
   describe 'shared sea traffic (§11.3.8)' do
@@ -830,6 +871,51 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
     end
   end
 
+  describe 'clicking port hexes' do
+    include_context 'with 18OE route helpers'
+
+    let(:corp) { game.corporation_by_id('DSJ') }
+    let(:four) { buy_train!('4') }
+
+    before do
+      baltic!
+      token!('I50', corp)
+      token!('I52', corp)
+    end
+
+    it 'draws the same crossing and revenue by clicking two port hexes as by clicking the two cities' do
+      port_route = Engine::Route.new(game, game.phase, four, routes: [])
+      port_route.routes = [port_route]
+      [['I50', :offshore], ['I52', 0]].each do |hex_id, exit|
+        nodes = game.port_hex_nodes(game.port_marker_hex(hex_id, exit), corp)
+        expect(nodes.one?).to be(true)
+        port_route.touch_node(nodes.first)
+      end
+      city_route = route_through(four, city('I50'), city('I52'))
+
+      expect(port_route.connection_hexes).to eq(city_route.connection_hexes)
+      expect(port_route.revenue).to eq(city_route.revenue)
+    end
+
+    it 'cycles Y34 between its two fitting ports' do
+      fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))
+      game = Engine::Game.load(fixture, at_action: 399, strict: false)
+      corp = game.corporation_by_id('PLM')
+      train = game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
+      game.buy_train(corp, train, :free)
+      route = Engine::Route.new(game, game.phase, train, routes: []).tap { |r| r.routes = [r] }
+      route.touch_node(game.hex_by_id('O28').tile.cities.first)
+      click = lambda do
+        route.disambiguate_node(game.port_hex_nodes(game.hex_by_id('Y34'), corp))
+        route.connection_data.first&.dig(:left)&.hex&.id
+      end
+
+      expect(click.call).to eq('X33')
+      expect(click.call).to be_nil
+      expect(click.call).to eq('X35')
+    end
+  end
+
   describe 'route step help' do
     include_context 'with 18OE route helpers'
 
@@ -839,17 +925,32 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
     before { allow(step).to receive(:current_entity).and_return(corp) }
 
     it 'explains sea crossings only when the corporation can reach the sea' do
-      expect(Array(step.help).join).not_to include('across the sea')
+      expect(Array(step.help).join).not_to include('To cross the sea')
       token!('I50', corp)
-      expect(Array(step.help).join).to include('Click a city or town across the sea to add a crossing')
+      expect(Array(step.help).join).to include(
+        'To cross the sea, run to a city or town at a public port (or a private one with your token), '\
+        'then click a city or town at another port (or its lit port hex).',
+        "Each sea zone uses 1 of the train's city limit; ferries are public track and use their distance.",
+        'Each port token on the route saves 1.',
+      )
+      expect(Array(step.help).join).not_to include('saves 2.')
+    end
+
+    it 'shows the port token saving for the current phase' do
+      token!('I50', corp)
+      allow(game).to receive(:phase).and_return(double('phase', name: '7'))
+
+      expect(Array(step.help).join).to include('Each port token on the route saves 2.')
     end
 
     it 'explains the shared pool only for a railroad with a port authority or Minor H' do
       token!('I50', corp)
-      expect(Array(step.help).join).not_to include('shared by its trains')
+      expect(Array(step.help).join).not_to include('Its trains share them')
       fund!(game, corp, 125)
       game.buy_port_authority!(corp, :north_sea)
-      expect(Array(step.help).join).to include('shared by its trains; the trains earning most use it first.')
+      expect(Array(step.help).join).to include(
+        'Port authorities and Minor H save zones for the whole railroad. Its trains share them, highest earners first.',
+      )
     end
   end
 

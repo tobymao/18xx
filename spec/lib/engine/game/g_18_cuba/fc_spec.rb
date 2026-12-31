@@ -176,6 +176,7 @@ module Engine
             on_turn(president, Action::BuyShares, shares: fc.ipo_shares.first, share_price: fc.share_price.price)
             on_turn(president, Action::Par, corporation: major, share_price: game.stock_market.par_prices.max_by(&:price))
             on_turn(president, Action::BuyShares, shares: major.ipo_shares.first, share_price: 100) while president.cash >= 100
+            play_until { fc.operated? }
             game.export_train_to_fc! until top_broad_train.name == '8+'
             play_until { game.round.active_step.is_a?(G18Cuba::Step::BuyTrain) }
 

@@ -10,6 +10,10 @@ module Engine
           @original_id || super
         end
 
+        def vice_president_cert?
+          corporation.vice_president_certs.include?(self)
+        end
+
         def convert_to_vice_president_cert!(system)
           holder = owner
           holder.shares_by_corporation[corporation].delete(self)

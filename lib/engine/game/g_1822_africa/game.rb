@@ -13,8 +13,6 @@ module Engine
         include G1822Africa::Entities
         include G1822Africa::Map
 
-        attr_accessor :gold_mine_token
-
         CERT_LIMIT = { 2 => 99, 3 => 99, 4 => 99 }.freeze
 
         BIDDING_TOKENS = {
@@ -673,10 +671,12 @@ module Engine
           )
         end
 
-        def gold_mine_bonus(route, stops)
-          return 0 unless @gold_mine_token
+        def gold_mine_token
+          gold_mine_corp.tokens.first
+        end
 
-          gold_stop = stops&.find { |s| s.hex == @gold_mine_token.hex }
+        def gold_mine_bonus(route, stops)
+          gold_stop = stops&.find { |s| s.hex == gold_mine_token.hex }
 
           return 0 unless gold_stop
           return 0 if train_type(route.train) == :etrain && !gold_stop.tokened_by?(route.train.owner)
@@ -860,6 +860,7 @@ module Engine
 
         def company_made_choice_recycled_train(company, choice)
           train = @recycled_trains.find { |t| t.name.start_with?(choice) }
+          train.buyable = true
           buy_train(company.owner, train)
           @log << "#{company.owner.name} buys a recycled #{train.name} train for #{format_currency(train.price)}"
 

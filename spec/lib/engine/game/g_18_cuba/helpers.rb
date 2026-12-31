@@ -16,8 +16,8 @@ module G18CubaSpecHelpers
                                    share_price: corporation.share_price.price) until corporation.floated?
   end
 
-  def float_minor!(minor, player, concession_id = 'M1')
-    float_minors!(minor => [player, concession_id])
+  def float_minor!(minor, player, concession_id = 'M1', hex_id: nil)
+    float_minors!(minor => [player, concession_id, hex_id])
   end
 
   def float_minors!(floats)
@@ -34,11 +34,12 @@ module G18CubaSpecHelpers
       act(Engine::Action::Bid, company: concession, price: concession.value)
     end
     until floats.keys.all?(&:floated?)
-      minor, (player, _concession_id) = floats.find { |m, (pl, _)| pl == game.current_entity && !m.floated? }
+      minor, (player, _concession_id, hex_id) = floats.find { |m, (pl, _)| pl == game.current_entity && !m.floated? }
       next act(Engine::Action::Pass) unless minor
 
       act(Engine::Action::Par, player, corporation: minor, share_price: game.stock_market.par_prices.find { |p| p.price == 70 })
-      city = game.home_token_locations(minor).flat_map { |h| h.tile.cities }.find { |c| c.tokenable?(minor, free: true) }
+      cities = game.home_token_locations(minor).flat_map { |h| h.tile.cities }
+      city = cities.find { |c| hex_id ? c.hex.id == hex_id : c.tokenable?(minor, free: true) }
       act(Engine::Action::PlaceToken, city: city, slot: city.get_slot(minor), tokener: minor)
     end
   end

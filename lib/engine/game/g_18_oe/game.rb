@@ -51,7 +51,7 @@ module Engine
         attr_accessor :minor_regional_order, :minor_available_regions, :minor_floated_regions,
                       :consolidation_triggered, :consolidation_complete
         attr_reader :fast_start_minors, :concessions, :merged_minors, :wcf_placeholder, :minor_c_ability, :hochberg_token_hex,
-                    :swift_metropolitan_train, :removed_regionals, :bbbt_private, :brandt_hexes
+                    :removed_regionals, :bbbt_private, :brandt_hexes
 
         PATRONAGE_DRAWS = [{ group: :pink, count: 3 }, { group: :yellow, count: 3 },
                            { group: :white, count: 3 }, { group: :green, count: 8 }].freeze
@@ -439,7 +439,7 @@ module Engine
                       M34 M36 M38 M40 M42 M44 M46 M48 M50 M52 M54 M56 M58
                       N37 N39 N41 N43 N45 N47 N49 N51 N53 N55 N57
                       O38 O40 O42 O44 O46 O48 O50 O52 O54 O56 O58
-                      P39 P41 P43 P45 P47 P49 Q38 Q40 Q42 Q44 Q46 Q48 Q50
+                      P39 P41 P43 P45 P47 P49 P57 P59 Q38 Q40 Q42 Q44 Q46 Q48 Q50
                       R39 R41 R43 R45 R47 R49 R51 S38 S40 S42 S44 S46 S48
                       T37 T39 T41 T43 U38 U40 U42],
           # Austria-Hungary
@@ -448,11 +448,11 @@ module Engine
                      R51 R53 R55 R57 R59 R61 R63 R65 R67 R69 R71 R73
                      S44 S46 S48 S50 S52 S54 S56 S58 S60 S62 S64 S66 S68 S70 S72 S74
                      T45 T47 T49 T51 T53 T55 T57 T59 T61 T63 T65 T67 T69 T71 T73 T75
-                     U50 U52 U54 U56 U58 U60 U62 U64 U66 U68 U70 U72 U74
+                     U44 U46 U50 U52 U54 U56 U58 U60 U62 U64 U66 U68 U70 U72 U74
                      V51 V53 V55 V57 V59 V61 V63 V65 V67 V69
-                     W54 W56 W58 W60 X55 X57 X59 X61 Y56 Y58 Y60 Y62 Y64],
+                     W54 W56 W58 W60 W68 X55 X57 X59 X61 Y56 Y58 Y60 Y62 Y64],
           # Italy
-          'IT' => %w[U38 U40 U42 U44 U46 U48 V37 V39 V41 V43 V45 V47
+          'IT' => %w[T47 U38 U40 U42 U44 U46 U48 V37 V39 V41 V43 V45 V47
                      W38 W40 W42 W44 W46 W48 X43 X45 X47 X49 Y44 Y46 Y48 Y50
                      Z45 Z47 Z49 Z51 AA48 AA50 AA52 AA54
                      AB39 AB41 AB51 AB53 AB55 AB57 AC38 AC40 AC54 AC56 AC58
@@ -482,7 +482,7 @@ module Engine
                      N59 N61 N63 N65 N67 N69 N71 N73 N75 N77 N79 N81 N83 N85 N87
                      O58 O60 O62 O64 O66 O68 O70 O72 O74 O76 O78 O80 O82 O84 O86
                      P73 P75 P77 P79 P81 P83 P85 P87 Q74 Q76 Q78 Q80 Q82 Q84 Q86
-                     R75 R77 R79 R81 R83 R85 R87 S76 S78 S80 S82 S84 S86 S88 T79 T81 T87 U80],
+                     R75 R77 R79 R81 R83 R85 R87 S76 S78 S80 S82 S84 S86 S88 T79 T81 T87 U78 U80],
         }.freeze
 
         # Cities excluded from minor home-token placement regardless of zone membership.
@@ -815,7 +815,6 @@ module Engine
           @log << "The #{company.name} token on #{hex.name} (#{hex.location_name}) "\
                   'is removed from the game'
           token.destroy!
-          resolve_private_state!(company)
         end
 
         def setup_fast_start!
@@ -1031,8 +1030,6 @@ module Engine
 
         def private_board_items?(company)
           case company.sym
-          when 'SHTC', 'CCTC'
-            !pass_through_tokens_for_company(company).empty?
           when 'BBE'
             !brandt_hexes.empty?
           when 'HMLC'
@@ -1040,8 +1037,6 @@ module Engine
           when 'BBBT'
             share = @custodial_share
             (!!share && share.owner == share.corporation.ipo_owner) || !protected_corporation.nil?
-          when 'SML'
-            !@swift_metropolitan_train.nil?
           when 'WCF'
             !@wcf_placeholder.nil?
           when 'D'
@@ -1053,10 +1048,6 @@ module Engine
 
         def remove_private_board_items!(company)
           case company.sym
-          when 'SHTC', 'CCTC'
-            tokens = pass_through_tokens_for_company(company)
-            tokens.each { |token| remove_token_from_play!(token) }
-            clear_graph unless tokens.empty?
           when 'BBE'
             hexes = brandt_hexes.dup
             hexes.each do |hex|
@@ -1073,12 +1064,6 @@ module Engine
             remove_wcf_placeholder! if wcf_position_occupied?
           when 'D'
             remove_minor_d_token!
-          end
-        end
-
-        def pass_through_tokens_for_company(company)
-          corporations.flat_map(&:tokens).select do |token|
-            token.type == :pass_through && pass_through_company(token) == company
           end
         end
 
@@ -1173,6 +1158,10 @@ module Engine
           self.class::TRACK_RIGHTS_COST[region] || 0
         end
 
+        def minor_track_rights_zones
+          self.class::TRACK_RIGHTS_ZONES & self.class::MINOR_TRACK_RIGHTS_CHITS.keys
+        end
+
         def track_rights_zone_name(region)
           self.class::TRACK_RIGHTS_ZONE_NAMES.fetch(region, region)
         end
@@ -1262,15 +1251,16 @@ module Engine
 
         def home_token_candidate_hexes(corporation)
           available_regions = self.class::NATIONAL_REGION_HEXES.select { |key, _| @minor_available_regions.include?(key) }
-          region_hexes = available_regions.values.flatten
+          region_hexes = available_regions.values.flatten.to_h { |coordinate| [coordinate, true] }
+          railroad_homes = railroad_home_hexes.to_h { |coordinate| [coordinate, true] }
 
           @hexes
-            .select { |hex| region_hexes.include?(hex.coordinates) }
+            .select { |hex| region_hexes.key?(hex.coordinates) }
             .reject { |hex| (z = self.class::CITY_TOWN_NATIONAL_ZONE[hex.coordinates]) && !@minor_available_regions.key?(z) }
             .select { |hex| hex.tile.cities.any? { |city| city.tokenable?(corporation, free: true) } }
             .reject { |hex| metropolis_hex?(hex) }
             .reject { |hex| self.class::MINOR_EXCLUDED_HOME_CITIES.include?(hex.coordinates) }
-            .reject { |hex| railroad_home_hexes.include?(hex.coordinates) }
+            .reject { |hex| railroad_homes.key?(hex.coordinates) }
             .reject { |hex| minor_tokened?(hex) }
         end
 
@@ -1341,14 +1331,33 @@ module Engine
         end
 
         def tile_point_cost(entity, old_tile:)
-          upgrade = old_tile.color != :white
-          return 1 if upgrade && old_tile.cities.empty? && entity.abilities.include?(@minor_b_ability)
+          tile_point_cost_for(
+            entity,
+            upgrade: old_tile.color != :white,
+            cities: !old_tile.cities.empty?,
+            metropolis: metropolis_hex?(old_tile.hex),
+            terrain_point: !terrain_point_ability(entity, old_tile).nil?
+          )
+        end
 
-          base_cost = upgrade ? 2 : 1
-          base_cost *= 2 if metropolis_hex?(old_tile.hex)
-          return base_cost unless terrain_point_ability(entity, old_tile)
+        def tile_point_cost_for(entity, upgrade:, cities: true, metropolis: false, terrain_point: false)
+          return 1 if upgrade && !cities && entity.abilities.include?(@minor_b_ability)
 
-          base_cost - 1
+          cost = upgrade ? 2 : 1
+          cost *= 2 if metropolis
+          terrain_point ? cost - 1 : cost
+        end
+
+        def tile_point_costs(entity)
+          costs = {
+            yellow: tile_point_cost_for(entity, upgrade: false),
+            upgrade: tile_point_cost_for(entity, upgrade: true),
+            metropolis_yellow: tile_point_cost_for(entity, upgrade: false, metropolis: true),
+            metropolis_upgrade: tile_point_cost_for(entity, upgrade: true, metropolis: true),
+          }
+          upgrade_without_cities = tile_point_cost_for(entity, upgrade: true, cities: false)
+          costs[:upgrade_without_cities] = upgrade_without_cities if upgrade_without_cities != costs[:upgrade]
+          costs
         end
 
         def zero_point_tile_lays_available?(entity)
@@ -1441,18 +1450,28 @@ module Engine
           ([entity_track_rights_zone(corp)] + merged_zones).compact.uniq
         end
 
-        def merge_eligible?(minor, major)
-          return false unless @phase.available?('3')
-          return false if minor.type != :minor || !minor.floated? || !minor.owner&.player?
-          return false if !%i[major national].include?(major.type) || !major.floated?
-          return false if @round.merged_majors.include?(major)
+        def merge_major?(major)
+          @phase.available?('3') && %i[major national].include?(major.type) && major.floated? &&
+            !@round.merged_majors.include?(major)
+        end
 
-          !!(merge_share(major, minor.owner) || @loading || merge_connected?(minor, major))
+        def merge_minor?(minor)
+          minor.type == :minor && minor.floated? && minor.owner&.player?
+        end
+
+        def merge_eligible?(minor, major)
+          return false if !merge_major?(major) || !merge_minor?(minor)
+          return true if @loading
+
+          !!(merge_share(major, minor.owner) || merge_connected?(minor, major))
         end
 
         def merge_minors(player, major)
+          return [] unless merge_major?(major)
+
+          president = major.president?(player)
           @corporations.select do |minor|
-            (major.president?(player) || minor.owner == player) && merge_eligible?(minor, major)
+            (president || minor.owner == player) && merge_eligible?(minor, major)
           end
         end
 
@@ -1616,8 +1635,6 @@ module Engine
         end
 
         def remove_swift_metropolitan_marker!
-          return unless @swift_metropolitan_train
-
           @swift_metropolitan_train.extra = false
           @swift_metropolitan_train.buyable = true
           @swift_metropolitan_train = nil
@@ -1905,6 +1922,21 @@ module Engine
 
         def remove_major_par_markers!
           @corporations.each { |c| c.always_market_price = true if c.type == :major }
+        end
+
+        def market_corporations(price)
+          super.reject { |c| c.type == :regional }
+        end
+
+        def market_types(price)
+          super - [:par]
+        end
+
+        def market_par_rows
+          parred = @corporations.select { |c| par_marker?(c) }
+          [@stock_market.par_prices, @stock_market.share_prices_with_types([:convert_range])].map do |prices|
+            prices.sort_by(&:price).map { |price| [price, parred.select { |c| c.par_price == price }] }
+          end
         end
 
         def sell_movement(corporation = nil)
@@ -2415,7 +2447,8 @@ module Engine
         end
 
         def can_run_route?(entity)
-          token_graph_for_entity(entity).route_info(entity)&.dig(:route_available)
+          graph = token_graph_for_entity(entity)
+          graph.route_info(entity)&.dig(:route_available) || graph.sea_route_available?(entity)
         end
 
         def clear_graph
@@ -2444,6 +2477,7 @@ module Engine
           raise GameError, 'Route visits same city hex twice' if hexes.size != hexes.uniq.size
 
           check_sea_crossing_separation(route)
+          check_sea_track_reuse(route)
           return unless combined_train?(route.train)
 
           raise GameError, 'Combined trains may only run an Orient Express route' unless orient_express_run?(route)
@@ -2454,10 +2488,6 @@ module Engine
           return [] if corporation.trains.any? { |train| combined_train?(train) }
 
           corporation.trains.reject { |train| train.operated || !train.rusts_on || extra_train?(train) }
-        end
-
-        def non_permanent_trains?
-          @depot.trains.any? { |train| train.rusts_on && !train.rusted }
         end
 
         def combined_train?(train)

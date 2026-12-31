@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 require_relative 'meta'
-require_relative 'share_pool'
 require_relative '../base'
 require_relative '../company_price_50_to_150_percent'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -14,6 +14,7 @@ module Engine
         include_meta(G18TN::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -258,6 +259,10 @@ module Engine
           super
         end
 
+        def dividend_price_movements
+          [*super, ['Civil War affects a corporation with one train', 'none']]
+        end
+
         def stock_round
           Round::Stock.new(self, [
             Engine::Step::BuySellParShares,
@@ -273,10 +278,6 @@ module Engine
 
           # The train with the lowest revenue loses the income due to the war effort
           total_revenue - routes.map(&:revenue).min
-        end
-
-        def init_share_pool
-          G18TN::SharePool.new(self)
         end
 
         def purchasable_companies(entity = nil)

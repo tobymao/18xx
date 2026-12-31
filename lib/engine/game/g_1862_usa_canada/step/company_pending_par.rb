@@ -12,14 +12,6 @@ module Engine
 
             @game.nhsc_par_prices
           end
-
-          def process_par(action)
-            corporation = action.corporation
-            @game.par_corporation(corporation, action.share_price)
-            @game.share_pool.buy_shares(action.entity, corporation.presidents_share, exchange: :free)
-            @game.after_par(corporation)
-            @round.companies_pending_par.shift
-          end
         end
       end
     end

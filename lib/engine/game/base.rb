@@ -239,6 +239,8 @@ module Engine
       # :down_right -- Moves down and right
       SOLD_OUT_TOP_ROW_MOVEMENT = :none
 
+      DIVIDEND_PRICE_MULTIPLES = nil
+
       # :after_last_to_act -- player after the last to act goes first. Order remains the same.
       # :first_to_pass -- players ordered by when they first started passing.
       # :most_cash -- players ordered from most cash on hand to least.
@@ -535,6 +537,10 @@ module Engine
         self.class::HEXES
       end
 
+      def map_faded_hexes
+        []
+      end
+
       def hex_neighbor(hex, edge)
         return hex.neighbors[edge] if hex.neighbors[edge]
 
@@ -817,7 +823,7 @@ module Engine
       def disable_takeover_programs!(player, corporation)
         @programmed_actions[player].reject! do |program|
           next if !program.is_a?(Action::ProgramBuyShares) && !program.is_a?(Action::ProgramSharePass)
-          next if program.is_a?(Action::ProgramSharePass) && program.unconditional
+          next if program.unconditional
 
           player_log(player, "Disabled programmed action '#{program}' due to "\
                              "'#{corporation.owner.name} became president of #{corporation.name}'")
@@ -898,6 +904,11 @@ module Engine
         return clone(@raw_actions) if action.is_a?(Action::Undo) || action.is_a?(Action::Redo)
 
         @actions << action
+        new_action = add_auto_actions || validate_auto_actions
+        if new_action
+          check_train_price!(action)
+          check_share_bundle!(action)
+        end
 
         # Process the main action we came here to do first
         process_single_action(action)
@@ -909,7 +920,7 @@ module Engine
           @last_game_action_id = action.id
         end
 
-        if add_auto_actions || validate_auto_actions
+        if new_action
           auto_actions = []
           until (actions = round.auto_actions || []).empty?
             actions.each { |a| process_single_action(a) }
@@ -1046,16 +1057,6 @@ module Engine
         @last_game_action_id || 0
       end
 
-      def previous_action_id_from(action_id)
-        # Skips messages and undone actions
-        @filtered_actions.reverse.find { |a| a && a['id'] < action_id && a['type'] != 'message' }&.fetch('id') || 0
-      end
-
-      def next_action_id_from(action_id)
-        # Skips messages and undone actions
-        @filtered_actions.find { |a| a && a['id'] > action_id && a['type'] != 'message' }&.fetch('id')
-      end
-
       def process_to_action(id)
         last_processed_action_id = @raw_actions.last&.fetch('id') || 0
         @raw_all_actions.each.with_index do |action, index|
@@ -1179,13 +1180,16 @@ module Engine
 
       def after_buy_company(player, company, _price)
         abilities(company, :shares) do |ability|
+          next if ability.used?
+
           ability.shares.each do |share|
             if share.president
+              share.corporation.par_pending = true
               @round.companies_pending_par << company
-            else
-              share_pool.buy_shares(player, share, exchange: :free)
             end
+            share_pool.buy_shares(player, share, exchange: :free)
           end
+          ability.use!
         end
         abilities(company, :acquire_company) do |ability|
           acquired_company = company_by_id(ability.company)
@@ -1303,6 +1307,114 @@ module Engine
         all_bundles_for_corporation(share_holder, corporation, shares: shares)
       end
 
+      def check_share_bundle!(action)
+        case action
+        when Action::SellShares
+          check_repeated_shares!(action.bundle)
+          check_sale_price!(action)
+        when Action::BuyShares
+          check_repeated_shares!(action.bundle)
+          check_partial_purchase!(action)
+          check_purchase_swap!(action)
+        end
+      end
+
+      def check_repeated_shares!(bundle)
+        return if bundle.shares.uniq.size == bundle.shares.size
+
+        raise GameError, "Cannot trade the same share of #{bundle.corporation.name} more than once"
+      end
+
+      def check_partial_purchase!(action)
+        bundle = action.bundle
+        return unless bundle.partial?
+
+        step = @round.active_step
+        return if step.respond_to?(:flexible_bundles) &&
+                  !matching_bundles(bundle, step.flexible_bundles(action.entity, bundle.owner, bundle.corporation)).empty?
+
+        raise GameError, "Cannot buy #{bundle.percent}% of #{bundle.corporation.name} with those shares"
+      end
+
+      def check_purchase_swap!(action)
+        bundle = action.bundle
+        swap = action.swap
+        return unless swap
+
+        offer = offered_purchase_swap(action)
+        return if offer && !matching_bundles(swap.to_bundle, [offer.to_bundle]).empty?
+
+        raise GameError, "Cannot buy #{bundle.percent}% of #{bundle.corporation.name} "\
+                         "with a swap of #{swap.percent}% of #{swap.corporation.name}"
+      end
+
+      def offered_purchase_swap(action)
+        entity = action.entity
+        bundle = action.bundle
+        return if action.purchase_for || !bundle.shares.one?
+
+        step = @round.step_for(entity, action.type)
+        return unless step.respond_to?(:swap_buy)
+
+        step.swap_buy(entity, bundle.corporation, bundle.shares.first)
+      end
+
+      def check_sale_price!(action)
+        bundle = action.bundle
+        return if offered_sale_bundles(action).any? { |offer| offer.price_per_share == bundle.price_per_share }
+
+        raise GameError, "Cannot sell #{bundle.percent}% of #{bundle.corporation.name} "\
+                         "for #{format_currency(bundle.price_per_share)} per share"
+      end
+
+      def offered_sale_bundles(action)
+        entity = action.entity
+        bundle = action.bundle
+        corporation = bundle.corporation
+        return matching_bundles(bundle, bundles_to_swap(entity, corporation, action.swap)) if action.swap
+
+        issue_offers = matching_bundles(bundle, bundles_to_issue(entity, action.type))
+        return issue_offers unless issue_offers.empty?
+
+        matching_bundles(bundle, bundles_to_sell(entity, corporation))
+      end
+
+      def bundles_to_issue(entity, action_type)
+        step = @round.step_for(entity, action_type)
+        return [] if !entity.corporation? || !step.respond_to?(:issuable_shares)
+
+        step.issuable_shares(entity)
+      end
+
+      def bundles_to_sell(entity, corporation)
+        step = @round.active_step
+        return step.sellable_bundles(entity, corporation) if step.respond_to?(:sellable_bundles)
+
+        sellable_bundles(entity, corporation)
+      end
+
+      def bundles_to_swap(entity, corporation, pool_share)
+        step = @round.active_step
+        return [] if !step.respond_to?(:swap_sell) || !@share_pool.shares_of(corporation).include?(pool_share)
+
+        bundles_for_corporation(entity, corporation).select do |bundle|
+          step.swap_sell(entity, corporation, bundle, pool_share)
+        end
+      end
+
+      def matching_bundles(bundle, bundles)
+        bundles.select do |b|
+          b.corporation == bundle.corporation &&
+            b.owner == bundle.owner &&
+            b.percent == bundle.percent &&
+            certificate_kinds(b) == certificate_kinds(bundle)
+        end
+      end
+
+      def certificate_kinds(bundle)
+        bundle.shares.map { |share| [share.percent, share.president ? 1 : 0] }.sort
+      end
+
       # Needed for 18MEX
       def all_bundles_for_corporation(share_holder, corporation, shares: nil)
         return [] unless corporation.ipoed
@@ -1406,6 +1518,10 @@ module Engine
         share_price_changed(corporation, old_price)
       end
 
+      def dividend_price_multiples
+        self.class::DIVIDEND_PRICE_MULTIPLES
+      end
+
       def sold_out_increase?(_corporation)
         self.class::SOLD_OUT_INCREASE
       end
@@ -1484,6 +1600,17 @@ module Engine
         (price * (100.0 - self.class::DISCARDED_TRAIN_DISCOUNT.to_f) / 100.0).ceil.to_i
       end
 
+      def check_train_price!(action)
+        return unless action.is_a?(Action::BuyTrain)
+
+        step = @round.step_for(action.entity, 'buy_train')
+        return unless step.respond_to?(:valid_train_price?)
+        return if step.valid_train_price?(action)
+
+        raise GameError, "Cannot buy a #{action.variant || action.train.name} train "\
+                         "for #{format_currency(action.price)}"
+      end
+
       def end_game!(game_end_reason)
         return if @finished
 
@@ -1497,7 +1624,14 @@ module Engine
       end
 
       def revenue_for(route, stops)
-        stops.sum { |stop| stop.route_revenue(route.phase, route.train) }
+        # faster than stops.sum in Opal: about 10% off an 18Neb auto-router path search
+        revenue = 0
+        index = 0
+        while index < stops.size
+          revenue += stops[index].route_revenue(route.phase, route.train)
+          index += 1
+        end
+        revenue
       end
 
       def revenue_str(route)
@@ -1543,8 +1677,12 @@ module Engine
         false
       end
 
-      def check_route_token(_route, token)
-        raise NoToken, 'Route must contain token' unless token
+      def route_requires_token?(_train)
+        true
+      end
+
+      def check_route_token(route, token)
+        raise NoToken, 'Route must contain token' if !token && route_requires_token?(route.train)
       end
 
       def check_overlap(routes)
@@ -1606,9 +1744,14 @@ module Engine
       end
 
       def check_connected(route, corporation)
-        return if route.ordered_paths.each_cons(2).all? { |a, b| a.connects_to?(b, corporation) }
+        # faster than each_cons in Opal: about 15% off an 18FL auto-router path search
+        ordered = route.ordered_paths
+        index = 1
+        while index < ordered.size
+          raise GameError, 'Route is not connected' unless ordered[index - 1].connects_to?(ordered[index], corporation)
 
-        raise GameError, 'Route is not connected'
+          index += 1
+        end
       end
 
       def check_distance(route, visits, train = nil)
@@ -2265,6 +2408,16 @@ module Engine
         @_shares.values.select { |share| share.corporation == corporation }
       end
 
+      def can_buy_treasury_shares?
+        false
+      end
+
+      def buyable_treasury_shares(corporation)
+        return [] if corporation.ipo_is_treasury? || !can_buy_treasury_shares?
+
+        corporation.treasury_shares.select(&:buyable)
+      end
+
       def reset_corporation(corporation)
         @_shares.reject! do |_, share|
           next if share.corporation != corporation
@@ -2720,6 +2873,25 @@ module Engine
 
       def market_share_limit(_corporation = nil)
         self.class::MARKET_SHARE_LIMIT
+      end
+
+      def market_corporations(price)
+        price.corporations
+      end
+
+      def market_types(price)
+        price.types
+      end
+
+      def market_par_rows
+        return [] if self.class::CAPITALIZATION != :full || (respond_to?(:par_chart) && par_chart)
+
+        fixed_par = @corporations.select { |c| !c.always_market_price && !c.hide_shares? && c.type != :bank }
+        return [] if fixed_par.all? { |c| %i[minor national].include?(c.type) }
+
+        parred = fixed_par.select { |c| c.ipoed && c.par_price }
+        prices = (@stock_market.par_prices + parred.map(&:par_price)).uniq(&:price).sort_by(&:price)
+        [prices.map { |price| [price, parred.select { |c| c.par_price.price == price.price }] }]
       end
 
       def cert_limit(_player = nil)
@@ -3202,7 +3374,9 @@ module Engine
               reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
               revisitable_nodes: self.class::REVISITABLE_NODES,
               unlimited: val['count'] == 'unlimited',
-              hidden: hidden
+              hidden: hidden,
+              location_name_locs: val['location_name_locs'],
+              upgrade_locs: val['upgrade_locs']
             )
           end
         end

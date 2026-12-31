@@ -104,8 +104,7 @@ module Engine
       end
 
       def must_sell?(entity)
-        return false unless can_sell_any?(entity)
-        return true if @game.num_certs(entity) > @game.cert_limit(entity)
+        return can_sell_any?(entity) if @game.num_certs(entity) > @game.cert_limit(entity)
 
         !@game.can_hold_above_corp_limit?(entity) && !must_sell_corporations(entity).empty?
       end
@@ -259,7 +258,7 @@ module Engine
       end
 
       def can_buy_any_from_market?(entity)
-        @game.share_pool.shares.group_by(&:corporation).each do |_, shares|
+        @game.share_pool.shares_by_corporation.each_value do |shares|
           return true if can_buy_shares?(entity, shares)
         end
 
@@ -476,41 +475,62 @@ module Engine
       def activate_program_buy_shares(entity, program)
         corporation = program.corporation
         # check if end condition met
-        finished_reason = if program.until_condition == 'float'
-                            "#{corporation.name} is floated" if corporation.floated? || corporation.percent_to_float.zero?
-                          elsif entity.num_shares_of(corporation, ceil: false) >= program.until_condition
-                            "#{program.until_condition} share(s) bought in #{corporation.name}, end condition met"
+        finished_reason = if program.goal_met?(entity)
+                            if program.until_condition == 'float'
+                              "#{corporation.name} is floated"
+                            else
+                              "#{program.until_condition} share(s) bought in #{corporation.name}, end condition met"
+                            end
                           end
         if finished_reason
           actions = [Action::ProgramDisable.new(entity, reason: finished_reason)]
-          actions << Action::ProgramSharePass.new(entity) if program.auto_pass_after
+          actions << Action::ProgramSharePass.new(entity) if program.auto_pass_after && !program.goal_met_at_set
           return actions
         end
 
         available_actions = actions(entity)
         if available_actions.include?('buy_shares')
-          shares_by_percent = if from_market?(program)
-                                source = 'market'
-                                @game.share_pool.shares_by_corporation[corporation]
-                              else
-                                source = @game.ipo_name(corporation)
-                                corporation.ipo_shares
-                              end.select { |share| can_buy?(entity, share.to_bundle) }.group_by(&:percent)
+          sources = program_sources(program)
+          share = nil
+          mixed_source = nil
+          sources.each do |candidate|
+            grouped = source_shares(corporation, candidate)
+                      .select { |share| can_buy?(entity, share.to_bundle) }
+                      .group_by(&:percent)
+            next if grouped.empty?
 
-          if shares_by_percent.empty?
-            return [Action::ProgramDisable.new(entity,
-                                               reason: "Cannot buy #{corporation.name} from #{source}")]
+            if grouped.size != 1
+              if program.sources
+                mixed_source ||= candidate
+                next
+              end
+
+              return [Action::ProgramDisable.new(entity,
+                                                 reason: 'Shares of different sizes exist, cannot auto buy '\
+                                                         "#{corporation.name} from #{source_name(corporation, candidate)}")]
+            end
+
+            share = grouped.values.first.first
+            break
           end
 
-          if shares_by_percent.size != 1
-            return [Action::ProgramDisable.new(entity,
-                                               reason: 'Shares of different sizes exist, cannot auto buy '\
-                                                       "#{corporation.name} from #{source}")]
+          unless share
+            if mixed_source
+              return [Action::ProgramDisable.new(entity,
+                                                 reason: 'Shares of different sizes exist, cannot auto buy '\
+                                                         "#{corporation.name} from #{source_name(corporation, mixed_source)}")]
+            end
+
+            labels = sources.map { |candidate| source_name(corporation, candidate) }
+            reason = if labels.empty?
+                       "Cannot buy #{corporation.name}: no source selected"
+                     else
+                       "Cannot buy #{corporation.name} from #{labels.join(' or ')}"
+                     end
+            return [Action::ProgramDisable.new(entity, reason: reason)]
           end
 
-          share = shares_by_percent.values.first.first
-
-          reason = should_stop_applying_program(entity, program, share)
+          reason = should_stop_applying_program(entity, program, share) unless program.unconditional
           return [Action::ProgramDisable.new(entity, reason: reason)] if reason
 
           [Action::BuyShares.new(entity, shares: share, share_price: modified_share_price(share.to_bundle))]
@@ -526,6 +546,39 @@ module Engine
 
       def from_market?(program)
         program.from_market
+      end
+
+      def program_sources(program)
+        return [:market] if from_market?(program)
+        return program.sources.map(&:to_sym) if program.sources
+
+        [:ipo]
+      end
+
+      def source_shares(corporation, source)
+        case source
+        when :market
+          @game.share_pool.shares_by_corporation[corporation]
+        when :treasury
+          @game.buyable_treasury_shares(corporation)
+        when :ipo
+          corporation.ipo_shares
+        else
+          raise GameError, "Unknown share source: #{source}"
+        end
+      end
+
+      def source_name(corporation, source)
+        case source
+        when :market
+          'market'
+        when :treasury
+          'Treasury'
+        when :ipo
+          @game.ipo_name(corporation)
+        else
+          raise GameError, "Unknown share source: #{source}"
+        end
       end
 
       def modify_purchase_price(bundle)

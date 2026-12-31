@@ -83,7 +83,7 @@ module Engine
           remove_corporation_orient_express_marker!(major)
           abandon_corporation_merged_minors!(major)
           major.type = :national
-          nationalize_swift_metropolitan_train! if major.trains.include?(@swift_metropolitan_train)
+          remove_swift_metropolitan_marker! if major.trains.include?(@swift_metropolitan_train)
           return_corporation_rusted_trains!(major)
           clear_graph
         end
@@ -94,14 +94,6 @@ module Engine
           train.owner = national
           national.trains << train
           @log << "#{national.name} takes its pre-printed Pullman"
-        end
-
-        def nationalize_swift_metropolitan_train!
-          return unless @swift_metropolitan_train
-
-          remove_swift_metropolitan_marker!
-          company = company_by_id('SML')
-          resolve_private_state!(company) if company
         end
 
         def move_corporation_treasury_shares_to_open_market!(corporation)
@@ -241,7 +233,7 @@ module Engine
           swaps = national_swaps_open? ? national_claimable_trains : []
           upgrades = national_upgrade_trains(national).uniq { |t| [t.owner, t.name] }
           owned.flat_map do |rusted|
-            flip_entries = (national_swaps_open? ? rusted.variants.keys - [rusted.name] : [])
+            flip_entries = (national_swaps_open? ? national_flip_variants(rusted) : [])
               .map { |variant_name| [rusted, rusted, variant_name, 0] }
             swap_entries = swaps.select { |train| train.level > rusted.level }.flat_map do |train|
               train.variants.keys.map { |variant_name| [rusted, train, variant_name, 0] }
@@ -249,6 +241,10 @@ module Engine
             upgrade_entries = upgrades.map { |train| [rusted, train, train.name, 0] }
             flip_entries + swap_entries + upgrade_entries
           end
+        end
+
+        def national_flip_variants(train)
+          train.variants.keys - [train.sym, train.name]
         end
 
         def national_claim_train!(national, train, variant)

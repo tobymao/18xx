@@ -10,7 +10,7 @@ module Engine
           def all_passed!
             if @bought
               @log << 'All players passed, companies without bids removed'
-              @bids.each { |company, players| @companies.delete(company) if players.empty? }
+              @companies.reject! { |company| @bids[company].empty? }
               resolve_bids
             else
               @log << 'No companies bought, auction restarted and bids cleared'

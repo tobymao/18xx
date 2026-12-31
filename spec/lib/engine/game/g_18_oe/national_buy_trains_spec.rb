@@ -110,14 +110,14 @@ describe 'G18OE National Buy Trains' do
         expect(game.discountable_trains_for(lnwr)).to eq([[four, four, '4+4', 0]])
       end
 
-      it 'offers the other side of each owned rusted train' do
+      it 'offers the local side of each owned rusted express train' do
         three = owned_rusted_train!(lnwr, '3')
         four = owned_rusted_train!(lnwr, '4')
         four.variant = '4+4'
         owned_rusted_train!(lnwr, '2+2')
         national_for(lnwr)
 
-        expect(game.discountable_trains_for(lnwr)).to contain_exactly([three, three, '3+3', 0], [four, four, '4', 0])
+        expect(game.discountable_trains_for(lnwr)).to eq([[three, three, '3+3', 0]])
       end
 
       it 'offers no swap once the national has upgraded' do
@@ -369,7 +369,7 @@ describe 'G18OE National Buy Trains' do
       expect(held(national).size).to eq(4)
     end
 
-    it 'flips an owned rusted train to its other side for free at the train limit' do
+    it 'flips an owned rusted train from express to local for free at the train limit' do
       owned = Array.new(4) { owned_rusted_train!(lnwr, '3') }
       national = national_for(lnwr)
       round = national_round!(national)
@@ -381,6 +381,28 @@ describe 'G18OE National Buy Trains' do
       expect(held(national)).to match_array(owned)
       expect(national.cash).to eq(cash)
       expect(game.national_revenue(national).town_capacity).to eq(3)
+    end
+
+    it 'does not offer or accept a flip from local to express' do
+      three = owned_rusted_train!(lnwr, '3')
+      three.variant = '3+3'
+      works_train!('2+2')
+      national = national_for(lnwr)
+      round = national_round!(national)
+
+      expect(game.discountable_trains_for(national)).to eq([])
+      expect { buy!(round, national, three, variant: '3', exchange: three) }.to raise_error(Engine::GameError)
+      expect(three.name).to eq('3+3')
+    end
+
+    it 'passes the step after the last express train is flipped' do
+      three = owned_rusted_train!(lnwr, '3')
+      national = national_for(lnwr)
+      round = national_round!(national)
+
+      buy!(round, national, three, variant: '3+3', exchange: three)
+
+      expect(round_step(round, step_class).passed?).to be true
     end
 
     it 'refuses a flip after an upgrade' do

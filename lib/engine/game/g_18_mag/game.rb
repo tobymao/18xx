@@ -159,6 +159,10 @@ module Engine
           'Supporter'
         end
 
+        def market_par_rows
+          []
+        end
+
         def setup
           @sik = @corporations.find { |c| c.name == 'SIK' }
           @skev = @corporations.find { |c| c.name == 'SKEV' }
@@ -327,6 +331,15 @@ module Engine
         def new_auction_round
           Round::Draft.new(self, [G18Mag::Step::SimpleDraft], rotating_order: multiplayer?,
                                                               snake_order: !multiplayer?)
+        end
+
+        def stock_round
+          Round::Stock.new(self, [
+            Engine::Step::DiscardTrain,
+            Engine::Step::Exchange,
+            Engine::Step::SpecialTrack,
+            G18Mag::Step::BuySellParShares,
+          ])
         end
 
         def operating_round(round_num)

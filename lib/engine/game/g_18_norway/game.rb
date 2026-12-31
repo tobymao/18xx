@@ -542,16 +542,12 @@ module Engine
           super(route, nil)
         end
 
+        def route_requires_token?(train)
+          !ship?(train)
+        end
+
         def check_route_token(route, token)
-          return if token
-
-          visited = route.visited_stops
-          token = if ship?(route.train)
-                    visited.find { |stop| harbor_token?(stop, route.corporation) || stop.tokened_by?(route.corporation) }
-                  else
-                    visited.find { |stop| stop.tokened_by?(route.corporation) }
-                  end
-
+          token ||= route.visited_stops.any? { |stop| harbor_token?(stop, route.corporation) } if ship?(route.train)
           raise NoToken, 'Route must contain token' unless token
         end
 
