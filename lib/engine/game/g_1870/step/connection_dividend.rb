@@ -47,7 +47,10 @@ module Engine
             change_share_price(entity, payout)
 
             @round.connection_runs.shift
-            @round.connection_runs.delete_if { |corporation, _| !@game.connected_to_destination?(corporation) }
+            unless @round.connection_runs.empty?
+              @round.connection_runs.clear
+              @round.steps.find { |step| step.is_a?(G1870::Step::CheckConnection) }.unpass!
+            end
             @round.steps.each do |step|
               step.unpass! if step.class < Connection
             end

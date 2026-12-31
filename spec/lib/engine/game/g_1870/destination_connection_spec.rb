@@ -9,8 +9,9 @@ describe Engine::Game::G1870::Game do
       game.optional_rules << :station_wars
       gmo = game.corporation_by_id('GMO')
       ic = game.corporation_by_id('IC')
+      sp = game.corporation_by_id('SP')
 
-      [gmo, ic].each do |corporation|
+      [gmo, ic, sp].each do |corporation|
         destination = game.destination_hex(corporation)
         corporation.tokens.find { |t| t.city&.hex == destination }&.destroy!
         destination.assign!(corporation)
@@ -18,7 +19,7 @@ describe Engine::Game::G1870::Game do
       game.graph.clear
 
       game.process_action(Engine::Action::Pass.new(gmo), add_auto_actions: true).maybe_raise!
-      expect(game.round.connection_runs.keys).to eq([gmo, ic])
+      expect(game.round.connection_runs.keys).to eq([gmo, ic, sp])
 
       game.process_action(Engine::Action::Choose.new(gmo, choice: 'Map'), add_auto_actions: true).maybe_raise!
       city = game.hex_by_id('C18').tile.cities.first
@@ -30,9 +31,24 @@ describe Engine::Game::G1870::Game do
       game.process_action(route, add_auto_actions: true).maybe_raise!
       game.process_action(Engine::Action::Dividend.new(gmo, kind: 'payout'), add_auto_actions: true).maybe_raise!
 
-      expect(game.round.connection_runs).to be_empty
-      expect(game.round.steps.none? { |s| s.is_a?(Engine::Game::G1870::Step::Connection) && s.active? }).to be(true)
+      expect(game.round.connection_runs.keys).to eq([sp])
+      expect(game.round.current_entity).to eq(sp)
+      expect(game.round.active_step).to be_a(Engine::Game::G1870::Step::ConnectionToken)
       expect(game.destination_hex(ic).assigned?(ic)).to be(true)
+      expect(ic.abilities).not_to be_empty
+
+      game.process_action(Engine::Action::Choose.new(sp, choice: 'Charter'), add_auto_actions: true).maybe_raise!
+      expect(game.round.connection_runs.keys).to eq([sp])
+      expect(game.round.current_entity).to eq(sp)
+      expect(game.round.active_step).to be_a(Engine::Game::G1870::Step::ConnectionRoute)
+    end
+
+    it 'loads saved connection checks without walking from destinations' do
+      data = JSON.parse(File.read(File.join(FIXTURES_DIR, '1870/1870_game_end_bank.json')))
+      allow_any_instance_of(Engine::Game::G1870::Step::CheckConnection)
+        .to receive(:destination?).and_raise('destination? called during load')
+
+      expect { Engine::Game.load(data) }.not_to raise_error
     end
   end
 end

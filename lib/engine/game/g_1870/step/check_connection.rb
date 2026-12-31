@@ -17,7 +17,7 @@ module Engine
             return [] if @game.finished
 
             corporations = if @round.entity_index.zero? || @round.step_passed?(G1870::Step::CheckConnection)
-                             @round.entities.select { |c| @game.connected_to_destination?(c) } # destinate in OR order
+                             @round.entities.select { |c| destination?(c) } # destinate in OR order
                            else
                              []
                            end
@@ -30,6 +30,21 @@ module Engine
               entity,
               corporations: corporations,
             )]
+          end
+
+          def destination?(corporation)
+            return false unless (destination = @game.destination_hex(corporation))
+            return false unless destination.assigned?(corporation)
+            return false unless (home = @game.home_hex(corporation))
+            return false if corporation.trains.empty?
+
+            home_node = home.tile.cities.first # Each tile with a city has exactly one node
+            max_nodes = corporation.trains.map(&:distance).max
+            destination.tile.nodes.first&.walk(corporation: corporation) do |path, _, visited|
+              return true if path.nodes.include?(home_node) && visited.size < max_nodes
+            end
+
+            false
           end
 
           def round_state
