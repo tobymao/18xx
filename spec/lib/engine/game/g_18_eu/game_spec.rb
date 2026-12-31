@@ -218,6 +218,32 @@ module Engine
         expect(minor).to be_closed
         expect(game.minors.select { |m| m.owner == player && !m.closed? }.map(&:name)).to contain_exactly('3', '14')
       end
+
+      it 'starts the minor final exchange with the priority player when an earlier player is bankrupt' do
+        game = fixture_at_action(499, clear_cache: true)
+        priority = game.minor_exchange_priority
+        game.declare_bankrupt(game.players.first)
+        game.process_action(Engine::Action::Pass.new(game.current_entity))
+
+        round = game.round
+        expect(game.exception).to be_nil
+        expect(round).to be_a(Engine::Game::G18EU::Round::FinalExchange)
+        expect(game.current_entity).to eq(priority)
+        expect(round.entity_index).to eq(round.entities.index(priority))
+      end
+
+      it 'starts the minor final exchange with the next non-bankrupt player when the priority player is bankrupt' do
+        game = fixture_at_action(499, clear_cache: true)
+        priority = game.minor_exchange_priority
+        game.declare_bankrupt(priority)
+        game.process_action(Engine::Action::Pass.new(game.current_entity))
+
+        round = game.round
+        expect(game.exception).to be_nil
+        expect(round).to be_a(Engine::Game::G18EU::Round::FinalExchange)
+        expect(priority).to eq(game.players.last)
+        expect(game.current_entity).to eq(game.players.first)
+      end
     end
   end
 end
