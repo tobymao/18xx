@@ -29,14 +29,7 @@ module Engine
                           !hex.tile.cities.empty? &&
                           hex != corp.tokens.first.hex
 
-            # Majors may only lay on sugar cane hexes after the sugar_cane_open_for_majors event
-            return nil if corp.type == :major &&
-                          @game.sugar_cane_hex?(hex) &&
-                          !@game.sugar_cane_open_for_majors?
-
-            return nil if corp.type == :major &&
-                          hex.tile.color == :white &&
-                          @game.sugar_mill_hex?(hex)
+            return nil if corp.type == :major && @game.hex_closed_to_majors?(hex)
 
             super
           end
