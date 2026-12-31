@@ -1,0 +1,38 @@
+# frozen_string_literal: true
+
+require_relative '../../corporation'
+
+module Engine
+  module Game
+    module G18Africa
+      class Corporation < Engine::Corporation
+        def floated?
+          @floated ||= director_in_play? || super
+        end
+
+        def director_in_play?
+          presidents_share.owner != self
+        end
+
+        def managed?
+          floated? && !director_in_play?
+        end
+
+        def track_holdings(counts, sequence)
+          @holdings ||= {}
+          @reached_at ||= {}
+          counts.each do |holder, count|
+            next if @holdings[holder] == count
+
+            @holdings[holder] = count
+            @reached_at[holder] = sequence
+          end
+        end
+
+        def share_holders_reached_at(holder)
+          (@reached_at || {})[holder] || Float::INFINITY
+        end
+      end
+    end
+  end
+end

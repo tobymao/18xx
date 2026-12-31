@@ -56,7 +56,8 @@ module View
           },
         }
 
-        h('div.player.title.nowrap', props, ["IPO Row #{ipo_row_number}"])
+        title = @game.respond_to?(:ipo_row_title) ? @game.ipo_row_title(ipo_row_number) : "IPO Row #{ipo_row_number}"
+        h('div.player.title.nowrap', props, [title])
       end
 
       def render_first_ipo(ipo_row, ipo_row_number)
@@ -77,7 +78,7 @@ module View
             inputs.concat(render_choice_with_description(choice, description))
           end
         elsif @current_actions.intersect?(%w[buy_company corporate_buy_company])
-          inputs.concat(render_buy_input(first_company))
+          inputs.concat(render_buy_input(first_company, ipo_row_number))
         end
 
         children = []
@@ -86,7 +87,7 @@ module View
         h(:div, children)
       end
 
-      def render_buy_input(company)
+      def render_buy_input(company, ipo_row_number)
         return [] unless @step.can_buy_company?(@current_entity, company)
 
         action = @current_actions.include?('buy_company') ? Engine::Action::BuyCompany : Engine::Action::CorporateBuyCompany
@@ -98,9 +99,10 @@ module View
           ))
           store(:selected_company, nil, skip: true)
         end
+        row_name = @game.respond_to?(:ipo_row_name) ? @game.ipo_row_name(ipo_row_number) : 'IPO Row'
         [h(:button,
            { on: { click: buy } },
-           "Buy #{company.name} from IPO Row for #{@game.format_currency(company.value)}")]
+           "Buy #{company.name} from #{row_name} for #{@game.format_currency(company.value)}")]
       end
 
       def render_choice_with_description(choice, description)
