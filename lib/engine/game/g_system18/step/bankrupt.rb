@@ -17,12 +17,7 @@ module Engine
 
             # first, the corporation issues as many shares as they can
             if (bundle = @game.emergency_issuable_bundles(corp).max_by(&:num_shares))
-              @game.share_pool.sell_shares(bundle)
-
-              old_price = corp.share_price
-              bundle.num_shares.times { @game.stock_market.move_left(corp) }
-              @game.log_share_price(corp, old_price)
-
+              @game.sell_shares_and_change_price(bundle, movement: @game.movement_type_at_emr_share_issue_by_map)
               @game.round.emergency_issued = true
             end
 
@@ -54,13 +49,7 @@ module Engine
               next unless corporation.share_price # if a corporation has not parred
               next if shares.empty?
 
-              bundle = ShareBundle.new(shares)
-              @game.share_pool.sell_shares(bundle, allow_president_change: true)
-
-              if corporation.owner == player && corporation.share_price.price.positive?
-                @log << "-- #{corporation.name} enters receivership (it has no president) --"
-                corporation.owner = @game.share_pool
-              end
+              @game.sell_remaining_shares_for_bankruptcy(player, corporation)
             end
 
             # reset last share sold stuff so that the new president isn't
@@ -73,7 +62,7 @@ module Engine
               .each { |minor| @game.close_corporation_with_reset(minor, quiet: true) }
 
             # close/restart target corp
-            @game.close_corporation_with_reset(corp)
+            @game.close_bankrupt_corporation(corp)
 
             if player.companies.any?
               @log << "#{player.name}'s companies close: #{player.companies.map(&:sym).join(', ')}"

@@ -15,6 +15,7 @@ module View
     include Lib::Settings
 
     needs :selected_company, default: nil, store: true
+    needs :selected_corporation, default: nil, store: true
     needs :tile_selector, default: nil, store: true
     needs :user
     needs :connected, default: false, store: true
@@ -67,16 +68,19 @@ module View
     def load_game
       game_id = @game_data['id']
       actions = @game_data['actions']
-      @last_action_id = actions&.last&.fetch('id') || 0
+      last_action_id = actions&.last&.fetch('id') || 0
       last_processed_action_id = @game&.raw_actions&.last&.fetch('id') || 0
       return if game_id == @game&.id &&
         (@game.exception ||
-         (!cursor && last_processed_action_id == @last_action_id) ||
+         (!cursor && last_processed_action_id == last_action_id) ||
          (cursor == @game.last_game_action_id))
 
       return @game.process_to_action(cursor) if game_id == @game&.id && cursor && cursor > @game.last_game_action_id
 
       load_game_with_class = lambda do
+        store(:selected_company, nil, skip: true)
+        store(:selected_corporation, nil, skip: true)
+        store(:tile_selector, nil, skip: true)
         LOGGER.debug do
           @_logger ||= {}
           @_logger[:process] = Time.now
@@ -163,6 +167,9 @@ module View
             store['connection'].get(game_path) do |new_data|
               unless new_data['error']
                 store(:game_data, new_data, skip: true)
+                store(:selected_company, nil, skip: true)
+                store(:selected_corporation, nil, skip: true)
+                store(:tile_selector, nil, skip: true)
                 store(:game, game.clone(new_data['actions']))
               end
             end
@@ -237,7 +244,9 @@ module View
     end
 
     def button_click(id)
-      Native(`document.getElementById(#{id})`)&.click
+      button = Native(`document.getElementById(#{id})`)
+      button&.click
+      button
     end
 
     def hotkey_check(event)
@@ -245,7 +254,7 @@ module View
       # catch modifiers to not interfere with OS shortcuts
       event = Native(event)
       active = Native(`document.activeElement`)
-      return if %w[input textarea].include?(active.localName) || event.getModifierState('Alt') ||
+      return if %w[input textarea select].include?(active.localName) || event.getModifierState('Alt') ||
                 event.getModifierState('AltGraph') || event.getModifierState('Meta') || event.getModifierState('OS')
 
       key = event['key']
@@ -257,7 +266,12 @@ module View
           button_click('undo')
         end
       elsif event.getModifierState('Shift')
-        button_click('zoom+') if key == '+' # + on qwerty
+        case key
+        when '+' # + on qwerty
+          button_click('zoom+')
+        when 'ArrowLeft'
+          event.preventDefault if button_click('hist_Shift+ArrowLeft')
+        end
       else
         case key
         when 'g'
@@ -278,6 +292,8 @@ module View
           change_anchor('#tools')
         when 'a'
           change_anchor('#auto')
+        when 'n'
+          `window.location = #{next_game_path}` if next_game?
         when '1'
           button_click('pass')
         when '2'
@@ -358,25 +374,39 @@ module View
       }
 
       note = !@game_data.dig('user_settings', 'notepad').to_s.empty?
-      menu_items = []
-      menu_items << item('G|ame', '')
-      menu_items << item('E|ntities', '#entities')
-      menu_items << item('M|ap', '#map') unless @game.layout == :none
-      menu_items << item('Mark|et', '#market')
-      menu_items << item('I|nfo', '#info')
-      menu_items << item('T|iles', '#tiles') unless @game.layout == :none
-      menu_items << item('S|preadsheet', '#spreadsheet')
-      menu_items << item("To|ols#{' 📝' if note}", '#tools')
+      left_menu_items = []
+      left_menu_items << item('G|ame', '')
+      left_menu_items << item('E|ntities', '#entities')
+      left_menu_items << item('M|ap', '#map') unless @game.layout == :none
+      left_menu_items << item('Mark|et', '#market')
+      left_menu_items << item('I|nfo', '#info')
+      left_menu_items << item('T|iles', '#tiles') unless @game.layout == :none
+      left_menu_items << item('S|preadsheet', '#spreadsheet')
+      left_menu_items << item("To|ols#{' 📝' if note}", '#tools')
 
       enabled = !@game.programmed_actions[@game.player_by_id(@user['id'])].empty? if @user
-      menu_items << item("A|uto#{' ✅' if enabled}", '#auto') if @game_data[:mode] != :hotseat && !cursor
+      left_menu_items << item("A|uto#{' ✅' if enabled}", '#auto') if @game_data[:mode] != :hotseat && !cursor
+      right_menu_items = []
+      right_menu_items << item('N|ext game →', next_game_path, route: true) if next_game?
 
       h('nav#game_menu', nav_props, [
-        h('ul.no_margin.no_padding', { style: { width: 'max-content' } }, menu_items),
+        h(:div, { style: { display: 'flex', minWidth: '100%', whiteSpace: 'nowrap', width: 'max-content' } }, [
+          h('ul.no_margin.no_padding', { style: { display: 'flex', width: 'max-content' } }, left_menu_items),
+          h('ul.no_margin.no_padding', { style: { display: 'flex', marginLeft: 'auto', width: 'max-content' } },
+            right_menu_items),
+        ]),
       ])
     end
 
-    def item(name, anchor)
+    def next_game?
+      @user && @game_data[:mode] != :hotseat
+    end
+
+    def next_game_path
+      "/game/next?from=#{@game_data['id']}"
+    end
+
+    def item(name, anchor, route: false)
       name = name.split(/(\|)/).each_slice(2).flat_map do |text, pipe|
         if pipe
           head = text[0..-2]
@@ -390,14 +420,13 @@ module View
       a_props = {
         attrs: {
           href: anchor,
-          onclick: 'return false',
         },
-        style: { textDecoration: route_anchor == anchor[1..-1] ? 'underline' : 'none' },
-        on: { click: ->(_event) { change_anchor(anchor) } },
+        style: { textDecoration: !route && route_anchor == anchor[1..-1] ? 'underline' : 'none' },
       }
+      a_props[:attrs][:onclick] = 'return false' unless route
+      a_props[:on] = { click: ->(_event) { change_anchor(anchor) } } unless route
       li_props = {
         style: {
-          float: 'left',
           margin: '0 0.5rem',
           listStyle: 'none',
         },
@@ -490,7 +519,7 @@ module View
       children = []
       children << render_round
       children << h(Game::GameLog, user: @user, scroll_pos: @scroll_pos, chat_input: @chat_input)
-      children << h(Game::HistoryAndUndo, last_action_id: @last_action_id)
+      children << h(Game::HistoryAndUndo)
       children << h(Game::EntityOrder, round: @round)
       unless @game.finished
         children << h(Game::Abilities, user: @user, game: @game)

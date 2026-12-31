@@ -8,13 +8,13 @@ module Engine
   module Action
     class ProgramBuyShares < ProgramEnable
       attr_accessor :from_market, :goal_met_at_set
-      attr_reader :corporation, :until_condition, :sources, :auto_pass_after
+      attr_reader :corporation, :until_condition, :sources, :auto_pass_after, :unconditional
 
       REQUIRED_ARGS = %i[corporation until_condition].freeze
       SOURCES = %i[ipo market treasury].freeze
 
       def initialize(entity, corporation:, until_condition:, from_market: false, sources: nil,
-                     auto_pass_after: false)
+                     auto_pass_after: false, unconditional: false)
         super(entity)
         @corporation = corporation
         # Either float, or number of shares the player should have to exit the condition.
@@ -27,6 +27,7 @@ module Engine
           source
         end
         @auto_pass_after = auto_pass_after
+        @unconditional = unconditional
         @goal_met_at_set = false
       end
 
@@ -45,6 +46,7 @@ module Engine
           from_market: h['from_market'],
           sources: h['sources']&.map(&:to_sym),
           auto_pass_after: h['auto_pass_after'],
+          unconditional: h['unconditional'],
         }
       end
 
@@ -56,6 +58,7 @@ module Engine
         }
         args['sources'] = @sources.map(&:to_s) if @sources
         args['auto_pass_after'] = @auto_pass_after
+        args['unconditional'] = @unconditional
         args
       end
 
@@ -68,8 +71,9 @@ module Engine
                    'IPO'
                  end
         condition = @until_condition == 'float' ? 'floated' : "#{@until_condition} shares"
+        unconditionally = @unconditional ? ', unconditionally' : ''
         suffix = @auto_pass_after ? ', then auto pass' : ''
-        "Buy #{corporation.name} from #{source} until #{condition}#{suffix}"
+        "Buy #{corporation.name} from #{source} until #{condition}#{unconditionally}#{suffix}"
       end
 
       def source_name(source)

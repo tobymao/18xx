@@ -56,7 +56,6 @@ module Engine
         IPO_RESERVED_NAME = 'Treasury'
         SYSTEM_MAX_PAR = 275
 
-        BOOMTOWN_HEXES = %w[D8 F14 G9 G11 H6 L14].freeze
         MIAMI_HEX_ID = 'N16'
         FECR_COMPANY_ID = 'FECR'
 
@@ -301,7 +300,7 @@ module Engine
 
           @hexes.each do |hex|
             hex.assignments.dup.each do |company, _|
-              if ASSIGNMENT_TOKENS[company]
+              if ASSIGNMENT_TOKENS[company] && company_by_id(company)
                 removals[company][:hex] = hex.name
                 hex.remove_assignment!(company)
               end
@@ -343,7 +342,11 @@ module Engine
         def par_corporation(corporation, share_price)
           super
 
-          @started_in_round[corporation] = @round_counter
+          @started_in_round[corporation] = initial_auction? ? @round_counter + 1 : @round_counter
+        end
+
+        def initial_auction?
+          @round.is_a?(Engine::Round::Auction)
         end
 
         def started_this_round?(corporation)
@@ -508,22 +511,7 @@ module Engine
         def drop_share_price_for_sale(bundle)
           corporation = bundle.corporation
           old_price = corporation.share_price
-
-          hit_soft_ledge = false
-          bundle.num_shares.times do
-            if hit_soft_ledge
-              @stock_market.move_down(corporation)
-              hit_soft_ledge = false
-            end
-
-            r, c = corporation.share_price.coordinates
-            if corporation.share_price.type != :ignore_one_sale &&
-                @stock_market.market.dig(r + 1, c)&.type == :ignore_one_sale
-              hit_soft_ledge = true
-            else
-              @stock_market.move_down(corporation)
-            end
-          end
+          hit_soft_ledge = @stock_market.move_down_for_sale(corporation, bundle.num_shares)
 
           @log << "#{corporation.name} hits the ledge" if hit_soft_ledge
           log_share_price(corporation, old_price)
@@ -708,14 +696,32 @@ module Engine
 
           return upgrades unless tile_manifest
 
-          upgrades |= [@sharp_city, @tile_141, @tile_142, @tile_143] if tile.name == '3' && tile.assigned?('boomtown')
-          upgrades |= [@straight_city, @tile_141, @tile_142] if tile.name == '4' && tile.assigned?('boomtown')
-
-          if tile.name == '58' && tile.assigned?('boomtown')
-            upgrades |= [@gentle_city, @tile_141, @tile_142, @tile_143, @tile_144]
-          end
+          upgrades |= [@sharp_city] if tile.name == '3'
+          upgrades |= [@straight_city] if tile.name == '4'
+          upgrades |= [@gentle_city] if tile.name == '58'
 
           upgrades
+        end
+
+        def medium_city?(hex)
+          hex.tile.color == :white && hex.tile.towns.any?(&:boom)
+        end
+
+        def upgrades_to_correct_color?(from, to, selected_company: nil)
+          return true if medium_city_upgrade?(from, to)
+
+          super
+        end
+
+        def upgrades_to_correct_city_town?(from, to)
+          return true if medium_city_upgrade?(from, to)
+
+          super
+        end
+
+        def medium_city_upgrade?(from, to)
+          from.color == :yellow && to.color == :yellow && from.hex&.assigned?('boomtown') &&
+            from.towns.one? && from.cities.empty? && to.towns.empty? && to.cities.one?
         end
 
         def reissue_prices

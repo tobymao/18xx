@@ -38,7 +38,7 @@ module Engine
           end
 
           def very_first_round_with_clemens?
-            !@all_players_have_acted_at_least_once && @game.option_clemens? && @round_num == 1
+            !@all_players_have_acted_at_least_once && @game.option_clemens? && @game.turn == 1
           end
         end
       end

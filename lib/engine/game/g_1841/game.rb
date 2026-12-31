@@ -2396,11 +2396,17 @@ module Engine
           return secession_finish if version == 1
 
           @secession_state = :tokens
+          update_frozen!
           @secession_tokens_corp = @secession_newa
           secession_tokens
         end
 
         def secession_tokens
+          if frozen?(@secession_tokens_corp)
+            @log << "#{@secession_tokens_corp.name} is frozen and cannot buy additional tokens"
+            return secession_tokens_next
+          end
+
           token_cnt = @secession_tokens_corp.tokens.size
           if token_cnt == 5 || @secession_tokens_corp.cash < SECESSION_OPT_TOKEN_COST
             @log << "#{@secession_tokens_corp.name} cannot buy additional tokens"
@@ -2411,8 +2417,7 @@ module Engine
           max = [(@secession_tokens_corp.cash / SECESSION_OPT_TOKEN_COST).to_i, available].min
 
           @round.buy_tokens << {
-            entity: @secession_tokens_corp.player ? @secession_tokens_corp : @secession_decider,
-            corp: @secession_tokens_corp,
+            entity: @secession_tokens_corp,
             type: :secession,
             first_price: SECESSION_OPT_TOKEN_COST,
             price: SECESSION_OPT_TOKEN_COST,
