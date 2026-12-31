@@ -43,5 +43,23 @@ describe Engine::Game::G1893::Game do
       expect(action).to be_a(Engine::Action::BuyShares)
       expect(action.bundle.owner).to eq(game.share_pool)
     end
+
+    it 'disables an unaffordable RAG auto buy instead of failing the previous action' do
+      game = fixture_at_action(167, clear_cache: true)
+      player = game.players.find { |p| p.name == 'Player 1' }
+      buyer = game.current_entity
+      player.spend(player.cash - 16, game.bank)
+      rag = game.corporation_by_id('RAG')
+      program = Engine::Action::ProgramBuyShares.new(player, corporation: rag, until_condition: 1, sources: [:market])
+      game.process_action(program).maybe_raise!
+
+      trigger = JSON.parse(File.read('public/fixtures/1893/1893_game_end_bank.json'))['actions'].find { |a| a['id'] == 168 }
+      game.process_action(trigger, add_auto_actions: true).maybe_raise!
+
+      expect(buyer.num_shares_of(game.corporation_by_id('HGK'))).to eq(1)
+      disable = game.actions.last.auto_actions.find { |a| a.type == 'program_disable' }
+      expect(disable.reason).to eq('Cannot buy RAG from market')
+      expect(game.programmed_actions[player]).to be_empty
+    end
   end
 end
