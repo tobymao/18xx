@@ -12,11 +12,13 @@ module Engine
 
             return unless action.entity.id == @game.class::COMPANY_GOLD_MINE
 
-            token = action.city.tokens.reverse.find(&:itself)
-            token.corporation = @game.gold_mine_corp
-            token.logo = @game.gold_mine_corp.logo
-            token.simple_logo = token.logo
-            @game.gold_mine_token = token
+            @game.gold_mine_token = @game.gold_mine_corp.tokens.first
+          end
+
+          def adjust_token_price_ability!(_entity, _token, _hex, _city, special_ability: nil)
+            return super unless special_ability&.owner&.id == @game.class::COMPANY_GOLD_MINE
+
+            [@game.gold_mine_corp.tokens.first, special_ability]
           end
         end
       end
