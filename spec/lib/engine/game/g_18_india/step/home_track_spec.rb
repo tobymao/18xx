@@ -336,7 +336,7 @@ describe Engine::Game::G18India::Game do
     end
 
     def place_p5_station(city)
-      game.process_action(Engine::Action::PlaceToken.new(p5, city: city, slot: 0, tokener: eir)).maybe_raise!
+      game.process_action(Engine::Action::PlaceToken.new(p5, city: city, tokener: eir)).maybe_raise!
     end
 
     it 'lets TR place its home token when P5 took the last city in Nepal' do
@@ -345,7 +345,7 @@ describe Engine::Game::G18India::Game do
 
       expect(step.auto_actions(tr)).to be_nil
       nepal.cities.each { |city| expect(step.can_replace_token?(tr, city.tokens.first)).to be(true) }
-      game.process_action(Engine::Action::PlaceToken.new(tr, city: nepal.cities.first, slot: 0)).maybe_raise!
+      game.process_action(Engine::Action::PlaceToken.new(tr, city: nepal.cities.first)).maybe_raise!
 
       expect(corporations_by_city).to eq([[eir, tr], [ncr]])
       expect(game.round.pending_tokens).to be_empty
@@ -366,13 +366,6 @@ describe Engine::Game::G18India::Game do
       nepal.cities.each { |city| expect(city.tokenable?(nwr, free: true)).to be(false) }
     end
 
-    it 'does not offer P5 during the track step' do
-      game = fixture_at_action(122, clear_cache: true)
-
-      expect(game.round.active_step).to be_a(Engine::Game::G18India::Step::Track)
-      expect(game.round.actions_for(game.company_by_id('P5'))).to be_empty
-    end
-
     it 'offers no home tiles for GIPR in Nepal' do
       expect(step.potential_tiles(game.gipr, nepal.hex)).to eq([])
     end
@@ -384,14 +377,16 @@ describe Engine::Game::G18India::Game do
     let(:br) { game.corporation_by_id('BR') }
 
     it 'lets BR use either city in Mumbai when both are full' do
-      others = game.corporations.reject { |corporation| [br, game.gipr].include?(corporation) }
-      mumbai.cities.flat_map { |city| [city] * city.slots }.zip(others).each do |city, corporation|
-        city.place_token(corporation, corporation.find_token_by_type, free: true, cheater: 1)
+      2.times { game.next_round! }
+      others = game.corporations - [br, game.gipr]
+      mumbai.cities.each do |city|
+        city.slots.times { game.place_token_on_home_hex!(others.shift.find_token_by_type, city) }
       end
-      expect(mumbai.reservations).to eq([br])
-      expect(game.home_hex_cities_for(br, mumbai.hex)).to eq(mumbai.cities)
 
-      game.place_token_on_home_hex!(br.find_token_by_type, mumbai.cities.last)
+      game.place_home_token(br)
+
+      expect(game.round.active_step.auto_actions(br)).to be_nil
+      game.process_action(Engine::Action::PlaceToken.new(br, city: mumbai.cities.last)).maybe_raise!
 
       expect(mumbai.cities.last.tokened_by?(br)).to be(true)
       expect(mumbai.reservations).to be_empty

@@ -118,7 +118,6 @@ module Engine
           'gauge_change_removal' => ['Gauge Change may be removed', 'Gauge Change markers may be removed as a track action.'],
         ).freeze
 
-        TWO_CITY_HOME_HEXES = %w[D23 G8 M10 P17].freeze
         VARIABLE_VALUE_CITY_MIN_BASE_VALUE = 20
 
         COMMODITY_NAMES = %w[OIL ORE1 COTTON SPICES GOLD OPIUM TEA1 ORE2 TEA2 RICE JEWELRY].freeze
@@ -741,7 +740,7 @@ module Engine
         end
 
         def two_city_home_hex?(hex)
-          self.class::TWO_CITY_HOME_HEXES.include?(hex.id)
+          hex.original_tile.cities.size > 1
         end
 
         def home_hex_cities_for(corporation, hex)
