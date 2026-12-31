@@ -48,9 +48,9 @@ module Engine
             super
           end
 
-          def get_tile_lay(_entity)
-            # Base code caused a crash for 18Rhl so this solves it.
-            { lay: true, upgrade: true, cost: 0, upgrade_cost: 0, cannot_reuse_same_hex: false }
+          def lay_tile_action(action, entity: nil, spender: nil)
+            lay_tile(action, spender: spender)
+            @round.laid_hexes << action.hex
           end
 
           def process_lay_tile(action)
