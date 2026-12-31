@@ -41,17 +41,15 @@ module Engine
             destination.remove_assignment!(entity)
 
             if action.choice == 'Map'
-              token_placement_arg =
-                if @game.station_wars? && STATION_WARS_CORPS.include?(entity.id)
-                  { cheater: true }
-                else
-                  { extra_slot: true }
-                end
               city = destination.tile.cities.first
-              city.place_token(entity, token, free: true, **token_placement_arg)
-              if !token.extra && @round.connection_runs.keys.any? { |c| c != entity && city.blocks?(c) }
-                @round.connection_runs.delete_if { |corporation, _| corporation != entity }
-                @round.steps.find { |step| step.is_a?(G1870::Step::CheckConnection) }.unpass!
+              if @game.station_wars? && STATION_WARS_CORPS.include?(entity.id)
+                city.place_token(entity, token, free: true, cheater: true)
+                if @round.connection_runs.keys.any? { |c| c != entity && city.blocks?(c) }
+                  @round.connection_runs.delete_if { |corporation, _| corporation != entity }
+                  @round.steps.find { |step| step.is_a?(G1870::Step::CheckConnection) }.unpass!
+                end
+              else
+                city.place_token(entity, token, free: true, extra_slot: true)
               end
               @game.graph.clear
               ability.description = 'Reached ' + ability.description
