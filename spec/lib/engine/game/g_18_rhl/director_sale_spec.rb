@@ -59,6 +59,17 @@ module Engine
       expect(offered_bundles.map(&:percent)).to eq([10, 20, 30])
     end
 
+    it 'swaps a single 20% certificate when the new director holds two of them and one 10% certificate' do
+      give(director, 'KEG_0', 'KEG_1', 'KEG_4', 'KEG_5')
+      give(challenger, 'KEG_2', 'KEG_3', 'KEG_6')
+
+      game.process_action(Action::SellShares.new(director, shares: game.share_by_id('KEG_1'), percent: 10)).maybe_raise!
+
+      expect(keg.owner).to eq(challenger)
+      expect(percents(director)).to contain_exactly(10, 10, 20)
+      expect(percents(challenger)).to contain_exactly(20, 20, 10)
+    end
+
     it 'offers no director sale when every other player is bankrupt' do
       give(director, 'KEG_0', 'KEG_1')
       (game.players - [director]).each { |player| player.bankrupt = true }
