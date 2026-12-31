@@ -29,12 +29,7 @@ module Engine
           end
 
           def train_discount_ability(entity)
-            all_abilities = []
-            entity.owner.companies.each do |c|
-              ability = c.all_abilities.select { |a| a.type == :train_discount }
-              all_abilities.concat(ability) if ability
-            end
-            all_abilities.empty? ? nil : all_abilities
+            entity.owner.companies.flat_map { |c| Array(@game.abilities(c, :train_discount, time: ability_timing)) }
           end
         end
       end

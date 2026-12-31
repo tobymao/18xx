@@ -12,14 +12,23 @@ module Engine
 
           ACTIONS = %w[lay_tile place_token].freeze
 
+          def round_state
+            super.merge(pending_tokens: [])
+          end
+
           def actions(entity)
             return [] unless entity == pending_entity
+            return %w[place_token] unless placing_gipr_home?
 
             actions = []
             actions << 'place_token' if any_open_cities?
             actions << 'lay_tile' if any_town_hex?
 
             actions
+          end
+
+          def placing_gipr_home?
+            pending_entity == @game.gipr && token.corporation == @game.gipr && !placing_oo_token?
           end
 
           def any_open_cities?
@@ -31,7 +40,34 @@ module Engine
           end
 
           def description
+            return super unless placing_gipr_home?
+
             "Lay home token in open city or upgrade town for #{pending_entity.name}"
+          end
+
+          def placing_oo_token?
+            hexes = pending_token[:hexes]
+            hexes&.one? && @game.oo_home_hex?(hexes.first)
+          end
+
+          def available_city?(_entity, city)
+            !placing_oo_token? || @game.oo_cities_for(token.corporation, city.hex).include?(city)
+          end
+
+          def can_replace_token?(entity, slot_token)
+            placing_oo_token? && available_city?(entity, slot_token.city)
+          end
+
+          def process_place_token(action)
+            return super unless placing_oo_token?
+
+            city = action.city
+            if !available_hex(action.entity, city.hex) || !available_city?(action.entity, city)
+              raise GameError, "Cannot place token on #{city.hex.name} city #{city.index}"
+            end
+
+            @game.place_oo_token!(token, city)
+            @round.pending_tokens.shift
           end
 
           def process_lay_tile(action)
@@ -48,53 +84,13 @@ module Engine
             @round.pending_tokens.shift
           end
 
-          def place_second_oo_token(tile, corp_name)
-            corporation = @game.corporation_by_id(corp_name)
-            return unless corporation&.floated
+          def auto_actions(entity)
+            return unless placing_oo_token?
 
-            token = corporation.next_token
-            city = tile.cities.reject(&:tokened?).first
-            city.place_token(corporation, token) if city.tokenable?(corporation, tokens: token)
-          end
+            cities = @game.oo_cities_for(token.corporation, pending_token[:hexes].first)
+            return unless cities.one?
 
-          def swap_higher_value_oo_token(city, entity)
-            old_token = city.tokens.first
-            old_token.remove!
-            city.exchange_token(entity.find_token_by_type)
-          end
-
-          def process_place_token(action)
-            super
-            tile = action.city.tile
-            other_corp =
-              case [action.entity.name, tile.name]
-              when %w[NWR 235]
-                'SPD'
-              when %w[SPD 235]
-                swap_higher_value_oo_token(action.city, action.entity)
-                'NWR'
-              when %w[EBR 235]
-                swap_higher_value_oo_token(action.city, action.entity)
-                'EIR'
-              when %w[EIR 235]
-                'EBR'
-              end
-
-            return unless other_corp
-
-            place_second_oo_token(tile, other_corp)
-            @round.pending_tokens.shift
-          end
-
-          # Base code doesn't handle one token and one reservation on a OO tile
-          # Moves a reservation from hex to untoken city
-          def replace_oo_reservations(tile)
-            return unless tile.name == '235'
-
-            corp = tile.reservations.first
-            city = tile.cities.reject(&:tokened?).first
-            city.add_reservation!(corp)
-            tile.reservations.clear
+            [Engine::Action::PlaceToken.new(entity, city: cities.first, tokener: token.corporation)]
           end
 
           def hex_neighbors(_entity, hex)
@@ -114,7 +110,7 @@ module Engine
           end
 
           def potential_tiles(_entity_or_entities, hex)
-            return if (hex.name == 'G8') || (hex.name == 'P17')
+            return if @game.oo_home_hex?(hex)
 
             @game.tiles.select { |t| %w[13 12 206 205].include?(t.name) }.uniq(&:name)
           end

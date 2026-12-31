@@ -27,6 +27,11 @@ module Engine
             nil
           end
 
+          def selection_bid(bid)
+            entities.each(&:unpass!)
+            super
+          end
+
           private
 
           def all_passed!
