@@ -823,7 +823,7 @@ module Engine
       def disable_takeover_programs!(player, corporation)
         @programmed_actions[player].reject! do |program|
           next if !program.is_a?(Action::ProgramBuyShares) && !program.is_a?(Action::ProgramSharePass)
-          next if program.is_a?(Action::ProgramSharePass) && program.unconditional
+          next if program.unconditional
 
           player_log(player, "Disabled programmed action '#{program}' due to "\
                              "'#{corporation.owner.name} became president of #{corporation.name}'")
@@ -1180,6 +1180,8 @@ module Engine
 
       def after_buy_company(player, company, _price)
         abilities(company, :shares) do |ability|
+          next if ability.used?
+
           ability.shares.each do |share|
             if share.president
               share.corporation.par_pending = true
@@ -1187,6 +1189,7 @@ module Engine
             end
             share_pool.buy_shares(player, share, exchange: :free)
           end
+          ability.use!
         end
         abilities(company, :acquire_company) do |ability|
           acquired_company = company_by_id(ability.company)

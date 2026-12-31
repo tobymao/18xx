@@ -11,6 +11,7 @@ raise 'TURNSTILE_SECRET must be set in production' if PRODUCTION && ENV['TURNSTI
 
 TURNSTILE_SECRET = ENV['TURNSTILE_SECRET'] || '1x0000000000000000000000000000000AA'
 TURNSTILE_HOSTS = %w[18xx.games www.18xx.games].freeze
+SITE_URL = 'https://18xx.games'
 
 require 'opal'
 require 'require_all'
@@ -296,6 +297,10 @@ class Api < Roda
     return unless (token = request.cookies['auth_token'])
 
     @session ||= Session.find(token: token)
+  end
+
+  def base_url
+    PRODUCTION ? SITE_URL : request.base_url
   end
 
   def user

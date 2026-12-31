@@ -233,6 +233,8 @@ module View
       end
 
       def auto_offered?
+        return false if @game.route_trains(@game.round.current_entity).empty?
+
         @game_data.dig('settings', 'auto_routing') || @game_data['mode'] == :hotseat
       end
 

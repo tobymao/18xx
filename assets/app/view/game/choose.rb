@@ -8,6 +8,7 @@ module View
       include Actionable
 
       needs :entity, default: nil
+      needs :routes, default: [], store: true
 
       def render
         step = @game.round.active_step
@@ -15,6 +16,8 @@ module View
 
         choices = if step.respond_to?(:entity_choices)
                     step.entity_choices(@entity)
+                  elsif step.respond_to?(:choices_for_routes)
+                    step.choices_for_routes(@routes)
                   else
                     step.choices
                   end

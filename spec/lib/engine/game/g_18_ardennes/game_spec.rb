@@ -28,4 +28,28 @@ describe Engine::Game::G18Ardennes::Game do
         .to include("needs at least #{game.format_currency(280)} to start #{concession.name} ")
     end
   end
+
+  describe 'minor auction' do
+    it 'logs bids before players dropping out and the auction being won' do
+      game = Engine::Game::G18Ardennes::Game.new(%w[Apos daveb Loki], seed: 1)
+      apos = game.players.find { |p| p.name == 'Apos' }
+      daveb = game.players.find { |p| p.name == 'daveb' }
+      loki = game.players.find { |p| p.name == 'Loki' }
+      apos.spend(apos.cash - 200, game.bank)
+      daveb.spend(daveb.cash - 140, game.bank)
+      loki.spend(loki.cash - 100, game.bank)
+      minor = game.corporation_by_id('2')
+
+      game.process_action(Engine::Action::Bid.new(apos, corporation: minor, price: 100)).maybe_raise!
+      game.process_action(Engine::Action::Bid.new(daveb, corporation: minor, price: 140)).maybe_raise!
+      game.process_action(Engine::Action::Bid.new(apos, corporation: minor, price: 145)).maybe_raise!
+
+      messages = game.log.map(&:message)
+      bid = messages.index("#{apos.name} bids #{game.format_currency(145)} for Minor 2")
+      dropout = messages.index("#{daveb.name} cannot bid #{game.format_currency(150)} and is out of the auction for 2")
+      win = messages.index("#{apos.name} wins the auction for Minor 2 with a bid of #{game.format_currency(145)}")
+      expect(bid).to be < dropout
+      expect(dropout).to be < win
+    end
+  end
 end
