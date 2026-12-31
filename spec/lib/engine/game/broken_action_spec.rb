@@ -33,5 +33,14 @@ describe Engine::Game::Base do
       expect(game.exception).to be_a(Engine::GameError)
       expect(data['actions'].last(3).map { |action| action['id'] }).to eq([90, 91, 92])
     end
+
+    it 'undoes only the broken action, which is still saved' do
+      data['actions'] << illegal_run.merge('id' => 90)
+      undone = game.process_action({ 'type' => 'undo', 'entity' => 'KO', 'entity_type' => 'corporation' })
+
+      expect(undone.exception).to be_nil
+      expect(undone.last_processed_action).to eq(89)
+      expect(undone.raw_actions.last).to include('type' => 'undo', 'id' => 91)
+    end
   end
 end

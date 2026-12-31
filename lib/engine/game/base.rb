@@ -1061,14 +1061,12 @@ module Engine
       def process_to_action(id)
         last_processed_action_id = @raw_actions.last&.fetch('id') || 0
         @raw_all_actions.each.with_index do |action, index|
-          next if @exception
           next if action['id'] <= last_processed_action_id
           break if action['id'] > id
 
-          if @filtered_actions[index]
-            process_action(action)
-            next if @exception
-
+          playable = @filtered_actions[index] && !@exception
+          process_action(action) if playable
+          if playable && !@exception
             # maintain original action ids
             @raw_actions.last['id'] = action['id'] unless @raw_actions.empty?
             @last_processed_action = action['id']

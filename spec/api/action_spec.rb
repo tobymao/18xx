@@ -11,6 +11,10 @@ describe 'POST /api/game/<game_id>/action', :api do
     { 'type' => 'message', 'entity' => sender.id, 'entity_type' => 'player', 'message' => 'hello' }
   end
 
+  def undo(sender)
+    { 'type' => 'undo', 'entity' => sender.id, 'entity_type' => 'player' }
+  end
+
   def expect_success(action, user:)
     status, body = post_action(action, user: user)
 
@@ -156,7 +160,7 @@ describe 'POST /api/game/<game_id>/action', :api do
 
         it 'reopens the game when that is undone' do
           expect_success(action, user: player(submitter))
-          expect_success({ 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player' }, user: owner)
+          expect_success(undo(owner), user: owner)
 
           expect(game.reload.values).to include(status: 'active', finished_at: nil, manually_ended: nil)
           expect(game.result.to_h).to eq({})
@@ -206,6 +210,20 @@ describe 'POST /api/game/<game_id>/action', :api do
     context 'when the action is illegal' do
       it 'refuses it' do
         expect_refusal(action.merge('price' => 1), user: player(1), status: 500, error: /^Illegal action: /)
+      end
+    end
+
+    context 'when the last saved action is broken' do
+      let(:action_id) { 90 }
+
+      it 'accepts an undo of it, which makes the game playable again' do
+        save_actions(game, [action.merge('entity' => 'KO', 'entity_type' => 'corporation')])
+        expect(Engine::Game.load(game.reload).exception).to be_a(Engine::GameError)
+
+        expect_success(undo(owner), user: owner)
+
+        expect(game.actions_dataset.last.action_id).to eq(91)
+        expect(Engine::Game.load(game.reload).exception).to be_nil
       end
     end
 
