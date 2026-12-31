@@ -111,24 +111,19 @@ module Engine
               @game.dpr_first_home_status != :placed
           end
 
-          def initial_double_share_bundle?(bundle)
-            bundle.shares == [@game.up_double_share] &&
-              !bundle.buyable
-          end
-
           def can_buy?(entity, bundle)
             return false if @exchanged
+            return false if bundle.shares.include?(@game.up_double_share) &&
+                            bundle.owner == @game.share_pool &&
+                            @game.share_pool.shares_of(@game.union_pacific).size > 1
 
-            if initial_double_share_bundle?(bundle)
-              entity == @exchanger.owner &&
-                can_gain?(entity, bundle, exchange: true)
-            elsif bundle.shares.include?(@game.up_double_share) &&
-                  bundle.owner == @game.share_pool &&
-                  @game.share_pool.shares_of(@game.union_pacific).size > 1
-              false
-            else
-              super
-            end
+            super
+          end
+
+          def check_legal_buy(entity, shares, exchange: nil, swap: nil, allow_president_change: true)
+            return if exchange
+
+            super
           end
 
           def can_exchange?(entity, bundle = nil)
