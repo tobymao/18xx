@@ -2,6 +2,7 @@
 
 require 'view/game/actionable'
 require 'view/game/bank'
+require 'view/game/cash_crisis'
 require 'view/game/buy_sell_shares'
 require 'view/game/company'
 require 'view/game/corporation'
@@ -67,7 +68,11 @@ module View
 
           children = []
 
-          children.concat(render_bankruptcy) if @current_actions.include?('bankrupt')
+          if @step.respond_to?(:cash_crisis?) && @step.cash_crisis?
+            children << h(CashCrisis)
+          elsif @current_actions.include?('bankrupt')
+            children.concat(render_bankruptcy)
+          end
           children << h(Choose) if @current_actions.include?('choose') && @step.choice_available?(@current_entity)
           children << h(FlexibleBuy) if @current_actions.include?('buy_shares') && @flexible_player
 

@@ -27,6 +27,21 @@ module Engine
         end
 
         describe 'private company auction (rules summary 2.1)' do
+          it 'logs a bid before the players who drop out and the win' do
+            company = auction_step.available.first
+            bid(company, company.value)
+            bid(company, 520)
+
+            expect(game.log.map(&:message).grep(/ for #{Regexp.escape(company.name)}/).last(4)).to eq(
+              [
+                "b bids $520 for #{company.name}",
+                "a cannot bid $525 and is out of the auction for #{company.name}",
+                "c cannot bid $525 and is out of the auction for #{company.name}",
+                "b wins the auction for #{company.name} with a bid of $520",
+              ]
+            )
+          end
+
           it 'only offers the private companies in play (rules summary 1.2)' do
             expect(auction_step.companies).to match_array(game.companies)
             expect(auction_step.companies.size).to eq(6)

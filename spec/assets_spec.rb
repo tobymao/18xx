@@ -88,6 +88,11 @@ TEST_CASES = [
   ['18TN',
    7818,
    [[nil, 'endgame', '18TN: Phase 8 - Operating Round 8.2 (of 3) - Game Over - Bank Broken']]],
+  ['18EU',
+   74_045,
+   [[502,
+     'final_exchange',
+     ['18EU: Phase 5 - FinalExchange Round 4', 'Discard Minor', '!!id="pass"']]]],
   ['18MS',
    14_375,
    [[nil, 'endgame', '18MS: Phase D - Operating Round 10 (of 10) - Game end after OR 10 - Game Over']]],
@@ -821,6 +826,17 @@ describe 'Assets' do
       expect(render(app_route: '/game/1#spreadsheet', **needs)).to include('Value')
       expect(render(app_route: '/game/1#tools', **needs)).to include('Clone Game')
       expect(render(app_route: '/game/1#auto', **needs)).to include('Auto Actions')
+    end
+
+    it 'shows each player their own certificate limit in the spreadsheet' do
+      fixture = JSON.parse(File.read('public/fixtures/1835/swap_to.json'))
+      data = fixture.merge('actions' => fixture['actions'].take_while { |action| action['id'] <= 678 })
+      html = render(titles: [fixture['title']], app_route: '/game/1#spreadsheet',
+                    game_data: data, user: { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } })
+
+      certs_row = html[%r{<tr[^>]*><th class="left">Certs.*?</tr>}]
+      expect(certs_row).to include('>Certs<', '14/20', '20/21', '16/20')
+      expect(certs_row).not_to include('Certs/19', 'color: red')
     end
 
     it 'shows remaining track rights and removed regionals in the first 18OE stock round' do

@@ -124,12 +124,12 @@ module Engine
           private
 
           def add_bid(bid)
-            super
             company = bid.company
             entity = bid.entity
             price = bid.price
 
             @log << "#{entity.name} bids #{@game.format_currency(price)} for #{company.name}"
+            super
           end
 
           def win_bid(winner, _company)

@@ -32,6 +32,32 @@ describe Engine::Game::G18Mag::Game do
     expect(train.owner).to eq(buyer)
   end
 
+  { '2' => 70, '3' => 105, '4' => 180, '6' => 290 }.each do |name, price|
+    it "sells a #{name}-train to a minor that can only afford the discounted price" do
+      kando.owner = minor.owner
+      minor.set_cash(price, game.bank)
+      discounted_train = game.depot.upcoming.find { |t| t.name == name }
+
+      game.process_action(Engine::Action::BuyTrain.new(kando, train: discounted_train, price: price))
+
+      expect(game.exception).to be_nil
+      expect(discounted_train.owner).to eq(minor)
+      expect(minor.cash).to eq(0)
+    end
+  end
+
+  it 'gives the discount only once per OR' do
+    kando.owner = minor.owner
+    minor.trains.clear
+    minor.set_cash(175, game.bank)
+
+    buy_train_with_kando
+
+    expect(minor.cash).to eq(105)
+    expect(game.round.actions_for(kando)).not_to include('buy_train')
+    expect(game.round.active_step.buyable_trains(minor).map(&:name)).not_to include('3')
+  end
+
   it "refuses the discount of another player's company" do
     kando.owner = game.players.find { |player| player != minor.owner }
 

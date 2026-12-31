@@ -3,6 +3,18 @@
 require 'spec_helper'
 
 describe Engine::Game::G18USA::Game do
+  it 'does not carry subsidy home hexes or resources over to other games' do
+    first = described_class.new(%w[a b c], seed: 3)
+    first.add_subsidy(first.corporations.first, first.hex_by_id('D6'))
+    second = described_class.new(%w[a b c], seed: 4)
+    %w[B14 D6].each { |hex_id| second.add_subsidy(second.corporations.first, second.hex_by_id(hex_id)) }
+    boomtown, resource = %w[S8 S16].map { |id| second.company_by_id(id).all_abilities.first }
+
+    expect(boomtown.hexes).to eq(['B14'])
+    expect(resource.hexes).to eq(described_class::COAL_HEXES)
+    expect(resource.tiles).to eq([described_class::RESOURCE_LABELS[:coal]])
+  end
+
   describe 109_372 do
     def lay_tile(game, corporation, hex_id, tile_name, rotation)
       hex = game.hex_by_id(hex_id)

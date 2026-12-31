@@ -17,8 +17,9 @@ module Engine
             @active_entity = nil if @active_entity != cash_crisis_entity
             if !@active_entity && current == entity
               @active_entity = entity
+              reason = entity.loans.empty? ? 'bond repayment' : 'loan interest'
               @game.log << "#{@active_entity.name} enters #{description} and owes "\
-                           "the bank #{@game.format_currency(needed_cash(@active_entity))} in loan interest"
+                           "the bank #{@game.format_currency(needed_cash(@active_entity))} in #{reason}"
             end
 
             actions = []
@@ -85,6 +86,10 @@ module Engine
             return if @active_entity.cash.negative?
 
             @active_entity = nil
+          end
+
+          def can_sell?(entity, bundle)
+            super && bundle.price.positive?
           end
 
           # needed for bonds variant

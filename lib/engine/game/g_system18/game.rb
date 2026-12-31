@@ -275,7 +275,7 @@ module Engine
         TILE_LAYS = [{ lay: true, upgrade: true, cost: 0 }].freeze
         EBUY_FROM_OTHERS = :never
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = true
-        COLOR_SEQUENCE = %i[white yellow green brown gray].freeze
+        COLOR_SEQUENCE = Engine::Tile::COLORS
         SELL_BUY_ORDER = :sell_buy_sell
         SELL_AFTER = :first
         SELL_MOVEMENT = :down_share
@@ -438,7 +438,7 @@ module Engine
           # (to be re-overridden if needed by specific maps)
           #
           redef_const(:CURRENCY_FORMAT_STR, '$%s')
-          redef_const(:COLOR_SEQUENCE, %i[white yellow green brown gray])
+          redef_const(:COLOR_SEQUENCE, Engine::Tile::COLORS)
           redef_const(:GAME_END_CHECK, { bankrupt: :immediate, final_phase: :one_more_full_or_set })
           redef_const(:TILE_LAYS, [{ lay: true, upgrade: true, cost: 0 }])
           redef_const(:EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST, true)
@@ -567,21 +567,16 @@ module Engine
           return [] if game_capitalization != :incremental
           return [] if entity.trains.any?
           return [] unless @depot.min_depot_train
+          return [] if @round.emergency_issued
 
           min_train_price = @depot.min_depot_price
           return [] if entity.cash >= min_train_price
 
-          @corporations.flat_map do |corp|
+          @corporations.map do |corp|
             bundles = bundles_for_corporation(entity, corp)
             bundles.select! { |b| @share_pool.fit_in_bank?(b) }
-
-            # Cannot issue more shares than needed to buy the train from the bank
-            train_buying_bundles = bundles.select { |b| (entity.cash + b.price) >= min_train_price }
-            if train_buying_bundles.size > 1
-              excess_bundles = train_buying_bundles[1..-1]
-              bundles -= excess_bundles
-            end
-            bundles
+            bundles.sort_by!(&:price)
+            bundles.find { |b| entity.cash + b.price >= min_train_price } || bundles.last
           end.compact
         end
 
@@ -614,11 +609,24 @@ module Engine
         end
 
         def close_corporation_with_reset(corporation, quiet: false, reset: true)
+          if reset
+            home_locations = Array(corporation.coordinates).filter_map do |coord|
+              hex = hex_by_id(coord)
+              home_city = hex.tile.cities.find do |city|
+                city.reserved_by?(corporation) || city.tokened_by?(corporation)
+              end
+              [hex, home_city] if home_city || hex.tile.reserved_by?(corporation)
+            end
+          end
+
           close_corporation(corporation, quiet: quiet)
 
           if reset
             corporation = reset_corporation(corporation)
-            hex_by_id(corporation.coordinates).tile.add_reservation!(corporation, corporation.city)
+            home_locations.each do |hex, home_city|
+              city = corporation.city ? home_city.index : nil
+              hex.tile.add_reservation!(corporation, city)
+            end
             @corporations << corporation
 
             @log << "#{corporation.name} is now available to start"
@@ -627,6 +635,16 @@ module Engine
           return unless respond_to?("map_#{cmap_name}_close_corporation_extra")
 
           send("map_#{cmap_name}_close_corporation_extra", corporation)
+        end
+
+        def sell_remaining_shares_for_bankruptcy(player, corporation)
+          @share_pool.sell_shares(ShareBundle.new(player.shares_of(corporation)), allow_president_change: true)
+
+          return unless corporation.owner == player
+          return unless corporation.share_price.price.positive?
+
+          @log << "-- #{corporation.name} enters receivership (it has no president) --"
+          corporation.owner = @share_pool
         end
 
         def check_other(route)

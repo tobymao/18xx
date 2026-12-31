@@ -157,7 +157,7 @@ module Engine
 
           G1817::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
-            Engine::Step::HomeToken,
+            G1817::Step::HomeToken,
             G18Hiawatha::Step::BuySellParShares,
           ])
         end
@@ -339,7 +339,7 @@ module Engine
         def assign_jlbc_home_hex(company, corporation)
           @jlbc_home = corporation.tokens.first.city&.hex&.id
           company.all_abilities.each do |ability|
-            ability.hexes << @jlbc_home
+            ability.hexes += [@jlbc_home]
           end
         end
 
