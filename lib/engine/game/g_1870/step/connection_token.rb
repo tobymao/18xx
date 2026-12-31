@@ -44,8 +44,8 @@ module Engine
               city = destination.tile.cities.first
               if @game.station_wars? && STATION_WARS_CORPS.include?(entity.id)
                 city.place_token(entity, token, free: true, cheater: true)
-                if @round.connection_runs.keys.any? { |c| c != entity && city.blocks?(c) }
-                  @round.connection_runs.delete_if { |corporation, _| corporation != entity }
+                if @round.connection_runs.keys.any? { |corporation| city.blocks?(corporation) }
+                  @round.connection_runs.keep_if { |corporation, _| corporation == entity }
                   @round.steps.find { |step| step.is_a?(G1870::Step::CheckConnection) }.unpass!
                 end
               else
