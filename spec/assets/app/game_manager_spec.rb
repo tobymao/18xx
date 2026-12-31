@@ -4,16 +4,24 @@ require 'spec_helper'
 require 'game_manager'
 
 describe GameManager do
-  it 'ignores delayed responses after another action or a change of game' do
-    game = double('game', id: 31, current_action_id: 7)
+  it 'compares sealed snapshots with confirmed actions and accepts ordinary reloads' do
+    game = double('game', id: 31, current_action_id: 8)
     snapshot = { 'id' => 31, 'actions' => [{ 'id' => 8 }] }
-    expect(described_class.newer_game?(game, snapshot)).to be(true)
-    expect(described_class.newer_game?(nil, snapshot)).to be_falsey
-    expect(described_class.newer_game?(game, snapshot.merge('id' => 32))).to be(false)
-    expect(described_class.newer_game?(game, { 'error' => 'Unavailable' })).to be(false)
-    [8, 9].each do |id|
-      allow(game).to receive(:current_action_id).and_return(id)
-      expect(described_class.newer_game?(game, snapshot)).to be(false)
-    end
+    expect(described_class.game_snapshot_for?(game, snapshot, after: 7)).to be(true)
+    expect(described_class.game_snapshot_for?(game, snapshot, after: 8)).to be(false)
+    expect(described_class.game_snapshot_for?(game, snapshot, after: 9)).to be(false)
+    expect(described_class.game_snapshot_for?(game, snapshot)).to be(true)
+    expect(described_class.game_snapshot_for?(nil, snapshot)).to be(false)
+    expect(described_class.game_snapshot_for?(game, snapshot.merge('id' => 32))).to be(false)
+    expect(described_class.game_snapshot_for?(game, snapshot.merge('error' => 'Unavailable'))).to be(false)
+  end
+
+  it 'only advances the confirmed action id across a contiguous history' do
+    component = double('component', store: { 'confirmed_action_id' => 7 })
+    expect(component).not_to receive(:store).with(:confirmed_action_id, 9, skip: true)
+    described_class.confirm_action(component, 9)
+
+    expect(component).to receive(:store).with(:confirmed_action_id, 8, skip: true)
+    described_class.confirm_action(component, 8)
   end
 end

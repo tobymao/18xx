@@ -24,6 +24,7 @@ module View
         base.needs :round_history, default: nil, store: true
         base.needs :selected_action_id, default: nil, store: true
         base.needs :show_hand, default: false, store: true
+        base.needs :confirmed_action_id, default: 0, store: true
       end
 
       def save_user_settings(settings)
@@ -153,7 +154,10 @@ module View
               `setTimeout(function() { location.reload() }, 5000)`
             elsif (saved = data['action'])
               apply_saved_action_timestamps!(action, saved)
-              store(:game, game) if store['game'].equal?(game)
+              if store['game'].equal?(game)
+                GameManager.confirm_action(self, saved['id']) if saved['id'] == action.id
+                store(:game, game)
+              end
             end
           end
         else
@@ -175,11 +179,13 @@ module View
 
       def submit_sealed_bid(action)
         @connection.safe_post(GameManager.url(@game_data, '/action'), action.to_h) do |data|
-          next unless GameManager.newer_game?(store['game'], data)
+          game = store['game']
+          next unless GameManager.game_snapshot_for?(game, data, after: store['confirmed_action_id'].to_i)
 
           clear_ui_state
+          store(:confirmed_action_id, GameManager.last_action_id(data), skip: true)
           store(:game_data, data, skip: true)
-          store(:game, @game.clone(data['actions']))
+          store(:game, game.clone(data['actions']))
         end
       end
 

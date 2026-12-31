@@ -1651,6 +1651,36 @@ describe 'Assets' do
     it 'subscribes to the game from a link to an earlier action' do
       expect(subscribed_paths('95')).to eq(['/game/314'])
     end
+
+    def action_types_after_conflicting_update(refresh:)
+      run_1889_script(<<~RUBY)
+        server_data = game_data.merge('actions' => game_data['actions'].dup)
+        move = game_data['actions'].pop
+        receive = nil
+        connection = Object.new
+        connection.define_singleton_method(:subscribe) { |_, &block| receive = block }
+        connection.define_singleton_method(:get) { |_, &block| block.call(server_data) }
+        app = App.new(nil, connection: connection, app_route: '/game/314', game_data: game_data)
+        app.html
+
+        game = app.store[:game]
+        game.process_action({ 'type' => 'message', 'entity_type' => 'player',
+                              'entity' => game.players.first.id, 'message' => 'Local chat' })
+        local_action = game.raw_actions.last
+        app.store[:game_data]['actions'] << local_action
+        notice = #{refresh} ? { 'id' => move['id'], 'refresh' => true } : move
+        receive.call(notice)
+        [local_action['id'] == move['id'], app.store[:game].raw_actions.last['type']].to_n
+      RUBY
+    end
+
+    it 'loads the server move when a local message has already used its id' do
+      expect(action_types_after_conflicting_update(refresh: false)).to eq([true, 'bankrupt'])
+    end
+
+    it 'applies a sealed-bid refresh when a local message has already used its id' do
+      expect(action_types_after_conflicting_update(refresh: true)).to eq([true, 'bankrupt'])
+    end
   end
 
   describe 'AutoRouter#compute' do

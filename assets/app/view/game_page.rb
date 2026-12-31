@@ -19,6 +19,7 @@ module View
     needs :tile_selector, default: nil, store: true
     needs :user
     needs :connected, default: false, store: true
+    needs :confirmed_action_id, default: 0, store: true
     needs :scroll_pos, default: nil, store: true
     needs :chat_input, default: '', store: true
 
@@ -149,8 +150,9 @@ module View
 
       @connection = nil if @game_data[:mode] == :hotseat
 
-      unless @connected
-        @connection&.subscribe(game_path) do |data|
+      if @connection && !@connected
+        store(:confirmed_action_id, GameManager.last_action_id(@game_data), skip: true)
+        @connection.subscribe(game_path) do |data|
           # make sure we're using the newest stored vars
           # since connection is only created on the initial view
           # and views are ephemeral
@@ -162,16 +164,20 @@ module View
           if !data['refresh'] && n_id == o_id + 1
             game_data['actions'] << data
             store(:game_data, game_data, skip: true)
+            GameManager.confirm_action(self, n_id)
             store(:game, game.process_action(data))
           else
             store['connection'].get(game_path) do |new_data|
-              if GameManager.newer_game?(store['game'], new_data)
-                store(:game_data, new_data, skip: true)
-                store(:selected_company, nil, skip: true)
-                store(:selected_corporation, nil, skip: true)
-                store(:tile_selector, nil, skip: true)
-                store(:game, game.clone(new_data['actions']))
-              end
+              game = store['game']
+              after = store['confirmed_action_id'].to_i if data['refresh']
+              next unless GameManager.game_snapshot_for?(game, new_data, after: after)
+
+              store(:confirmed_action_id, GameManager.last_action_id(new_data), skip: true)
+              store(:game_data, new_data, skip: true)
+              store(:selected_company, nil, skip: true)
+              store(:selected_corporation, nil, skip: true)
+              store(:tile_selector, nil, skip: true)
+              store(:game, game.clone(new_data['actions']))
             end
           end
         end
