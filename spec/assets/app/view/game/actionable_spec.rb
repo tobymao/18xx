@@ -206,8 +206,8 @@ describe View::Game::Actionable do
       respond(0)
       host.process_action(Engine::Action::Undo.new(game.current_entity))
 
-      follows = pending.map { |json, _| [json['id'], json['last_saved_id'], json['unsaved_actions'].map { |a| a['id'] }] }
-      expect(follows).to eq([[1, 0, []], [2, 0, [1]], [3, 0, [1, 2]], [4, 1, [2, 3]]])
+      follows = pending.map { |json, _| [json['id'], json['unsaved_actions'].map { |a| a['id'] }] }
+      expect(follows).to eq([[1, []], [2, [1]], [3, [1, 2]], [4, [2, 3]]])
     end
 
     it 'leaves a game replaced by another player\'s undo alone' do

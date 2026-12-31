@@ -146,7 +146,7 @@ module View
             json['meta'] = meta
           end
           unsaved = @connection.unsaved_actions
-          params = json.merge('last_saved_id' => (unsaved.first || json)['id'] - 1, 'unsaved_actions' => unsaved.dup)
+          params = json.merge('unsaved_actions' => unsaved.dup)
           unsaved << json
           @connection.post(GameManager.url(@game_data, '/action'), params) do |data|
             if (error = data['error'])

@@ -172,6 +172,7 @@ module View
 
       destroy = lambda do
         @connection&.unsubscribe(game_path)
+        @connection&.unsaved_actions&.clear
         store(:selected_company, nil, skip: true)
         store(:connected, false, skip: true)
       end

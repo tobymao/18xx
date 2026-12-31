@@ -266,14 +266,15 @@ class Api
   def out_of_date?(game, engine, users, action)
     return false unless game_move?(action)
 
-    last_saved_id = action['last_saved_id'].to_i
-    new_moves = actions_h(game).select { |saved| saved['id'] > last_saved_id && game_move?(saved) }
+    unsaved_actions = action['unsaved_actions'].to_a
+    first_id = (unsaved_actions.first || action)['id'].to_i
+    new_moves = game.actions.map(&:to_h).select { |saved| saved['id'] >= first_id && game_move?(saved) }
     own_moves, other_moves = new_moves.partition { |saved| saved['user'] == user.id }
-    return true unless same_moves?(own_moves, action['unsaved_actions'].to_a.select { |unsaved| game_move?(unsaved) })
+    return true unless same_moves?(own_moves, unsaved_actions.select { |unsaved| game_move?(unsaved) })
     return false if other_moves.empty?
     return true if %w[undo redo].include?(action['type'])
 
-    page = Engine::Game.load(game, actions: engine.raw_actions.take_while { |saved| saved['id'] <= last_saved_id })
+    page = Engine::Game.load(game, actions: engine.raw_actions.take_while { |saved| saved['id'] < first_id })
     game.acting_users(page, users).size < 2 || !same_step?(page, engine)
   end
 

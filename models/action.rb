@@ -6,7 +6,7 @@ class Action < Base
   many_to_one :game
   many_to_one :user
 
-  UNSTORED_KEYS = %w[id user created_at meta _client_id last_saved_id unsaved_actions].freeze
+  UNSTORED_KEYS = %w[id user created_at meta _client_id unsaved_actions].freeze
 
   unrestrict_primary_key
 
