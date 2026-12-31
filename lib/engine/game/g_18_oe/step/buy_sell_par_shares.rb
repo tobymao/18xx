@@ -580,9 +580,9 @@ module Engine
             end
 
             first_stock_round = @game.turn == 1 && @round.instance_of?(Engine::Round::Stock)
-            return super if !first_stock_round && !can_float_minor?(current_entity)
+            return regional_share_help if !first_stock_round && !can_float_minor?(current_entity)
 
-            lines = ['Track rights zones:'] + track_rights_zones_help
+            lines = regional_share_help + ['Track rights zones:'] + track_rights_zones_help
             return lines if !first_stock_round || @game.removed_regionals.empty?
 
             lines + ["Removed regionals: #{@game.removed_regionals.map(&:full_name).join(', ')}."]
@@ -720,6 +720,24 @@ module Engine
           end
 
           private
+
+          def regional_share_help
+            player = current_entity
+            if @converting
+              return [] unless can_buy_conversion_share?(player, @converting)
+
+              ["You may now buy one share of #{@converting.name} at its regional price, or click Done to convert."]
+            elsif @game.corporations.any? { |c| buyable_before_conversion?(player, c) }
+              ['To buy a share of a regional at its regional price before it converts, click Convert first, then buy.']
+            else
+              []
+            end
+          end
+
+          def buyable_before_conversion?(player, corporation)
+            corporation.president?(player) && can_convert?(corporation, player) &&
+              can_buy_conversion_share?(player, corporation)
+          end
 
           def sale_price(corporation)
             @sale_prices[corporation] || corporation.share_price&.price

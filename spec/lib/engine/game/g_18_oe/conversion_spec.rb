@@ -268,4 +268,62 @@ describe 'G18OE floating a major (§9.3)' do
     expect(president.percent_of(regional)).to eq(60)
     expect(step.can_buy?(president, regional.ipo_shares.first.to_bundle)).to be(false)
   end
+
+  describe 'help on buying a regional share before converting' do
+    let(:before_line) do
+      'To buy a share of a regional at its regional price before it converts, click Convert first, then buy.'
+    end
+
+    it 'says to click Convert first' do
+      regional
+
+      expect(step.help).to eq([before_line])
+    end
+
+    it 'offers the share once Convert is clicked' do
+      act!(round, Engine::Action::Convert.new(regional))
+
+      expect(step.help).to eq(['You may now buy one share of LNWR at its regional price, or click Done to convert.'])
+    end
+
+    it 'says nothing once the share is bought' do
+      act!(round, Engine::Action::Convert.new(regional))
+      act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 25))
+
+      expect(step.help).to eq([])
+    end
+
+    it 'says nothing before the Major phase' do
+      regional
+      allow(game).to receive(:major_phase?).and_return(false)
+
+      expect(step.help).to eq([])
+    end
+
+    it "says nothing to a player who is not the regional's president" do
+      start_regional!(game, 'GWR', others.first)
+
+      expect(step.help).to eq([])
+    end
+
+    it 'says nothing when the treasury is empty' do
+      take_treasury_shares!(game, others.first, regional, 2)
+
+      expect(step.help).to eq([])
+    end
+
+    it 'says nothing when the president cannot pay for the share' do
+      regional
+      president.spend(president.cash, game.bank)
+
+      expect(step.help).to eq([])
+    end
+
+    it 'keeps the track rights zones below the line' do
+      regional
+      give_company!(president, game.company_by_id('A'))
+
+      expect(step.help.take(2)).to eq([before_line, 'Track rights zones:'])
+    end
+  end
 end

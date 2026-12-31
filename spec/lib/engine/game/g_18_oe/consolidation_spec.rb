@@ -46,6 +46,17 @@ describe 'G18OE consolidation (§5.1.5, §10.6)' do
     expect(round.active_step.actions(own_regional(player))).to include('convert')
   end
 
+  it 'says to click Convert before buying, above what still has to be done' do
+    round = consolidation!([%w[LNWR], %w[PLM], %w[SFAI]])
+    player = round.current_entity
+
+    expect(round.active_step.help).to eq(
+      ['To buy a share of a regional at its regional price before it converts, click Convert first, then buy.',
+       "#{player.name} cannot pass until:",
+       "Convert to a major: #{own_regional(player).name}"]
+    )
+  end
+
   it 'does not let a regional pass for its president' do
     round = consolidation!([%w[LNWR], %w[PLM], %w[SFAI]])
     regional = own_regional(round.current_entity)

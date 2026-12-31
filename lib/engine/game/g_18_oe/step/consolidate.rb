@@ -32,7 +32,7 @@ module Engine
                       else
                         "#{player.name} may end this turn, but cannot pass on a later turn until:"
                       end
-            [heading] + requirements
+            regional_share_help + [heading] + requirements
           end
 
           def actions(entity)
