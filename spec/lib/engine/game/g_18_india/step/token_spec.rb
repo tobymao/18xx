@@ -13,7 +13,6 @@ describe Engine::Game::G18India::Game do
 
       def give_to_president(sym)
         company = game.company_by_id(sym)
-        company.owner.companies.delete(company) if company.owner.respond_to?(:companies)
         company.owner = wr.owner
         wr.owner.companies << company
       end
@@ -62,24 +61,31 @@ describe Engine::Game::G18India::Game do
             expect(city.tokened_by?(wr)).to be(true)
             expect(game.round.active_step).to be_a(Engine::Game::G18India::Step::Route)
           end
+        end
+      end
 
-          it 'moves on when the president passes' do
-            game.process_action(Engine::Action::Pass.new(wr))
+      describe 'when the president holds a track private' do
+        before do
+          give_to_president('P2')
+          use_track_action
+        end
 
-            expect(game.round.active_step).to be_a(Engine::Game::G18India::Step::Route)
-          end
+        it 'moves on when the president passes' do
+          game.process_action(Engine::Action::Pass.new(wr))
 
-          it 'does not wait when WR cannot pay for a station' do
-            wr.spend(wr.cash, game.bank)
+          expect(game.round.active_step).to be_a(Engine::Game::G18India::Step::Route)
+        end
 
-            expect(step.actions(wr)).to eq([])
-          end
+        it 'does not wait when WR cannot pay for a station' do
+          wr.spend(wr.cash, game.bank)
 
-          it 'does not wait when WR has no stations left' do
-            wr.tokens.reject(&:used).each { |token| wr.tokens.delete(token) }
+          expect(step.actions(wr)).to eq([])
+        end
 
-            expect(step.actions(wr)).to eq([])
-          end
+        it 'does not wait when WR has no stations left' do
+          wr.tokens.select!(&:used)
+
+          expect(step.actions(wr)).to eq([])
         end
       end
     end
