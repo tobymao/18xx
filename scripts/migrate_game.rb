@@ -203,6 +203,8 @@ def attempt_repair(actions, debug, data, pry_db: false)
       action = action.copy(game) if action.is_a?(Engine::Action::Base)
       begin
         game.process_action(action).maybe_raise!
+      rescue SignalException
+        raise
       rescue Exception => e
         puts e.backtrace if debug
         iteration += 1
@@ -313,6 +315,8 @@ def migrate_db_actions(data, pin=nil, dry_run=false, debug=false, pry_db: false,
       end
     end
     return actions || original_actions
+  rescue SignalException
+    raise
   rescue Exception => e
     $broken[data.id]=e
     puts e.backtrace if debug
@@ -321,7 +325,7 @@ def migrate_db_actions(data, pin=nil, dry_run=false, debug=false, pry_db: false,
       data.refresh
       if pin == :delete || pin == :archive
         puts "    Archiving #{data.id}"
-        DB.transaction { data.archive! }
+        data.archive!
       else
         if pin
           puts "    Pinning #{data.id} to #{pin}"
