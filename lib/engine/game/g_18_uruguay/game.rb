@@ -364,7 +364,6 @@ module Engine
         end
 
         def check_distance(route, visits, train = nil)
-          @round.current_routes[route.train] = route
           if route.corporation != @rptla && !nationalized?
             raise RouteTooLong, 'Need to have goods to run to port' unless check_for_port_if_goods_attached?(route,
                                                                                                              visits)

@@ -21,7 +21,8 @@ module View
         end
 
         def description
-          'Deactivates when shares are sold or someone buys into your insecure corporations.'
+          'Deactivates when shares are sold or someone buys into your insecure corporations, '\
+            'unless you choose to buy unconditionally.'
         end
 
         def render
@@ -37,6 +38,7 @@ module View
           children << h(Corporation, corporation: selected)
           children.concat(render_sources)
           children.concat(render_target)
+          children << render_unconditional
           children << render_auto_pass
           children << render_preview
           children << render_actions
@@ -118,25 +120,35 @@ module View
           end
         end
 
+        def render_unconditional
+          render_draft_checkbox('Even when players take actions that may impact you (Unconditionally Buy).',
+                                'buy_unconditional',
+                                :unconditional)
+        end
+
         def render_auto_pass
-          checked = current_draft[:auto_pass]
+          render_draft_checkbox('Switch to auto-pass after successful completion.', 'auto_pass_after', :auto_pass)
+        end
+
+        def render_draft_checkbox(label, id, key)
+          checked = current_draft[key]
           checkbox = h(
             :input,
             {
               attrs: {
                 type: 'checkbox',
-                id: 'auto_pass_after',
+                id: id,
                 checked: checked,
               },
               props: { checked: checked },
               style: { margin: '0 0 0 0.2rem' },
-              on: { change: ->(_event) { toggle_auto_pass } },
+              on: { change: ->(_event) { toggle_draft(key) } },
             }
           )
           h(:div, { style: { margin: '0.3rem 0 0.6rem 0' } }, [
-            h(:label, { attrs: { for: 'auto_pass_after' }, style: { cursor: 'pointer' } }, [
+            h(:label, { attrs: { for: id }, style: { cursor: 'pointer' } }, [
               checkbox,
-              'Switch to auto-pass after successful completion.',
+              label,
             ]),
           ])
         end
@@ -245,6 +257,7 @@ module View
             end
           separator = source_names.size == 1 ? ' ' : ', '
           sentence = "Buys #{selected.name} #{source_phrase}#{separator}#{target_phrase}"
+          sentence += ', even when players take actions that may impact you' if draft[:unconditional]
           sentence += ', then auto-passes after it reaches the target' if draft[:auto_pass]
           "#{sentence}."
         end
@@ -259,8 +272,8 @@ module View
           store_draft(current_draft.merge(target: value))
         end
 
-        def toggle_auto_pass
-          store_draft(current_draft.merge(auto_pass: !current_draft[:auto_pass]))
+        def toggle_draft(key)
+          store_draft(current_draft.merge(key => !current_draft[key]))
         end
 
         def store_draft(updated)
@@ -277,6 +290,7 @@ module View
             sources: default_sources,
             target: default_target,
             auto_pass: default_auto_pass?,
+            unconditional: default_unconditional?,
           }
         end
 
@@ -295,13 +309,8 @@ module View
 
         def draft_signature
           saved = corp_settings
-          settings_part =
-            if saved
-              "#{configured_sources.join(',')}|#{saved.until_condition}|#{!!saved.auto_pass_after}"
-            else
-              "new|#{!!@settings&.auto_pass_after}"
-            end
-          "#{@game.id}|#{@sender.id}|#{selected.id}|#{settings_part}"
+          settings_part = saved ? "#{configured_sources.join(',')}|#{saved.until_condition}" : 'new'
+          "#{@game.id}|#{@sender.id}|#{selected.id}|#{settings_part}|#{default_auto_pass?}|#{default_unconditional?}"
         end
 
         def default_sources
@@ -324,7 +333,11 @@ module View
         end
 
         def default_auto_pass?
-          @settings ? !!@settings.auto_pass_after : false
+          !!@settings&.auto_pass_after
+        end
+
+        def default_unconditional?
+          !!@settings&.unconditional
         end
 
         def source_available_now?(source)
@@ -367,6 +380,7 @@ module View
               from_market: false,
               sources: draft[:sources],
               auto_pass_after: draft[:auto_pass],
+              unconditional: draft[:unconditional],
             )
           )
         end

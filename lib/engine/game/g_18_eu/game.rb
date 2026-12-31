@@ -6,6 +6,7 @@ require_relative 'entities'
 require_relative 'market'
 require_relative 'trains'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -17,6 +18,7 @@ module Engine
         include G18EU::Market
         include G18EU::Trains
         include CitiesPlusTownsRouteDistanceStr
+        include PriceMovementChart
 
         attr_accessor :corporations_operated, :minor_exchange, :minor_exchange_priority
 
@@ -28,6 +30,8 @@ module Engine
         MIN_BID_INCREMENT = 5
         MUST_BID_INCREMENT_MULTIPLE = true
         TOKENS_FEE = 100
+
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
 
         TRAIN_AUTOROUTE_GROUPS = [['P']].freeze
 
