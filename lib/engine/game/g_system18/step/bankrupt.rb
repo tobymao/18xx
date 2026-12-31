@@ -17,12 +17,7 @@ module Engine
 
             # first, the corporation issues as many shares as they can
             if (bundle = @game.emergency_issuable_bundles(corp).max_by(&:num_shares))
-              @game.share_pool.sell_shares(bundle)
-
-              old_price = corp.share_price
-              bundle.num_shares.times { @game.stock_market.move_left(corp) }
-              @game.log_share_price(corp, old_price)
-
+              @game.sell_shares_and_change_price(bundle, movement: @game.movement_type_at_emr_share_issue_by_map)
               @game.round.emergency_issued = true
             end
 

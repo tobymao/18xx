@@ -491,9 +491,11 @@ module Engine
       def ability_blocking_hex(entity, hex)
         (@game.companies + @game.minors + @game.corporations).each do |company|
           next if company.closed? || company == entity
-          next unless (ability = @game.abilities(company, :blocks_hexes))
+          next unless (abilities = @game.abilities(company, :blocks_hexes))
 
-          return ability if @game.hex_blocked_by_ability?(entity, ability, hex)
+          Array(abilities).each do |ability|
+            return ability if @game.hex_blocked_by_ability?(entity, ability, hex)
+          end
         end
 
         nil
