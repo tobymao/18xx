@@ -491,7 +491,7 @@ module Engine
         end
 
         def map_russia_can_issue_shares_for_train?(entity)
-          entity.corporation? && entity.type == :major && entity.trains.empty? && entity.cash < @depot.min_depot_price
+          entity.corporation? && entity.type == :major && !emergency_issuable_bundles(entity).empty?
         end
       end
     end
