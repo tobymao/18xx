@@ -9,6 +9,24 @@ require 'timeout'
 
 module Engine
   describe Game::G18EU::Game do
+    it 'logs a bid before the players who drop out and the win' do
+      game = described_class.new(%w[a b c])
+      first, second = game.players
+      minor = game.minor_by_id('1')
+      game.process_action(Engine::Action::Bid.new(first, minor: minor, price: 100)).maybe_raise!
+      game.process_action(Engine::Action::Bid.new(second, minor: minor, price: second.cash)).maybe_raise!
+
+      messages = game.log.map(&:message)
+      expect(messages[messages.index("b bids £450 for #{minor.name}"), 4]).to eq(
+        [
+          "b bids £450 for #{minor.name}",
+          "a cannot bid £455 and is out of the auction for #{minor.name}",
+          "c cannot bid £455 and is out of the auction for #{minor.name}",
+          "b wins the auction for #{minor.name} with a bid of £450",
+        ]
+      )
+    end
+
     let(:players) { %w[a b c] }
 
     let(:actions) do
