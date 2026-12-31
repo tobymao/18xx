@@ -182,8 +182,10 @@ module View
       end
 
       def undo_crosses_revealed_bid?(action_id = nil)
+        return false if hotseat? || @game_data.dig('settings', 'pin')
+
         target_id = action_id || (@game.last_game_action_id - 1)
-        @game_data['actions'].reverse_each do |action|
+        @game_data[:actions].reverse_each do |action|
           break if action['id'] <= target_id
           return true if action['type'] == 'blind_bid' && action['reveals']
         end
