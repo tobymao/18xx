@@ -10,12 +10,25 @@ module View
         CHARACTER_WIDTH = 8
         BACKGROUND_COLOR = '#FFFFFF'
         BACKGROUND_OPACITY = '0.5'
+        LOCATION_METHODS = {
+          center: :l_center,
+          up24: :l_up24,
+          down24: :l_down24,
+          up40: :l_up40,
+          down40: :l_down40,
+          top: :l_top,
+          bottom: :l_bottom,
+        }.freeze
 
         def edge_at_bottom?(edge)
           edge&.zero? || edge&.to_i == 5
         end
 
         def preferred_render_locations
+          if (name_loc = @tile.location_name_locs[@tile.rotation])
+            return [send(LOCATION_METHODS.fetch(name_loc))]
+          end
+
           if @tile.offboards.any?
             return [l_center, l_up24] if @tile.offboards.first.rows > 1
 

@@ -4,6 +4,7 @@ require_relative 'meta'
 require_relative 'share_pool'
 require_relative 'round/stock'
 require_relative '../base'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 
@@ -14,6 +15,7 @@ module Engine
         include_meta(G18Chesapeake::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -147,6 +149,12 @@ module Engine
           when Action::LayTile
             flush_log!
           end
+        end
+
+        def sold_out_label
+          return super unless two_player?
+
+          'Floated corporation with no shares in the market at end of SR'
         end
 
         def stock_round

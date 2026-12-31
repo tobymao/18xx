@@ -60,10 +60,46 @@ module Engine
           "#{super} + #{format_revenue_currency(bonus)} (machines)"
         end
 
+        def show_map_legend?
+          true
+        end
+
+        def map_legends
+          [:machine_legend]
+        end
+
+        def machine_legend(font_color, yellow, green, brown, *_extra_colors)
+          colors = { yellow: yellow, green: green, brown: brown }
+          cell = { border: "1px solid #{font_color}", padding: '0 0.3rem', textAlign: 'center' }
+          [
+            { style: { margin: '0.5rem 0', border: '1px solid', borderCollapse: 'collapse' } },
+            [{ text: 'Machinery Charter', props: { style: cell, attrs: { colspan: 5 } } }],
+            *self.class::MACHINES.map do |generation, machine|
+              bonus_style = cell.merge(color: 'black', backgroundColor: colors[generation])
+              price_style = @phase.tiles.include?(generation) ? bonus_style : cell.merge(opacity: '0.5')
+              [
+                { text: "+#{format_currency(machine[:bonus])}", props: { style: bonus_style } },
+                *machine[:prices].uniq.map do |price|
+                  { text: machine_space_text(generation, price), props: { style: price_style } }
+                end,
+              ]
+            end,
+          ]
+        end
+
         def status_str(corporation)
           return if machines(corporation).empty?
 
           "Machines: #{machines(corporation).join(', ')}"
+        end
+
+        private
+
+        def machine_space_text(generation, price)
+          count = @machine_charter[generation].count(price)
+          return '' if count.zero?
+
+          count == 1 ? format_currency(price) : "#{format_currency(price)} ×#{count}"
         end
       end
     end

@@ -239,6 +239,8 @@ module Engine
       # :down_right -- Moves down and right
       SOLD_OUT_TOP_ROW_MOVEMENT = :none
 
+      DIVIDEND_PRICE_MULTIPLES = nil
+
       # :after_last_to_act -- player after the last to act goes first. Order remains the same.
       # :first_to_pass -- players ordered by when they first started passing.
       # :most_cash -- players ordered from most cash on hand to least.
@@ -821,7 +823,7 @@ module Engine
       def disable_takeover_programs!(player, corporation)
         @programmed_actions[player].reject! do |program|
           next if !program.is_a?(Action::ProgramBuyShares) && !program.is_a?(Action::ProgramSharePass)
-          next if program.is_a?(Action::ProgramSharePass) && program.unconditional
+          next if program.unconditional
 
           player_log(player, "Disabled programmed action '#{program}' due to "\
                              "'#{corporation.owner.name} became president of #{corporation.name}'")
@@ -1055,16 +1057,6 @@ module Engine
         @last_game_action_id || 0
       end
 
-      def previous_action_id_from(action_id)
-        # Skips messages and undone actions
-        @filtered_actions.reverse.find { |a| a && a['id'] < action_id && a['type'] != 'message' }&.fetch('id') || 0
-      end
-
-      def next_action_id_from(action_id)
-        # Skips messages and undone actions
-        @filtered_actions.find { |a| a && a['id'] > action_id && a['type'] != 'message' }&.fetch('id')
-      end
-
       def process_to_action(id)
         last_processed_action_id = @raw_actions.last&.fetch('id') || 0
         @raw_all_actions.each.with_index do |action, index|
@@ -1188,6 +1180,8 @@ module Engine
 
       def after_buy_company(player, company, _price)
         abilities(company, :shares) do |ability|
+          next if ability.used?
+
           ability.shares.each do |share|
             if share.president
               share.corporation.par_pending = true
@@ -1195,6 +1189,7 @@ module Engine
             end
             share_pool.buy_shares(player, share, exchange: :free)
           end
+          ability.use!
         end
         abilities(company, :acquire_company) do |ability|
           acquired_company = company_by_id(ability.company)
@@ -1320,6 +1315,7 @@ module Engine
         when Action::BuyShares
           check_repeated_shares!(action.bundle)
           check_partial_purchase!(action)
+          check_purchase_swap!(action)
         end
       end
 
@@ -1338,6 +1334,29 @@ module Engine
                   !matching_bundles(bundle, step.flexible_bundles(action.entity, bundle.owner, bundle.corporation)).empty?
 
         raise GameError, "Cannot buy #{bundle.percent}% of #{bundle.corporation.name} with those shares"
+      end
+
+      def check_purchase_swap!(action)
+        bundle = action.bundle
+        swap = action.swap
+        return unless swap
+
+        offer = offered_purchase_swap(action)
+        return if offer && !matching_bundles(swap.to_bundle, [offer.to_bundle]).empty?
+
+        raise GameError, "Cannot buy #{bundle.percent}% of #{bundle.corporation.name} "\
+                         "with a swap of #{swap.percent}% of #{swap.corporation.name}"
+      end
+
+      def offered_purchase_swap(action)
+        entity = action.entity
+        bundle = action.bundle
+        return if action.purchase_for || !bundle.shares.one?
+
+        step = @round.step_for(entity, action.type)
+        return unless step.respond_to?(:swap_buy)
+
+        step.swap_buy(entity, bundle.corporation, bundle.shares.first)
       end
 
       def check_sale_price!(action)
@@ -1499,6 +1518,10 @@ module Engine
         share_price_changed(corporation, old_price)
       end
 
+      def dividend_price_multiples
+        self.class::DIVIDEND_PRICE_MULTIPLES
+      end
+
       def sold_out_increase?(_corporation)
         self.class::SOLD_OUT_INCREASE
       end
@@ -1601,7 +1624,14 @@ module Engine
       end
 
       def revenue_for(route, stops)
-        stops.sum { |stop| stop.route_revenue(route.phase, route.train) }
+        # faster than stops.sum in Opal: about 10% off an 18Neb auto-router path search
+        revenue = 0
+        index = 0
+        while index < stops.size
+          revenue += stops[index].route_revenue(route.phase, route.train)
+          index += 1
+        end
+        revenue
       end
 
       def revenue_str(route)
@@ -1647,8 +1677,12 @@ module Engine
         false
       end
 
-      def check_route_token(_route, token)
-        raise NoToken, 'Route must contain token' unless token
+      def route_requires_token?(_train)
+        true
+      end
+
+      def check_route_token(route, token)
+        raise NoToken, 'Route must contain token' if !token && route_requires_token?(route.train)
       end
 
       def check_overlap(routes)
@@ -1710,9 +1744,14 @@ module Engine
       end
 
       def check_connected(route, corporation)
-        return if route.ordered_paths.each_cons(2).all? { |a, b| a.connects_to?(b, corporation) }
+        # faster than each_cons in Opal: about 15% off an 18FL auto-router path search
+        ordered = route.ordered_paths
+        index = 1
+        while index < ordered.size
+          raise GameError, 'Route is not connected' unless ordered[index - 1].connects_to?(ordered[index], corporation)
 
-        raise GameError, 'Route is not connected'
+          index += 1
+        end
       end
 
       def check_distance(route, visits, train = nil)
@@ -2369,6 +2408,16 @@ module Engine
         @_shares.values.select { |share| share.corporation == corporation }
       end
 
+      def can_buy_treasury_shares?
+        false
+      end
+
+      def buyable_treasury_shares(corporation)
+        return [] if corporation.ipo_is_treasury? || !can_buy_treasury_shares?
+
+        corporation.treasury_shares.select(&:buyable)
+      end
+
       def reset_corporation(corporation)
         @_shares.reject! do |_, share|
           next if share.corporation != corporation
@@ -2824,6 +2873,25 @@ module Engine
 
       def market_share_limit(_corporation = nil)
         self.class::MARKET_SHARE_LIMIT
+      end
+
+      def market_corporations(price)
+        price.corporations
+      end
+
+      def market_types(price)
+        price.types
+      end
+
+      def market_par_rows
+        return [] if self.class::CAPITALIZATION != :full || (respond_to?(:par_chart) && par_chart)
+
+        fixed_par = @corporations.select { |c| !c.always_market_price && !c.hide_shares? && c.type != :bank }
+        return [] if fixed_par.all? { |c| %i[minor national].include?(c.type) }
+
+        parred = fixed_par.select { |c| c.ipoed && c.par_price }
+        prices = (@stock_market.par_prices + parred.map(&:par_price)).uniq(&:price).sort_by(&:price)
+        [prices.map { |price| [price, parred.select { |c| c.par_price.price == price.price }] }]
       end
 
       def cert_limit(_player = nil)
@@ -3306,7 +3374,9 @@ module Engine
               reservation_blocks: self.class::TILE_RESERVATION_BLOCKS_OTHERS,
               revisitable_nodes: self.class::REVISITABLE_NODES,
               unlimited: val['count'] == 'unlimited',
-              hidden: hidden
+              hidden: hidden,
+              location_name_locs: val['location_name_locs'],
+              upgrade_locs: val['upgrade_locs']
             )
           end
         end

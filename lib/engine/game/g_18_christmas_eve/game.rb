@@ -92,6 +92,10 @@ module Engine
                           'After the purchase of the first D, game ends end of the following OR set'],
         ).freeze
 
+        def sold_out_label
+          self.class::SOLD_OUT_LABEL
+        end
+
         def stock_round
           Round::Stock.new(self, [
             Engine::Step::DiscardTrain,

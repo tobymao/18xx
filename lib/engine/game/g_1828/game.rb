@@ -671,10 +671,8 @@ module Engine
           super
         end
 
-        def check_route_token(route, token)
-          return true if route.corporation.id == 'C&P'
-
-          super
+        def route_requires_token?(train)
+          train_owner(train).id != 'C&P'
         end
 
         def city_tokened_by?(city, entity)
@@ -683,9 +681,12 @@ module Engine
           super
         end
 
-        def place_home_token(corporation)
-          if corporation.system? && !corporation.tokens.first&.used
-            corporation.corporations.each do |c|
+        def place_home_token(corporation, only = nil)
+          if corporation.system?
+            (only ? [only] : corporation.corporations).each do |c|
+              hex = hex_by_id(c.coordinates)
+              next if hex.tile.cities.any? { |city| city.tokened_by?(corporation) }
+
               token = Engine::Token.new(c)
               c.tokens << token
               place_home_token(c)
@@ -702,7 +703,7 @@ module Engine
               end
             end
           else
-            super
+            super(corporation)
           end
         end
 

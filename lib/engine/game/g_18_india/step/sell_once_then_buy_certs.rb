@@ -111,7 +111,7 @@ module Engine
           end
 
           def choice_available?(entity)
-            first_bond(entity) && @game.phase.status.include?('convert_bonds') && can_afford_conversion?(entity) &&
+            first_bond(entity) && @game.can_convert_bonds? && can_afford_conversion?(entity) &&
               !at_cert_limit?(entity) && @round.current_actions.empty?
           end
 
@@ -249,14 +249,10 @@ module Engine
               log_purchase("a share of #{company.name}", location, price)
               corp.make_manager(entity) if corp.owner.nil?
               share.buyable = true
-              already_floated = corp.floated?
               # use transfer share to send payment to corporation
               bundle = ShareBundle.new(share)
               @game.share_pool.transfer_shares(bundle, entity, spender: entity, receiver: corp, price: price)
-              if corp.floatable && corp.floated? && (already_floated == false)
-                @game.float_corporation(corp)
-                maybe_place_home_token(corp)
-              end
+              @game.float_if_ready!(corp)
               log_new_president(corp.owner, old_pres, corp)
             when :president
               share = company.treasury
@@ -301,7 +297,10 @@ module Engine
           def process_buy_shares(action)
             # Assign Manager if none yet
             corp = action.bundle.corporation
-            corp.make_manager(action.entity) if corp.owner.nil?
+            if corp.owner.nil?
+              corp.make_manager(action.entity)
+              @game.float_corporation(corp) if corp.floated?
+            end
             super
             @round.bought_from_market = true
           end

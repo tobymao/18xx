@@ -44,6 +44,15 @@ module Engine
         expect(player_b.shares_by_corporation[component]).not_to include(system.vice_president_certs.first)
       end
 
+      it 'is the only certificate of the system that reports itself as a vice-president certificate' do
+        vp_cert = system.vice_president_certs.first
+
+        others = game.shares_for_corporation(system).reject { |share| share.equal?(vp_cert) }
+
+        expect(vp_cert).to be_vice_president_cert
+        expect(others.map(&:vice_president_cert?).uniq).to eq([false])
+      end
+
       it 'is offered for sale as one 10% certificate, not in halves' do
         act_as(player_b)
 

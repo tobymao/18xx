@@ -119,5 +119,26 @@ module Engine
         expect(stop_ids(routes[pullman])).to include('B17', 'B19')
       end
     end
+
+    context '74045' do
+      it 'ignores neutral tokens when finding corporations connected to a minor' do
+        game = fixture_at_action(520, clear_cache: true)
+        game.corporations.each { |corporation| corporation.tokens.each(&:remove!) }
+
+        round = game.round
+        player = game.current_entity
+        minor = game.minors.find { |m| m.owner == player && !m.closed? }
+        ability = game.abilities(minor, :exchange)
+
+        expect(game.exchange_corporations(ability)).to be_empty
+        expect(round.active_step.can_discard?(minor)).to be true
+        expect(round.actions_for(player)).to include('pass')
+
+        game.process_action(Engine::Action::Pass.new(player))
+
+        expect(game.exception).to be_nil
+        expect(minor).to be_closed
+      end
+    end
   end
 end

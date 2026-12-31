@@ -23,7 +23,7 @@ module Engine
 
         STARTING_CASH = { 3 => 500, 4 => 375, 5 => 300, 6 => 250 }.freeze
 
-        CAPITALIZATION = :full
+        CAPITALIZATION = :escrow
 
         MUST_SELL_IN_BLOCKS = true
 
@@ -868,7 +868,7 @@ module Engine
             G1856::Step::Escrow,
             G1856::Step::Token,
             G1856::Step::BorrowTrain,
-            Engine::Step::Route,
+            G1856::Step::Route,
             # Interest - See Loan
             G1856::Step::Dividend,
             Engine::Step::DiscardTrain,

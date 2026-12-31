@@ -51,9 +51,9 @@ describe 'G18OE Russia-Scandinavia scenario (PB 6.1, 6.1.2)' do
     expect(expected - game.hexes.map(&:id)).to be_empty
   end
 
-  it 'includes Constantinople, Bucharest and the Greece boundary hexes but not Athinai or Montenegro (PB 6.1.2)' do
-    expect(land).to include('AA82', 'W74', 'AC68', 'AD65')
-    expect(land).not_to include('AE72', 'Z61')
+  it 'includes Constantinople, Bucharest, Montenegro and the Greece boundary hexes but not Athinai (PB 6.1.2)' do
+    expect(land).to include('AA82', 'W74', 'Y60', 'Z61', 'AC68', 'AD65')
+    expect(land).not_to include('AE72')
   end
 
   it 'puts red-zone tiles on Berlin and London (PB 6.1.2)' do
@@ -100,6 +100,6 @@ describe 'G18OE Balkan zone hexes (PB 6.1.2)' do
   it 'overlaps the base national zones only on the hexes cut by a boundary' do
     overlap = balkan.values.flatten.uniq.select { |hex| base.values.any? { |hexes| hexes.include?(hex) } }
 
-    expect(overlap.sort).to eq(%w[R75 S74 S76 T75 U74 U78 U80 V69 W68 Y64])
+    expect(overlap.sort).to eq(%w[R75 S74 S76 T75 U74 U78 U80 V69 W68 Y60 Y64])
   end
 end

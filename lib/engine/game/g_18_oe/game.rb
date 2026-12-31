@@ -1924,6 +1924,21 @@ module Engine
           @corporations.each { |c| c.always_market_price = true if c.type == :major }
         end
 
+        def market_corporations(price)
+          super.reject { |c| c.type == :regional }
+        end
+
+        def market_types(price)
+          super - [:par]
+        end
+
+        def market_par_rows
+          parred = @corporations.select { |c| par_marker?(c) }
+          [@stock_market.par_prices, @stock_market.share_prices_with_types([:convert_range])].map do |prices|
+            prices.sort_by(&:price).map { |price| [price, parred.select { |c| c.par_price == price }] }
+          end
+        end
+
         def sell_movement(corporation = nil)
           return :none if corporation && @round&.stock? && protected_share_value?(corporation)
 
@@ -2462,6 +2477,7 @@ module Engine
           raise GameError, 'Route visits same city hex twice' if hexes.size != hexes.uniq.size
 
           check_sea_crossing_separation(route)
+          check_sea_track_reuse(route)
           return unless combined_train?(route.train)
 
           raise GameError, 'Combined trains may only run an Orient Express route' unless orient_express_run?(route)

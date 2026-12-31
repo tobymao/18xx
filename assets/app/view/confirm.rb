@@ -18,13 +18,16 @@ module View
       @confirm_opts = { message: @confirm_opts } if @confirm_opts.is_a?(String)
       return h(:div) unless @confirm_opts&.any?
 
-      `setTimeout(function() { self['$store']('confirm_opts', Opal.hash()) }, 3000)`
+      persistent = @confirm_opts[:persistent]
+      `setTimeout(function() { self['$store']('confirm_opts', Opal.hash()) }, 3000)` unless persistent
+
+      cancel = -> { store(:confirm_opts, {}) }
 
       props = {
         style: {
           padding: '1em',
           position: 'fixed',
-          cursor: 'pointer',
+          cursor: persistent ? 'default' : 'pointer',
           top: '0',
           left: '0',
           width: '100%',
@@ -33,8 +36,16 @@ module View
           backgroundColor: 'yellow',
           color: 'black',
         },
-        on: { click: -> { store(:confirm_opts, {}) } },
+        on: persistent ? {} : { click: cancel },
       }
+
+      if persistent
+        props[:key] = 'persistent_confirm'
+        props[:hook] = {
+          insert: ->(vnode) { add_dismiss_listeners(vnode) },
+          destroy: ->(vnode) { remove_dismiss_listeners(vnode) },
+        }
+      end
 
       complete = lambda do
         c = @confirm_opts[:click]
@@ -42,10 +53,38 @@ module View
         c.call
       end
 
-      h(:div, props, [
+      button_style = { marginLeft: '1rem' }
+      children = [
         @confirm_opts[:message],
-        h(:button, { style: { marginLeft: '1rem' }, on: { click: complete } }, 'Confirm'),
-      ])
+        h(:button, { style: button_style, on: { click: complete } }, 'Confirm'),
+      ]
+      children << h(:button, { style: button_style, on: { click: cancel } }, 'Cancel') if persistent
+
+      h(:div, props, children)
+    end
+
+    def add_dismiss_listeners(vnode)
+      %x{
+        var self = this;
+        var elm = #{vnode}.elm;
+        var controls = 'a, button, input, select, label, [style*="cursor: pointer"]';
+        elm.dismiss = function(event) {
+          if (event.type === 'click' && (elm.contains(event.target) || !event.target.closest(controls))) return;
+          self.$store('confirm_opts', Opal.hash());
+        };
+        document.addEventListener('click', elm.dismiss, true);
+        document.addEventListener('input', elm.dismiss, true);
+        window.addEventListener('popstate', elm.dismiss);
+      }
+    end
+
+    def remove_dismiss_listeners(vnode)
+      %x{
+        var elm = #{vnode}.elm;
+        document.removeEventListener('click', elm.dismiss, true);
+        document.removeEventListener('input', elm.dismiss, true);
+        window.removeEventListener('popstate', elm.dismiss);
+      }
     end
   end
 end

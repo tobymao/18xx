@@ -31,6 +31,7 @@ module Engine
             super.merge(
               {
                 last_old_tile: nil,
+                replaced_yellow_tile_run_out: false,
               }
             )
           end
@@ -38,6 +39,7 @@ module Engine
           def setup
             super
             @round.last_old_tile = nil
+            @round.replaced_yellow_tile_run_out = false
           end
         end
       end

@@ -263,9 +263,9 @@ module Engine
           return player unless player == @vaclav
 
           case active_step
-          when G18CZ::Step::Track
+          when G18CZ::Step::Track, G18CZ::Step::HomeTrack
             player_for_track(current_entity)
-          when G18CZ::Step::Token
+          when G18CZ::Step::Token, G18CZ::Step::HomeToken
             player_for_token(current_entity)
           end
         end

@@ -7,6 +7,7 @@ require_relative 'market'
 require_relative 'meta'
 require_relative 'phases'
 require_relative 'share'
+require_relative 'share_pool'
 require_relative 'trains'
 require_relative '../base'
 
@@ -53,10 +54,13 @@ module Engine
         FINISH_ON_400_GAME_END_CHECK = { bankrupt: :immediate, bank: :full_or, stock_market: :immediate }.freeze
 
         IPO_RESERVED_NAME = 'Treasury'
+        SYSTEM_MAX_PAR = 275
 
-        BOOMTOWN_HEXES = %w[D8 F14 G9 G11 H6 L14].freeze
         MIAMI_HEX_ID = 'N16'
         FECR_COMPANY_ID = 'FECR'
+
+        REISSUE_MIN_PAR = 68
+        REISSUE_MAX_PAR = 200
 
         TILE_LAYS = [{ lay: true, upgrade: true }, { lay: :not_if_upgraded, upgrade: false }].freeze
         SYSTEM_TILE_LAYS = [{ lay: true, upgrade: true },
@@ -118,6 +122,7 @@ module Engine
         end
 
         def stock_round
+          refresh_miami_revenue_display
           G1870::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
             G1832::Step::Exchange,
@@ -127,6 +132,7 @@ module Engine
         end
 
         def operating_round(round_num)
+          refresh_miami_revenue_display
           G1832::Round::Operating.new(self, [
             G1832::Step::Bankrupt,
             G1832::Step::Exchange,
@@ -149,6 +155,10 @@ module Engine
                                  multiple_buy_types: self.class::MULTIPLE_BUY_TYPES)
         end
 
+        def init_share_pool
+          G1832::SharePool.new(self, allow_president_sale: self.class::PRESIDENT_SALES_TO_MARKET)
+        end
+
         def ipo_reserved_name(_entity = nil)
           'Treasury'
         end
@@ -157,7 +167,7 @@ module Engine
           @sell_queue = []
           @reissued = {}
           @coal_token_counter = 5
-          @miami_first_run_round = nil
+          @miami_pays_from_round = nil
           @p4_invested_in = nil
           @started_in_round = {}
           @final_merger_triggered = false
@@ -173,6 +183,8 @@ module Engine
           @tile_142 ||= @all_tiles.find { |t| t.name == '142' }
           @tile_143 ||= @all_tiles.find { |t| t.name == '143' }
           @tile_144 ||= @all_tiles.find { |t| t.name == '144' }
+
+          refresh_miami_revenue_display
         end
 
         def option_diesels?
@@ -288,7 +300,7 @@ module Engine
 
           @hexes.each do |hex|
             hex.assignments.dup.each do |company, _|
-              if ASSIGNMENT_TOKENS[company]
+              if ASSIGNMENT_TOKENS[company] && company_by_id(company)
                 removals[company][:hex] = hex.name
                 hex.remove_assignment!(company)
               end
@@ -330,7 +342,11 @@ module Engine
         def par_corporation(corporation, share_price)
           super
 
-          @started_in_round[corporation] = @round_counter
+          @started_in_round[corporation] = initial_auction? ? @round_counter + 1 : @round_counter
+        end
+
+        def initial_auction?
+          @round.is_a?(Engine::Round::Auction)
         end
 
         def started_this_round?(corporation)
@@ -389,29 +405,46 @@ module Engine
         end
 
         # Miami first-run rule: before phase 5, Miami is worth $0 to every corporation until the end of the
-        # operating round in which it is first reached, even if phase 5 starts during that round.
-        def miami_scores_zero?
-          return @miami_first_run_round == @round_counter if @miami_first_run_round
-
-          phase.status.include?('first_miami_run_is_zero')
+        # operating round in which it is first reached, even if phase 5 starts during that round. The round from
+        # which it pays its printed value is set by that first run, or by the first 5-train if Miami was not reached.
+        def miami_pays_printed_value?
+          !@miami_pays_from_round.nil? && @round_counter >= @miami_pays_from_round
         end
 
-        def miami_has_been_run?
-          !@miami_first_run_round.nil?
+        def miami_scores_zero?
+          !miami_pays_printed_value?
+        end
+
+        def miami_zero_rule_settled?
+          !@miami_pays_from_round.nil?
         end
 
         def record_miami_run!
-          return if miami_has_been_run? || !phase.status.include?('first_miami_run_is_zero')
+          return if miami_zero_rule_settled?
 
-          @miami_first_run_round = @round_counter
+          @miami_pays_from_round = @round_counter + 1
           @log << '-- Miami is included in a route for the first time and scores $0 for the rest of this operating round; ' \
                   'from the next operating round it pays its printed value --'
         end
 
-        def event_miami_pays_printed_value!
-          return if miami_has_been_run?
+        def refresh_miami_revenue_display
+          tile = miami_hex.tile
+          printed = tile.offboards.first.revenue_to_render
+          if miami_scores_zero?
+            scoring = phase.tiles.reverse.find { |color| printed.key?(color) }
+            tile.revenue_to_render = [printed.to_h { |color, revenue| [color, color == scoring ? 0 : revenue] }]
+          else
+            tile.revenue_changed
+          end
+        end
 
-          @log << '-- Event: Miami is no longer worth $0 on its first run and pays its printed value --'
+        def event_miami_pays_printed_value!
+          unless miami_zero_rule_settled?
+            @miami_pays_from_round = @round_counter
+            @log << '-- Event: Miami is no longer worth $0 on its first run and pays its printed value --'
+          end
+
+          refresh_miami_revenue_display
         end
 
         def miami_revenue(route, stops)
@@ -478,22 +511,7 @@ module Engine
         def drop_share_price_for_sale(bundle)
           corporation = bundle.corporation
           old_price = corporation.share_price
-
-          hit_soft_ledge = false
-          bundle.num_shares.times do
-            if hit_soft_ledge
-              @stock_market.move_down(corporation)
-              hit_soft_ledge = false
-            end
-
-            r, c = corporation.share_price.coordinates
-            if corporation.share_price.type != :ignore_one_sale &&
-                @stock_market.market.dig(r + 1, c)&.type == :ignore_one_sale
-              hit_soft_ledge = true
-            else
-              @stock_market.move_down(corporation)
-            end
-          end
+          hit_soft_ledge = @stock_market.move_down_for_sale(corporation, bundle.num_shares)
 
           @log << "#{corporation.name} hits the ledge" if hit_soft_ledge
           log_share_price(corporation, old_price)
@@ -532,17 +550,85 @@ module Engine
           return super if !system?(corporation) || corporation.vice_president_certs.empty?
 
           shares ||= share_holder.shares_of(corporation)
-          vp_certs = shares.select { |s| corporation.vice_president_certs.include?(s) }
-          return super if vp_certs.empty?
+          vp_certs = shares.select(&:vice_president_cert?)
+          bundles = if vp_certs.empty?
+                      super
+                    else
+                      regular = shares - vp_certs
+                      bundles = regular.empty? ? [] : super(share_holder, corporation, shares: regular)
+                      without_president = bundles.reject { |bundle| bundle.shares.any?(&:president) }
+                      (1..vp_certs.size).flat_map { |n| vp_certs.combination(n).to_a }.each do |group|
+                        bundles << Engine::ShareBundle.new(group)
+                        without_president.each { |bundle| bundles << Engine::ShareBundle.new(group + bundle.shares) }
+                      end
+                      bundles = bundles.select { |bundle| hands_over_presidency?(share_holder, bundle) }
+                      bundles.sort_by { |bundle| [bundle.percent, bundle.shares.size] }
+                    end
+          bundles.select { |bundle| returns_change_after_swap?(share_holder, bundle) }
+        end
 
-          regular = shares - vp_certs
-          bundles = regular.empty? ? [] : super(share_holder, corporation, shares: regular)
-          without_president = bundles.reject { |bundle| bundle.shares.any?(&:president) }
-          (1..vp_certs.size).flat_map { |n| vp_certs.combination(n).to_a }.each do |group|
-            bundles << Engine::ShareBundle.new(group)
-            without_president.each { |bundle| bundles << Engine::ShareBundle.new(group + bundle.shares) }
+        def returns_change_after_swap?(holder, bundle)
+          return true if !bundle.presidents_share || !bundle.partial?
+
+          corporation = bundle.corporation
+          presidents_percent = bundle.presidents_share.percent
+          returned = bundle.shares.sum(&:percent) - bundle.percent
+          seller_keeps = holder.percent_of(corporation) - bundle.shares.sum(&:percent)
+          market = share_pool.shares_of(corporation).reject(&:president) + bundle.shares.reject(&:president)
+
+          successors(holder, bundle).all? do |successor|
+            incoming = successor.shares_of(corporation).reject(&:president)
+            moved = certificates_totalling(corporation, incoming, presidents_percent)
+            next false unless moved
+
+            market_after_swap = seller_keeps >= presidents_percent ? market : market + moved
+            !certificates_totalling(corporation, market_after_swap, returned).nil?
           end
-          bundles.sort_by { |bundle| [bundle.percent, bundle.shares.size] }
+        end
+
+        def successors(holder, bundle)
+          corporation = bundle.corporation
+          others = corporation.player_share_holders.reject { |other, _| other == holder }
+          top = others.values.max || 0
+          return [] if top < corporation.presidents_percent || top <= holder.percent_of(corporation) - bundle.percent
+
+          others.select { |_, percent| percent == top }.keys
+        end
+
+        def shares_for_presidency_swap(shares, num_shares)
+          corporation = shares.first&.corporation
+          return super if !corporation || !system?(corporation) || corporation.vice_president_certs.empty?
+
+          certificates_totalling!(corporation, shares.reject(&:president), num_shares * corporation.share_percent)
+        end
+
+        def certificates_totalling!(corporation, shares, percent)
+          certificates_totalling(corporation, shares, percent) ||
+            raise(GameError, "#{corporation.name} has no certificates totalling #{percent}% to move")
+        end
+
+        def certificates_totalling(corporation, shares, percent)
+          vp_certs, regular = shares.partition(&:vice_president_cert?)
+          share_percent = corporation.share_percent
+
+          (0..vp_certs.size).each do |count|
+            vp_taken = vp_certs.take(count)
+            remainder = percent - vp_taken.sum(&:percent)
+            next if remainder.negative? || (remainder % share_percent).positive?
+
+            regular_count = (remainder.to_f / share_percent).floor
+            return vp_taken + regular.take(regular_count) if regular_count <= regular.size
+          end
+
+          nil
+        end
+
+        def hands_over_presidency?(holder, bundle)
+          return true unless bundle.presidents_share
+
+          corporation = bundle.corporation
+          others = corporation.player_share_holders.reject { |other, _| other == holder }.values.max || 0
+          others > holder.percent_of(corporation) - bundle.percent
         end
 
         def num_certs(entity, price_protecting: false)
@@ -610,14 +696,38 @@ module Engine
 
           return upgrades unless tile_manifest
 
-          upgrades |= [@sharp_city, @tile_141, @tile_142, @tile_143] if tile.name == '3' && tile.assigned?('boomtown')
-          upgrades |= [@straight_city, @tile_141, @tile_142] if tile.name == '4' && tile.assigned?('boomtown')
-
-          if tile.name == '58' && tile.assigned?('boomtown')
-            upgrades |= [@gentle_city, @tile_141, @tile_142, @tile_143, @tile_144]
-          end
+          upgrades |= [@sharp_city] if tile.name == '3'
+          upgrades |= [@straight_city] if tile.name == '4'
+          upgrades |= [@gentle_city] if tile.name == '58'
 
           upgrades
+        end
+
+        def medium_city?(hex)
+          hex.tile.color == :white && hex.tile.towns.any?(&:boom)
+        end
+
+        def upgrades_to_correct_color?(from, to, selected_company: nil)
+          return true if medium_city_upgrade?(from, to)
+
+          super
+        end
+
+        def upgrades_to_correct_city_town?(from, to)
+          return true if medium_city_upgrade?(from, to)
+
+          super
+        end
+
+        def medium_city_upgrade?(from, to)
+          from.color == :yellow && to.color == :yellow && from.hex&.assigned?('boomtown') &&
+            from.towns.one? && from.cities.empty? && to.towns.empty? && to.cities.one?
+        end
+
+        def reissue_prices
+          @reissue_prices ||= stock_market.market[0].select do |share_price|
+            share_price.price >= self.class::REISSUE_MIN_PAR && share_price.price <= self.class::REISSUE_MAX_PAR
+          end
         end
 
         def reissued?(corporation)
@@ -819,12 +929,12 @@ module Engine
 
           @log << "#{corp1.name} and #{corp2.name} form #{system.name}"
 
-          # 1. Set par & share price (average of two, rounded to nearest, capped at $275 per §11.6.3)
-          # TODO(beta): implement full diagonal-placement algorithm per §11.6.3
+          # 1. Set par & share price (average of two, rounded to nearest per §11.6.3)
           new_sp = merger_determine_merged_share_price(corp1, corp2)
           raise GameError, 'Cannot determine system share price' unless new_sp
 
           par_corporation(system, new_sp)
+          system.par_price = system.original_par_price = merger_determine_merged_par_price(new_sp)
           system.ipoed = true
 
           # corp1 is the initiator. Capture its president before the presidencies are converted;
@@ -913,10 +1023,33 @@ module Engine
         private
 
         def merger_determine_merged_share_price(corp1, corp2)
-          avg = [(corp1.share_price.price + corp2.share_price.price) / 2.0, 275].min
-          all_prices = stock_market.market.flatten.compact.map(&:price).sort.uniq
-          nearest = all_prices.min_by { |p| [(p - avg).abs, -p] }
-          stock_market.market.flatten.compact.find { |sp| sp.price == nearest }
+          avg = (corp1.share_price.price + corp2.share_price.price) / 2.0
+          cells = stock_market.market.flatten.compact
+          nearest = cells.map(&:price).uniq.min_by { |p| [(p - avg).abs, -p] }
+          leftmost = [corp1, corp2].min_by { |corp| corp.share_price.coordinates.last }
+          row = leftmost.share_price.coordinates.first
+          start = cells.select { |sp| sp.price == nearest }.min_by do |sp|
+            [(sp.coordinates.first - row).abs, sp.coordinates.first]
+          end
+          merger_slide_down_diagonal(start)
+        end
+
+        def merger_slide_down_diagonal(share_price)
+          loop do
+            row, column = share_price.coordinates
+            below = stock_market.market.dig(row + 1, column + 1)
+            break if !below || below.price != share_price.price
+            break if share_price.type != :ignore_one_sale && below.type == :ignore_one_sale
+
+            share_price = below
+          end
+          share_price
+        end
+
+        def merger_determine_merged_par_price(share_price)
+          return share_price if share_price.price <= self.class::SYSTEM_MAX_PAR
+
+          stock_market.market.flatten.compact.find { |sp| sp.price == self.class::SYSTEM_MAX_PAR }
         end
 
         def merger_convert_presidencies_to_vp_certs(corp1, corp2, system)
@@ -938,7 +1071,7 @@ module Engine
               next if holder == corp
 
               holder.shares_of(corp).dup.each do |share|
-                next if system.vice_president_certs.include?(share)
+                next if share.vice_president_cert?
                 next unless sys_idx < system_reg.size
 
                 share.transfer(@bank)

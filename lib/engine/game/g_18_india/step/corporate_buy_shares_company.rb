@@ -47,7 +47,7 @@ module Engine
           end
 
           def choice_available?(entity)
-            first_bond(entity) && @game.phase.status.include?('convert_bonds') && can_afford_conversion?(entity) &&
+            first_bond(entity) && @game.can_convert_bonds? && can_afford_conversion?(entity) &&
               !at_cert_limit?(entity)
           end
 
@@ -138,14 +138,10 @@ module Engine
             when :share
               share = company.treasury
               corp = share.corporation
-              already_floated = corp.floated?
               # transfer share and send payment to corporation
               bundle = ShareBundle.new(share)
               @game.share_pool.transfer_shares(bundle, entity, spender: entity, receiver: corp, price: price)
-              if corp.floatable && corp.floated? && (already_floated == false)
-                @game.float_corporation(corp)
-                maybe_place_home_token(corp)
-              end
+              @game.float_if_ready!(corp)
               @round.corporations_bought[entity] << corp
             when :private, :bond
               company.owner = entity

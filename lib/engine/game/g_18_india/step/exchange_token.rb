@@ -21,7 +21,7 @@ module Engine
 
             closing_corp = token.corporation
             hex = action.city.hex
-            token.swap!(exchange_token)
+            token.swap!(exchange_token, check_tokenable: false)
             entity.tokens << exchange_token
             token.destroy!
             @log << "GIPR replaced #{closing_corp.name} token at #{hex.name} with exchange token."

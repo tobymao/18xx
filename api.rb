@@ -11,6 +11,7 @@ raise 'TURNSTILE_SECRET must be set in production' if PRODUCTION && ENV['TURNSTI
 
 TURNSTILE_SECRET = ENV['TURNSTILE_SECRET'] || '1x0000000000000000000000000000000AA'
 TURNSTILE_HOSTS = %w[18xx.games www.18xx.games].freeze
+SITE_URL = 'https://18xx.games'
 
 require 'opal'
 require 'require_all'
@@ -187,12 +188,19 @@ class Api < Roda
       render(titles: titles)
     end
 
-    r.on 'game', Integer do |id|
-      halt(404, 'Game not found') unless (game = Game[id])
+    r.on 'game' do
+      r.on 'next' do
+        game = Game.next_for_user(user, r.params['from'].to_s.to_i)
+        r.redirect(game ? "/game/#{game.id}" : '/')
+      end
 
-      pin = game.settings['pin']
-      render(titles: [game.title], pin: pin,
-             game_data: pin ? game.to_h(include_actions: true, logged_in_user_id: user&.id) : game.to_h)
+      r.on Integer do |id|
+        halt(404, 'Game not found') unless (game = Game[id])
+
+        pin = game.settings['pin']
+        render(titles: [game.title], pin: pin,
+               game_data: pin ? game.to_h(include_actions: true, logged_in_user_id: user&.id) : game.to_h)
+      end
     end
 
     r.on 'issues', String do |str|
@@ -289,6 +297,10 @@ class Api < Roda
     return unless (token = request.cookies['auth_token'])
 
     @session ||= Session.find(token: token)
+  end
+
+  def base_url
+    PRODUCTION ? SITE_URL : request.base_url
   end
 
   def user

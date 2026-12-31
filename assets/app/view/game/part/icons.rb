@@ -2,15 +2,19 @@
 
 require 'view/game/part/base'
 require 'view/game/part/small_item'
+require 'lib/settings'
 
 module View
   module Game
     module Part
       class Icons < Base
         include SmallItem
+        include Lib::Settings
 
         ICON_RADIUS = 16
         DELTA_X = (ICON_RADIUS * 2) + 2
+
+        needs :game, default: nil, store: true
 
         def render_location
           @render_location ||=
@@ -74,10 +78,11 @@ module View
         end
 
         def render_part
+          simple_logos = setting_for(:simple_logos, @game)
           children = @icons.map.with_index do |icon, index|
             h(:image,
               attrs: {
-                href: icon.image,
+                href: image_for(icon, simple_logos),
                 x: icon_x_offset(index),
                 width: "#{ICON_RADIUS * 2}px",
                 height: "#{ICON_RADIUS * 2}px",
@@ -87,6 +92,12 @@ module View
           h(:g, { attrs: { transform: "#{rotation_for_layout} translate(#{-ICON_RADIUS} #{-ICON_RADIUS})" } }, [
               h(:g, { attrs: { transform: translate } }, children),
             ])
+        end
+
+        def image_for(icon, simple_logos)
+          return icon.image unless simple_logos
+
+          @tile.hex&.tokens&.find { |t| t.corporation.id == icon.name }&.simple_logo || icon.image
         end
       end
     end
