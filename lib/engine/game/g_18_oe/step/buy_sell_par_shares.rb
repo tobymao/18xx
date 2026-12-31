@@ -579,10 +579,12 @@ module Engine
               return "#{current_entity.name} must purchase one share of #{@converted.name} to become president."
             end
 
-            first_stock_round = @game.turn == 1 && @round.instance_of?(Engine::Round::Stock)
-            return regional_share_help if !first_stock_round && !can_float_minor?(current_entity)
+            return regional_share_help if @game.major_phase?
 
-            lines = regional_share_help + ['Track rights zones:'] + track_rights_zones_help
+            first_stock_round = @game.turn == 1 && @round.instance_of?(Engine::Round::Stock)
+            return super if !first_stock_round && !can_float_minor?(current_entity)
+
+            lines = ['Track rights zones:'] + track_rights_zones_help
             return lines if !first_stock_round || @game.removed_regionals.empty?
 
             lines + ["Removed regionals: #{@game.removed_regionals.map(&:full_name).join(', ')}."]

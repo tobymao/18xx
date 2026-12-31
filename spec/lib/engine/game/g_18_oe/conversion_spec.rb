@@ -305,11 +305,14 @@ describe 'G18OE floating a major (§9.3)' do
       expect(step.help).to eq([])
     end
 
-    it 'keeps the track rights zones below the line' do
-      regional
-      give_company!(president, game.company_by_id('A'))
+    context 'in the first stock round' do
+      let(:round) { stock_round!(game, turn: 1) }
 
-      expect(step.help.take(2)).to eq([before_line, 'Track rights zones:'])
+      it 'no longer lists the track rights zones' do
+        regional
+
+        expect(step.help).to eq([before_line])
+      end
     end
   end
 end
