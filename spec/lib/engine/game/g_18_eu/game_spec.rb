@@ -169,6 +169,22 @@ module Engine
         expect(round.actions_for(other_minor.owner)).not_to include('choose', 'buy_shares')
       end
 
+      it 'ends the turn after exchanging a minor for a Market share' do
+        game = fixture_at_action(508, clear_cache: true)
+        player = game.current_entity
+        minor = game.minor_by_id('9')
+        corporation = game.corporation_by_id('RPR')
+        game.share_pool.transfer_shares(corporation.treasury_shares.first.to_bundle, game.share_pool)
+
+        market_share = game.share_pool.shares_of(corporation).first
+        game.process_action(Engine::Action::BuyShares.new(minor, shares: market_share, percent: 10))
+
+        expect(game.exception).to be_nil
+        expect(minor).to be_closed
+        expect(game.owns_any_minor?(player)).to be_truthy
+        expect(game.current_entity).not_to eq(player)
+      end
+
       it 'discards only the chosen minor' do
         game = fixture_at_action(502, clear_cache: true)
         game.corporations.each { |corporation| corporation.tokens.each(&:remove!) }

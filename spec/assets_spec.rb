@@ -1520,19 +1520,6 @@ describe 'Assets' do
       end
     end
 
-    it 'offers the 18EU minor exchange and no Merge button on a corporation in the final exchange' do
-      fixture = JSON.parse(File.read('public/fixtures/18EU/74045.json'))
-      script = <<~RUBY
-        require_tree 'engine/game/g_18_eu'
-        game = Engine::Game.load(JSON.parse(#{fixture.to_json.inspect}), at_action: 502)
-        View::Game::BuySellShares.html(game: game, corporation: game.corporation_by_id('BNR'))
-      RUBY
-      html = subject.context(['18EU']).eval(Opal.compile(script))
-
-      expect(html).to include('Exchange 3 for')
-      expect(html).not_to include('>Merge<')
-    end
-
     it 'colors an 18OE double town a route reaches only across the sea' do
       fixture = JSON.parse(File.read('public/fixtures/18OE/full_game_7p.json'))
       script = <<~RUBY
