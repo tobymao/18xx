@@ -42,22 +42,21 @@ describe Engine::AutoRouter do
     end
 
     it 'sorts routes by revenue, then by subsidy' do
-      fixture = JSON.parse(File.read('public/fixtures/18ESP/18ESP_game_end_second_eight.json'))
-      game = Engine::Game.load(fixture, at_action: 162)
+      game = Engine::Game.load('public/fixtures/18ESP/18ESP_game_end_second_eight.json', at_action: 162)
       corporation = game.round.current_entity
       train_routes, = described_class.new(game).path(game.route_trains(corporation), corporation, path_timeout: 600)
 
       train_routes.each_value do |routes|
         earnings = routes.map { |route| [route.revenue, route.subsidy] }
 
-        expect(earnings.group_by(&:first).values.map(&:uniq)).to include(have_attributes(size: be > 1))
+        expect(earnings.uniq.size).to be > earnings.uniq(&:first).size
         expect(earnings).to eq(earnings.sort.reverse)
       end
     end
   end
 
   describe '#score' do
-    let(:game) { Engine::Game.load(JSON.parse(File.read('public/fixtures/1862/1862_game_end_bank.json')), at_action: 104) }
+    let(:game) { Engine::Game.load('public/fixtures/1862/1862_game_end_bank.json', at_action: 104) }
     let(:corporation) { game.round.current_entity }
     let(:router) { described_class.new(game) }
     let(:routes) do

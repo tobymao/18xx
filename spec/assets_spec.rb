@@ -1601,7 +1601,8 @@ describe 'Assets' do
   end
 
   describe 'AutoRouter#compute' do
-    def run_autorouter_script(body, at_action: 374, title: '1889', fixture: '1889/962')
+    def run_autorouter_script(body, at_action: 374, fixture: '1889/962')
+      title = File.dirname(fixture)
       data = File.read("public/fixtures/#{fixture}.json")
       script = <<~RUBY
         # backtick_javascript: true
@@ -1707,19 +1708,17 @@ describe 'Assets' do
     end
 
     it 'picks the routes with the most subsidy among those with the best revenue' do
-      result = run_autorouter_script(<<~RUBY, at_action: 162, title: '18ESP', fixture: '18ESP/18ESP_game_end_second_eight')
-        result = `{ entity: null, revenue: null, subsidy: null }`
+      result = run_autorouter_script(<<~RUBY, at_action: 162, fixture: '18ESP/18ESP_game_end_second_eight')
+        result = []
         `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
 
         Engine::AutoRouter.new(game).compute(corp, callback: lambda { |routes|
-          `result.entity = \#{corp.id}`
-          `result.revenue = \#{game.routes_revenue(routes)}`
-          `result.subsidy = \#{game.routes_subsidy(routes)}`
+          result.replace([corp.id, game.routes_revenue(routes), game.routes_subsidy(routes)])
         })
         result
       RUBY
 
-      expect(result).to eq('entity' => 'FdC', 'revenue' => 100, 'subsidy' => 40)
+      expect(result).to eq(['FdC', 100, 40])
     end
 
     it 'stops walking between frames once stopped mid-walk' do
