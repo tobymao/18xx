@@ -605,4 +605,24 @@ describe Engine::Game::G1841::Game do
       expect(game.frozen?(game.corporation_by_id('SFL'))).to be(true)
     end
   end
+
+  describe 'Ferdinandea Secession with a frozen IRSFF' do
+    it "moves both successors' president's shares to the share pool" do
+      data = fixture_json('132002')
+      game = Engine::Game.load(fixture_prefix(data, 325), strict: true).maybe_raise!
+      irsff = game.corporation_by_id('IRSFF')
+      president_share, *ordinary_shares = game.players.flat_map { |player| player.shares_of(irsff) }.sort_by(&:index)
+      ordinary_shares.zip(game.players + [game.share_pool]).each { |share, owner| game.transfer_share(share, owner) }
+      game.transfer_share(president_share, game.share_pool)
+      irsff.owner = game.share_pool
+
+      process(game, data['actions'].find { |action| action['id'] == 326 })
+
+      %w[SB SFL].each do |id|
+        corporation = game.corporation_by_id(id)
+        expect(corporation.presidents_share.owner).to eq(game.share_pool)
+        expect(corporation.owner).to eq(game.share_pool)
+      end
+    end
+  end
 end
