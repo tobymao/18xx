@@ -46,6 +46,7 @@ module Engine
 
     def score(routes, estimated_revenue, best_score)
       combine_routes(routes)
+      # working out the subsidy is slow in 1862, so skip it when revenue alone beats the best score
       needs_subsidy = estimated_revenue * REVENUE_WEIGHT <= best_score
       return -1 if needs_subsidy && weighted_score(estimated_revenue, routes) <= best_score
 
