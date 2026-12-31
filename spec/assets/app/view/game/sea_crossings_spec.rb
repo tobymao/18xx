@@ -318,86 +318,21 @@ module View
           game.sea_crossing(:crossing, from, to, nodes)
         end
 
-        def corner_nick_limit
-          80
-        end
-
-        def sample_step
-          10
-        end
-
-        def grid_for(game)
-          parity = (game.hexes.first.x - game.hexes.first.y) % 2
-          [parity, game.hexes.to_h { |hex| [[hex.x, hex.y], hex] }]
-        end
-
-        def grid_q(hex, parity)
-          (hex.x - hex.y - parity) / 2.0
-        end
-
-        def hex_at(by_grid, parity, q, r)
-          s = -q - r
-          rq = q.round
-          rr = r.round
-          rs = s.round
-          dq = (rq - q).abs
-          dr = (rr - r).abs
-          ds = (rs - s).abs
-          if dq > dr && dq > ds
-            rq = -rr - rs
-          elsif dr > ds
-            rr = -rq - rs
-          end
-          by_grid[[(2 * rq) + rr + parity, rr]]
-        end
-
-        def straight_zone_sequence(game, path, grid)
-          parity, by_grid = grid
-          x_step, y_step = Hex::LAYOUT[:pointy]
-          runs = []
-          path.each_cons(2) do |from, to|
-            q1 = grid_q(from, parity)
-            r1 = from.y
-            q2 = grid_q(to, parity)
-            r2 = to.y
-            dq = q2 - q1
-            dr = r2 - r1
-            length = Math.hypot(x_step * ((2 * dq) + dr), y_step * dr)
-            steps = [(length / sample_step).ceil, 1].max
-            step_length = length / steps
-            steps.times do |index|
-              t = (index + 0.5) / steps
-              hex = hex_at(by_grid, parity, q1 + (dq * t), r1 + (dr * t))
-              zone = hex && game.sea_zone(hex.id)
-              next unless zone
-
-              if runs.last && runs.last[0] == zone
-                runs.last[1] += step_length
-              else
-                runs << [zone, step_length]
-              end
-            end
-          end
-          zones = []
-          runs.each do |zone, run_length|
-            next if run_length <= corner_nick_limit
-            next if zones.last == zone
-
-            zones << zone
-          end
-          zones
+        def straight_line_zones(game, finder, hexes)
+          line = hexes.each_cons(2).flat_map { |from, to| finder.send(:line_hexes, from, to) }.compact
+          zone_sequence(game, line)
         end
 
         it 'draws London to New York through the counted zones, not the North Sea' do
           game = new_game(%w[a b])
           crossing = crossing_for(game, ['M28', :offshore], ['N1', 5])
-          path_finder = SeaCrossings::Path.for(game)
-          raw = path_finder.path(*crossing.hexes, crossing)
-          straight = path_finder.straighten(raw, crossing)
+          finder = SeaCrossings::Path.for(game)
+          raw = finder.path(*crossing.hexes, crossing)
+          straight = finder.straighten(raw, crossing)
           expected = ['English Channel', 'Celtic Sea', 'North Atlantic Ocean']
 
           expect(zone_sequence(game, raw)).to eq(expected)
-          expect(straight_zone_sequence(game, straight, grid_for(game))).to eq(expected)
+          expect(straight_line_zones(game, finder, straight)).to eq(expected)
         end
 
         it 'draws every port crossing through its counted sea zones on the full map and every scenario' do
@@ -413,7 +348,6 @@ module View
           classes.each do |klass|
             game = new_game(%w[a b], klass: klass)
             finder = SeaCrossings::Path.for(game)
-            grid = grid_for(game)
             anchors = game.ports.flat_map do |hex_id, exits|
               exits.select { |_, data| data[:port] }.map { |exit, _| [hex_id, exit] }
             end
@@ -435,7 +369,7 @@ module View
                 land = path.map(&:id).reject { |id| game.sea_zone(id) || game.hex_by_id(id).tile.color == :blue }
                 mismatches << "#{klass}: #{from.inspect}->#{to.inspect} crossed land #{land.inspect}" if land.any?
                 straight = finder.straighten(path, crossing)
-                straight_zones = straight_zone_sequence(game, straight, grid)
+                straight_zones = straight_line_zones(game, finder, straight)
                 next if straight_zones == zones
 
                 mismatches << "#{klass}: #{from.inspect}->#{to.inspect} straightened through " \
