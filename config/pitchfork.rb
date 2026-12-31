@@ -10,6 +10,7 @@ REQUESTS_PER_MEMORY_CHECK = 16
 listen 9292
 worker_processes PRODUCTION ? 4 : 1
 timeout PRODUCTION ? 15 : 60
+setpgid PRODUCTION # let debug! read from the terminal in development
 
 max_requests = nil
 max_memory_kb = nil
