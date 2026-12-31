@@ -900,14 +900,26 @@ module Engine
           remove_trajekt_icon(tile) if RHINE_METROPOLIS_HEXES.include?(tile.hex.id) && tile.color == :brown
         end
 
-        def shares_for_presidency_swap(shares, num_shares)
-          # The shares to exchange might contain a double share.
-          # If so, return that unless more than 2 certificates.
-          twenty_percent = shares.find(&:double_cert)
-          return super unless twenty_percent
-          return [twenty_percent] if shares.size <= num_shares && twenty_percent
+        def bundles_for_corporation(share_holder, corporation, shares: nil)
+          super.select { |bundle| !bundle.partial? || change_for_partial_sale?(bundle) }
+        end
 
-          super(shares - [twenty_percent], num_shares)
+        def change_for_partial_sale?(bundle)
+          corporation = bundle.corporation
+          seller = bundle.owner
+          return false unless bundle.can_dump?(seller)
+
+          new_director = (possible_presidents - [seller])
+            .min_by { |player| [-player.percent_of(corporation), share_pool.distance(seller, player)] }
+
+          swap = shares_for_presidency_swap(new_director.shares_of(corporation),
+                                            corporation.presidents_percent / corporation.share_percent)
+          (bundle.shares + swap).any? { |share| share.percent == corporation.share_percent }
+        end
+
+        def shares_for_presidency_swap(shares, num_shares)
+          doubles, singles = shares.partition(&:double_cert)
+          singles.size < num_shares ? doubles.take(1) : singles.take(num_shares)
         end
 
         def reset_all_token_blocking

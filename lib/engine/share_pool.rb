@@ -330,7 +330,10 @@ module Engine
       corp = bundle.corporation
       difference = bundle.shares.sum(&:percent) - bundle.percent
       num_shares = difference / corp.share_percent
-      num_shares.times { move_share(from.shares_of(corp).first, to) }
+      num_shares.times do
+        shares = from.shares_of(corp).reject { |share| share.percent < corp.share_percent }
+        move_share(shares.min_by(&:percent), to)
+      end
     end
 
     def change_president(presidents_share, swap_to, president, _previous_president = nil)
