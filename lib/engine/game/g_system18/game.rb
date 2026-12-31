@@ -275,7 +275,7 @@ module Engine
         TILE_LAYS = [{ lay: true, upgrade: true, cost: 0 }].freeze
         EBUY_FROM_OTHERS = :never
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = true
-        COLOR_SEQUENCE = %i[white yellow green brown gray].freeze
+        COLOR_SEQUENCE = Engine::Tile::COLORS
         SELL_BUY_ORDER = :sell_buy_sell
         SELL_AFTER = :first
         SELL_MOVEMENT = :down_share
@@ -438,7 +438,7 @@ module Engine
           # (to be re-overridden if needed by specific maps)
           #
           redef_const(:CURRENCY_FORMAT_STR, '$%s')
-          redef_const(:COLOR_SEQUENCE, %i[white yellow green brown gray])
+          redef_const(:COLOR_SEQUENCE, Engine::Tile::COLORS)
           redef_const(:GAME_END_CHECK, { bankrupt: :immediate, final_phase: :one_more_full_or_set })
           redef_const(:TILE_LAYS, [{ lay: true, upgrade: true, cost: 0 }])
           redef_const(:EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST, true)
