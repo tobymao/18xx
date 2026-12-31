@@ -321,7 +321,7 @@ def migrate_db_actions(data, pin=nil, dry_run=false, debug=false, pry_db: false,
       data.refresh
       if pin == :delete || pin == :archive
         puts "    Archiving #{data.id}"
-        data.archive!
+        DB.transaction { data.archive! }
       else
         if pin
           puts "    Pinning #{data.id} to #{pin}"
@@ -362,20 +362,21 @@ def migrate_db_to_json(id, filename)
   File.write(filename, JSON.pretty_generate(json))
 end
 
-def migrate_games(scope, pin=nil, dry_run=false, debug=false, pry_db: false, require_pin: false)
-  scope.select_map(:id).each do |id|
+def each_locked_game(games)
+  games.select_map(:id).each do |id|
     DB.with_advisory_lock(:action_lock, id) do
-      Game.eager(:user, :players, :actions).where(id: scope.where(id: id).select(:id)).each do |data|
-        migrate_db_actions(data, pin, dry_run, debug, pry_db: pry_db, require_pin: require_pin)
-      end
+      game = games.first(id: id)
+      yield game if game
     end
   end
 end
 
 # Pass pin=:archive to archive failed games
 def migrate_title(title, pin, dry_run=false, debug = false, require_pin: false)
-  scope = DB[:games].order(:id).where(Sequel.pg_jsonb_op(:settings).has_key?('pin') => false, status: %w[active finished], title: title)
-  migrate_games(scope, pin, dry_run, debug, require_pin: require_pin)
+  games = Game.order(:id).where(Sequel.pg_jsonb_op(:settings).has_key?('pin') => false, status: %w[active finished], title: title)
+  each_locked_game(games) do |data|
+    migrate_db_actions(data, pin, dry_run, debug, require_pin: require_pin)
+  end
 end
 
 def migrate_all(pin=nil, dry_run=false, debug = false, pry_db: false, game_ids: nil, require_pin: false, status: %w[active finished])
@@ -389,6 +390,7 @@ def migrate_all(pin=nil, dry_run=false, debug = false, pry_db: false, game_ids: 
   }
   where_args[:id] = game_ids if game_ids
 
-  scope = DB[:games].order(:id).where(**where_args)
-  migrate_games(scope, pin, dry_run, debug, pry_db: pry_db, require_pin: require_pin)
+  each_locked_game(Game.order(:id).where(**where_args)) do |data|
+    migrate_db_actions(data, pin, dry_run, debug, pry_db: pry_db, require_pin: require_pin)
+  end
 end
