@@ -106,6 +106,36 @@ module Engine
         expect(game.miami_token_placed?).to be(true)
         expect(step.can_place_miami_token?(system)).to be(false)
       end
+
+      it 'moves the token marker on Miami to the System' do
+        expect(game.miami_hex.assigned?(system)).to be(true)
+        expect(game.miami_hex.assigned?(fecr)).to be(false)
+      end
+
+      it 'logs the System as the one that loses the token when it is removed' do
+        game.event_remove_key_west_token!
+
+        expect(game.log.map(&:message)).to include("-- Event: #{system.name} loses Key West token --")
+        expect(game.miami_token_placed?).to be(false)
+      end
+    end
+
+    describe 'when the token holder is not the corporation acting' do
+      before do
+        allow(step).to receive(:current_entity).and_return(acl)
+        allow(step).to receive(:can_place_token?).and_return(false)
+      end
+
+      it 'offers the token choice only to the acting corporation' do
+        expect(step.actions(fecr)).not_to include('choose')
+        expect(step.actions(acl)).not_to include('choose')
+      end
+
+      it 'offers the choice when the holder is acting' do
+        allow(step).to receive(:current_entity).and_return(fecr)
+
+        expect(step.actions(fecr)).to include('choose', 'pass')
+      end
     end
 
     describe 'when a takeover absorbs FECR' do
@@ -116,7 +146,6 @@ module Engine
       end
 
       it 'passes the Key West token rights to the buyer' do
-        expect(game.key_west_owner).to eq(acl)
         expect(step.can_place_miami_token?(acl)).to be(true)
       end
     end
@@ -128,7 +157,8 @@ module Engine
       end
 
       it 'keeps the rights with FECR' do
-        expect(game.key_west_owner).to eq(fecr)
+        expect(step.can_place_miami_token?(fecr)).to be(true)
+        expect(step.can_place_miami_token?(acl)).to be(false)
       end
     end
   end

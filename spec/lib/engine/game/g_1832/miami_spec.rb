@@ -72,7 +72,7 @@ module Engine
       describe 'with the Key West token placed' do
         let(:fecr_route) { Struct.new(:phase, :train, :corporation).new(game.phase, game.depot.trains.first, game.fecr_corp) }
 
-        before { game.place_miami_token }
+        before { game.place_miami_token(game.fecr_corp) }
 
         it 'adds $50 for the FECR even while Miami scores $0' do
           expect(game.miami_scores_zero?).to be(true)
@@ -217,7 +217,7 @@ module Engine
       let(:round) { Struct.new(:routes).new([]) }
       let(:token_step) { Game::G1832::Step::Token.new(game, round) }
       let(:fecr) { game.fecr_corp }
-      let(:cost) { token_step.miami_token_ability.cost }
+      let(:cost) { token_step.miami_token_ability(fecr).cost }
 
       before { game.phase.next! until game.phase.status.include?('can_place_miami_token') }
 
