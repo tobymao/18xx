@@ -278,13 +278,38 @@ describe Engine::Game::G1822PNW::Game do
     end
 
     context 'Paper Mill' do
-      it 'does not double the bonus for an E-train' do
-        game = fixture_at_action(1200, clear_cache: true)
-        cpr = game.corporation_by_id('CPR')
-        etrain = cpr.trains.find { |train| game.train_type(train) == :etrain }
-        route = Engine::AutoRouter.new(game).path([etrain], cpr).first[etrain].first
+      let(:game) { fixture_at_action(1200, clear_cache: true) }
+      let(:cpr) { game.corporation_by_id('CPR') }
+      let(:auto_router) { Engine::AutoRouter.new(game) }
+      let(:etrain_route) do
+        etrain = cpr.trains.find { |train| train.name == 'E' }
+        auto_router.path([etrain], cpr).first[etrain].first
+      end
 
-        expect(route.revenue).to eq(430)
+      it 'pays an E-train the bonus once' do
+        auto_router.real_revenue([etrain_route])
+
+        expect(etrain_route.revenue).to eq(430)
+        expect(etrain_route.revenue_str).to include('(+$30 Mill)')
+      end
+
+      it 'does not pay an E-train passing through a mill city without its token' do
+        untokened_city = etrain_route.visited_stops.find { |stop| stop.city? && !stop.tokened_by?(cpr) }
+        game.hex_by_id('H19').remove_assignment!('P15')
+        untokened_city.hex.assign!('P15')
+        auto_router.real_revenue([etrain_route])
+
+        expect(etrain_route.revenue_str).not_to include('Mill')
+      end
+
+      it 'pays only one of several trains running through the mill city' do
+        six_train = cpr.trains.find { |train| train.name == '6' }
+        six_train_route = auto_router.path([six_train], cpr).first[six_train].first
+        routes = [six_train_route, etrain_route]
+        auto_router.real_revenue(routes)
+
+        expect(routes.map(&:hexes)).to all(include(game.hex_by_id('H19')))
+        expect(routes.count { |route| route.revenue_str.include?('Mill') }).to eq(1)
       end
     end
   end

@@ -997,26 +997,18 @@ module Engine
           @phase.name.to_i < 5 ? 10 : 30
         end
 
-        def mill_bonus(routes)
-          return nil if routes.empty?
-
-          # If multiple routes gets mill bonus, get the biggest one.
-          mill_bonus = routes.map { |r| calculate_mill_bonus(r) }.compact
-          mill_bonus.reverse.max_by { |v| v[:revenue] }
+        def mill_bonus(route)
+          route == route.routes.find { |r| earns_mill_bonus?(r) } ? mill_bonus_amount : 0
         end
 
         def mill_hex?(hex)
           hex.assigned?('P15')
         end
 
-        def calculate_mill_bonus(route)
-          { route: route, revenue: mill_bonus?(route) ? mill_bonus_amount : 0 }
-        end
-
-        def mill_bonus?(route)
+        def earns_mill_bonus?(route)
           mill_hex = route.hexes.find { |hex| mill_hex?(hex) }
           return false unless mill_hex
-          return true if train_type(route.train) != :express
+          return true unless train_type(route.train) == :etrain
 
           mill_hex.tile.cities[0].tokened_by?(route.train.owner)
         end
@@ -1064,8 +1056,7 @@ module Engine
           revenue += ski_haus_revenue(route)
           lumber_baron_bonus = lumber_baron_bonus(route.routes)
           revenue += lumber_baron_bonus[:revenue] if lumber_baron_bonus && lumber_baron_bonus[:route] == route
-          mill_bonus = mill_bonus(route.routes)
-          revenue += mill_bonus[:revenue] if mill_bonus && mill_bonus[:route] == route
+          revenue += mill_bonus(route)
           revenue -= portage_penalty(route)
           revenue
         end
@@ -1073,10 +1064,7 @@ module Engine
         def revenue_str(route)
           str = super
 
-          mill_bonus = mill_bonus(route.routes)
-          if mill_bonus && mill_bonus[:route] == route && mill_bonus[:revenue].positive?
-            str += " (+#{format_currency(mill_bonus[:revenue])} Mill) "
-          end
+          str += " (+#{format_currency(mill_bonus(route))} Mill) " if mill_bonus(route).positive?
 
           lumber_baron_bonus = lumber_baron_bonus(route.routes)
           if lumber_baron_bonus && lumber_baron_bonus[:route] == route
