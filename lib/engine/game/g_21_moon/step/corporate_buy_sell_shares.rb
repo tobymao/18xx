@@ -57,6 +57,12 @@ module Engine
             [num_p_shares + num_c_shares - num_m_shares, @game.class::MARKET_SHARE_LIMIT - num_m_shares].min
           end
 
+          def can_gain?(entity, bundle, exchange: false)
+            return false if exchange
+
+            super
+          end
+
           def can_buy?(entity, bundle)
             return false unless bundle
 
