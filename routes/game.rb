@@ -271,6 +271,7 @@ class Api
     new_moves = game.actions.map(&:to_h).select { |saved| saved['id'] >= first_id && game_move?(saved) }
     own_moves, other_moves = new_moves.partition { |saved| saved['user'] == user.id }
     return true if move_contents(own_moves) != move_contents(unsaved_actions.select { |unsaved| game_move?(unsaved) })
+    return true if action['action_id'].to_i >= first_id && action['id'] != engine.current_action_id + 1
     return false if other_moves.empty?
     return true if %w[undo redo].include?(action['type'])
 
@@ -287,10 +288,10 @@ class Api
   end
 
   def game_move?(action)
-    type = action['type']
-    return !%w[message log].include?(type) unless type.start_with?('program_')
+    return true if Array(action['auto_actions']).any? { |auto_action| game_move?(auto_action) }
 
-    Array(action['auto_actions']).any? { |auto_action| game_move?(auto_action) }
+    type = action['type']
+    !%w[message log].include?(type) && !type.start_with?('program_')
   end
 
   def with_received_time(action, now = Time.now.to_i)

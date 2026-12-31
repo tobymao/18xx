@@ -336,12 +336,36 @@ describe 'POST /api/game/<game_id>/action', :api do
         quick_actions[count].merge('unsaved_actions' => quick_actions.first(count))
       end
 
+      def undo_to_first
+        {
+          'type' => 'undo',
+          'entity' => 'LV',
+          'entity_type' => 'corporation',
+          'action_id' => 200,
+          'id' => 202,
+          'unsaved_actions' => quick_actions.first(2),
+        }
+      end
+
       it 'accepts them in order, with an unseen message in between' do
         expect_success(follow(0), user: player(2))
         expect_success(message(player(3)), user: player(3))
         expect_success(follow(1), user: player(2))
         expect_success(follow(2), user: player(2))
         expect(stored(game.actions_dataset.order(:action_id).last.to_h)).to include(stored(quick_actions.last))
+      end
+
+      it 'accepts an undo to one of them' do
+        expect_success(follow(0), user: player(2))
+        expect_success(follow(1), user: player(2))
+        expect_success(undo_to_first, user: player(2))
+      end
+
+      it 'refuses an undo to one of them when an unseen message took its id' do
+        expect_success(message(player(3)), user: player(3))
+        expect_success(follow(0), user: player(2))
+        expect_success(follow(1), user: player(2))
+        expect_refusal(undo_to_first, user: player(2), status: 400, error: /Game out of sync/)
       end
 
       it 'refuses one that arrives before the move it follows' do
@@ -387,6 +411,17 @@ describe 'POST /api/game/<game_id>/action', :api do
         log = message(player(2)).merge('type' => 'log', 'id' => 289)
         save_actions(game, [message(player(2)).merge('id' => 288), log])
         expect_success(action.merge('id' => 288), user: player(3))
+      end
+    end
+
+    context 'when a message has auto actions' do
+      let(:fixture) { '1867/21268' }
+      let(:action_id) { 202 }
+
+      it 'counts it as a missed move' do
+        pass = { 'type' => 'pass', 'entity' => 'TN', 'entity_type' => 'corporation' }
+        expect_success(action.merge('auto_actions' => [pass]), user: player(2))
+        expect_refusal(pass.merge('id' => 202), user: player(3), status: 400, error: /Game out of sync/)
       end
     end
 
