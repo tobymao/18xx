@@ -129,7 +129,8 @@ module Engine
 
           def setup
             @discard = ShareHolderEntity.new('the discard')
-            @used = ShareHolderEntity.new
+            @used = ShareHolderEntity.new('the exchanged shares')
+            @set_aside = ShareHolderEntity.new
             @ipo = ShareHolderEntity.new('IPO')
           end
 
@@ -259,6 +260,9 @@ module Engine
             return unless entity.num_shares_of(@merger) + entity.num_shares_of(@target) >= 2
             return if @player_choice
 
+            split_presidents_share(entity, @merger, trade_sources + [@used]) if only_merger_presidents_share?(entity)
+            return if @player_choice
+
             merger_pshare = entity.shares_of(@merger).find(&:president)
             target_pshare = entity.shares_of(@target).find(&:president)
             shares_needed = merger_pshare || target_pshare ? 2 : 1
@@ -283,7 +287,7 @@ module Engine
               system_shares = if shares_needed == 2 && (system_pshare = @system.shares_of(@system).find(&:president))
                                 [system_pshare]
                               else
-                                @system.shares_of(@system).take(shares_needed)
+                                single_shares(@system, @system).take(shares_needed)
                               end
               @log << "#{entity.name} exchanges #{shares_str(exchanged_shares + discarded_shares)} for " \
                       "#{shares_needed} system share#{'s' if shares_needed > 1}"
@@ -314,31 +318,72 @@ module Engine
 
           def hide_odd_share(entity)
             identify_odd_share(entity) unless @odd_share
-            @odd_share&.transfer(@used)
+            @odd_share&.transfer(@set_aside)
           end
 
           def identify_odd_share(entity)
             total_shares = entity.num_shares_of(@merger) + entity.num_shares_of(@target)
             return unless total_shares.odd?
 
-            merger_share = entity.shares_of(@merger).reject(&:president).first
-            target_share = entity.shares_of(@target).reject(&:president).first
+            @odd_share_corporation ||= choose_odd_share_corporation(entity)
+            return if @player_choice
 
+            split_presidents_share(entity, @odd_share_corporation) if single_shares(entity, @odd_share_corporation).empty?
+            return if @player_choice
+
+            @odd_share = single_shares(entity, @odd_share_corporation).first
+            @odd_share_corporation = nil
+          end
+
+          def choose_odd_share_corporation(entity)
             if @player_selection
-              @odd_share = @player_selection.include?(@merger.name) ? merger_share : target_share
+              corporation = @player_selection.include?(@merger.name) ? @merger : @target
               @player_selection = nil
-            elsif entity.player? && merger_share && target_share
-              choices = merging_corporations.map do |c|
-                "#{c.name} (#{@game.format_currency(c.share_price.price)})"
-              end
-              @log << "#{entity.name} chooses which odd share to retain for trading up"
-              @player_choice = PlayerChoice.new(step_description: 'Choose odd share to retain for trading up',
-                                                choice_description: 'Choose share',
-                                                choices: choices)
-              nil
-            else
-              @odd_share = merger_share || target_share
+              return corporation
             end
+
+            corporations = merging_corporations.select do |c|
+              !single_shares(entity, c).empty? || can_split_presidents_share?(entity, c)
+            end
+            return corporations.first if corporations.one?
+
+            @log << "#{entity.name} chooses which odd share to retain for trading up"
+            @player_choice = PlayerChoice.new(step_description: 'Choose odd share to retain for trading up',
+                                              choice_description: 'Choose share',
+                                              choices: corporations.map { |c| odd_share_choice(entity, c) })
+            nil
+          end
+
+          def odd_share_choice(entity, corporation)
+            choice = "#{corporation.name} (#{@game.format_currency(corporation.share_price.price)})"
+            choice += ", split president's share" if single_shares(entity, corporation).empty?
+            choice
+          end
+
+          def only_merger_presidents_share?(entity)
+            entity.shares_of(@target).empty? && entity.shares_of(@merger).all?(&:president)
+          end
+
+          def can_split_presidents_share?(entity, corporation)
+            entity.shares_of(corporation).any?(&:president) && !pair_sources(corporation, trade_sources).empty?
+          end
+
+          def split_presidents_share(entity, corporation, sources = trade_sources)
+            source = choose_source(entity, pair_sources(corporation, sources),
+                                   give: "president's share of #{corporation.name}",
+                                   receive: "2 shares of #{corporation.name}")
+            return unless source
+
+            presidents_share = entity.shares_of(corporation).find(&:president)
+            trade_share(entity, [presidents_share], source, single_shares(source, corporation).take(2))
+          end
+
+          def pair_sources(corporation, sources)
+            sources.select { |source| single_shares(source, corporation).size >= 2 }
+          end
+
+          def single_shares(entity, corporation)
+            entity.shares_of(corporation).reject(&:president)
           end
 
           def restore_odd_share(entity)
@@ -359,6 +404,7 @@ module Engine
                 ([@merger, @target].any? { |c| sold_share?(entity, c) } ||
                  share.price + entity.cash < @system.share_price.price ||
                  @system.num_shares_of(@system).zero? ||
+                 !merger_single_available?(entity) ||
                  @exchange_selection&.include?('Sell'))
               share.transfer(@discard)
               sold_share(entity, share.corporation)
@@ -400,36 +446,40 @@ module Engine
           end
 
           def exchange_source(entity, num_needed: 1)
-            source = nil
+            return entity if !@player_selection && entity.num_shares_of(@merger) >= num_needed
 
+            sources = trade_sources.reject { |source| source == entity }.select do |source|
+              merger_shares = single_shares(source, @merger)
+              target_shares = single_shares(source, @target)
+
+              !merger_shares.empty? && (merger_shares.size + target_shares.size) >= num_needed
+            end
+            choose_source(entity, sources, give: "#{@target.name} share", receive: "#{@merger.name} share")
+          end
+
+          def trade_sources
+            [@discard, *@trade_order.drop(1), @merger, @target, @game.share_pool]
+          end
+
+          def merger_single_available?(entity)
+            [entity, *trade_sources].any? { |holder| !single_shares(holder, @merger).empty? }
+          end
+
+          def choose_source(entity, sources, give:, receive:)
             if @player_selection
-              source = @trade_order.find { |p| p.name == @player_selection }
+              source = sources.find { |s| s.name == @player_selection }
               @player_selection = nil
-            elsif entity.num_shares_of(@merger) >= num_needed
-              source = entity
-            else
-              sources = [@discard, @trade_order[1..-1], @merger, @game.share_pool].flatten.compact.select do |src|
-                merger_shares = src.shares_of(@merger).reject(&:president)
-                target_shares = src.shares_of(@target).reject(&:president)
-
-                merger_shares.size.positive? && (merger_shares.size + target_shares.size) >= num_needed
-              end
-
-              # If exchanging with another player, check to see if there are options to choose from
-              if sources.any? && sources.first.player? && (players = sources.select do |s|
-                                                             @trade_order.include?(s)
-                                                           end).size > 1
-                @log << "#{entity.name} chooses player to trade #{@target.name} share to for #{@merger.name} share"
-                @player_choice =
-                  PlayerChoice.new(step_description: "Trade #{@target.name} share for #{@merger.name} share",
-                                   choice_description: 'Choose player',
-                                   choices: players.map(&:name))
-              end
-
-              source = sources.first
+              return source
             end
 
-            source
+            players = sources.select(&:player?)
+            return sources.first if !sources.first&.player? || players.one?
+
+            @log << "#{entity.name} chooses player to trade #{give} to for #{receive}"
+            @player_choice = PlayerChoice.new(step_description: "Trade #{give} for #{receive}",
+                                              choice_description: 'Choose player',
+                                              choices: players.map(&:name))
+            nil
           end
 
           def discard_shares(entity)
