@@ -673,18 +673,22 @@ module Engine
         end
 
         def check_merthyr_tydfil_pontypool(route)
-          paths = route.ordered_paths
-          link_path = paths.first&.ignore? ? paths.first : paths.last
-          return unless link_path&.ignore?
+          terminus = merthyr_tydfil_pontypool_terminus(route)
+          return if !terminus || route.visited_stops.size <= 2
 
-          stops = route.visited_stops
-          return if stops.size <= 2
-
-          terminus = link_path.nodes.first
-          return unless terminus.tokened_by?(route.corporation)
-          return if stops.any? { |stop| stop != terminus && stop.tokened_by?(route.corporation) }
+          tokened_stops = route.visited_stops.select { |stop| stop.tokened_by?(route.corporation) }
+          return unless tokened_stops == [terminus]
 
           raise GameError, 'Route cannot continue beyond Merthyr Tydfil or Pontypool'
+        end
+
+        def merthyr_tydfil_pontypool_terminus(route)
+          paths = route.ordered_paths
+          merthyr_tydfil_pontypool_terminus_on(paths.first) || merthyr_tydfil_pontypool_terminus_on(paths.last)
+        end
+
+        def merthyr_tydfil_pontypool_terminus_on(path)
+          path.nodes.first if path&.ignore?
         end
 
         def company_bought(company, entity)
