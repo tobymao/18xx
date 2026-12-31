@@ -239,6 +239,8 @@ module Engine
       # :down_right -- Moves down and right
       SOLD_OUT_TOP_ROW_MOVEMENT = :none
 
+      DIVIDEND_PRICE_MULTIPLES = nil
+
       # :after_last_to_act -- player after the last to act goes first. Order remains the same.
       # :first_to_pass -- players ordered by when they first started passing.
       # :most_cash -- players ordered from most cash on hand to least.
@@ -1511,6 +1513,10 @@ module Engine
         end
         log_share_price(corporation, old_price) if sell_movement(corporation) != :none
         share_price_changed(corporation, old_price)
+      end
+
+      def dividend_price_multiples
+        self.class::DIVIDEND_PRICE_MULTIPLES
       end
 
       def sold_out_increase?(_corporation)
