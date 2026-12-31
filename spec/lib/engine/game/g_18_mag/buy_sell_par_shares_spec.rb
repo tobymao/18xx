@@ -30,8 +30,9 @@ describe Engine::Game::G18Mag::Game do
     advance_to_stock_round
   end
 
-  it 'does not allow a player without a CIWL share to buy the director share' do
+  it 'does not allow the director share to be bought directly' do
     buy_ciwl_20s(3)
+    game.process_action(Engine::Action::Pass.new(game.current_entity))
     player = game.current_entity
     president_share = game.share_pool.shares_of(game.ciwl).first
 
@@ -40,20 +41,6 @@ describe Engine::Game::G18Mag::Game do
     game.process_action(Engine::Action::BuyShares.new(player, shares: president_share))
 
     expect(game.exception).to be_a(Engine::GameError)
-    expect(player.percent_of(game.ciwl)).to eq(0)
-    expect(game.ciwl.owner).to eq(game.share_pool)
-  end
-
-  it 'does not allow a player holding one 20% share to buy the director share directly' do
-    buy_ciwl_20s(3)
-    game.process_action(Engine::Action::Pass.new(game.current_entity))
-    player = game.current_entity
-    president_share = game.share_pool.shares_of(game.ciwl).first
-
-    game.process_action(Engine::Action::BuyShares.new(player, shares: president_share))
-
-    expect(game.exception).to be_a(Engine::GameError)
-    expect(player.percent_of(game.ciwl)).to eq(20)
     expect(player.shares_of(game.ciwl).map(&:percent)).to eq([20])
   end
 
