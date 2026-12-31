@@ -107,6 +107,20 @@ module Engine
         ].freeze
 
         MUTEX_RULES = [OPTIONAL_RULES.map { |r| r[:sym] }].freeze
+
+        def self.min_players(optional_rules, _num_players)
+          player_range(optional_rules).first
+        end
+
+        def self.max_players(optional_rules, _num_players)
+          player_range(optional_rules).last
+        end
+
+        def self.player_range(optional_rules)
+          map = OPTIONAL_RULES.find { |rule| optional_rules.include?(rule[:sym]) } ||
+                OPTIONAL_RULES.find { |rule| rule[:default] }
+          map[:players].minmax
+        end
       end
     end
   end
