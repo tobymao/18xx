@@ -546,6 +546,17 @@ describe Engine::Game::G1862::Game do
         expect(routes.last.revenue_str).to eq('F5-E6-D7-[D9]-E10-E12')
       end
     end
+
+    context 'when an express route only visits towns' do
+      it 'shows the route without an omitted stop' do
+        game = fixture_at_action(224)
+        corporation = game.corporation_by_id('Y&N')
+        connections = [{ 'from' => 'E6-0', 'hexes' => %w[D7 E6], 'to' => 'D7-0' }]
+        route = build_routes(game, corporation, [['2/3E', connections]]).first
+
+        expect(route.revenue_str).to eq('E6-D7')
+      end
+    end
   end
 
   describe 'unique stops' do
