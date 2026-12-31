@@ -17,11 +17,17 @@ module Engine
         expect(game.available_systems.map(&:id)).not_to include('AMTK')
       end
 
-      it 'does not treat a floated system as a company that can be merged' do
-        game.corporations.each { |corp| corp.floated = true }
+      it 'treats a floated system as a company that can take part in a merger' do
+        system = game.corporation_by_id('AMTK')
+        system.floated = true
 
-        expect(game.merge_corporations.none? { |corp| game.system?(corp) }).to be(true)
-        expect(game.merge_corporations).not_to be_empty
+        expect(game.merge_corporations).to include(system)
+      end
+
+      it 'does not offer a system to form another system' do
+        game.corporation_by_id('AMTK').floated = true
+
+        expect(game.can_form_system?(game.corporation_by_id('AMTK'), game.corporation_by_id('ACL'))).to be(false)
       end
     end
   end

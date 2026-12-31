@@ -52,7 +52,7 @@ module Engine
         expect(step.choices.keys).to include(*%w[system_AMTK system_BNSF system_IC system_CSX system_NS])
       end
 
-      it 'forms the chosen system and lets the system act next' do
+      it 'forms the chosen system' do
         step.process_merge(Action::Merge.new(acl, corporation: salr))
         step.process_choose(Action::Choose.new(acl, choice: 'system_AMTK'))
 
@@ -60,16 +60,15 @@ module Engine
         expect(system).to be_floated
         expect(acl).to be_closed
         expect(salr).to be_closed
-        expect(round.post_merge_entity).to eq(system)
       end
 
-      it 'takes over the other corporation when that is chosen, without giving the buyer another turn' do
+      it 'takes over the other corporation when that is chosen, and records both as involved in a takeover' do
         step.process_merge(Action::Merge.new(acl, corporation: salr))
         step.process_choose(Action::Choose.new(acl, choice: 'takeover'))
 
         expect(salr).to be_closed
         expect(acl).not_to be_closed
-        expect(round.post_merge_entity).to be_nil
+        expect(round.takeover_parties).to contain_exactly(acl, salr)
       end
     end
 

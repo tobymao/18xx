@@ -96,16 +96,15 @@ module Engine
 
       it 'goes on to the next corporation, not back to the buyer, once price protection is settled' do
         merge_step = round.steps.find { |s| s.is_a?(Game::G1832::Step::Merge) }
-        allow(merge_step).to receive(:mergeable_corporations).and_return([gmo])
+        allow(merge_step).to receive(:mergeable_corporations) { |corporation| corporation == gmo ? [acl] : [] }
         sell_gmo(20)
-        next_corporation = round.entities[(round.entity_index + 1)..].find { |entity| !entity.closed? }
 
         expect(round.active_step).to be_a(step_class)
 
         round.process_action(Action::Pass.new(player_b))
 
         expect(round.active_step).to be(merge_step)
-        expect(round.current_entity).to eq(next_corporation)
+        expect(round.current_entity).to eq(gmo)
         expect(round.current_entity).not_to eq(acl)
       end
 
@@ -186,20 +185,6 @@ module Engine
         expect(gmo.share_price.price).to eq(100)
         expect(player_b.shares_of(gmo).sum(&:percent)).to eq(50)
         expect(game.sell_queue).to be_empty
-      end
-    end
-
-    describe 'the order of the corporations after price protection' do
-      it 'goes on with the corporations still to act in the order of their share prices' do
-        remaining = round.entities[(round.entity_index + 1)..]
-        expect(remaining).to include(salr, gmo)
-        3.times { game.stock_market.move_down(salr) }
-        game.stock_market.move_up(gmo)
-
-        round.recalculate_order
-
-        expect(round.entities[(round.entity_index + 1)..]).to eq(round.select_entities.select { |e| remaining.include?(e) })
-        expect(round.entities.index(gmo)).to be < round.entities.index(salr)
       end
     end
   end

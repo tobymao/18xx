@@ -819,7 +819,11 @@ module Engine
         end
 
         def merge_corporations
-          @corporations.select { |c| !system?(c) && c.floated? }
+          @corporations.select(&:floated?)
+        end
+
+        def final_merger_round?
+          !@saved_or_round.nil?
         end
 
         # ── Merger helpers ────────────────────────────────────────────
@@ -829,7 +833,7 @@ module Engine
         end
 
         def can_form_system?(corp1, corp2)
-          return false if available_systems.empty?
+          return false if system?(corp1) || system?(corp2) || available_systems.empty?
 
           system_formation_qualifier?(corp1, corp2)
         end
@@ -923,6 +927,8 @@ module Engine
         # ── System formation (§11.6) ──────────────────────────────────
 
         def perform_system_formation(corp1, corp2, system)
+          raise GameError, 'A System cannot be merged into another System' if system?(corp1) || system?(corp2)
+
           unless system_formation_qualifier?(corp1, corp2)
             raise GameError, "No player holds 40% of #{corp1.name} and #{corp2.name} combined"
           end
