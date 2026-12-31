@@ -8,7 +8,7 @@ module Engine
       module Step
         class Token < Engine::Step::Token
           def actions(entity)
-            return super unless can_place_miami_token?(entity)
+            return super if entity != current_entity || !can_place_miami_token?(entity)
 
             super | %w[choose pass]
           end
@@ -34,7 +34,7 @@ module Engine
           def place_miami_token(corporation)
             raise GameError, 'Cannot place Miami token' unless can_place_miami_token?(corporation)
 
-            @game.place_miami_token
+            @game.place_miami_token(corporation)
 
             ability = miami_token_ability(corporation)
             ability.use!
@@ -50,7 +50,7 @@ module Engine
 
           def can_place_miami_token?(entity)
             return false if @game.miami_token_placed?
-            return false unless entity == @game.fecr_corp
+            return false unless entity.corporation?
             return false unless @game.phase.status.include?('can_place_miami_token')
 
             ability = miami_token_ability(entity)

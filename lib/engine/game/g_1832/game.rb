@@ -98,7 +98,7 @@ module Engine
           'companies_buyable' => ['Companies become buyable', 'All companies may now be bought in by corporation'],
           'final_merger_chance' => ['Final Merger Chance', 'Last opportunity for mergers and takeovers'],
           'remove_tokens' => ['Remove Tokens', 'Remove private company tokens'],
-          'remove_key_west_token' => ['Remove Key West Token', 'FECR loses the Key West'],
+          'remove_key_west_token' => ['Remove Key West Token', 'The Key West token is removed from Miami'],
           'miami_pays_printed_value' => ['Miami Pays Printed Value', 'Miami no longer scores $0 on its first run']
         ).freeze
 
@@ -454,7 +454,7 @@ module Engine
           revenue -= miami_stop.route_revenue(route.phase, route.train) if miami_stop && miami_scores_zero?
 
           # Key West bonus: FECR earns +$50 when running to Miami with token placed (phases 3-7)
-          revenue += 50 if route.corporation == fecr_corp && miami_token_placed? && miami_stop
+          revenue += 50 if miami_hex.assigned?(route.corporation) && miami_stop
 
           revenue
         end
@@ -466,20 +466,25 @@ module Engine
             miami_revenue(route, stops)
         end
 
-        def miami_token_placed?
-          miami_hex.assigned?(fecr_corp)
+        def key_west_holder
+          @corporations.find { |corporation| miami_hex.assigned?(corporation) }
         end
 
-        def place_miami_token
+        def miami_token_placed?
+          !key_west_holder.nil?
+        end
+
+        def place_miami_token(corporation)
           miami_hex.tile.icons.reject! { |icon| icon.name == 'FECR_key_west' }
-          miami_hex.assign!(fecr_corp)
+          miami_hex.assign!(corporation)
         end
 
         def event_remove_key_west_token!
-          return unless miami_token_placed?
+          holder = key_west_holder
+          return unless holder
 
-          miami_hex.remove_assignment!(fecr_corp)
-          @log << "-- Event: #{fecr_corp.name} loses Key West token --"
+          miami_hex.remove_assignment!(holder)
+          @log << "-- Event: #{holder.name} loses Key West token --"
         end
 
         def can_gain_from_player?(entity, _bundle)
@@ -1132,6 +1137,17 @@ module Engine
           transfer(:companies, from_corp, to_corp)
           transfer_coal_token(from_corp, to_corp)
           transfer_assignments(from_corp, to_corp)
+          transfer_key_west_token(from_corp, to_corp)
+        end
+
+        def transfer_key_west_token(from_corp, to_corp)
+          miami_hex.assign!(to_corp) if miami_hex.remove_assignment!(from_corp)
+
+          ability = from_corp.all_abilities.find { |a| a.type == :assign_hexes && a.hexes == [MIAMI_HEX_ID] }
+          return unless ability
+
+          from_corp.remove_ability(ability)
+          to_corp.add_ability(ability)
         end
 
         # Cotton and port tokens are tracked by assignment on the owning corporation as well as on the
