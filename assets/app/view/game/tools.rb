@@ -34,7 +34,10 @@ module View
       def playable_actions
         return @game.raw_actions unless @game.exception
 
-        @game.raw_actions.take_while { |action| action['id'] <= @game.last_processed_action }
+        broken_index = @game.class.filtered_actions(@game.raw_actions).first.index do |action|
+          action && action['id'] > @game.last_processed_action
+        end
+        @game.raw_actions.take(broken_index || @game.raw_actions.size)
       end
 
       def player_notification

@@ -1641,7 +1641,7 @@ describe 'Assets' do
     end
 
     it 'links to and shows the last action that worked' do
-      steps = run_1889_script(<<~RUBY) do |data|
+      steps = run_1889_script(<<~RUBY) { |data| break_action_90(data, 90) }
         app = App.new(nil, app_route: '/game/314', game_data: game_data)
         [nil, 89, 90].map do |action_id|
           `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? \#{action_id.to_n} : null } }`
@@ -1654,8 +1654,6 @@ describe 'Assets' do
           ]
         end.to_n
       RUBY
-        break_action_90(data, 90)
-      end
 
       expect(steps).to eq([
         [true, '/game/314?action=89', '/game/314?action=89'],
@@ -1664,15 +1662,30 @@ describe 'Assets' do
       ])
     end
 
-    it 'offers a copy of the game that ends with the last action that worked' do
-      ids = run_1889_script(<<~RUBY) { |data| break_action_90(data, 91) }
+    def copied_action_ids(&block)
+      run_1889_script(<<~RUBY, &block)
         game = Engine::Game.load(game_data)
         html = View::Game::Tools.html(game: game, game_data: game_data, user: nil, app_route: '/game/314')
         download = html[/charset=utf-8,([^"]*)"/, 1]
         JSON.parse(`decodeURI(download)`)['actions'].map { |action| action['id'] }.to_n
       RUBY
+    end
 
-      expect(ids).to eq((1..89).to_a)
+    it 'offers a copy of the game that ends before the broken action' do
+      expect(copied_action_ids { |data| break_action_90(data, 91) }).to eq((1..89).to_a)
+    end
+
+    it 'keeps an undo before the broken action in the copy' do
+      ids = copied_action_ids do |data|
+        break_action_90(data, 90)
+        broken_action = data['actions'].pop
+        player = data['players'].first['id']
+        data['actions'] << { 'type' => 'message', 'entity' => player, 'entity_type' => 'player', 'id' => 90, 'message' => 'hi' }
+        data['actions'] << { 'type' => 'undo', 'entity' => player, 'entity_type' => 'player', 'id' => 91 }
+        data['actions'] << broken_action.merge('id' => 92)
+      end
+
+      expect(ids).to eq((1..91).to_a)
     end
 
     it 'loads the game again when another action arrives' do
