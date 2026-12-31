@@ -567,21 +567,16 @@ module Engine
           return [] if game_capitalization != :incremental
           return [] if entity.trains.any?
           return [] unless @depot.min_depot_train
+          return [] if @round.emergency_issued
 
           min_train_price = @depot.min_depot_price
           return [] if entity.cash >= min_train_price
 
-          @corporations.flat_map do |corp|
+          @corporations.map do |corp|
             bundles = bundles_for_corporation(entity, corp)
             bundles.select! { |b| @share_pool.fit_in_bank?(b) }
-
-            # Cannot issue more shares than needed to buy the train from the bank
-            train_buying_bundles = bundles.select { |b| (entity.cash + b.price) >= min_train_price }
-            if train_buying_bundles.size > 1
-              excess_bundles = train_buying_bundles[1..-1]
-              bundles -= excess_bundles
-            end
-            bundles
+            bundles.sort_by!(&:price)
+            bundles.find { |b| entity.cash + b.price >= min_train_price } || bundles.last
           end.compact
         end
 
@@ -614,11 +609,24 @@ module Engine
         end
 
         def close_corporation_with_reset(corporation, quiet: false, reset: true)
+          if reset
+            home_locations = Array(corporation.coordinates).filter_map do |coord|
+              hex = hex_by_id(coord)
+              home_city = hex.tile.cities.find do |city|
+                city.reserved_by?(corporation) || city.tokened_by?(corporation)
+              end
+              [hex, home_city] if home_city
+            end
+          end
+
           close_corporation(corporation, quiet: quiet)
 
           if reset
             corporation = reset_corporation(corporation)
-            hex_by_id(corporation.coordinates).tile.add_reservation!(corporation, corporation.city)
+            home_locations.each do |hex, home_city|
+              city = corporation.city ? home_city.index : nil
+              hex.tile.add_reservation!(corporation, city)
+            end
             @corporations << corporation
 
             @log << "#{corporation.name} is now available to start"
