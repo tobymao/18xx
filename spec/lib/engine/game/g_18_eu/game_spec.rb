@@ -147,6 +147,7 @@ module Engine
         minor = game.minor_by_id('13')
 
         expect(round.actions_for(player)).to include('choose')
+        expect(round.actions_for(player)).not_to include('pass')
         expect(round.active_step.choices.keys).to contain_exactly('13')
 
         game.process_action(Engine::Action::Choose.new(player, choice: minor.id))
@@ -155,6 +156,17 @@ module Engine
         expect(minor).to be_closed
         expect(game.minors.select { |m| m.owner == player && !m.closed? }.map(&:name)).to contain_exactly('3', '14')
         expect(round.current_entity).not_to eq(player)
+      end
+
+      it 'only lets the current player exchange or discard a minor' do
+        game = fixture_at_action(502, clear_cache: true)
+        round = game.round
+        other_minor = game.minors.find { |m| m.owner != game.current_entity && !m.closed? }
+
+        expect(round.actions_for(game.current_entity)).to include('choose', 'buy_shares')
+        expect(round.actions_for(game.minor_by_id('3'))).to include('buy_shares')
+        expect(round.actions_for(other_minor)).not_to include('buy_shares')
+        expect(round.actions_for(other_minor.owner)).not_to include('choose', 'buy_shares')
       end
 
       it 'discards only the chosen minor' do

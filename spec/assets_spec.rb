@@ -88,6 +88,11 @@ TEST_CASES = [
   ['18TN',
    7818,
    [[nil, 'endgame', '18TN: Phase 8 - Operating Round 8.2 (of 3) - Game Over - Bank Broken']]],
+  ['18EU',
+   74_045,
+   [[502,
+     'final_exchange',
+     ['18EU: Phase 5 - FinalExchange Round 4', 'Discard Minor', '!!id="pass"']]]],
   ['18MS',
    14_375,
    [[nil, 'endgame', '18MS: Phase D - Operating Round 10 (of 10) - Game end after OR 10 - Game Over']]],
@@ -1513,6 +1518,19 @@ describe 'Assets' do
           end
         end
       end
+    end
+
+    it 'offers the 18EU minor exchange and no Merge button on a corporation in the final exchange' do
+      fixture = JSON.parse(File.read('public/fixtures/18EU/74045.json'))
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_eu'
+        game = Engine::Game.load(JSON.parse(#{fixture.to_json.inspect}), at_action: 502)
+        View::Game::BuySellShares.html(game: game, corporation: game.corporation_by_id('BNR'))
+      RUBY
+      html = subject.context(['18EU']).eval(Opal.compile(script))
+
+      expect(html).to include('Exchange 3 for')
+      expect(html).not_to include('>Merge<')
     end
 
     it 'colors an 18OE double town a route reaches only across the sea' do

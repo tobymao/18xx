@@ -18,11 +18,6 @@ module Engine
             'FER'
           end
 
-          def actions_for(entity)
-            actions = super
-            entity&.player? ? actions - ['pass'] : actions
-          end
-
           def name
             'Minor Company Final Exchange Round'
           end
