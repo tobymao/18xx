@@ -251,7 +251,6 @@ module Engine
                 extra_action: true,
                 special_only: true,
                 closed_when_used_up: true,
-                check_tokenable: false,
               },
             ],
           },
