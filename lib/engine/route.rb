@@ -4,7 +4,7 @@ require_relative 'game_error'
 
 module Engine
   class Route
-    attr_accessor :halts, :routes, :bitfield, :router_score
+    attr_accessor :halts, :routes, :bitfield
     attr_reader :last_node, :phase, :train, :abilities, :router_cost
 
     def initialize(game, phase, train, **opts)

@@ -38,16 +38,24 @@ module Engine
     end
 
     def real_revenue(routes)
-      routes.each { |route| route.routes = routes }
-      routes.each { |route| route.clear_cache!(only_routes: true) }
+      combine_routes(routes)
       @game.routes_revenue(routes)
     rescue GameError
       -1
     end
 
-    def score(routes)
-      revenue = real_revenue(routes)
-      revenue.negative? ? revenue : weighted_score(revenue, routes)
+    def score(routes, estimated_revenue, best_score)
+      combine_routes(routes)
+      needs_subsidy = estimated_revenue * REVENUE_WEIGHT <= best_score
+      return -1 if needs_subsidy && weighted_score(estimated_revenue, routes) <= best_score
+
+      weighted_score(@game.routes_revenue(routes), routes)
+    rescue GameError
+      -1
+    end
+
+    def weighted_score(revenue, routes)
+      (revenue * REVENUE_WEIGHT) + @game.routes_subsidy(routes)
     end
 
     def path(trains, corporation, **)
@@ -464,8 +472,7 @@ module Engine
       end
 
       @train_routes.each do |train, routes|
-        routes.each { |route| route.router_score = weighted_score(route.revenue, [route]) }
-        @train_routes[train] = routes.sort_by(&:router_score).reverse.take(@route_limit)
+        @train_routes[train] = routes.sort_by { |route| weighted_score(route.revenue, [route]) }.reverse.take(@route_limit)
       end
 
       result = [@train_routes, @path_walk_timed_out]
@@ -473,8 +480,9 @@ module Engine
       result
     end
 
-    def weighted_score(revenue, routes)
-      (revenue * REVENUE_WEIGHT) + @game.routes_subsidy(routes)
+    def combine_routes(routes)
+      routes.each { |route| route.routes = routes }
+      routes.each { |route| route.clear_cache!(only_routes: true) }
     end
 
     def clear_path_search
@@ -529,7 +537,6 @@ module Engine
 
     %x{
       const FRAME_SLICE_MS = #{FRAME_SLICE_SECONDS * 1000};
-      const REVENUE_WEIGHT = #{REVENUE_WEIGHT};
 
       class Autorouter {
         constructor(router, trains_to_routes_map, update_callback) {
@@ -580,6 +587,8 @@ module Engine
               bitfield[train_group],
           );
           return {
+            estimate_revenue:
+              metadata.estimate_revenue + route.estimate_revenue,
             estimate_score:
               metadata.estimate_score + route.estimate_score,
             bitfield,
@@ -587,9 +596,10 @@ module Engine
         }
 
         // This is the base case metadata that should match the structure of add_train_to_routes_metadata
-        get_empty_metadata(number_train_groups, base_score) {
+        get_empty_metadata(number_train_groups, base_revenue) {
           return {
-            estimate_score: base_score,
+            estimate_revenue: base_revenue,
+            estimate_score: this.router.$weighted_score(base_revenue, []),
             bitfield: new Array(number_train_groups).fill(null).map(() => []),
           };
         }
@@ -622,7 +632,8 @@ module Engine
           let trains_to_routes = Array.from(this.trains_to_routes_map).map(([train, routes]) => {
             for (const route of routes) {
               const revenue_alone = this.router.game.$routes_revenue([route]) - base_revenue;
-              route.estimate_score = route.router_score + Math.max(revenue_alone - route.revenue, 0) * REVENUE_WEIGHT;
+              route.estimate_revenue = Math.max(route.revenue, revenue_alone);
+              route.estimate_score = this.router.$weighted_score(route.estimate_revenue, [route]);
             }
             const sorted_routes = [...routes].sort((a, b) => b.estimate_score - a.estimate_score);
             return [...sorted_routes, null]; // add a null route to the end for the "no route for this train" case
@@ -652,7 +663,7 @@ module Engine
               max_score: route_score(routes[0]) + (train_data?.max_score ?? 0),
             };
           });
-          await this.find_best_combo([], this.get_empty_metadata(number_train_groups, base_revenue * REVENUE_WEIGHT), train_data);
+          await this.find_best_combo([], this.get_empty_metadata(number_train_groups, base_revenue), train_data);
         }
 
         // This is the heavy recursive function which searches all combinations of routes per train. The high level view is that
@@ -699,7 +710,7 @@ module Engine
 
             // if we have selected a route for every train, let's evaluate the route combo
             if (current_train_data.next_train_data === null) {
-              let score = this.router.$score(route_combo);
+              let score = this.router.$score(route_combo, current_routes_metadata.estimate_revenue, this.best_score_so_far);
               if (score > this.best_score_so_far) {
                 this.best_score_so_far = score;
                 this.best_routes = route_combo.map((r) => r.$clone());

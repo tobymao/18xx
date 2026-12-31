@@ -68,7 +68,7 @@ describe Engine::AutoRouter do
     it 'recalculates subsidies that depend on the other routes' do
       expect(routes.sum(&:subsidy)).to eq(50)
 
-      score = router.score(routes)
+      score = router.score(routes, 1_000, 0)
 
       expect(game.routes_subsidy(routes)).to eq(40)
       expect(score).to eq((game.routes_revenue(routes) * described_class::REVENUE_WEIGHT) + 40)
@@ -77,7 +77,18 @@ describe Engine::AutoRouter do
     it 'keeps an illegal combination below every legal one' do
       allow(game).to receive(:routes_revenue).and_raise(Engine::GameError, 'illegal')
 
-      expect(router.score(routes)).to eq(-1)
+      expect(router.score(routes, 1_000, 0)).to eq(-1)
+    end
+
+    it 'skips the revenue calculation when the estimate cannot beat the best score' do
+      allow(game).to receive(:routes_revenue).and_call_original
+      best_score = (100 * described_class::REVENUE_WEIGHT) + 40
+
+      expect(router.score(routes, 100, best_score)).to eq(-1)
+      expect(game).not_to have_received(:routes_revenue)
+
+      router.score(routes, 100, best_score - 1)
+      expect(game).to have_received(:routes_revenue)
     end
   end
 
