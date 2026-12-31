@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 require_relative '../../g_1817/step/acquire'
+require_relative 'cheater_slot_module'
 require_relative 'scrap_train_module'
 module Engine
   module Game
     module G18USA
       module Step
         class Acquire < G1817::Step::Acquire
+          prepend CheaterSlotModule
           include ScrapTrainModule
 
           def actions(entity)
