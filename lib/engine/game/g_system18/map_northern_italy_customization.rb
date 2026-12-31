@@ -359,7 +359,7 @@ module Engine
           NORTHERN_ITALY_REGION_HEXES[region].include?(hex&.id)
         end
 
-        def map_northern_italy_bankrupt_corporation(corporation)
+        def map_northern_italy_close_bankrupt_corporation(corporation)
           player = corporation.owner
           sell_remaining_shares_for_bankruptcy(player, corporation)
 
