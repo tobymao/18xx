@@ -178,7 +178,7 @@ def repair(game, original_actions, actions, broken_action, data, pry_db: false)
   # END REPAIR #
   ################
 
-  raise Exception, "Cannot fix Game #{game.id} at action #{action}"
+  raise "Cannot fix Game #{game.id} at action #{action}"
 end
 
 def entity_matches_action_entity?(entity, action)
@@ -203,14 +203,12 @@ def attempt_repair(actions, debug, data, pry_db: false)
       action = action.copy(game) if action.is_a?(Engine::Action::Base)
       begin
         game.process_action(action).maybe_raise!
-      rescue SignalException
-        raise
-      rescue Exception => e
+      rescue StandardError, ScriptError, SystemStackError => e
         puts e.backtrace if debug
         iteration += 1
         puts "    iteration #{iteration}; action #{action['id']}; #{game.active_step.type} step; #{action['entity']}, #{action['type']}"
 
-        raise Exception, "Stuck in infinite loop?" if iteration > 100
+        raise "Stuck in infinite loop?" if iteration > 100
 
         ever_repaired = true
         inplace_actions = repair(game, actions, filtered_actions, action, data, pry_db: pry_db)
@@ -272,7 +270,7 @@ def migrate_db_actions_in_mem(data, debug=false)
 end
 
 def migrate_db_actions(data, pin=nil, dry_run=false, debug=false, pry_db: false, require_pin: false)
-  raise Exception, "pin is not valid" if !pin && require_pin
+  raise "pin is not valid" if !pin && require_pin
 
   puts "\nGame #{data.id}"
 
@@ -315,9 +313,7 @@ def migrate_db_actions(data, pin=nil, dry_run=false, debug=false, pry_db: false,
       end
     end
     return actions || original_actions
-  rescue SignalException
-    raise
-  rescue Exception => e
+  rescue StandardError, ScriptError, SystemStackError => e
     $broken[data.id]=e
     puts e.backtrace if debug
     puts "    #{e}"
