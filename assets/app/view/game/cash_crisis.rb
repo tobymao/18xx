@@ -29,6 +29,7 @@ module View
       end
 
       def corporation_cash_crisis(entity, funds_required)
+        @corporation = entity
         actions = @game.round.actions_for(entity)
         owner = entity.player
         owner_actions = @game.round.actions_for(owner)

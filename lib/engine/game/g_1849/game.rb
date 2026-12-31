@@ -442,10 +442,16 @@ module Engine
         end
 
         def close_corporation(corporation, quiet: false)
+          repay_bond!(corporation) unless corporation.loans.empty?
+          return @round.clear_cache! if corporation.cash.negative?
+
           remove_rsa_abilities(corporation)
           super
           corporation = reset_corporation(corporation)
-          @afg = corporation if corporation.id == self.class::CORP_CHOOSES_HOME
+          if corporation.id == self.class::CORP_CHOOSES_HOME
+            @afg = corporation
+            @pending_afg_closure = false
+          end
           hex_by_id(corporation.coordinates).tile.add_reservation!(corporation, 0) unless corporation == afg
           @corporations << corporation
           corporation.closed_recently = true
@@ -458,6 +464,12 @@ module Engine
           end
           corporation.next_to_par = true if @corporations[index - 1].floated?
           update_garibaldi
+        end
+
+        def repay_bond!(corporation)
+          loan = corporation.loans.pop
+          @log << "#{corporation.name} repays its outstanding bond for #{format_currency(loan.amount)}"
+          corporation.spend(loan.amount, @bank, check_cash: false)
         end
 
         def float_str(entity)
@@ -483,6 +495,9 @@ module Engine
 
         def stock_round
           G1849::Round::Stock.new(self, [
+            G1849::Step::LoanChoice,
+            G1849::Step::Bankrupt,
+            G1849::Step::EmergencyMoneyRaising,
             Engine::Step::DiscardTrain,
             G1849::Step::HomeToken,
             G1849::Step::SwapChoice,
@@ -517,6 +532,12 @@ module Engine
         def next_round!
           super
           @corporations.each { |c| c.sms_hexes = nil }
+        end
+
+        def reorder_players
+          player = @round.entities.rotate(@round.entity_index).find { |p| !p.bankrupt }
+          @players.rotate!(@players.index(player))
+          @log << "#{player.name} has priority deal"
         end
 
         def track_type(paths)
@@ -777,7 +798,10 @@ module Engine
           city = messina.tile.cities[0]
 
           # If Garibaldi's only token removed, close Garibaldi
-          @pending_afg_closure = true if afg && city.tokened_by?(afg) && afg.placed_tokens.one?
+          if afg && city.tokened_by?(afg) && afg.placed_tokens.one?
+            @log << '-- AFG loses only token, closing. --'
+            @pending_afg_closure = true
+          end
 
           # Remove from game tokens on Messina
           @log << '-- Removing tokens from game. --'
@@ -795,10 +819,10 @@ module Engine
           @graph.clear_graph_for_all
         end
 
-        def close_afg_if_last_token_lost!
-          @pending_afg_closure = false
-          @log << '-- AFG loses only token, closing. --'
-          close_corporation(afg)
+        def can_go_bankrupt?(player, corporation)
+          return super unless corporation&.cash&.negative?
+
+          total_emr_buying_power(player, corporation).negative?
         end
 
         def bank_sort(corporations)

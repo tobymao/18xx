@@ -11,6 +11,24 @@ require 'spec_helper'
 # hence goals=0.
 
 describe Engine::Game::G18ESP::Game do
+  it 'logs a bid before the players who drop out and the win' do
+    game = described_class.new(%w[a b c])
+    first, second = game.players
+    company = game.round.active_step.available.first
+    game.process_action(Engine::Action::Bid.new(first, company: company, price: company.min_bid)).maybe_raise!
+    game.process_action(Engine::Action::Bid.new(second, company: company, price: second.cash)).maybe_raise!
+
+    messages = game.log.map(&:message)
+    expect(messages[messages.index('b bids ₧860 for La Habana - Güines'), 4]).to eq(
+      [
+        'b bids ₧860 for La Habana - Güines',
+        'a cannot bid ₧865 and is out of the auction for La Habana - Güines',
+        'c cannot bid ₧865 and is out of the auction for La Habana - Güines',
+        'b wins the auction for La Habana - Güines with a bid of ₧860',
+      ]
+    )
+  end
+
   describe '18ESP_game_end_second_eight' do
     # 1335 = total action count for this fixture; loads the complete game.
     let(:game) { fixture_at_action(1335) }

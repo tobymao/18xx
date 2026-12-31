@@ -9,6 +9,24 @@ require 'timeout'
 
 module Engine
   describe Game::G18EU::Game do
+    it 'logs a bid before the players who drop out and the win' do
+      game = described_class.new(%w[a b c])
+      first, second = game.players
+      minor = game.minor_by_id('1')
+      game.process_action(Engine::Action::Bid.new(first, minor: minor, price: 100)).maybe_raise!
+      game.process_action(Engine::Action::Bid.new(second, minor: minor, price: second.cash)).maybe_raise!
+
+      messages = game.log.map(&:message)
+      expect(messages[messages.index("b bids £450 for #{minor.name}"), 4]).to eq(
+        [
+          "b bids £450 for #{minor.name}",
+          "a cannot bid £455 and is out of the auction for #{minor.name}",
+          "c cannot bid £455 and is out of the auction for #{minor.name}",
+          "b wins the auction for #{minor.name} with a bid of £450",
+        ]
+      )
+    end
+
     let(:players) { %w[a b c] }
 
     let(:actions) do
@@ -132,12 +150,73 @@ module Engine
 
         expect(game.exchange_corporations(ability)).to be_empty
         expect(round.active_step.can_discard?(minor)).to be true
-        expect(round.actions_for(player)).to include('pass')
+        expect(round.actions_for(player)).to include('choose')
 
-        game.process_action(Engine::Action::Pass.new(player))
+        game.process_action(Engine::Action::Choose.new(player, choice: minor.id))
 
         expect(game.exception).to be_nil
         expect(minor).to be_closed
+      end
+
+      it 'lets a player discard an unconnected minor before exchanging connected minors' do
+        game = fixture_at_action(502, clear_cache: true)
+        round = game.round
+        player = game.current_entity
+        minor = game.minor_by_id('13')
+
+        expect(round.actions_for(player)).to include('choose')
+        expect(round.actions_for(player)).not_to include('pass')
+        expect(round.active_step.choices.keys).to contain_exactly('13')
+
+        game.process_action(Engine::Action::Choose.new(player, choice: minor.id))
+
+        expect(game.exception).to be_nil
+        expect(minor).to be_closed
+        expect(game.minors.select { |m| m.owner == player && !m.closed? }.map(&:name)).to contain_exactly('3', '14')
+        expect(round.current_entity).not_to eq(player)
+      end
+
+      it 'only lets the current player exchange or discard a minor' do
+        game = fixture_at_action(502, clear_cache: true)
+        round = game.round
+        other_minor = game.minors.find { |m| m.owner != game.current_entity && !m.closed? }
+
+        expect(round.actions_for(game.current_entity)).to include('choose', 'buy_shares')
+        expect(round.actions_for(game.minor_by_id('3'))).to include('buy_shares')
+        expect(round.actions_for(other_minor)).not_to include('buy_shares')
+        expect(round.actions_for(other_minor.owner)).not_to include('choose', 'buy_shares')
+      end
+
+      it 'ends the turn after exchanging a minor for a Market share' do
+        game = fixture_at_action(508, clear_cache: true)
+        player = game.current_entity
+        minor = game.minor_by_id('9')
+        corporation = game.corporation_by_id('RPR')
+        game.share_pool.transfer_shares(corporation.treasury_shares.first.to_bundle, game.share_pool)
+
+        market_share = game.share_pool.shares_of(corporation).first
+        game.process_action(Engine::Action::BuyShares.new(minor, shares: market_share, percent: 10))
+
+        expect(game.exception).to be_nil
+        expect(minor).to be_closed
+        expect(game.owns_any_minor?(player)).to be_truthy
+        expect(game.current_entity).not_to eq(player)
+      end
+
+      it 'discards only the chosen minor' do
+        game = fixture_at_action(502, clear_cache: true)
+        game.corporations.each { |corporation| corporation.tokens.each(&:remove!) }
+        round = game.round
+        player = game.current_entity
+        minor = game.minor_by_id('13')
+
+        expect(round.active_step.choices.keys).to contain_exactly('3', '13', '14')
+
+        game.process_action(Engine::Action::Choose.new(player, choice: minor.id))
+
+        expect(game.exception).to be_nil
+        expect(minor).to be_closed
+        expect(game.minors.select { |m| m.owner == player && !m.closed? }.map(&:name)).to contain_exactly('3', '14')
       end
     end
   end

@@ -351,7 +351,7 @@ module Engine
             G18Mag::Step::DiscardTrain,
             G18Mag::Step::Route,
             G18Mag::Step::Dividend,
-            Engine::Step::SpecialBuyTrain,
+            G18Mag::Step::SpecialBuyTrain,
             G18Mag::Step::BuyTrain,
           ], round_num: round_num)
         end
