@@ -451,7 +451,7 @@ module View
         if !@slot_checkboxes.empty?
           @slot_checkboxes.keys.select { |k| Native(@slot_checkboxes[k]).elm.checked }
         elsif @slot_dropdown
-          [Native(@slot_dropdown).elm.value]
+          [Native(@slot_dropdown).elm.value.to_i]
         end
       end
 

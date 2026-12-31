@@ -49,7 +49,7 @@ describe 'POST /api/game/<game_id>/action', :api do
     let(:action_id) { 1 }
     let(:data) { JSON.parse(File.read("#{FIXTURES_DIR}/#{fixture}.json")) }
     let(:users) { data['players'].to_h { |p| [p['id'], create_user("action_spec_#{p['id']}")] } }
-    let(:actions) { data['actions'].map { |action| with_user_ids(action) } }
+    let(:actions) { data['actions'].map { |action| with_user_ids(action.except('original_id')) } }
     let(:action) { actions.find { |a| a['id'] == action_id } }
     let(:owner) { player(1) }
     let!(:game) do
@@ -79,7 +79,7 @@ describe 'POST /api/game/<game_id>/action', :api do
     end
 
     def stored(action)
-      action.except('id', 'user', 'created_at', 'original_id')
+      action.except('id', 'user', 'created_at')
     end
 
     def without_auto_action_times(action)
@@ -93,7 +93,7 @@ describe 'POST /api/game/<game_id>/action', :api do
       rows = actions.map do |action|
         {
           game_id: game.id,
-          user_id: action['user'] || owner.id,
+          user_id: action['user'] || (action['entity_type'] == 'player' ? action['entity'] : owner.id),
           action_id: action['id'],
           action: Sequel.pg_jsonb(stored(action)),
           created_at: now,
@@ -156,7 +156,8 @@ describe 'POST /api/game/<game_id>/action', :api do
 
         it 'reopens the game when that is undone' do
           expect_success(action, user: player(submitter))
-          expect_success({ 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player' }, user: owner)
+          expect_success({ 'type' => 'undo', 'entity' => owner.id, 'entity_type' => 'player', 'id' => action_id + 1 },
+                         user: owner)
 
           expect(game.reload.values).to include(status: 'active', finished_at: nil, manually_ended: nil)
           expect(game.result.to_h).to eq({})
@@ -296,6 +297,151 @@ describe 'POST /api/game/<game_id>/action', :api do
         saved = game.actions_dataset.last
         expect(sent["/game/#{game.id}"]['created_at']).to eq(saved.created_at_ts)
         expect(body['action']['created_at']).to eq(saved.created_at_ts)
+      end
+    end
+
+    context 'when the action is from an out-of-date page' do
+      let(:fixture) { '1848/101' }
+      let(:action_id) { 159 }
+
+      it 'refuses it, even after undos' do
+        expect_refusal(action.merge('id' => 154), user: player(1), status: 400, error: /Game out of sync/)
+      end
+
+      it 'refuses a move that follows a refused one' do
+        next_action = action.merge('id' => 159, 'unsaved_actions' => [action.merge('id' => 158)])
+        expect_refusal(next_action, user: player(1), status: 400, error: /Game out of sync/)
+      end
+    end
+
+    context 'when a refused move is of the same type as the one saved from another device' do
+      let(:fixture) { '18Chesapeake/1277' }
+      let(:action_id) { 295 }
+
+      it 'refuses the refused move and the one that follows it' do
+        expect_success(action.merge('kind' => 'withhold'), user: player(2))
+        expect_refusal(action, user: player(2), status: 400, error: /Game out of sync/)
+
+        pass = actions.find { |a| a['id'] == 296 }.merge('unsaved_actions' => [action])
+        expect_refusal(pass, user: player(2), status: 400, error: /Game out of sync/)
+      end
+    end
+
+    context 'when moves are sent before the previous ones are saved' do
+      let(:fixture) { '18Chesapeake/1277' }
+      let(:action_id) { 200 }
+      let(:quick_actions) { actions.select { |a| a['id'] >= 200 && a['id'] <= 202 } }
+
+      def follow(count)
+        quick_actions[count].merge('unsaved_actions' => quick_actions.first(count))
+      end
+
+      def undo_to_first
+        {
+          'type' => 'undo',
+          'entity' => 'LV',
+          'entity_type' => 'corporation',
+          'action_id' => 200,
+          'id' => 202,
+          'unsaved_actions' => quick_actions.first(2),
+        }
+      end
+
+      it 'accepts them in order, with an unseen message in between' do
+        expect_success(follow(0), user: player(2))
+        expect_success(message(player(3)), user: player(3))
+        expect_success(follow(1), user: player(2))
+        expect_success(follow(2), user: player(2))
+        expect(stored(game.actions_dataset.order(:action_id).last.to_h)).to include(stored(quick_actions.last))
+      end
+
+      it 'accepts an undo to one of them' do
+        expect_success(follow(0), user: player(2))
+        expect_success(follow(1), user: player(2))
+        expect_success(undo_to_first, user: player(2))
+      end
+
+      it 'refuses an undo to one of them when an unseen message took its id' do
+        expect_success(message(player(3)), user: player(3))
+        expect_success(follow(0), user: player(2))
+        expect_success(follow(1), user: player(2))
+        expect_refusal(undo_to_first, user: player(2), status: 400, error: /Game out of sync/)
+      end
+
+      it 'refuses one that arrives before the move it follows' do
+        expect_refusal(follow(1), user: player(2), status: 400, error: /Game out of sync/)
+      end
+    end
+
+    context 'when the last two active players act at the same time' do
+      let(:fixture) { 'RollingStock/108770' }
+      let(:action_id) { 507 }
+
+      it 'accepts the second action' do
+        expect_success(action.merge('id' => 506), user: player(1))
+        expect(game.actions_dataset.order(:action_id).last.action_id).to eq(507)
+      end
+
+      it 'refuses an undo' do
+        undo = { 'type' => 'undo', 'entity' => player(1).id, 'entity_type' => 'player', 'id' => 506 }
+        expect_refusal(undo, user: player(1), status: 400, error: /Game out of sync/)
+      end
+    end
+
+    context 'when players could act at the same time before the step changed' do
+      let(:fixture) { 'RollingStock/108770' }
+      let(:action_id) { 224 }
+
+      it 'refuses a move from the earlier step' do
+        stale = { 'type' => 'pass', 'entity' => player(1).id, 'entity_type' => 'player', 'id' => 221 }
+        expect_refusal(stale, user: player(1), status: 400, error: /Game out of sync/)
+      end
+    end
+
+    context 'when sending a message from an out-of-date page' do
+      let(:fixture) { '18Chesapeake/1277' }
+      let(:action_id) { 288 }
+
+      it 'accepts it' do
+        expect_success(message(player(2)).merge('id' => 1), user: player(2))
+        expect(game.actions_dataset.order(:action_id).last.action_id).to eq(288)
+      end
+
+      it 'does not count a message or a log entry as a missed move' do
+        log = message(player(2)).merge('type' => 'log', 'id' => 289)
+        save_actions(game, [message(player(2)).merge('id' => 288), log])
+        expect_success(action.merge('id' => 288), user: player(3))
+      end
+    end
+
+    context 'when a message has auto actions' do
+      let(:fixture) { '1867/21268' }
+      let(:action_id) { 202 }
+
+      it 'counts it as a missed move' do
+        pass = { 'type' => 'pass', 'entity' => 'TN', 'entity_type' => 'corporation' }
+        expect_success(action.merge('auto_actions' => [pass]), user: player(2))
+        expect_refusal(pass.merge('id' => 202), user: player(3), status: 400, error: /Game out of sync/)
+      end
+    end
+
+    context 'when a saved program did not move the game' do
+      let(:fixture) { '1830/1830_game_end_bank' }
+      let(:action_id) { 401 }
+
+      it 'does not count it as a missed move' do
+        expect_success(action.merge('id' => 399), user: player(3))
+      end
+    end
+
+    context 'when setting a program with auto actions' do
+      let(:fixture) { '1846/222264' }
+      let(:action_id) { 28 }
+
+      it 'counts it as a missed move' do
+        expect_success(action, user: player(1))
+        next_action = actions.find { |a| a['id'] == 29 }
+        expect_refusal(next_action.merge('id' => 28), user: player(1), status: 400, error: /Game out of sync/)
       end
     end
   end

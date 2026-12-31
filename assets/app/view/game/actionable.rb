@@ -5,10 +5,13 @@
 require 'game_manager'
 require 'lib/params'
 require 'lib/storage'
+require 'view/game/refetchable'
 
 module View
   module Game
     module Actionable
+      include Refetchable
+
       def self.included(base)
         base.needs :game_data, default: {}, store: true
         base.needs :game, store: true
@@ -142,13 +145,21 @@ module View
             }
             json['meta'] = meta
           end
-          @connection.post(GameManager.url(@game_data, '/action'), json) do |data|
+          unsaved = @connection.unsaved_actions
+          params = json.merge('unsaved_actions' => unsaved.dup)
+          unsaved << json
+          @connection.post(GameManager.url(@game_data, '/action'), params) do |data|
             if (error = data['error'])
               store(:flash_opts, "The server did not accept this action due to: #{error}... refreshing.")
               `setTimeout(function() { location.reload() }, 5000)`
             elsif (saved = data['action'])
-              apply_saved_action_timestamps!(action, saved)
-              store(:game, game) if store['game'].equal?(game)
+              if saved['id'] == action.id
+                unsaved.delete(json)
+                apply_saved_action_timestamps!(action, saved)
+                store(:game, game) if store['game'].equal?(game)
+              else
+                refetch_game
+              end
             end
           end
         else
@@ -181,10 +192,8 @@ module View
       end
 
       def clear_ui_state
-        store(:selected_company, nil, skip: true)
+        clear_selection
         store(:selected_combos, [], skip: true)
-        store(:selected_corporation, nil, skip: true)
-        store(:tile_selector, nil, skip: true)
         store(:selected_action_id, nil, skip: true)
         store(:show_hand, false, skip: true)
       end

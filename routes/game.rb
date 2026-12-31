@@ -122,6 +122,8 @@ class Api
                 game.save
               else
                 engine = Engine::Game.load(game, actions: actions_h(game))
+                halt(400, 'Game out of sync') if out_of_date?(game, engine, users, r.params)
+
                 prev = game.acting_users(engine, users)
 
                 r.params['user'] = user.id
@@ -259,6 +261,37 @@ class Api
 
   def actions_h(game)
     game.actions(reload: true).map(&:to_h)
+  end
+
+  def out_of_date?(game, engine, users, action)
+    return false unless game_move?(action)
+
+    unsaved_actions = action['unsaved_actions'].to_a
+    first_id = (unsaved_actions.first || action)['id'].to_i
+    new_moves = game.actions.map(&:to_h).select { |saved| saved['id'] >= first_id && game_move?(saved) }
+    own_moves, other_moves = new_moves.partition { |saved| saved['user'] == user.id }
+    return true if move_contents(own_moves) != move_contents(unsaved_actions.select { |unsaved| game_move?(unsaved) })
+    return true if action['action_id'].to_i >= first_id && action['id'] != engine.current_action_id + 1
+    return false if other_moves.empty?
+    return true if %w[undo redo].include?(action['type'])
+
+    page = Engine::Game.load(game, actions: engine.raw_actions.take_while { |saved| saved['id'] < first_id })
+    game.acting_users(page, users).size < 2 || !same_step?(page, engine)
+  end
+
+  def move_contents(moves)
+    moves.map { |move| move.except(*Action::UNSTORED_KEYS, 'auto_actions') }
+  end
+
+  def same_step?(page, engine)
+    page.round_history == engine.round_history && page.active_step.instance_of?(engine.active_step.class)
+  end
+
+  def game_move?(action)
+    return true if Array(action['auto_actions']).any? { |auto_action| game_move?(auto_action) }
+
+    type = action['type']
+    !%w[message log].include?(type) && !type.start_with?('program_')
   end
 
   def with_received_time(action, now = Time.now.to_i)

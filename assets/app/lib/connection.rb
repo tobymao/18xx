@@ -6,8 +6,11 @@ require 'lib/storage'
 
 module Lib
   class Connection
+    attr_reader :unsaved_actions
+
     def initialize(root)
       @root = root
+      @unsaved_actions = []
       start_message_bus
     end
 

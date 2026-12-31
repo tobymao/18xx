@@ -12,6 +12,7 @@ require_tree './game'
 module View
   class GamePage < Snabberb::Component
     include GameManager
+    include Game::Refetchable
     include Lib::Settings
 
     needs :selected_company, default: nil, store: true
@@ -78,9 +79,7 @@ module View
       return @game.process_to_action(cursor) if game_id == @game&.id && cursor && cursor > @game.last_game_action_id
 
       load_game_with_class = lambda do
-        store(:selected_company, nil, skip: true)
-        store(:selected_corporation, nil, skip: true)
-        store(:tile_selector, nil, skip: true)
+        clear_selection
         LOGGER.debug do
           @_logger ||= {}
           @_logger[:process] = Time.now
@@ -164,15 +163,7 @@ module View
             store(:game_data, game_data, skip: true)
             store(:game, game.process_action(data))
           else
-            store['connection'].get(game_path) do |new_data|
-              unless new_data['error']
-                store(:game_data, new_data, skip: true)
-                store(:selected_company, nil, skip: true)
-                store(:selected_corporation, nil, skip: true)
-                store(:tile_selector, nil, skip: true)
-                store(:game, game.clone(new_data['actions']))
-              end
-            end
+            refetch_game
           end
         end
       end
@@ -181,6 +172,7 @@ module View
 
       destroy = lambda do
         @connection&.unsubscribe(game_path)
+        @connection&.unsaved_actions&.clear
         store(:selected_company, nil, skip: true)
         store(:connected, false, skip: true)
       end

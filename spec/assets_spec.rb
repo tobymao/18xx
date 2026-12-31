@@ -1592,6 +1592,7 @@ describe 'Assets' do
         game_data['actions'].each { |action| action['user'] = user['id'] }
         posted = []
         connection = Object.new
+        connection.define_singleton_method(:unsaved_actions) { [] }
         connection.define_singleton_method(:post) { |_url, params| posted << params['type'] }
         page = Class.new(Snabberb::Component) do
           include View::Game::Actionable
@@ -1655,6 +1656,21 @@ describe 'Assets' do
 
     it 'subscribes to the game from a link to an earlier action' do
       expect(subscribed_paths('95')).to eq(['/game/314'])
+    end
+
+    it 'forgets unsaved moves when leaving the game' do
+      unsaved = run_1889_script(<<~RUBY)
+        unsaved = game_data['actions'].last(1)
+        connection = Object.new
+        connection.define_singleton_method(:subscribe) { |*_args| nil }
+        connection.define_singleton_method(:unsubscribe) { |_path| nil }
+        connection.define_singleton_method(:unsaved_actions) { unsaved }
+        page = View::GamePage.new(nil, connection: connection, app_route: '/game/314', game_data: game_data, user: nil).render
+        `page.data.hook.destroy()`
+        unsaved.size
+      RUBY
+
+      expect(unsaved).to eq(0)
     end
   end
 
