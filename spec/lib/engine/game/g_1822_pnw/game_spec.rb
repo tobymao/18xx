@@ -13,6 +13,22 @@ describe Engine::Game::G1822PNW::Game do
 
       expect(actual).to eq(expected)
     end
+
+    it 'does not highlight regular hexes after the normal tile lays are used while P12 is unused' do
+      game = fixture_at_action(595)
+
+      expect(game).to have_available_hexes([])
+    end
+
+    it 'only highlights hexes where P12 can lay a port tile' do
+      game = fixture_at_action(595)
+      p12 = game.company_by_id('P12')
+      special_track = game.round.active_step(p12)
+
+      hexes = game.hexes.select { |hex| special_track.available_hex(p12, hex) }.map(&:id)
+
+      expect(hexes).to contain_exactly('B7', 'D9', 'E8', 'I10')
+    end
   end
 
   describe '1822PNW_game_end_stock_market' do

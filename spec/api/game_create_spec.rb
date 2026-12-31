@@ -31,12 +31,11 @@ describe 'POST /api/game', :api do
   end
 
   def expect_refused(params)
-    count = Game.count
     status, body = post_game(params)
 
     expect(status).to eq(400)
     expect(body['error']).not_to be_empty
-    expect(Game.count).to eq(count)
+    expect(owner.games_dataset).to be_empty
   end
 
   it 'creates a game with counts within the title range' do

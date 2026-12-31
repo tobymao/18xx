@@ -7,10 +7,6 @@ module Engine
     module G18Uruguay
       module Step
         class Route < Engine::Step::Route
-          def setup
-            @round.current_routes = {}
-          end
-
           def actions(entity)
             return [] if entity == @game.rptla
             return [] if !entity.operator? || @game.route_trains(entity).empty? || !@game.can_run_route?(entity)
@@ -46,8 +42,12 @@ module Engine
           end
 
           def choices
+            choices_for_routes([])
+          end
+
+          def choices_for_routes(routes)
             choices = {}
-            goods_train_choices(current_entity).each_with_index do |train, _index|
+            goods_train_choices(current_entity, routes).each_with_index do |train, _index|
               hex = train['hex']
               index_str = "train##{train['train_index']}"
               index_str += "_#{train['hex'].id}" unless hex.nil?
@@ -55,10 +55,6 @@ module Engine
               choices[index_str] = "#{train['train'].name} train##{train['train_index']} unload" if hex.nil?
             end
             choices
-          end
-
-          def route_for_train(train)
-            @round.current_routes[train] unless train.nil?
           end
 
           def get_train_goods_combo(name)
@@ -69,16 +65,16 @@ module Engine
             [train, hex]
           end
 
-          def goods_train_choices(entity)
+          def goods_train_choices(entity, routes)
             choices_array = []
             @game.route_trains(entity).each_with_index do |train, index|
-              route = route_for_train(train)
+              route = routes.find { |r| r.train == train && r.chains.any? }
               if @game.train_with_goods?(train)
-                choices_array.push({ train: train, train_index: index + 1, hex: nil, loaded: true })
+                choices_array.push({ 'train' => train, 'train_index' => index + 1, 'hex' => nil, 'loaded' => true })
               else
                 goods_hexes.each do |hex|
                   if route
-                    val = { train: train, train_index: index + 1, hex: hex, loaded: false }
+                    val = { 'train' => train, 'train_index' => index + 1, 'hex' => hex, 'loaded' => false }
                     choices_array.push(val) if route.hexes.include?(hex)
                   end
                 end
@@ -126,10 +122,6 @@ module Engine
             @game.route_trains(entity)&.each do |train|
               @game.unload_good(train)
             end
-          end
-
-          def round_state
-            super.merge({ current_routes: {} })
           end
         end
       end
