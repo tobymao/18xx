@@ -359,6 +359,18 @@ module Engine
           NORTHERN_ITALY_REGION_HEXES[region].include?(hex&.id)
         end
 
+        def close_bankrupt_corporation(corporation)
+          return super unless cmap_name == 'northern_italy'
+
+          player = corporation.owner
+          sell_remaining_shares_for_bankruptcy(player, corporation)
+
+          return unless player.cash.positive?
+
+          @log << "#{format_currency(player.cash)} is transferred from #{player.name} to #{corporation.name}"
+          player.spend(player.cash, corporation)
+        end
+
         def map_northern_italy_operating_steps
           [
             GSystem18::Step::Bankrupt,

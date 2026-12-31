@@ -35,7 +35,7 @@ module Engine
         '18CZ/29247.json' => 326,
         '18FL/18FL_game_end_bank.json' => 407,
         '18GB/18GB_final_train_exports_on_last_action_of_game.json' => 164,
-        '18India/18India_game_end_stock_market.json' => 97,
+        '18India/18India_game_end_stock_market.json' => 88,
         '18Mag/hs_puhjabag_1762198060.json' => 24,
       }.each do |fixture, action_id|
         it "matches the stored revenue for #{fixture} action #{action_id}" do

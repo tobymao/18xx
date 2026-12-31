@@ -2396,12 +2396,13 @@ module Engine
           return secession_finish if version == 1
 
           @secession_state = :tokens
+          update_frozen!
           @secession_tokens_corp = @secession_newa
           secession_tokens
         end
 
         def secession_tokens
-          unless @secession_tokens_corp.player
+          if frozen?(@secession_tokens_corp)
             @log << "#{@secession_tokens_corp.name} is frozen and cannot buy additional tokens"
             return secession_tokens_next
           end
