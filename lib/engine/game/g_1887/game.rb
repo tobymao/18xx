@@ -150,7 +150,14 @@ module Engine
               },
             ],
           },
-          { name: '3D', distance: 3, num: 3, price: 160, rusts_on: '6' },
+          {
+            name: '3D',
+            distance: 3,
+            num: 3,
+            price: 160,
+            rusts_on: '6',
+            events: [{ 'type' => 'close_unsold_concessions' }],
+          },
           { name: '3D+', distance: 3, num: 2, price: 160, rusts_on: '7' },
           { name: '4D+', distance: 4, num: 2, price: 240 },
           { name: '5', distance: 5, num: 3, price: 400 },
@@ -171,6 +178,11 @@ module Engine
 
         EXCHANGE_TOKENS = MAJORS.to_h { |sym, *| [sym, 0] }.freeze
         TWO_HOME_CORPORATION = 'NP'
+
+        EVENTS_TEXT = {
+          'close_unsold_concessions' =>
+            ['Concession auctions end', 'Unsold concessions are removed; their majors may be started directly'],
+        }.freeze
 
         # 1822 private companies and hexes that 1887 does not have
         PRIVATE_TRAINS = %w[].freeze
@@ -253,6 +265,19 @@ module Engine
           company.close!
           @companies.delete(company)
           @log << "#{company.name} received no bids and is removed from the game"
+        end
+
+        def concession_corporation(company)
+          corporation_by_id(company.abilities.find { |a| a.type == :exchange }.corporations.first)
+        end
+
+        def event_close_unsold_concessions!
+          @companies.select { |c| c.id[0] == self.class::COMPANY_CONCESSION_PREFIX && !c.owner }.each do |company|
+            concession_corporation(company).par_via_exchange = nil
+            company.close!
+            @companies.delete(company)
+          end
+          @log << '-- Concessions are no longer auctioned; unsold majors may be started directly --'
         end
 
         # After the industry auction, the player with the least cash goes first.
