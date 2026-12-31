@@ -41,7 +41,7 @@ describe Engine::Game::Base do
     end
 
     it 'keeps the broken action when asked for a later one' do
-      data['actions'] << illegal_run.merge('id' => 90) << pass.merge('id' => 91)
+      data['actions'] << illegal_run.merge('id' => 90) << illegal_run.merge('id' => 91)
       game = Engine::Game.load(data, at_action: 90)
 
       expect { game.process_to_action(91) }.not_to(change { [game.broken_action.id, game.exception] })
