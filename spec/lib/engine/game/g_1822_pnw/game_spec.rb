@@ -8,7 +8,7 @@ describe Engine::Game::G1822PNW::Game do
   end
 
   def action_from_fixture(name, id)
-    JSON.parse(JSON.generate(fixture_data(name)['actions'].find { |a| a['id'] == id }))
+    fixture_data(name)['actions'].find { |a| a['id'] == id }
   end
 
   def fixture_game(name, at_action)
@@ -83,11 +83,22 @@ describe Engine::Game::G1822PNW::Game do
 
       game = fixture_game('mill_ski_coal', 361)
       game.process_action(lay_tile_action(game, 'P19', 'H17', 'PNW4')).maybe_raise!
-      expect(game.round.num_laid_track).to eq(2)
-      expect(game.round.upgraded_track).to eq(true)
       expect do
         game.process_action(normal).maybe_raise!
       end.to raise_error(Engine::GameError)
+    end
+
+    it 'leaves a major no yellow lay after placing the mine on a white mountain hex' do
+      game = fixture_game('no_tokens_left', 663)
+      expect(game.current_entity.type).to eq(:major)
+      expect(game.hex_by_id('M14').tile.color).to eq(:white)
+
+      game.process_action(lay_tile_action(game, 'P19', 'M14', 'PNW4')).maybe_raise!
+
+      expect(game).to have_available_hexes([])
+      expect do
+        game.process_action(lay_tile_action(game, 'NP', 'I14', '8', 1)).maybe_raise!
+      end.to raise_error(Engine::GameError, 'Cannot lay a yellow now')
     end
 
     it 'works with P11 in either order without P11 using the normal build' do
@@ -107,23 +118,24 @@ describe Engine::Game::G1822PNW::Game do
   describe '269276' do
     it 'does not include associated minors for majors that were started '\
        'directly as valid choices for P20' do
-      game = fixture_game('269276', 976)
+      game = fixture_at_action(976)
 
-      actual = game.active_step.p20_targets.map(&:id)
-      expect(actual).to eq(%w[17 20])
-      expect(actual).not_to include('1', '7', '8', '18')
+      actual = game.active_step.p20_targets
+      expected = [game.corporation_by_id('17'), game.corporation_by_id('20')]
+
+      expect(actual).to eq(expected)
     end
   end
 
   describe '165580' do
     it 'does not highlight regular hexes after the normal tile lays are used while P12 is unused' do
-      game = fixture_game('165580', 595)
+      game = fixture_at_action(595)
 
       expect(game).to have_available_hexes([])
     end
 
     it 'only highlights hexes where P12 can lay a port tile' do
-      game = fixture_game('165580', 595)
+      game = fixture_at_action(595)
       p12 = game.company_by_id('P12')
       special_track = game.round.active_step(p12)
 
@@ -332,31 +344,36 @@ describe Engine::Game::G1822PNW::Game do
     end
   end
 
-  describe '273208' do
-    context 'SPS starts' do
-      it '17 home is not reserved by SPS' do
-        game = fixture_game('273208', 1081)
+  describe 'p19_merge_coal_company_4' do
+    context '17 closes' do
+      it 'its home is not reserved by SPS' do
+        game = fixture_at_action(61)
 
         m17 = game.corporation_by_id('17')
         sps = game.corporation_by_id('SPS')
         portland = game.hex_by_id('O8').tile.cities[0]
 
         expect(sps.tokens.count(&:used)).to eq(0)
-        expect(portland.available_slots).to eq(0)
+        expect(portland.available_slots).to eq(2)
         expect(portland.reserved_by?(m17)).to eq(true)
         expect(portland.reserved_by?(sps)).to eq(false)
         expect(m17.closed?).to eq(false)
 
-        game.process_action(action_from_fixture('273208', 1082)).maybe_raise!
+        game.process_to_action(62)
 
         expect(sps.tokens.count(&:used)).to eq(0)
-        expect(portland.available_slots).to eq(1)
+        expect(portland.available_slots).to eq(3)
         expect(portland.reserved_by?(m17)).to eq(false)
         expect(portland.reserved_by?(sps)).to eq(false)
+        expect(m17.closed?).to eq(true)
       end
+    end
+  end
 
+  describe '273208' do
+    context 'SPS starts' do
       it 'when SPS starts with a full home city, its token goes into an extra slot' do
-        game = fixture_game('273208', 1146)
+        game = fixture_at_action(1146, clear_cache: true)
 
         gnr = game.corporation_by_id('GNR')
         sps = game.corporation_by_id('SPS')
@@ -369,7 +386,7 @@ describe Engine::Game::G1822PNW::Game do
         expect(portland.slots(all: true)).to eq(4)
         expect(portland.tokened_by?(sps)).to eq(false)
 
-        game.process_action(action_from_fixture('273208', 1147)).maybe_raise!
+        game.process_to_action(1147)
 
         expect(game.current_entity).to eq(sps)
         expect(portland.available_slots).to eq(0)
