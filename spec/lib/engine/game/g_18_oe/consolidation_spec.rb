@@ -46,15 +46,20 @@ describe 'G18OE consolidation (§5.1.5, §10.6)' do
     expect(round.active_step.actions(own_regional(player))).to include('convert')
   end
 
-  it 'says to click Convert before buying, above what still has to be done' do
+  it 'lets a president pass after buying the treasury share, and still requires conversion later' do
     round = consolidation!([%w[LNWR], %w[PLM], %w[SFAI]])
     player = round.current_entity
+    regional = own_regional(player)
+    act!(round, Engine::Action::BuyShares.new(player, shares: regional.ipo_shares.first, percent: 25))
 
-    expect(round.active_step.help).to eq(
-      ['To buy a share and convert in the same turn, click Convert first.',
-       "#{player.name} cannot pass until:",
-       "Convert to a major: #{own_regional(player).name}"]
-    )
+    expect(round.current_entity).to eq(player)
+    expect(round.active_step.actions(player)).to eq(['pass'])
+    expect(round.active_step.actions(regional)).to eq(['convert'])
+
+    act!(round, Engine::Action::Pass.new(player))
+    convert!(round, own_regional(round.current_entity)) until round.current_entity == player
+
+    expect(round.active_step.actions(player)).not_to include('pass')
   end
 
   it 'does not let a regional pass for its president' do

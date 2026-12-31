@@ -15,7 +15,7 @@ module Engine
           end
 
           def help
-            return super if @converting || @converted
+            return super if @converted
 
             player = current_entity
             regionals = @game.corporations.select { |c| c.type == :regional && c.president?(player) }
@@ -32,7 +32,7 @@ module Engine
                       else
                         "#{player.name} may end this turn, but cannot pass on a later turn until:"
                       end
-            regional_share_help + [heading] + requirements
+            [heading] + requirements
           end
 
           def actions(entity)

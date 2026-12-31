@@ -899,7 +899,7 @@ describe 'G18OE sea routes (§11.3.4, §11.3.6, §11.3.7, §11.3.8)' do
 
     it 'cycles Y34 between its two fitting ports' do
       fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))
-      game = Engine::Game.load(fixture, at_action: 399, strict: false)
+      game = Engine::Game.load(fixture, at_action: 396, strict: false)
       corp = game.corporation_by_id('PLM')
       train = game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
       game.buy_train(corp, train, :free)

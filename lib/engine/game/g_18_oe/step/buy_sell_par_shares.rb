@@ -25,7 +25,6 @@ module Engine
           def setup
             super
 
-            @converting = nil
             @converted = nil
 
             @sold = false
@@ -38,8 +37,8 @@ module Engine
             return corporation_actions(entity) if entity.corporation?
             return [] unless entity == current_entity
             return must_sell_actions(entity) if must_sell?(entity) || must_reduce_privates?(entity)
-            return converting_actions(entity) if @converting
             return converted_actions(entity) if @converted
+            return ['pass'] if convert_after_buy?(entity)
 
             actions = []
             actions << 'buy_shares' if can_buy_any?(entity)
@@ -224,6 +223,7 @@ module Engine
           end
 
           def pass_description
+            return 'Pass (Convert)' if convert_after_buy?(current_entity)
             return super if @round.current_actions.empty?
             return super unless actions(current_entity) == %w[choose pass]
 
@@ -341,7 +341,7 @@ module Engine
 
           def reservation_prompt?(action)
             return false unless @game.reserved_shares?
-            return false if @game.turn != 1 || @converting || @round.pending_share_buy
+            return false if @game.turn != 1 || @round.pending_share_buy
 
             bundle = action.bundle
             corporation = bundle.corporation
@@ -378,7 +378,7 @@ module Engine
           def custodianship_prompt?(action)
             return false unless @game.bbbt_available?
             return false if @round.pending_bbbt_action
-            return false if @converting || @converted
+            return false if @converted
 
             buyer = action.entity
             return false if buyer == @game.bbbt_owner
@@ -405,7 +405,6 @@ module Engine
           def protection_prompt?(action)
             return false unless @game.bbbt_available?
             return false if @round.pending_bbbt_action
-            return false if @converting
 
             seller = action.entity
             return false if seller == @game.bbbt_owner
@@ -459,13 +458,6 @@ module Engine
             # During conversion lock-in: only the new major's IPO is available.
             return false if @converted && bundle.corporation != @converted
 
-            # During pre-conversion window: restrict to the converting regional only.
-            # §9.3 step 1: president-only, one share max from the converting corp.
-            if @converting
-              return false if bundle.corporation != @converting
-              return false unless bundle.corporation.president?(entity)
-              return false if bought_corporation == bundle.corporation
-            end
             return can_buy_reserved_share?(entity, bundle) if bundle && !bundle.buyable
 
             super
@@ -491,7 +483,7 @@ module Engine
           def can_sell?(entity, bundle)
             return false unless bundle
             return false if %i[regional minor].include?(bundle.corporation.type)
-            return false if @converting || bundle.corporation == @converted
+            return false if bundle.corporation == @converted
 
             super
           end
@@ -503,19 +495,15 @@ module Engine
           end
 
           def can_convert_any?(player)
-            return false if @converting
-
             @game.corporations.any? { |corp| can_convert?(corp, player) }
           end
 
           def can_convert?(corporation, player)
-            return false if @converting
             return false unless @game.major_phase?
             return false unless corporation.type == :regional
             return false if @sold
             return false if @converted
-            # Conversion is its own action: no conversion after a normal share purchase.
-            return false if bought?
+            return false if bought? && corporation != regional_bought_before_convert(player)
 
             # Any player owning ≥50% (president's share, or both 25% non-president
             # shares) may trigger conversion.
@@ -578,8 +566,6 @@ module Engine
             if @converted && !@converted.president?(current_entity)
               return "#{current_entity.name} must purchase one share of #{@converted.name} to become president."
             end
-
-            return regional_share_help if @game.major_phase?
 
             first_stock_round = @game.turn == 1 && @round.instance_of?(Engine::Round::Stock)
             return super if !first_stock_round && !can_float_minor?(current_entity)
@@ -655,9 +641,12 @@ module Engine
           end
 
           def process_convert(action)
-            @converting = action.entity
-            track_action(action, action.entity)
-            @log << "#{current_entity.name} triggers conversion of #{action.entity.name}"
+            corporation = action.entity
+            track_action(action, corporation)
+            @log << "#{current_entity.name} triggers conversion of #{corporation.name}"
+            float_major(corporation)
+            @converted = corporation
+            @log << "#{corporation.name} converts from regional to major"
           end
 
           def process_par(action)
@@ -704,12 +693,13 @@ module Engine
               !can_buy?(entity, shares.to_bundle) && !swap && !exchange
           end
 
-          def pass!
-            if @converting
-              complete_conversion
-              return
-            end
+          def activate_program_buy_shares(entity, program)
+            actions = super
+            actions << Action::Pass.new(entity) if convert_after_buy?(entity) && actions.last.is_a?(Action::ProgramDisable)
+            actions
+          end
 
+          def pass!
             @converted = nil
 
             super
@@ -723,29 +713,8 @@ module Engine
 
           private
 
-          def regional_share_help
-            player = current_entity
-            if @converting
-              return [] unless can_buy_conversion_share?(player, @converting)
-
-              price = @game.format_currency(@converting.ipo_shares.first.price)
-              ["You may buy one #{@converting.name} share at #{price}, or click Done to convert."]
-            elsif @game.corporations.any? { |c| can_convert?(c, player) && can_buy_conversion_share?(player, c) }
-              ['To buy a share and convert in the same turn, click Convert first.']
-            else
-              []
-            end
-          end
-
           def sale_price(corporation)
             @sale_prices[corporation] || corporation.share_price&.price
-          end
-
-          def converting_actions(entity)
-            actions = []
-            actions << 'buy_shares' if can_buy_conversion_share?(entity, @converting)
-            actions << 'pass'
-            actions
           end
 
           def converted_actions(entity)
@@ -766,8 +735,17 @@ module Engine
             end
           end
 
-          def bought_corporation
-            @round.current_actions.find { |x| x.is_a?(Action::BuyShares) }&.bundle&.corporation
+          def regional_bought_before_convert(player)
+            bundle = @round.current_actions.find { |x| x.is_a?(Action::BuyShares) }&.bundle
+            return if !bundle || bundle.presidents_share
+
+            corporation = bundle.corporation
+            corporation if corporation.type == :regional && corporation.president?(player)
+          end
+
+          def convert_after_buy?(player)
+            corporation = regional_bought_before_convert(player)
+            !!corporation && can_convert?(corporation, player)
           end
 
           def treasury_share_off_sale?(bundle)
@@ -794,14 +772,6 @@ module Engine
             return false unless corp.president?(entity)
 
             entity.common_percent_of(corp) >= @game.major_max_ownership_percent
-          end
-
-          def complete_conversion
-            corporation = @converting
-            float_major(corporation)
-            @converted = corporation
-            @converting = nil
-            @log << "#{corporation.name} converts from regional to major"
           end
         end
       end
