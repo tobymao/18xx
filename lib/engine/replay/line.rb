@@ -3,6 +3,8 @@
 module Engine
   class Replay
     class Line
+      MASTER_MODE = ' via Master Mode by: '
+
       Move = Struct.new(:action, :entity, :player, :position, :log, :payments) do
         def program?
           Step::Program::ACTIONS.include?(action['type'])
@@ -28,9 +30,9 @@ module Engine
         log_size = @game.log.size
         cash_before = cash
         @game.process_action(action, **)
-        move.log = @game.log.drop(log_size).map { |entry| text(entry.message) }
+        move.log = @game.log.drop(log_size).map { |entry| text(entry.message) }.reject { |line| line.include?(MASTER_MODE) }
         move.payments = cash.to_h { |id, amount| [id, amount - cash_before[id].to_i] }.reject { |_, amount| amount.zero? }
-        move.action = action.merge(@game.raw_actions.last.to_h)
+        move.action = action.except('auto_actions').merge(@game.raw_actions.last.to_h)
         @moves << move
         move
       end

@@ -146,6 +146,15 @@ module Engine
       expect(moves(game).last['auto_actions'].map { |action| action['entity'] }).to eq([344])
     end
 
+    it 'drops the pass of a program that no longer ends its player\'s turn' do
+      game = Game.load(fixture('18RoyalGorge/18RoyalGorge_game_end_bankrupt'), at_action: 333)
+      game = play(undo(game, action_id: 330), { 'type' => 'pass', 'entity' => 14_294, 'entity_type' => 'player' })
+
+      expect(moves(game).map { |move| move.slice('type', 'auto_actions') }).to eq(
+        [{ 'type' => 'program_share_pass' }, { 'type' => 'pass' }]
+      )
+    end
+
     it 'offers nothing when a route is now worth something else' do
       game = Game.load(fixture('1830/1830_game_end_bank'), at_action: 174)
       game = play(undo(game, action_id: 171), original[23].merge('entity' => 'B&O'))
@@ -222,6 +231,12 @@ module Engine
         'undid moves and changed what KO did. Now: KO buys a 2 train for ¥80 from The Depot. '\
         'Player 1 replayed the 20 moves that followed.'
       )
+    end
+
+    it 'leaves master mode out of what changed' do
+      game = play(undo(game_at(46), action_id: 25), extra_train.merge('user' => 90), original[26].merge('user' => 90))
+
+      expect(described_class.new(game).actions.first['message']).to include('Now: KO buys a 2 train for ¥80 from The Depot. P')
     end
   end
 end
