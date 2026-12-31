@@ -43,6 +43,26 @@ describe Engine::Game::G1870::Game do
       expect(game.round.active_step).to be_a(Engine::Game::G1870::Step::ConnectionRoute)
     end
 
+    it 'does not recheck when the destination token does not block a waiting company' do
+      game = fixture_at_action(852, clear_cache: true)
+      mkt = game.corporation_by_id('MKT')
+      atsf = game.corporation_by_id('ATSF')
+
+      game.process_action(Engine::Action::Choose.new(mkt, choice: 'Map'), add_auto_actions: true).maybe_raise!
+      expect(game.round.connection_runs.keys).to eq([mkt, atsf])
+
+      data = JSON.parse(File.read(File.join(FIXTURES_DIR, '1870/1870_game_end_bank.json')))
+      [854, 855].each do |id|
+        action = Engine::Action::Base.action_from_h(data['actions'].find { |a| a['id'] == id }, game)
+        game.process_action(action, add_auto_actions: true).maybe_raise!
+      end
+
+      expect(game.raw_actions.last['auto_actions']).to be_nil
+      expect(game.round.connection_runs.keys).to eq([atsf])
+      expect(game.round.current_entity).to eq(atsf)
+      expect(game.round.active_step).to be_a(Engine::Game::G1870::Step::ConnectionToken)
+    end
+
     it 'loads saved connection checks without walking from destinations' do
       data = JSON.parse(File.read(File.join(FIXTURES_DIR, '1870/1870_game_end_bank.json')))
       allow_any_instance_of(Engine::Game::G1870::Step::CheckConnection)

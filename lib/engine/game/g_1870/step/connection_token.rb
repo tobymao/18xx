@@ -47,7 +47,12 @@ module Engine
                 else
                   { extra_slot: true }
                 end
-              destination.tile.cities.first.place_token(entity, token, free: true, **token_placement_arg)
+              city = destination.tile.cities.first
+              city.place_token(entity, token, free: true, **token_placement_arg)
+              if !token.extra && @round.connection_runs.keys.any? { |c| c != entity && city.blocks?(c) }
+                @round.connection_runs.delete_if { |corporation, _| corporation != entity }
+                @round.steps.find { |step| step.is_a?(G1870::Step::CheckConnection) }.unpass!
+              end
               @game.graph.clear
               ability.description = 'Reached ' + ability.description
 
