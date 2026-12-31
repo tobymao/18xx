@@ -134,6 +134,8 @@ module Engine
             unless company.nil?
               @game.company_closing_after_using_ability(company)
               company.close!
+              @round.terrain_discount = 0
+              @round.discount_source = nil
             end
             super
           end

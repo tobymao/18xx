@@ -785,6 +785,14 @@ module Engine
           corporation.share_price.corporations << corporation
         end
 
+        def float_if_ready!(corporation)
+          return if corporation.closed? || !corporation.floated?
+          return if corporation.share_price.corporations.include?(corporation)
+
+          float_corporation(corporation)
+          place_home_token(corporation)
+        end
+
         # Modified to allow yellow towns to be upgraded to SINGLE slot city green tiles
         # > Also modified legal_tile_rotation in STEP::Track or STEP::Tracker
         # Modified do prevent yellow cities upgrading to SINGLE slot city green tiles
@@ -805,6 +813,10 @@ module Engine
           !@phase.status.include?('gipr_may_not_operate') && gipr.floated?
         end
 
+        def can_convert_bonds?
+          @phase.status.include?('convert_bonds') && !gipr.closed?
+        end
+
         def convert_bond_to_gipr(entity, bond)
           entity.companies.delete(bond)
           bond.close!
@@ -814,18 +826,21 @@ module Engine
           gipr.share_holders[entity] += new_gipr_share.percent
           entity.spend(railroad_bond_convert_cost, @bank) if railroad_bond_convert_cost.positive? # Pay conversion cost
           @bank.spend(bond.value, gipr) # Bank pays GIPR $100
-          @log << "#{entity.name} converts a Railrod Bond to a GIPR Share for #{format_currency(railroad_bond_convert_cost)}"
+          @log << "#{entity.name} converts a Railroad Bond to a GIPR Share for #{format_currency(railroad_bond_convert_cost)}"
           @log << "The Bank pays GIPR #{format_currency(bond.value)}"
-          # Check if if there is new Manager for GIPR
-          check_manager_change(entity, gipr) if entity.player?
+          update_gipr_manager!(entity) if entity.player?
+          float_if_ready!(gipr)
         end
 
-        def check_manager_change(entity, corporation)
-          return unless entity.percent_of(corporation) > gipr.owner.percent_of(corporation)
-
-          @share_pool.change_president(corporation.presidents_share, corporation.owner, entity)
-          corporation.owner = entity
-          @log << "#{entity.name} is the new Manager of #{corporation.name}"
+        def update_gipr_manager!(player)
+          if gipr.owner.nil?
+            gipr.make_manager(player)
+            @log << "#{player.name} becomes the Manager of #{gipr.name}"
+          elsif player.percent_of(gipr) > gipr.owner.percent_of(gipr)
+            @share_pool.change_president(gipr.presidents_share, gipr.owner, player)
+            gipr.owner = player
+            @log << "#{player.name} is the new Manager of #{gipr.name}"
+          end
         end
 
         def gipr_exchange_tokens

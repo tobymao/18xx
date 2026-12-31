@@ -530,7 +530,7 @@ module Engine
             return [Action::ProgramDisable.new(entity, reason: reason)]
           end
 
-          reason = should_stop_applying_program(entity, program, share)
+          reason = should_stop_applying_program(entity, program, share) unless program.unconditional
           return [Action::ProgramDisable.new(entity, reason: reason)] if reason
 
           [Action::BuyShares.new(entity, shares: share, share_price: modified_share_price(share.to_bundle))]

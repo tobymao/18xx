@@ -95,6 +95,12 @@ module Engine
                     "of #{bundle.corporation.name} for #{@game.format_currency(price)}"
           end
 
+          def activate_program_buy_shares(entity, program)
+            return if program.unconditional
+
+            super
+          end
+
           def skip!
             process_pass(nil, true) while price_protection && !can_buy?(price_protection_entity, price_protection)
           end

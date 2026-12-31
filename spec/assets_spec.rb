@@ -239,6 +239,7 @@ AUTO_ACTIONS_TEST_CASES = [
    [[7, 'buy_to_float', [
     'Auto Buy Shares',
     'KO',
+    'Unconditionally Buy',
    ]]],
    ['1817',
     15_528,
@@ -265,6 +266,20 @@ describe 'Assets' do
 
   def render(titles: :all, **needs)
     assets_for(titles).html('assets/app/app.rb', titles: titles, **needs)
+  end
+
+  def run_1889_script(body, action: nil)
+    data = JSON.parse(File.read('public/fixtures/1889/314.json')).merge('loaded' => true)
+    yield data if block_given?
+    script = <<~RUBY
+      # backtick_javascript: true
+      require 'app'
+      require_tree 'engine/game/g_1889'
+      `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? #{action.to_json} : null } }`
+      game_data = JSON.parse(#{data.to_json.inspect})
+      #{body}
+    RUBY
+    subject.context(['1889']).eval(Opal.compile(script))
   end
 
   describe '#lib_metadata' do
@@ -755,7 +770,8 @@ describe 'Assets' do
         },
       }
 
-      expect(render(app_route: '/game/1', **needs)).to include('Takamatsu E-Railroad')
+      expect(render(app_route: '/game/1', **needs)).to include('Takamatsu E-Railroad', '/game/next?from=1')
+      expect(render(app_route: '/game/1', **needs, user: nil)).not_to include('/game/next')
       expect(render(app_route: '/game/1#entities', **needs)).to include('entities', 'Player 1', 'Awa Railroad')
       expect(render(app_route: '/game/1#map', **needs)).to include('Kotohira')
       expect(render(app_route: '/game/1#market', **needs)).to include('The Bank', 'Cash', 'Par value')
@@ -1491,21 +1507,89 @@ describe 'Assets' do
     end
   end
 
+  describe 'review from your last turn' do
+    def run_history_script(body, action: nil)
+      needs = <<~RUBY
+        user = game_data['players'].first.merge('settings' => { 'consent' => true })
+        needs = { app_route: '/game/314', game_data: game_data, user: user }
+      RUBY
+      run_1889_script(needs + body, action: action) do |data|
+        submitter_id = data['players'].first['id']
+        data['actions'].each { |a| a['user'] = (a['id'] % 10).zero? ? submitter_id : nil }
+      end
+    end
+
+    it 'links to the last move the user submitted' do
+      html = run_history_script('App.html(**needs)', action: '95')
+      link = html[%r{<a[^>]*id="hist_Shift\+ArrowLeft"[^>]*>Review from My Last Turn</a>}]
+
+      expect(link).to include('href="/game/314?action=450"')
+    end
+
+    it 'counts a move as yours before the server has saved it' do
+      results = run_history_script(<<~RUBY)
+        next_move = game_data['actions'][95]
+        game_data['actions'] = game_data['actions'].first(95)
+        game = Engine::Game.load(game_data)
+        user = { 'id' => game.valid_actors(Engine::Action::Base.action_from_h(next_move, game)).first.id }
+        game_data['actions'].each { |action| action['user'] = user['id'] }
+        posted = []
+        connection = Object.new
+        connection.define_singleton_method(:post) { |_url, params| posted << params['type'] }
+        page = Class.new(Snabberb::Component) do
+          include View::Game::Actionable
+          def store(*, **); end
+        end
+        needs = { app_route: '/game/314', game: game, game_data: game_data, user: user }
+        master_mode_lines = -> { game.log.count { |line| line.message.to_s.include?('Master Mode') } }
+        lines_before = master_mode_lines.call
+        page.new(nil, connection: connection, **needs).process_action(Engine::Action::Base.action_from_h(next_move, game))
+        links = -> { View::Game::HistoryControls.html(**needs).scan('Review from My Last Turn').size }
+        after_mine = links.call
+        game_data['actions'].last['user'] = 0
+        [posted, game_data['actions'].size, after_mine, links.call, master_mode_lines.call - lines_before].to_n
+      RUBY
+
+      expect(results).to eq([['dividend'], 96, 0, 1, 0])
+    end
+
+    it 'takes over Shift and the left arrow only when there is a link to follow' do
+      results = run_history_script(<<~RUBY)
+        `globalThis.clicked = []`
+        `globalThis.document = {
+          activeElement: { localName: 'div' },
+          getElementById: function(id) {
+            return linked && id == 'hist_Shift+ArrowLeft' ? { click: function() { clicked.push(id) } } : null
+          },
+        }`
+        page = View::GamePage.new(nil, **needs)
+        prevented = [true, false].map do |linked|
+          `globalThis.linked = \#{linked}`
+          event = `{
+            key: 'ArrowLeft',
+            prevented: false,
+            getModifierState: function(name) { return name == 'Shift' },
+            preventDefault: function() { this.prevented = true },
+          }`
+          page.hotkey_check(event)
+          `event.prevented`
+        end
+        [prevented, `clicked`].to_n
+      RUBY
+
+      expect(results).to eq([[true, false], ['hist_Shift+ArrowLeft']])
+    end
+  end
+
   describe 'live updates' do
     def subscribed_paths(search)
-      data = JSON.parse(File.read('public/fixtures/1889/314.json')).merge('loaded' => true)
-      script = <<~RUBY
-        # backtick_javascript: true
-        require 'app'
-        require_tree 'engine/game/g_1889'
-        `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'action' ? #{search.to_json} : null } }`
+      run_1889_script(<<~RUBY, action: search)
         paths = []
         connection = Object.new
         connection.define_singleton_method(:subscribe) { |path, &_block| paths << path }
-        App.html(connection: connection, app_route: '/game/314', game_data: JSON.parse(#{data.to_json.inspect}))
+        App.html(connection: connection, app_route: '/game/314', game_data: game_data)
         paths.to_n
       RUBY
-      subject.context(['1889']).eval(Opal.compile(script))
     end
 
     it 'subscribes to the game from its current action' do

@@ -239,6 +239,8 @@ module Engine
       # :down_right -- Moves down and right
       SOLD_OUT_TOP_ROW_MOVEMENT = :none
 
+      DIVIDEND_PRICE_MULTIPLES = nil
+
       # :after_last_to_act -- player after the last to act goes first. Order remains the same.
       # :first_to_pass -- players ordered by when they first started passing.
       # :most_cash -- players ordered from most cash on hand to least.
@@ -821,7 +823,7 @@ module Engine
       def disable_takeover_programs!(player, corporation)
         @programmed_actions[player].reject! do |program|
           next if !program.is_a?(Action::ProgramBuyShares) && !program.is_a?(Action::ProgramSharePass)
-          next if program.is_a?(Action::ProgramSharePass) && program.unconditional
+          next if program.unconditional
 
           player_log(player, "Disabled programmed action '#{program}' due to "\
                              "'#{corporation.owner.name} became president of #{corporation.name}'")
@@ -1053,16 +1055,6 @@ module Engine
 
       def last_game_action_id
         @last_game_action_id || 0
-      end
-
-      def previous_action_id_from(action_id)
-        # Skips messages and undone actions
-        @filtered_actions.reverse.find { |a| a && a['id'] < action_id && a['type'] != 'message' }&.fetch('id') || 0
-      end
-
-      def next_action_id_from(action_id)
-        # Skips messages and undone actions
-        @filtered_actions.find { |a| a && a['id'] > action_id && a['type'] != 'message' }&.fetch('id')
       end
 
       def process_to_action(id)
@@ -1521,6 +1513,10 @@ module Engine
         end
         log_share_price(corporation, old_price) if sell_movement(corporation) != :none
         share_price_changed(corporation, old_price)
+      end
+
+      def dividend_price_multiples
+        self.class::DIVIDEND_PRICE_MULTIPLES
       end
 
       def sold_out_increase?(_corporation)
