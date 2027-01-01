@@ -18,6 +18,17 @@ module View
         max_size == 1 ? '.right' : ''
       end
 
+      def render_events(train, schedules)
+        triggers = train.variants.keys.select { |name| schedules.values.any? { |schedule| schedule.key?(name) } }
+
+        triggers.flat_map do |trigger|
+          prefix = triggers == [train.name] ? '' : "#{trigger} "
+          schedules.select { |_verb, schedule| schedule.key?(trigger) }.map do |verb, schedule|
+            h('div.left', "#{prefix}#{verb} #{schedule[trigger].join(', ')}")
+          end
+        end
+      end
+
       def render
         title_props = {
           style: {
@@ -39,10 +50,8 @@ module View
         trs = if @game.depot.upcoming.empty?
                 'No Upcoming Trains'
               else
-                @game.depot.upcoming.reject(&:reserved).group_by(&:name).map do |name, trains|
-                  events = []
-                  events << h('div.left', "obsoletes #{obsolete_schedule[name].join(', ')}") unless obsolete_schedule[name].empty?
-                  events << h('div.left', "rusts #{rust_schedule[name].join(', ')}") unless rust_schedule[name].empty?
+                @game.depot.upcoming.reject(&:reserved).group_by(&:name).map do |_name, trains|
+                  events = render_events(trains.first, 'obsoletes' => obsolete_schedule, 'rusts' => rust_schedule)
 
                   count_str = trains.first.unlimited ? 'Unlimited' : "×#{trains.size}"
 

@@ -40,6 +40,26 @@ describe View::Game::TrainSchedule do
     end
   end
 
+  context 'when the variant bought decides what rusts in 18CZ' do
+    let(:game) { Engine::Game::G18CZ::Game.new(%w[a b c]) }
+
+    it 'names the variant that rusts each group of trains' do
+      expect(rows['4f, 4+4f, 4Ef']).to eq(['4f rusts 2a, 2b', '4+4f rusts 2+2b, 2+2c'])
+    end
+
+    it 'leaves out the name when only the base train rusts anything' do
+      expect(rows['4e, 3+3e, 3Ee']).to eq(['rusts 2a, 2b'])
+    end
+  end
+
+  context 'when only a variant makes trains obsolete in 1833NE' do
+    let(:game) { Engine::Game::G1833NE::Game.new(%w[a b c]) }
+
+    it 'names the variant' do
+      expect(rows['4/7, 3+3']).to eq(['3+3 obsoletes 2, 2+1'])
+    end
+  end
+
   context 'when a variant is left out of the schedule' do
     let(:game) do
       Engine::Game::G1889::Game.new(%w[a b c]).tap do |game|
