@@ -436,18 +436,10 @@ module Engine
 
         def tile_resources(tile)
           @tile_resources ||= {}
-          cached = @tile_resources[tile]
-          return cached if cached
-
-          @tile_resources[tile] =
-            if tile.color == :white
-              icons = tile.icons.map(&:name)
-              RESOURCE_ICONS.select { |_resource, icon| icons.include?(icon) }.keys
-            elsif (label = tile.label&.to_s)
-              RESOURCE_LABELS.select { |_resource, text| label.include?(text) }.keys
-            else
-              []
-            end
+          @tile_resources[tile] ||= begin
+            icons = tile.icons.map(&:name)
+            RESOURCE_ICONS.select { |_resource, icon| icons.include?(icon) }.keys
+          end
         end
 
         def resource_tile?(tile)
@@ -535,6 +527,8 @@ module Engine
           end
 
           return %w[X01 X02 X04 X06].include?(from.name) if to.name == '592'
+
+          return false unless tile_resources(to) == (from.color == :white ? [] : tile_resources(from))
 
           super
         end

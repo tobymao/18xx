@@ -15,6 +15,58 @@ describe Engine::Game::G18USA::Game do
     expect(resource.tiles).to eq([described_class::RESOURCE_LABELS[:coal]])
   end
 
+  describe 'resource tiles' do
+    let(:game) { described_class.new(%w[a b c], seed: 1) }
+
+    def icon_names(tile)
+      tile.icons.map(&:name)
+    end
+
+    it 'show the same icons as the map' do
+      tiles = game.all_tiles.uniq(&:name).select { |tile| tile.name.match?(/coal|ore|oil/) }
+
+      aggregate_failures do
+        expect(tiles.size).to eq(48)
+        tiles.each do |tile|
+          resources = %i[coal ore oil].select { |resource| tile.name.include?(resource.to_s) }
+
+          expect(icon_names(tile)).to eq(described_class::RESOURCE_ICONS.values_at(*resources))
+          expect(tile.label).to be_nil
+          expect(game.tile_resources(tile)).to eq(resources)
+        end
+      end
+    end
+
+    it 'keep a single icon when laid and upgraded' do
+      hex = game.hex_by_id('E19')
+      expect(icon_names(hex.tile)).to eq(['coalcar'])
+
+      %w[7coal 81coal 544coal].each do |name|
+        hex.lay(game.tile_by_name(name))
+        expect(icon_names(hex.tile)).to eq(['coalcar'])
+      end
+    end
+
+    it 'leave resource hexes open to plain track' do
+      hex = game.hex_by_id('E19')
+      expect(game.upgrades_to_correct_label?(hex.tile, game.tile_by_name('7'))).to be_truthy
+
+      hex.lay(game.tile_by_name('7'))
+      expect(game.tile_resources(hex.tile)).to be_empty
+    end
+
+    it 'upgrade only to tiles with the same resources' do
+      hex = game.hex_by_id('E19')
+      hex.lay(game.tile_by_name('7coal'))
+      coal = hex.tile
+
+      expect(game.upgrades_to_correct_label?(coal, game.tile_by_name('81coal'))).to be_truthy
+      %w[81 81oil 81coaloil].each do |name|
+        expect(game.upgrades_to_correct_label?(coal, game.tile_by_name(name))).to be_falsey
+      end
+    end
+  end
+
   describe 109_372 do
     def lay_tile(game, corporation, hex_id, tile_name, rotation)
       hex = game.hex_by_id(hex_id)
