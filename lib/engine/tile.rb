@@ -194,11 +194,7 @@ module Engine
         cache << offboard
         offboard
       when 'label'
-        if params.is_a?(Hash)
-          Part::Label.new(params['label'], loc: params['loc'], hide: params['hide'])
-        else
-          Part::Label.new(params)
-        end
+        params.is_a?(Hash) ? Part::Label.new(params['label'], loc: params['loc']) : Part::Label.new(params)
       when 'upgrade'
         Part::Upgrade.new(params['cost'], params['terrain']&.split('|'), params['size'], loc: params['loc'])
       when 'border'

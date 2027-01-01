@@ -18,11 +18,11 @@ describe Engine::Game::G18USA::Game do
   describe 'resource tiles' do
     let(:game) { described_class.new(%w[a b c], seed: 1) }
 
-    def resource_icons(tile)
-      tile.icons.map(&:name) & described_class::RESOURCE_ICONS.values
+    def icon_names(tile)
+      tile.icons.map(&:name)
     end
 
-    it 'show the same icons as the map, with the label kept for the rules but hidden' do
+    it 'show the same icons as the map' do
       tiles = game.all_tiles.uniq(&:name).select { |tile| tile.name.match?(/coal|ore|oil/) }
 
       aggregate_failures do
@@ -30,9 +30,8 @@ describe Engine::Game::G18USA::Game do
         tiles.each do |tile|
           resources = %i[coal ore oil].select { |resource| tile.name.include?(resource.to_s) }
 
-          expect(tile.icons.map(&:name)).to eq(described_class::RESOURCE_ICONS.values_at(*resources))
-          expect(tile.label.to_s).to eq(described_class::RESOURCE_LABELS.values_at(*resources).join)
-          expect(tile.label.hide).to be_truthy
+          expect(icon_names(tile)).to eq(described_class::RESOURCE_ICONS.values_at(*resources))
+          expect(tile.label).to be_nil
           expect(game.tile_resources(tile)).to eq(resources)
         end
       end
@@ -40,12 +39,20 @@ describe Engine::Game::G18USA::Game do
 
     it 'keep a single icon when laid and upgraded' do
       hex = game.hex_by_id('E19')
-      expect(resource_icons(hex.tile)).to eq(['coalcar'])
+      expect(icon_names(hex.tile)).to eq(['coalcar'])
 
       %w[7coal 81coal 544coal].each do |name|
         hex.lay(game.tile_by_name(name))
-        expect(resource_icons(hex.tile)).to eq(['coalcar'])
+        expect(icon_names(hex.tile)).to eq(['coalcar'])
       end
+    end
+
+    it 'leave resource hexes open to plain track' do
+      hex = game.hex_by_id('E19')
+      expect(game.upgrades_to_correct_label?(hex.tile, game.tile_by_name('7'))).to be_truthy
+
+      hex.lay(game.tile_by_name('7'))
+      expect(game.tile_resources(hex.tile)).to be_empty
     end
 
     it 'upgrade only to tiles with the same resources' do

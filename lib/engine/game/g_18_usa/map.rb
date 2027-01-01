@@ -15,9 +15,7 @@ module Engine
           coal_ore: %i[coal ore],
           coal_oil: %i[coal oil],
         }.transform_values do |resources|
-          label = resources.map { |resource| RESOURCE_LABELS[resource] }.join
-          icons = resources.map { |resource| "icon=image:18_usa/#{RESOURCE_ICONS[resource]}" }
-          ["label=label:#{label},hide:1", *icons].join(';')
+          resources.map { |resource| "icon=image:18_usa/#{RESOURCE_ICONS[resource]}" }.join(';')
         end.freeze
 
         ORE10_TILES = %w[7ore10 8ore10 9ore10 7coalore10 8coalore10 9coalore10].freeze
