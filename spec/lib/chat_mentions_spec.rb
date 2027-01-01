@@ -3,8 +3,7 @@
 require_relative '../../lib/chat_mentions'
 
 describe ChatMentions do
-  let(:names) { ['Jo', 'John', 'John Smith', 'allen', 'J.R. (x)'] }
-  let(:users) { names.map { |name| Struct.new(:name).new(name) } }
+  let(:users) { ['Jo', 'John', 'John Smith', 'allen', 'J.R. (x)'].map { |name| double(name: name) } }
 
   {
     'hello John' => [],
