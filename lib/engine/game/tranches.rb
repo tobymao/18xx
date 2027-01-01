@@ -79,6 +79,15 @@ module Engine
       def tranch_available?
         current_tranch_open? and previous_tranch_all_sold_out_or_operated?
       end
+
+      def tranch_available_next_stock_round?
+        return false unless current_tranch_open?
+        return true if @current_tranch_index.zero?
+
+        @tranches[@current_tranch_index - 1].all? do |corporation|
+          corporation.operated? || corporation.floated? || corporation_sold_out?(corporation)
+        end
+      end
     end
   end
 end

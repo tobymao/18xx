@@ -9,6 +9,13 @@ module View
 
       needs :game
 
+      def slot_label(available, opening_soon)
+        return 'open' if available
+        return 'opens next SR' if opening_soon
+
+        'closed'
+      end
+
       def render
         return '' unless @game.respond_to?(:tranches)
 
@@ -34,12 +41,15 @@ module View
         tranches = @game.tranches || []
         current_tranch_index = @game.current_tranch_index
         current_tranch_available = @game.tranch_available?
+        opens_next_stock_round = @game.round.operating? && @game.tranch_available_next_stock_round?
 
         tranches.each_with_index do |tranch, tranch_index|
           slots = []
 
           tranch.each_with_index do |slot, _slot_index|
-            available = (current_tranch_index == tranch_index and current_tranch_available)
+            current = current_tranch_index == tranch_index
+            available = current && current_tranch_available
+            opening_soon = current && !available && opens_next_stock_round
 
             if slot.nil?
               available_props =
@@ -52,7 +62,7 @@ module View
                   },
                 }
 
-              slots << h('td.center', available_props, available ? 'open' : 'closed')
+              slots << h('td.center', available_props, slot_label(available, opening_soon))
               next
             end
 

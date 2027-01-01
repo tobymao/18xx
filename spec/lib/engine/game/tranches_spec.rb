@@ -19,9 +19,14 @@ class TranchTest
 end
 
 class FakeCorporation
-  def initialize(operated, sold_out)
+  def initialize(operated, sold_out, floated = false)
     @operated = operated
     @sold_out = sold_out
+    @floated = floated
+  end
+
+  def floated?
+    @floated
   end
 
   def operated?
@@ -68,6 +73,7 @@ module Engine
       let(:c) { FakeCorporation.new(false, false) }
       let(:c_operated) { FakeCorporation.new(true, false) }
       let(:c_sold_out) { FakeCorporation.new(false, true) }
+      let(:c_floated) { FakeCorporation.new(false, false, true) }
 
       it 'should default to nil tranches' do
         expect(t.tranches).to be nil
@@ -179,6 +185,29 @@ module Engine
             expect(t.current_tranch_open?).to be true
             expect(t.previous_tranch_all_sold_out_or_operated?).to be true
             expect(t.tranch_available?).to be true
+          end
+        end
+
+        describe 'with two corporations added, one floated but not yet operated' do
+          before(:each) do
+            t.add_corporation_to_tranches(c_floated)
+            t.add_corporation_to_tranches(c_operated)
+          end
+
+          it 'should open next stock round but not yet' do
+            expect(t.tranch_available?).to be false
+            expect(t.tranch_available_next_stock_round?).to be true
+          end
+        end
+
+        describe 'with two corporations added, one not floated' do
+          before(:each) do
+            t.add_corporation_to_tranches(c)
+            t.add_corporation_to_tranches(c_operated)
+          end
+
+          it 'should not open next stock round' do
+            expect(t.tranch_available_next_stock_round?).to be false
           end
         end
 
