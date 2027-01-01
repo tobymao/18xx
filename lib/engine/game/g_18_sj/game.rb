@@ -321,10 +321,7 @@ module Engine
         def game_phases
           return self.class::PHASES unless oscarian_era?
 
-          self.class::PHASES.map do |p|
-            p[:status] -= ['fullcap']
-            p
-          end
+          self.class::PHASES.map { |p| p.merge(status: p[:status] - ['fullcap']) }
         end
 
         def init_starting_cash(players, bank)
@@ -693,6 +690,7 @@ module Engine
 
           @sj.tokens.each { |t| t.type = :neutral }
           @sj_tokens_passable = true
+          clear_graph
         end
 
         def make_sj_tokens_impassable
@@ -700,6 +698,7 @@ module Engine
 
           @sj.tokens.each { |t| t.type = :blocking }
           @sj_tokens_passable = false
+          clear_graph
         end
 
         def require_automa_trains(entity)

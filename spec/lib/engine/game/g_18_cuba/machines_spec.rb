@@ -75,6 +75,24 @@ module Engine
           end
         end
 
+        describe '#machine_legend' do
+          it 'leaves bought spaces empty' do
+            minor_in_buy_machine
+            2.times { buy_machine('yellow') }
+            yellow_row = game.machine_legend('black', 'yellow', 'green', 'brown')[2]
+
+            expect(yellow_row.map { |cell| cell[:text] }).to eq(['+$10', '', '', '$35', '$40 ×7'])
+          end
+
+          it 'fades the prices of a generation until its phase' do
+            green_price_style = -> { game.machine_legend('black', 'yellow', 'green', 'brown')[3].last[:props][:style] }
+            expect(green_price_style.call).to include(opacity: '0.5')
+
+            game.phase.next! until game.phase.name == '3'
+            expect(green_price_style.call).not_to include(:opacity)
+          end
+        end
+
         describe G18Cuba::Step::BuyMachine do
           it 'offers machine generations by phase' do
             minor_in_buy_machine

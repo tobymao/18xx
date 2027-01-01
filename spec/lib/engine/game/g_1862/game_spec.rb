@@ -529,6 +529,34 @@ describe Engine::Game::G1862::Game do
         end
       end
     end
+
+    context 'when manually routing two trains after the autorouter' do
+      it 'labels the omitted stop without stale stops from the autorouter' do
+        game = fixture_at_action(224, clear_cache: true)
+        corporation = game.corporation_by_id('Y&N')
+        trains = game.route_trains(corporation)
+        Engine::AutoRouter.new(game).path(trains.sort_by(&:price), corporation)
+        hexes = %w[F5 E6 D7 D9 E10 E12]
+        routes = build_routes(game, corporation, [
+          ['2/3L', connections_from_hexes(hexes)],
+          ['2/3L', connections_from_hexes(hexes)],
+        ])
+
+        expect { routes.last.revenue }.to raise_error(Engine::GameError, 'At least one route must include home token')
+        expect(routes.last.revenue_str).to eq('F5-E6-D7-[D9]-E10-E12')
+      end
+    end
+
+    context 'when an express route only visits towns' do
+      it 'shows the route without an omitted stop' do
+        game = fixture_at_action(224)
+        corporation = game.corporation_by_id('Y&N')
+        connections = [{ 'from' => 'E6-0', 'hexes' => %w[D7 E6], 'to' => 'D7-0' }]
+        route = build_routes(game, corporation, [['2/3E', connections]]).first
+
+        expect(route.revenue_str).to eq('E6-D7')
+      end
+    end
   end
 
   describe 'unique stops' do
@@ -539,6 +567,59 @@ describe Engine::Game::G1862::Game do
       end
 
       expect(game.unique_stops(london).size).to eq(1)
+    end
+  end
+
+  describe '#place_home_token' do
+    let(:players) { %w[a b c d e f g h] }
+    let(:game) { described_class.new(players) }
+    let(:starting_corporation) do
+      game.corporations.find { |corporation| game.hex_by_id(corporation.coordinates).tile.exits.empty? }
+    end
+    let(:other_corporations) { game.corporations - [starting_corporation] }
+    let(:earliest_corporation) { other_corporations[0] }
+    let(:earlier_corporation) { other_corporations[1] }
+    let(:latest_corporation) { other_corporations[2] }
+    let(:merging_corporation) { other_corporations[3] }
+    let(:home_hex) { game.hex_by_id(starting_corporation.coordinates) }
+    let(:home_city) { home_hex.tile.cities.first }
+
+    def place_station_token(corporation)
+      token = corporation.next_token
+      game.place_token!(home_city, corporation, token, check_tokenable: false)
+      token
+    end
+
+    before do
+      home_hex.lay(Engine::Tile.from_code('two_slot_city', :green, 'city=revenue:30,slots:2'))
+    end
+
+    it 'removes the most recently placed token, even when it fills an earlier slot' do
+      earliest_token = place_station_token(earliest_corporation)
+      earlier_token = place_station_token(earlier_corporation)
+      earliest_token.destroy!
+      latest_token = place_station_token(latest_corporation)
+
+      expect(home_city.tokens).to eq([latest_token, earlier_token])
+
+      game.place_home_token(starting_corporation)
+
+      expect(latest_token.city).to be_nil
+      expect(earlier_token.city).to eq(home_city)
+      expect(home_city.tokened_by?(starting_corporation)).to be(true)
+    end
+
+    it 'treats a token swapped in a merger as placed when the token it replaced was' do
+      earlier_token = place_station_token(earlier_corporation)
+      latest_token = place_station_token(latest_corporation)
+      game.swap_token(merging_corporation, earlier_corporation, earlier_token)
+      swapped_token = home_city.tokens.first
+
+      game.place_home_token(starting_corporation)
+
+      expect(latest_token.city).to be_nil
+      expect(swapped_token.city).to eq(home_city)
+      expect(swapped_token.corporation).to eq(merging_corporation)
     end
   end
 end

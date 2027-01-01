@@ -43,5 +43,17 @@ describe Engine::Game::G1893::Game do
       expect(action).to be_a(Engine::Action::BuyShares)
       expect(action.bundle.owner).to eq(game.share_pool)
     end
+
+    it 'does not auto buy a RAG share the FdSD owner cannot afford' do
+      game = fixture_at_action(168, clear_cache: true)
+      player = game.fdsd.owner
+      player.spend(player.cash - 16, game.bank)
+      program = Engine::Action::ProgramBuyShares.new(player, corporation: game.rag, until_condition: 1, sources: [:market])
+
+      action = game.round.active_step.activate_program_buy_shares(player, program).first
+
+      expect(action).to be_a(Engine::Action::ProgramDisable)
+      expect(action.reason).to eq('Cannot buy RAG from market')
+    end
   end
 end

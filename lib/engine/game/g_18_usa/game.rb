@@ -258,7 +258,9 @@ module Engine
 
           setup_train_roster
 
-          @subsidies = SUBSIDIES.dup
+          @subsidies = SUBSIDIES.map do |subsidy|
+            subsidy.merge(abilities: subsidy[:abilities].map { |ability| ability.transform_values(&:dup) })
+          end
           setup_resource_subsidy
           randomize_subsidies
         end
@@ -360,8 +362,7 @@ module Engine
 
         def setup_resource_subsidy
           subsidy = @subsidies.find { |s| s[:id] == 'S16' }
-          ability = subsidy[:abilities][0].dup
-          subsidy[:abilities][0] = ability
+          ability = subsidy[:abilities][0]
 
           resources = []
           if company_by_id('P24').closed?

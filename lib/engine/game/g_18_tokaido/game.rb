@@ -205,7 +205,7 @@ module Engine
 
         def game_trains
           if limited_express?
-            trains = G18Tokaido::Game::TRAINS.dup
+            trains = G18Tokaido::Game::TRAINS.map(&:dup)
             trains.map do |train|
               if train[:name] == 'D'
                 train[:price] = 1100

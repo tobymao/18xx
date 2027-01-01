@@ -2,6 +2,7 @@
 
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 require_relative 'map'
 require_relative 'entities'
 
@@ -12,6 +13,7 @@ module Engine
         include_meta(G18Texas::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
         BANK_CASH = 8_000
@@ -35,6 +37,8 @@ module Engine
           'SSW' => 60,
           'SAA' => 60,
         }.freeze
+
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
 
         MARKET = [
           %w[82 90 100 110 122 135 150 165 180 200 220 245 270 300 330 360 400],
@@ -192,6 +196,10 @@ module Engine
             Engine::Step::BuyTrain,
             G18Texas::Step::IssueShares,
           ], round_num: round_num)
+        end
+
+        def other_price_movements
+          [['Corporation floats', '1 ↑']]
         end
 
         def float_corporation(corporation)

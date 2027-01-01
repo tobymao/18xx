@@ -161,4 +161,41 @@ describe Engine::Game::G1822Africa::Game do
       expect(buy_train_step.buyable_trains(minor_4)).to include(train)
     end
   end
+
+  describe 'P14 (Gold Mine)' do
+    it 'places its own token without adding a station to the owning corporation or replacing another token' do
+      game = described_class.new(%w[a b c], seed: 1)
+      game.phase.next! until game.phase.name == '3'
+
+      ear = game.corporation_by_id('EAR')
+      war = game.corporation_by_id('WAR')
+      ear.owner = game.players[0]
+      ear.ipoed = true
+      ear.floated = true
+      ear.share_price = game.stock_market.par_prices.find { |price| price.price == 50 }
+      game.place_home_token(ear)
+      game.place_home_token(war)
+
+      gold_mine = game.company_by_id('P14')
+      gold_mine.owner = ear
+      ear.companies << gold_mine
+
+      city = game.hex_by_id('A7').tile.cities.first
+      city.remove_all_reservations!
+      war_token = city.tokens.compact.first
+      ear_tokens = ear.tokens.dup
+
+      game.instance_variable_set(:@round, game.send(:new_operating_round, 1))
+      game.round.goto_entity!(ear)
+      game.round.instance_variable_set(:@current_operator, ear)
+      game.round.process_action(Engine::Action::Pass.new(ear)) until game.round.active_step.respond_to?(:process_place_token)
+
+      game.process_action(Engine::Action::PlaceToken.new(gold_mine, city: city, tokener: ear))
+
+      expect(city.tokens.compact).to eq([game.gold_mine_token, war_token])
+      expect(war_token.corporation).to eq(war)
+      expect(ear.tokens).to eq(ear_tokens)
+      expect(gold_mine.closed?).to be true
+    end
+  end
 end

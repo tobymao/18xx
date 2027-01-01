@@ -24,6 +24,7 @@ module Engine
             pass!
             entity = current_entity
 
+            return if entity.share_price.type == :close
             return unless (owed = @game.pay_interest!(entity))
 
             # This case only occurs if the corporation can't pay all the interest.

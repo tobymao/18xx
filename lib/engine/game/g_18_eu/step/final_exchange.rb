@@ -10,58 +10,53 @@ module Engine
         class FinalExchange < Engine::Step::Base
           include MinorExchange
 
+          ACTIONS = %w[choose buy_shares].freeze
+
           def actions(entity)
-            return [] if entity.corporation?
-            return [] unless @round.players_history[entity].empty?
+            return [] if entity.corporation? || entity.player != current_entity
+            return [] unless @game.owns_any_minor?(current_entity)
 
-            actions = []
-            actions << 'pass' if can_pass?(entity)
-            actions << 'buy_shares' if can_merge?(entity)
-
-            actions
+            ACTIONS
           end
 
           def description
             'Exchange Connected Minors for a Share'
           end
 
-          def log_pass(entity)
-            @log << "#{entity.name} passes"
-          end
-
           def log_skip(entity)
             @log << "#{entity.name} has no valid actions and passes"
           end
 
-          def pass_description
-            'Discard Minor(s)'
-          end
-
           def round_state
-            {
-              pending_acquisition: nil,
-              players_history: Hash.new { |h2, k2| h2[k2] = [] },
-            }
-          end
-
-          def setup
-            @round.players_history[current_entity].clear
+            { pending_acquisition: nil }
           end
 
           def process_buy_shares(action)
-            entity = action.entity
-            exchange_minor(entity, action.bundle)
-            @round.players_history[entity.player] << action
+            exchange_minor(action.entity, action.bundle)
+            pass!
           end
 
-          def process_pass(_action)
-            @game.minors.dup.each do |minor|
-              next unless minor&.owner == current_entity
+          def process_choose(action)
+            minor = @game.minor_by_id(action.choice)
+            @log << "#{action.entity.name} discards Minor #{minor.name}"
+            merge_minor!(minor, nil, @game.bank)
+            pass!
+          end
 
-              merge_minor!(minor, nil, @game.bank)
-            end
+          def choices
+            discardable_minors(current_entity).to_h { |minor| [minor.id, minor.name] }
+          end
 
-            super
+          def choice_available?(entity)
+            !discardable_minors(entity).empty?
+          end
+
+          def choice_name
+            'Discard Minor'
+          end
+
+          def discardable_minors(entity)
+            @game.minors.select { |minor| minor.owner == entity && can_discard?(minor) }
           end
 
           def exchange_minor(minor, bundle)
@@ -75,20 +70,7 @@ module Engine
             merge_minor!(minor, corporation, source)
           end
 
-          def can_merge?(entity)
-            entity.minor? || @game.owns_any_minor?(entity)
-          end
-
-          def can_pass?(entity)
-            owned = @game.minors.select { |minor| minor.owner == entity }
-            return false if owned.empty?
-
-            owned.all? { |minor| can_discard?(minor) }
-          end
-
           def can_discard?(minor)
-            return true if @game.loading
-
             connected = connected_corporations(minor)
             return true if connected.empty?
 

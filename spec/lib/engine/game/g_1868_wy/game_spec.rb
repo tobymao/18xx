@@ -103,6 +103,59 @@ describe Engine::Game::G1868WY::Game do
   end
 
   describe 144_719 do
+    describe 'Ames Brothers private' do
+      it 'does not let the owner buy the reserved UP share for cash' do
+        game = fixture_at_action(39, clear_cache: true)
+        player = game.company_by_id('P11').owner
+        player.set_cash(200, game.bank)
+
+        game.process_action(Engine::Action::BuyShares.new(player, shares: game.up_double_share))
+
+        expect(game.exception.message).to eq('Cannot buy a share of UP')
+      end
+
+      it 'exchanges the private for the double share and lets the owner sell it' do
+        game = fixture_at_action(39, clear_cache: true)
+        company = game.company_by_id('P11')
+        player = company.owner
+        cash = game.union_pacific.cash
+
+        game.process_action(Engine::Action::BuyShares.new(company, shares: game.up_double_share))
+        game.maybe_raise!
+
+        expect(company).to be_closed
+        expect(game.union_pacific.cash).to eq(cash + (2 * game.union_pacific.share_price.price))
+        expect(player.shares_of(game.union_pacific)).to contain_exactly(game.up_double_share)
+        expect(game.active_step.actions(player)).to include('sell_shares')
+      end
+
+      it 'does not exchange the private for any other share' do
+        game = fixture_at_action(39, clear_cache: true)
+        company = game.company_by_id('P11')
+        share = game.union_pacific.ipo_shares.find(&:buyable)
+
+        game.process_action(Engine::Action::BuyShares.new(company, shares: share))
+
+        expect(game.exception.message).to eq('Cannot exchange P11 for UP')
+      end
+
+      it 'disables auto buy when the owner cannot buy the reserved UP share' do
+        game = fixture_at_action(39, clear_cache: true)
+        player = game.company_by_id('P11').owner
+        program = Engine::Action::ProgramBuyShares.new(
+          player,
+          corporation: game.union_pacific,
+          until_condition: 1,
+          sources: [:ipo]
+        )
+
+        action = game.round.active_step.activate_program_buy_shares(player, program).first
+
+        expect(action).to be_a(Engine::Action::ProgramDisable)
+        expect(action.reason).to eq('Cannot buy UP from Treasury')
+      end
+    end
+
     describe 'Ames Brothers double share' do
       def dump_up_presidency(game)
         3.times { game.process_action(Engine::Action::Pass.new(game.current_entity)) }

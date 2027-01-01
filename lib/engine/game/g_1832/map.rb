@@ -49,8 +49,16 @@ module Engine
           # yellow
           '1' => 1,
           '2' => 1,
-          '3' => 3,
-          '4' => 4,
+          '3' => {
+            'count' => 3,
+            'color' => 'yellow',
+            'code' => 'town=revenue:10,to_city:1;path=a:0,b:_0;path=a:_0,b:1',
+          },
+          '4' => {
+            'count' => 4,
+            'color' => 'yellow',
+            'code' => 'town=revenue:10,to_city:1;path=a:0,b:_0;path=a:_0,b:3',
+          },
           '5' => 2,
           '6' => 2,
           '7' => 7,
@@ -59,7 +67,11 @@ module Engine
           '55' => 1,
           '56' => 1,
           '57' => 5,
-          '58' => 4,
+          '58' => {
+            'count' => 4,
+            'color' => 'yellow',
+            'code' => 'town=revenue:10,to_city:1;path=a:0,b:_0;path=a:_0,b:2',
+          },
           '69' => 1,
           # green
           '14' => 4,
