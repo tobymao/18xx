@@ -5,7 +5,7 @@ module ChatMentions
 
   def self.mentioned_users(message, users)
     names = [EVERYONE, *users.map(&:name)].sort_by { |name| -name.size }
-    mention = /@(#{Regexp.union(names).source})/i
+    mention = /@(#{Regexp.union(names).source})(?![[:word:]])/i
     mentioned = message.scan(mention).flatten.map(&:downcase)
     return users if mentioned.include?(EVERYONE)
 

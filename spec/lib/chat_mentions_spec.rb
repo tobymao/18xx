@@ -17,6 +17,11 @@ describe ChatMentions do
     '@allen' => ['allen'],
     '@J.R. (x)' => ['J.R. (x)'],
     '@JxR. (x)' => [],
+    '@John Smithers' => ['John'],
+    '@Johnny' => [],
+    '@John_2' => [],
+    '@Johné' => [],
+    '@Allison' => [],
   }.each do |message, mentioned|
     it "finds #{mentioned.empty? ? 'nobody' : mentioned.join(' and ')} in '#{message}'" do
       expect(described_class.mentioned_users(message, users).map(&:name)).to eq(mentioned)
