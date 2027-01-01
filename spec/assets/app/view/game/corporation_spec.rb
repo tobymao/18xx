@@ -33,6 +33,17 @@ describe View::Game::Corporation do
     expect(rendered).not_to include('SC')
   end
 
+  describe '#render_abilities' do
+    it 'lets a long description wrap instead of cutting it off' do
+      description = 'Commodities: GOLD COTTON JEWELRY TEA SPICES ORE'
+      ability = Engine::Ability::Description.new(type: 'description', description: description)
+
+      component.render_abilities([ability])
+
+      expect(component).to have_received(:h).with(:div, anything, description)
+    end
+  end
+
   describe '#render_revenue_history' do
     def record_run(routes, kind, revenue)
       action = Engine::Action::Dividend.new(corporation, kind: kind)
