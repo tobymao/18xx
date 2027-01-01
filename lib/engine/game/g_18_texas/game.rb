@@ -188,8 +188,8 @@ module Engine
             Engine::Step::Bankrupt,
             G18Texas::Step::SpecialTrack,
             Engine::Step::SpecialToken,
-            Engine::Step::Track,
-            Engine::Step::Token,
+            G18Texas::Step::Track,
+            G18Texas::Step::Token,
             Engine::Step::Route,
             G18Texas::Step::Dividend,
             G18Texas::Step::DiscardTrain,
@@ -242,19 +242,34 @@ module Engine
         end
 
         def ability_right_time?(ability, time, on_phase, passive_ok, strict_time)
-          return false if %i[teleport tile_lay].include?(ability.type) && !%w[3 4].include?(@phase.name)
+          return false if %i[tile_lay token].include?(ability.type) && !%w[3 4].include?(@phase.name)
 
           super
         end
 
-        def token_owner(entity)
-          if entity.company? && entity.owner&.player?
-            @round.teleport_tokener
-          elsif entity.company?
-            entity.owner
-          else
-            entity
+        def ability_usable?(ability)
+          return super unless ability.type == :token
+          return false unless (corporation = token_owner(ability.owner))
+
+          ability.hexes.any? { |hex_id| hex_by_id(hex_id).tile.cities.any? { |city| city.tokenable?(corporation) } }
+        end
+
+        def remove_private_ability!(type, hex, reason)
+          @companies.each do |company|
+            ability = company.all_abilities.find { |a| a.type == type && a.hexes.include?(hex.id) }
+            next unless ability
+
+            company.remove_ability(ability)
+            @log << "#{company.name} loses its #{ability.type.to_s.tr('_', ' ')} ability, as #{reason}"
           end
+        end
+
+        def token_owner(entity)
+          return entity unless entity&.company?
+          return entity.owner unless entity.owner&.player?
+
+          operator = @round.current_operator if @round.operating?
+          operator if operator&.owner == entity.owner
         end
       end
     end
