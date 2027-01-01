@@ -58,6 +58,10 @@ module Engine
             true
           end
 
+          def show_corporations?
+            true
+          end
+
           def show_map?
             true
           end

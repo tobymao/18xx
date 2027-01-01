@@ -236,6 +236,10 @@ TEST_CASES = [
   ['1837',
    '1837_game_end_bank',
    [[821, 'exchange_round', 'Exchange Round before Operating Round 8.2']]],
+  ['18 India',
+   '18India_game_end_bank',
+   [[0, 'hand_selection', ['Select 6 Certificates for your starting hand', 'Commodities: ']],
+    [4, 'draft', ['Draft Certificates', 'Commodities: ']]]],
 ].freeze
 
 AUTO_ACTIONS_TEST_CASES = [

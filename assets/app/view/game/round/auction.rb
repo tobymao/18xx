@@ -49,6 +49,7 @@ module View
               render_par_corporations,
               render_tile_laying_corporations,
               render_players,
+              *render_all_corporations,
               render_map,
               render_stock_market,
             ].compact)
@@ -402,6 +403,12 @@ module View
             corporations << h(:div, props, children)
           end
           h(:div, props, corporations)
+        end
+
+        def render_all_corporations
+          return [] if !@step.respond_to?(:show_corporations?) || !@step.show_corporations?
+
+          @game.sorted_corporations.map { |corporation| h(Corporation, corporation: corporation, selectable: false) }
         end
 
         def render_ipo_input

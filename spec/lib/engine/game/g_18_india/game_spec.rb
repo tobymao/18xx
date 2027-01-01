@@ -12,6 +12,14 @@ describe Engine::Game::G18India::Game do
     double('stop', tile: tile)
   end
 
+  describe '18India_game_end_bank' do
+    it 'labels reserved shares as player hands only once the draft is over' do
+      expect(fixture_at_action(0).ipo_reserved_name).to eq('Hands & Draft')
+      expect(fixture_at_action(32).ipo_reserved_name).to eq('Hands & Draft')
+      expect(fixture_at_action(33).ipo_reserved_name).to eq('Player Hands')
+    end
+  end
+
   describe '#variable_value_city_revenue' do
     let(:kolkata) { double('stop', tile: double('tile', location_name: 'KOLKATA', color: :green), revenue_to_render: 40) }
     let(:haldia) { game.hex_by_id('P19').tile.towns.first }

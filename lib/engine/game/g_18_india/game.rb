@@ -191,7 +191,7 @@ module Engine
         end
 
         def ipo_reserved_name(_entity = nil)
-          'Player Hands'
+          @draft_finished ? 'Player Hands' : 'Hands & Draft'
         end
 
         # class to serve as a shareholder for the IPO Pool

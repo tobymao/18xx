@@ -46,6 +46,10 @@ module Engine
             true
           end
 
+          def show_corporations?
+            true
+          end
+
           def tiered_auction_companies
             @companies.group_by(&:type).values
           end
