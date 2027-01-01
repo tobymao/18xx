@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
+require 'cgi'
+
 # Helpers for safely embedding data into the HTML we render server-side in
-# api.rb. Both guard the same page (the inline bootstrap <script> and its
-# surrounding tags) against injection, from two different inputs.
+# api.rb, guarding the inline bootstrap script, its surrounding tags, and
+# theme colors against injection.
 module HtmlSafe
   module_function
 
@@ -36,5 +38,26 @@ module HtmlSafe
 
   def safe_pin(pin)
     pin.to_s.match?(PIN_FORMAT) ? pin.to_s : nil
+  end
+
+  COLOR_FORMAT = /\A#\h{6}\z/.freeze
+
+  def safe_color(color)
+    color = color.to_s
+    color.match?(COLOR_FORMAT) ? color : nil
+  end
+
+  def theme_style_attr(user)
+    settings = user && user[:settings]
+    return '' unless settings
+
+    bg = safe_color(settings['bg'])
+    font = safe_color(settings['font'])
+    declarations = []
+    declarations << "--bg: #{bg}" if bg
+    declarations << "--font: #{font}" if font
+    return '' if declarations.empty?
+
+    %( style="#{CGI.escapeHTML(declarations.join('; '))}")
   end
 end

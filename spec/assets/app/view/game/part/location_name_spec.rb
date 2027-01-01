@@ -32,8 +32,10 @@ module View
         describe '#preferred_render_locations' do
           let(:name) { "Melville & Fort Qu'Appelle" }
 
-          def location_name_for(code, rotation: 0)
-            tile = Engine::Tile.from_code('2', :yellow, code, location_name: name)
+          def location_name_for(code, rotation: 0, name: self.name, location_name_locs: nil)
+            opts = { location_name: name }
+            opts[:location_name_locs] = location_name_locs if location_name_locs
+            tile = Engine::Tile.from_code('2', :yellow, code, **opts)
             Engine::Hex.new('I11', layout: :flat, location_name: name, tile: tile)
             tile.rotate!(rotation)
             component = described_class.new(nil, tile: tile, region_use: {})
@@ -60,6 +62,15 @@ module View
             component = location_name_for(two_towns, rotation: 2)
             locations = component.preferred_render_locations
             expect(locations).to include(component.send(:l_up40), component.send(:l_down40))
+          end
+
+          it 'uses a configured location name position for the tile rotation' do
+            code = 'city=revenue:30;city=revenue:30,slots:2;path=a:0,b:_1;path=a:1,b:_1;path=a:2,b:_0;path=a:3,b:_0'
+            component = location_name_for(code, name: 'Montréal', location_name_locs: { 0 => :center })
+            expect(component.preferred_render_locations).to eq([component.send(:l_center)])
+
+            component = location_name_for(code, rotation: 5, name: 'Montréal', location_name_locs: { 5 => :top })
+            expect(component.preferred_render_locations).to eq([component.send(:l_top)])
           end
         end
       end

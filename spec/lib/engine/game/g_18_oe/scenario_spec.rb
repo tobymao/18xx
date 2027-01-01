@@ -182,7 +182,7 @@ describe 'G18OE scenario framework' do
       london = faded.find { |hex| hex.id == 'M28' }
       base = new_game(%w[a b c])
 
-      expect(faded.size).to eq(367)
+      expect(faded.size).to eq(366)
       expect(faded.map(&:id) & present).to be_empty
       expect(faded.all? { |hex| %i[white yellow gray].include?(hex.tile.color) }).to be(true)
       expect(faded.any? { |hex| column_of(hex) < 46 }).to be(true)

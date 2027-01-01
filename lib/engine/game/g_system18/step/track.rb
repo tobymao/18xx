@@ -21,6 +21,12 @@ module Engine
             @game.modify_tile_lay(entity, action)
           end
 
+          def potential_tiles(entity, hex)
+            return super unless get_tile_lay(entity)&.dig(:lay_replaced)
+
+            super.select { |tile| tile == @round.last_old_tile }
+          end
+
           def lay_tile_action(action, entity: nil, spender: nil)
             @game.pre_lay_tile_action(action, entity, get_tile_lay(action.entity))
 
@@ -31,6 +37,7 @@ module Engine
             super.merge(
               {
                 last_old_tile: nil,
+                replaced_yellow_tile_run_out: false,
               }
             )
           end
@@ -38,6 +45,7 @@ module Engine
           def setup
             super
             @round.last_old_tile = nil
+            @round.replaced_yellow_tile_run_out = false
           end
         end
       end

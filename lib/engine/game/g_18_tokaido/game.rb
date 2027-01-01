@@ -2,6 +2,7 @@
 
 require_relative '../base'
 require_relative '../company_price_up_to_face'
+require_relative '../price_movement_chart'
 require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
@@ -22,6 +23,7 @@ module Engine
         include Tiles
 
         include CompanyPriceUpToFace
+        include PriceMovementChart
 
         attr_reader :drafted_companies
 
@@ -203,7 +205,7 @@ module Engine
 
         def game_trains
           if limited_express?
-            trains = G18Tokaido::Game::TRAINS.dup
+            trains = G18Tokaido::Game::TRAINS.map(&:dup)
             trains.map do |train|
               if train[:name] == 'D'
                 train[:price] = 1100

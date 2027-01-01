@@ -69,6 +69,60 @@ module Engine
             available_hex(entity, token.city.hex) && pending_corporations.include?(token.corporation)
           end
 
+          def help
+            target = pending_removal[:target]
+            return '' unless target
+
+            corpa, corpb = pending_corporations
+            if pending_oo
+              return "#{corpa.name} and #{corpb.name} both have a token in #{pending_hexes.first.location_name}. " \
+                     'Click the one to remove.'
+            end
+
+            duplicates = pending_removal[:duplicate_hexes]
+            board_a, charter_a = token_counts(corpa)
+            board_b, charter_b = token_counts(corpb)
+            charter_b -= duplicates.size
+            board = board_a + board_b
+            total = board + charter_a + charter_b
+            keep = @game.merger_token_limit(total)
+
+            lines = duplicates.map { |hex| "Both had a token in #{hex.location_name || hex.id}, so one was removed." }
+            lines << "#{token_line(corpa, board_a, charter_a)}."
+            lines << "#{token_line(corpb, board_b, charter_b)}."
+            limit = ", but can keep only #{keep}" if total > keep
+            lines << "#{token_line(target, board, total - board, limit)}."
+            lines.concat(choice_lines(board, total, keep))
+          end
+
+          def token_counts(corporation)
+            board = corporation.tokens.count(&:used)
+            [board, corporation.tokens.size - board]
+          end
+
+          def token_line(corporation, board, charter, limit = nil)
+            total = board + charter
+            "#{corporation.name} has #{total} #{@game.token_word(total)}#{limit}: " \
+              "#{board.zero? ? 'none' : board} on the board and #{charter.zero? ? 'none' : charter} on its charter"
+          end
+
+          def choice_lines(board, total, keep)
+            required = pending_min - pending_count
+            if required.positive?
+              pronoun = required == 1 ? 'it' : 'them'
+              return ["Click at least #{required} #{@game.token_word(required)} on the map to remove #{pronoun} from the game."]
+            end
+
+            if total > keep
+              from_charter = " and #{keep - board} from the charter" if keep > board
+              pass_line = "- Click Pass to keep the #{board} on the board#{from_charter}."
+              instead = ' and keep one from the charter instead'
+            else
+              pass_line = "- Click Pass to keep all #{keep}."
+            end
+            ['You can:', pass_line, "- Click a token on the map to remove it from the game#{instead}."]
+          end
+
           def pass!
             super
             return unless active?

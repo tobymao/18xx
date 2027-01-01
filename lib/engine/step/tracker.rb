@@ -264,7 +264,7 @@ module Engine
           tokens.each do |token|
             actor = case @game.class::TOKEN_PLACEMENT_ON_TILE_LAY_ENTITY
                     when :current_operator
-                      entity.company? ? entity.owner : entity
+                      @game.token_owner(entity)
                     when :owner
                       token.corporation
                     end
@@ -491,9 +491,11 @@ module Engine
       def ability_blocking_hex(entity, hex)
         (@game.companies + @game.minors + @game.corporations).each do |company|
           next if company.closed? || company == entity
-          next unless (ability = @game.abilities(company, :blocks_hexes))
+          next unless (abilities = @game.abilities(company, :blocks_hexes))
 
-          return ability if @game.hex_blocked_by_ability?(entity, ability, hex)
+          Array(abilities).each do |ability|
+            return ability if @game.hex_blocked_by_ability?(entity, ability, hex)
+          end
         end
 
         nil

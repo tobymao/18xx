@@ -32,7 +32,7 @@ class Api
               when game.max_players then 'Game Full'
               when game.min_players then 'Minimum player count reached'
               end
-            publish_turn([game.user_id], game, r.base_url, type, true) if type
+            publish_turn([game.user_id], game, base_url, type, true) if type
 
             game.to_h
           end
@@ -72,7 +72,7 @@ class Api
               halt(403, 'You can only send messages as yourself')
             end
 
-            acting, action = nil
+            acting, action, response_action = nil
 
             DB.with_advisory_lock(:action_lock, game.id) do
               if game.settings['pin']
@@ -85,9 +85,13 @@ class Api
                   game: game,
                   user: user,
                   action_id: action_id,
-                  action: r.params,
+                  action: with_received_time(r.params),
                 ).to_h
-                action.delete('id') if action['type'] == 'message'
+                response_action = action
+                if action['type'] == 'message'
+                  action = action.dup
+                  action.delete('id')
+                end
 
                 active_players = meta['active_players']
                 acting = users.select { |u| active_players.include?(u.id) || active_players.include?(u.name) }
@@ -118,20 +122,21 @@ class Api
                 game.save
               else
                 engine = Engine::Game.load(game, actions: actions_h(game))
-                prev = acting_users(engine, users)
+                prev = game.acting_users(engine, users)
 
                 r.params['user'] = user.id
 
-                engine = engine.process_action(r.params, validate_auto_actions: true)
+                engine = engine.process_action(with_received_time(r.params), validate_auto_actions: true)
                 halt(500, "Illegal action: #{engine.exception}") if engine.exception
                 action = engine.raw_actions.last.to_h
 
-                Action.create(
+                action = Action.create(
                   game: game,
                   user: user,
                   action_id: action['id'],
                   action: action,
-                )
+                ).to_h
+                response_action = action
 
                 acting = set_game_state(game, engine, users) - prev
               end
@@ -154,10 +159,10 @@ class Api
                 ['Your Turn', acting.map(&:id), false]
               end
 
-            publish_turn(user_ids, game, r.base_url, type, force) unless user_ids.empty?
+            publish_turn(user_ids, game, base_url, type, force) unless user_ids.empty?
             publish("/game/#{game.id}", **action)
 
-            game.to_h
+            game.to_h.merge(action: response_action)
           end
 
           not_authorized! unless game.user_id == user.id
@@ -176,7 +181,7 @@ class Api
               halt(400, 'Player count not supported') unless game.players.size.between?(*engine.class::PLAYER_RANGE)
 
               acting = set_game_state(game, engine, game.ordered_players)
-              publish_turn(acting.map(&:id), game, r.base_url, 'Your turn', false)
+              publish_turn(acting.map(&:id), game, base_url, 'Your turn', false)
 
               game.to_h
             end
@@ -212,6 +217,13 @@ class Api
         # POST '/api/game'
         r.is do
           title = r.params['title']
+          halt(400, 'Invalid title') unless (meta = Engine::GAME_META_BY_TITLE[title])
+
+          min_players = r.params['min_players'].to_i
+          max_players = r.params['max_players'].to_i
+          range = meta::PLAYER_RANGE
+          valid_counts = range.first <= min_players && min_players <= max_players && max_players <= range.last
+          halt(400, 'Invalid player count') unless valid_counts
 
           seed = r.params['seed']
           if seed
@@ -222,8 +234,8 @@ class Api
           params = {
             user: user,
             description: r.params['description'],
-            min_players: r.params['min_players'],
-            max_players: r.params['max_players'],
+            min_players: min_players,
+            max_players: max_players,
             settings: {
               seed: (seed || Random.new_seed) % (2**31),
               player_order: r.params['player_order'],
@@ -249,6 +261,14 @@ class Api
     game.actions(reload: true).map(&:to_h)
   end
 
+  def with_received_time(action, now = Time.now.to_i)
+    stamped = action.merge('created_at' => now)
+    if (auto_actions = stamped['auto_actions'])
+      stamped['auto_actions'] = auto_actions.map { |auto_action| with_received_time(auto_action, now) }
+    end
+    stamped
+  end
+
   def with_unstarted_game(game, started_message)
     DB.with_advisory_lock(:action_lock, game.id) do
       game.refresh
@@ -265,11 +285,7 @@ class Api
   end
 
   def set_game_state(game, engine, users)
-    acting = acting_users(engine, users)
-
-    game.round = engine.round.name
-    game.turn = engine.turn
-    game.acting = acting.map(&:id)
+    acting = game.update_state_from_engine(engine, users)
 
     if engine.finished
       game.result = engine.result
@@ -285,11 +301,6 @@ class Api
 
     game.save
     acting
-  end
-
-  def acting_users(engine, users)
-    active_players = engine.active_players_id
-    users.select { |u| active_players.include?(u.id) }
   end
 
   def publish_turn(user_ids, game, url, type, force)

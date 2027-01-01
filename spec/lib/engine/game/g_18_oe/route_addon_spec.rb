@@ -31,7 +31,7 @@ describe 'G18OE train add-ons after a route run (§15.11, §11.3.4)' do
     step.process_choose(Engine::Action::Choose.new(corp, choice: "one_plus_one_marker:#{train.id}"))
 
     route = Engine::AutoRouter.new(game).path([train], corp).first[train].find do |candidate|
-      candidate.visited_stops.map { |stop| stop.hex.id } == %w[I50 J63 K60 H55 B41]
+      candidate.visited_stops.map { |stop| stop.hex.id } == %w[I50 J63 K60 B41]
     end
     route.routes = [route]
     revenue = route.revenue

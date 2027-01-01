@@ -815,6 +815,10 @@ module Engine
 
         def action_processed(_action); end
 
+        def close_corporations_in_close_cell!
+          nil
+        end
+
         def bank_sort(corporations)
           return super unless @round.operating?
 
@@ -1352,7 +1356,7 @@ module Engine
             corporation.trains << train
 
             # Before Italy is formed AHE can access the Lombardy-Venetia region
-            corporation.coordinates.concat(corporation_by_id('LV').coordinates) if national == 'AHE'
+            corporation.coordinates += corporation_by_id('LV').coordinates if national == 'AHE'
           end
 
           # Setup the infrastructure depot

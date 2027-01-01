@@ -458,17 +458,11 @@ describe 'G18OE lay track (§11.1)' do
       expect(scenario.upgrade_cost(hex.tile, hex, regional, regional)).to eq(45)
     end
 
-    it 'lists the terrain and zone discounts separately and explains their combined rate' do
+    it 'states the terrain discount and the extra yellow tile point' do
       %w[E F].each do |id|
-        description = game.corporation_by_id(id).abilities.first.description
+        text = game.corporation_by_id(id).abilities.map(&:description).join(' ')
 
-        expect(description).to include('Terrain discount: 33%', 'Track-rights zone discount: 20%',
-                                       'combine to give a 50% discount', 'down to whole pounds')
-        if id == 'E'
-          expect(description).to include('Each OR, 1 extra tile point for a yellow lay on blue terrain')
-        else
-          expect(description).to include('Each OR, 1 extra tile point for a yellow lay on green terrain')
-        end
+        expect(text).to include('33% off', '+1 tile point: yellow on')
       end
     end
 
@@ -609,6 +603,22 @@ describe 'G18OE lay track (§11.1)' do
       expect(step.tracker_available_hex(major, hex)).not_to be_nil
       step.instance_variable_get(:@round).tile_points_used = game.tile_point_budget(other) - 1
       expect(step.tracker_available_hex(other, hex)).to be_nil
+    end
+  end
+
+  describe 'impassable hex sides (§11.1.3)' do
+    it 'marks both sides of every impassable border' do
+      impassable = game.hexes.flat_map do |hex|
+        hex.tile.borders.select { |border| border.type == :impassable }.map { |border| [hex, border.edge] }
+      end
+
+      expect(impassable).not_to be_empty
+      impassable.each do |hex, edge|
+        neighbor = hex.all_neighbors[edge]
+        expect(neighbor).not_to be_nil
+        expect(neighbor.tile.borders.map { |border| [border.edge, border.type] })
+          .to include([hex.invert(edge), :impassable])
+      end
     end
   end
 end

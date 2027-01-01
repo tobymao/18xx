@@ -53,7 +53,7 @@ describe 'G18OE Spain-Italy scenario (PB 6.1, 6.1.3)' do
   end
 
   it 'assigns the hexes cut by the Balkan boundary and the Balkan red zones to the Balkan zone (PB 6.1.3)' do
-    expect(%w[S76 T75 V63 R77 AE72 W74].map { |id| game.region_for_hex(game.hex_by_id(id)) }).to all(eq('BAL'))
+    expect(%w[S76 U78 T75 V63 R77 AE72 W74].map { |id| game.region_for_hex(game.hex_by_id(id)) }).to all(eq('BAL'))
   end
 
   it 'treats Wien, Sankt-Peterburg, the Levant and Alexandria & Suez as Balkan red zones for the nationals (PB 6.1.3)' do

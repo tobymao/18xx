@@ -535,7 +535,7 @@ module Engine
             lnwr[:tokens] = [0, 0, 40, 100, 100, 100, 100]
             lnwr[:coordinates] = %w[T16 Q11]
             midland = corps.find { |corp| corp[:sym] == 'MR' }
-            midland[:abilities] << { type: 'blocks_hexes', owner_type: nil, hexes: ['R14'] }
+            midland[:abilities] += [{ type: 'blocks_hexes', owner_type: nil, hexes: ['R14'] }]
           end
           add_entities(corps, UNIT3_CORPORATIONS) if @units[3]
           add_entities(corps, R1_CORPORATIONS) if @regionals[1]
@@ -549,7 +549,7 @@ module Engine
           # Modify SECR / LBSC in variant DB2
           if @optional_rules.include?(:db2)
             secr = corps.find { |corp| corp[:sym] == 'SECR' }
-            secr[:abilities] << { type: 'blocks_hexes', owner_type: nil, hexes: ['W21'] }
+            secr[:abilities] += [{ type: 'blocks_hexes', owner_type: nil, hexes: ['W21'] }]
             lbsc = corps.find { |corp| corp[:sym] == 'LBSC' }
             lbsc[:abilities] = []
           end

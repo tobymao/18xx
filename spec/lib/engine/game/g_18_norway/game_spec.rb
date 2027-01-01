@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'engine/auto_router'
 
 describe Engine::Game::G18Norway::Game do
   describe '18_norway_buy_ship' do
@@ -182,6 +183,21 @@ describe Engine::Game::G18Norway::Game do
         bundle = Engine::ShareBundle.new(game.shares.select { |s| s.corporation == corporation && !s.president })
         expect { game.sell_shares_and_change_price(bundle) }.not_to raise_error
       end
+    end
+  end
+
+  describe '18Norway_game_end_bankrupt' do
+    it 'lets the auto-router run a ship, but not a train, with only a harbor token' do
+      game = fixture_at_action(188, clear_cache: true)
+      corporation = game.current_entity
+      harbor = game.hex_by_id('D15').tile.cities.first
+      harbor.place_token(corporation, corporation.next_token, free: true, extra_slot: true)
+      game.clear_graph_for_entity(corporation)
+      routes = Engine::AutoRouter.new(game).path(game.route_trains(corporation), corporation).first.values.flatten
+      without_city_token = routes.reject { |route| route.visited_stops.any? { |stop| stop.tokened_by?(corporation) } }
+
+      expect(routes.map { |route| route.train.name }.uniq).to contain_exactly('2', 'S3')
+      expect(without_city_token.map { |route| route.train.name }.uniq).to eq(['S3'])
     end
   end
 end

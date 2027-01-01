@@ -169,12 +169,12 @@ module Engine
           protected
 
           def add_bid(bid)
-            super
             corporation = bid.corporation
             entity = bid.entity
             price = bid.price
 
             @log << "#{name_with_player(entity)} bids #{@game.format_currency(price)} for #{corporation.name}"
+            super
 
             @bids[corporation] << bid
           end
