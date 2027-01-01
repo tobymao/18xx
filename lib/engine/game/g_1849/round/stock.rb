@@ -18,6 +18,17 @@ module Engine
             @game.moved_this_turn = []
             super
           end
+
+          def finished?
+            super && !active_step
+          end
+
+          def next_entity!
+            return if @finished_round
+
+            @finished_round = finished?
+            super
+          end
         end
       end
     end

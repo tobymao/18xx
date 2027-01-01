@@ -40,7 +40,7 @@ class Api
           user.settings['verified'] = false
           user.save
 
-          send_verification_email(user, r.base_url)
+          send_verification_email(user, base_url)
 
           {
             flash_opts: {
@@ -67,7 +67,7 @@ class Api
             'assets/app/mail/reset.rb',
             user: user.to_h,
             hash: user.reset_hashes[1],
-            base_url: r.base_url
+            base_url: base_url
           )
           # Remove once we verify email sends as expected
           Mail.send(user, '18xx.games Forgotten Password', html)
@@ -94,7 +94,7 @@ class Api
         r.is 'resend_verification' do
           verify_turnstile!
           user = User.by_email(r.params['email'].to_s)
-          send_verification_email(user, r.base_url) if user && !user.verified? && user.can_resend_verification?
+          send_verification_email(user, base_url) if user && !user.verified? && user.can_resend_verification?
           { result: true }
         end
 

@@ -21,6 +21,12 @@ module Engine
             super
           end
 
+          def action_is_shenanigan?(entity, other_entity, action, corporation, share_to_buy)
+            return false if action.is_a?(Engine::Action::BuyCompany)
+
+            super
+          end
+
           def auto_actions(entity)
             programmed_actions = super
             return programmed_actions if programmed_actions

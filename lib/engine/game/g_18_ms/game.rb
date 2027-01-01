@@ -288,7 +288,7 @@ module Engine
             G18MS::Step::BuyCompany,
             G18MS::Step::Track,
             G18MS::Step::Token,
-            Engine::Step::Route,
+            G18MS::Step::Route,
             Engine::Step::Dividend,
             Engine::Step::DiscardTrain,
             Engine::Step::SpecialBuyTrain,
@@ -365,22 +365,6 @@ module Engine
           str += ' + New Orleans' if hex_bonus_amount(route, route.stops).positive?
 
           str
-        end
-
-        def routes_revenue(routes)
-          return 0 if routes.empty?
-
-          if @round.round_num == 2
-            routes.first.corporation.trains.each do |t|
-              next unless t.name == "#{@turn}+"
-
-              # Trains that are going to be salvaged at the end of this OR
-              # cannot be sold when they have been run
-              t.buyable = false unless @optional_rules&.include?(:allow_buy_rusting)
-            end
-          end
-
-          super
         end
 
         def event_remove_tokens!

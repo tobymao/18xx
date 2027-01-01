@@ -88,6 +88,11 @@ TEST_CASES = [
   ['18TN',
    7818,
    [[nil, 'endgame', '18TN: Phase 8 - Operating Round 8.2 (of 3) - Game Over - Bank Broken']]],
+  ['18EU',
+   74_045,
+   [[502,
+     'final_exchange',
+     ['18EU: Phase 5 - FinalExchange Round 4', 'Discard Minor', '!!id="pass"']]]],
   ['18MS',
    14_375,
    [[nil, 'endgame', '18MS: Phase D - Operating Round 10 (of 10) - Game end after OR 10 - Game Over']]],
@@ -400,6 +405,31 @@ describe 'Assets' do
       expect(gray[icon_position, 1]).to eq('-35 -60.62')
     end
 
+    it 'renders a hex token with the simple logo when simple logos are enabled' do
+      script = <<~RUBY
+        # backtick_javascript: true
+        require_tree 'engine/game/g_18_usa'
+        `localStorage._data = {}`
+        `localStorage.getItem = function(key) { return localStorage._data[key] || null }`
+        `localStorage.setItem = function(key, value) { localStorage._data[key] = value }`
+        game = Engine::Game::G18USA::Game.new(%w[Alice Bob], id: 1, seed: 1)
+        corp = Engine::Corporation.new(sym: 'MP', name: 'Missouri Pacific', logo: '18_usa/MP',
+                                       simple_logo: '18_usa/MP.alt', tokens: [0], type: :normal)
+        hex = Engine::Hex.new('A27', layout: :flat, tile: Engine::Tile.from_code('X', :red, 'offboard=revenue:10'))
+        hex.x = 0
+        hex.y = 0
+        hex.place_token(Engine::Token.new(corp))
+        [false, true].map do |simple_logos|
+          Lib::Storage['simple_logos_18USA'] = simple_logos
+          View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+        end
+      RUBY
+      full_logo, simple_logo = subject.context(['18USA']).eval(Opal.compile(script))
+
+      expect(full_logo).to include('href="/logos/18_usa/MP.svg"')
+      expect(simple_logo).to include('href="/logos/18_usa/MP.alt.svg"')
+    end
+
     it 'keeps Montréal location names and upgrade costs clear on 1822CA tiles' do
       script = <<~RUBY
         require_tree 'engine/game/g_1822'
@@ -473,6 +503,22 @@ describe 'Assets' do
         expect(html).to include('translate(-13 -13)"><g transform="translate(-44 31)">')
       end
       expect(htmls.last).to include('translate(-13 -13)"><g transform="translate(60 0)">')
+    end
+
+    it 'keeps the 18ESP L96 mine symbol clear of the revenue circle' do
+      script = <<~RUBY
+        require_tree 'engine/game/g_18_esp'
+        game = Engine::Game::G18ESP::Game.new(%w[Alice Bob Carol], id: 1, seed: 1)
+        tile = game.tile_by_id('L96-0').dup
+        hex = Engine::Hex.new('A1', layout: :flat, tile: tile)
+        View::Game::Hex.html(hex: hex, game: game, role: :tile_page)
+      RUBY
+      html = subject.context(['18ESP']).eval(Opal.compile(script))
+
+      expect(html).to include(
+        '<g transform="translate(20.09 11.6)"><g transform="rotate(390)">'\
+        '<g transform="translate(38 0) rotate(0)"><text class="tile__text" transform="scale(1.5), rotate(-390)">⚒'
+      )
     end
 
     it 'renders the 18OE map and market with a supported player count' do
@@ -780,6 +826,17 @@ describe 'Assets' do
       expect(render(app_route: '/game/1#spreadsheet', **needs)).to include('Value')
       expect(render(app_route: '/game/1#tools', **needs)).to include('Clone Game')
       expect(render(app_route: '/game/1#auto', **needs)).to include('Auto Actions')
+    end
+
+    it 'shows each player their own certificate limit in the spreadsheet' do
+      fixture = JSON.parse(File.read('public/fixtures/1835/swap_to.json'))
+      data = fixture.merge('actions' => fixture['actions'].take_while { |action| action['id'] <= 678 })
+      html = render(titles: [fixture['title']], app_route: '/game/1#spreadsheet',
+                    game_data: data, user: { 'id' => 1, 'name' => 'Player 1', 'settings' => { 'consent' => true } })
+
+      certs_row = html[%r{<tr[^>]*><th class="left">Certs.*?</tr>}]
+      expect(certs_row).to include('>Certs<', '14/20', '20/21', '16/20')
+      expect(certs_row).not_to include('Certs/19', 'color: red')
     end
 
     it 'shows remaining track rights and removed regionals in the first 18OE stock round' do

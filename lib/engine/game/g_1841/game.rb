@@ -1371,10 +1371,10 @@ module Engine
           tp = total_percent(entity, @merger_corpa, @merger_corpb)
           pres_share = @merger_target.shares_of(@merger_target).find(&:president)
           if @merger_state == :exchange_pass1
-            if tp >= 40 || !pres_share || !entity.player? || !afford_upgrade_to_pres?(entity, tp, @merger_target)
+            if tp >= 40 || !pres_share || !entity.player || !afford_upgrade_to_pres?(entity, tp, @merger_target)
               merger_do_exchange(:no)
             else
-              # ask to see if the player wants to upgrade to president's share
+              # ask to see if the shareholder wants to upgrade to the president's share
               @round.pending_options << {
                 title: @merger_title,
                 entity: entity,
@@ -1391,7 +1391,7 @@ module Engine
             current_shares = entity.shares_of(@merger_target)
 
             options = [:cash]
-            options << :pres if entity.player? && pres_share && afford_upgrade_to_pres?(entity, tp, @merger_target)
+            options << :pres if entity.player && pres_share && afford_upgrade_to_pres?(entity, tp, @merger_target)
             options << :full if entity.player && normal_share && afford_upgrade_to_full?(entity, @merger_target)
             if entity.player && !normal_share && pres_share && !current_shares.empty? &&
                 afford_upgrade_to_full?(entity, @merger_target)
@@ -1424,8 +1424,8 @@ module Engine
           share_list = (entity.shares_of(@merger_corpa) + entity.shares_of(@merger_corpb)).sort_by(&:percent).reverse
           tp = total_percent(entity, @merger_corpa, @merger_corpb)
           if tp > 10
-            # player/corp has at least one pair of shares. Answer indicates whether the player
-            # wants to upgrade to a president's share (always no for corps)
+            # shareholder has at least one pair of shares. Answer indicates whether they
+            # want to upgrade to a president's share
 
             if answer == :pres
               # upgrade to president's share
@@ -2160,12 +2160,9 @@ module Engine
             return
           end
 
-          # IRSFF pres cert is in share pool - move both newa and newb pres cert to share pool
           @share_pool.transfer_shares(presa.to_bundle, @share_pool, allow_president_change: true)
-          @share_pool.transfer_shares(presa.to_bundle, @share_pool, allow_president_change: true)
-
-          # by definition, no one else has a pair of IRSFF shares, so go to single share exchange
-          secession_exchange_singles
+          simple_transfer_share(@share_pool.shares_of(old).find(&:president), old)
+          secession_exchange_pairs(newb)
         end
 
         # build a list of stockholders that own percent shares of the old company
@@ -2396,11 +2393,17 @@ module Engine
           return secession_finish if version == 1
 
           @secession_state = :tokens
+          update_frozen!
           @secession_tokens_corp = @secession_newa
           secession_tokens
         end
 
         def secession_tokens
+          if frozen?(@secession_tokens_corp)
+            @log << "#{@secession_tokens_corp.name} is frozen and cannot buy additional tokens"
+            return secession_tokens_next
+          end
+
           token_cnt = @secession_tokens_corp.tokens.size
           if token_cnt == 5 || @secession_tokens_corp.cash < SECESSION_OPT_TOKEN_COST
             @log << "#{@secession_tokens_corp.name} cannot buy additional tokens"
@@ -2411,8 +2414,7 @@ module Engine
           max = [(@secession_tokens_corp.cash / SECESSION_OPT_TOKEN_COST).to_i, available].min
 
           @round.buy_tokens << {
-            entity: @secession_tokens_corp.player ? @secession_tokens_corp : @secession_decider,
-            corp: @secession_tokens_corp,
+            entity: @secession_tokens_corp,
             type: :secession,
             first_price: SECESSION_OPT_TOKEN_COST,
             price: SECESSION_OPT_TOKEN_COST,
