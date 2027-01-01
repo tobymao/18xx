@@ -70,6 +70,7 @@ module Engine
               @round.narrow_gauge_exchanged_by << action.entity.id
             end
             super
+            @game.depot.forget_train(action.exchange) if action.exchange
           end
 
           def sellable_bundle?(bundle)
