@@ -87,6 +87,22 @@ describe View::Game::HistoryControls do
       expect(links(cursor: 1)['<']).to eq(0)
     end
 
+    it 'steps back to the start of an earlier round, also when the last move started one' do
+      allow(game).to receive(:round_history).and_return([0, 4, 10])
+      expect(links['<<']).to eq(4)
+      expect(links(cursor: 10)['<<']).to eq(4)
+      expect(links(cursor: 4)['<<']).to eq(0)
+    end
+
+    it 'steps back to the last moves that worked in a broken game' do
+      allow(game).to receive_messages(exception: Engine::GameError.new('broken'), last_processed_action: 8,
+                                      last_game_action_id: 8, round_history: [0, 4])
+      [nil, 9, 10].each do |cursor|
+        expect(links(cursor: cursor)).to include('<<' => 4, '<' => 8)
+        expect(links(cursor: cursor)).not_to include('>')
+      end
+    end
+
     it 'includes moves submitted by an owner who is not playing' do
       actions[3]['user'] = 3
       expect(links(user_id: 3)[review]).to eq(4)

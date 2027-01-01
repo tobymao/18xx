@@ -25,10 +25,19 @@ module View
           h(RenameHotseat),
           *render_tools,
           h(AutoRouterSettings),
-          h(GameData, actions: @game.raw_actions.map(&:to_h)),
+          h(GameData, actions: playable_actions.map(&:to_h)),
           h(GameDetails),
           *help_links,
         ])
+      end
+
+      def playable_actions
+        return @game.raw_actions unless @game.exception
+
+        broken_index = @game.class.filtered_actions(@game.raw_actions).first.index do |action|
+          action && action['id'] > @game.last_processed_action
+        end
+        @game.raw_actions.take(broken_index || @game.raw_actions.size)
       end
 
       def player_notification

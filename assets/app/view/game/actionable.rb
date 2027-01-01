@@ -5,6 +5,7 @@
 require 'game_manager'
 require 'lib/params'
 require 'lib/storage'
+require 'view/link'
 
 module View
   module Game
@@ -209,7 +210,7 @@ module View
             textDecoration: 'none',
             **style_extra,
           },
-          class: "#hist_#{hotkey}",
+          class: hotkey ? "#hist_#{hotkey}" : '',
         }
         props[:class] += '.button_link' if as_button
 
