@@ -28,7 +28,7 @@ module Engine
 
         def dividend_step
           game.instance_variable_set(:@round, game.operating_round(1))
-          game.round.steps.find { |step| step.is_a?(GFrost1831::Step::Dividend) }
+          game.round.steps.find { |step| step.is_a?(Engine::Step::Dividend) }
         end
 
         it 'claims a first-to-arrive cell reached by a share sale' do

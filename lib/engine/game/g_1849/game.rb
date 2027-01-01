@@ -162,6 +162,7 @@ module Engine
         SELL_BUY_ORDER = :sell_buy
         SELL_MOVEMENT = :down_per_10
         POOL_SHARE_DROP = :down_block
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
 
         PLAYER_LOAN_INTEREST_RATE = 0
 
@@ -292,9 +293,7 @@ module Engine
         def price_movement_chart
           [
             ['Action', 'Share Price Change'],
-            ['Dividend 0 or withheld', '1 ←'],
-            ['Dividend < share price', 'none'],
-            ['Dividend ≥ share price', '1 →'],
+            *dividend_price_movements,
             ['Corporation sold out at end of SR', '1 ↑'],
             ['≥ 1 shares on market at end of SR', '1 ↓'],
             ['Each share sold', '1 ↓'],

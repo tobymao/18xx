@@ -32,7 +32,6 @@ require_relative 'step/special_choose'
 require_relative 'step/favor'
 require_relative 'step/buy_train'
 require_relative 'step/buy_cert'
-require_relative 'step/dividend'
 require_relative 'step/special_track'
 require_relative '../base'
 
@@ -56,6 +55,8 @@ module Engine
         MUST_SELL_IN_BLOCKS = false
 
         SELL_BUY_ORDER = :sell_buy
+
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
 
         EBUY_CAN_SELL_SHARES = false
 
@@ -1065,7 +1066,7 @@ module Engine
             GFrost1831::Step::Track,
             GFrost1831::Step::Token,
             Engine::Step::Route,
-            GFrost1831::Step::Dividend,
+            Engine::Step::Dividend,
             Engine::Step::DiscardTrain,
             GFrost1831::Step::BuyTrain,
             [Engine::Step::BuyCompany, { blocks: true }],
@@ -1127,9 +1128,7 @@ module Engine
         def price_movement_chart
           [
             %w[Condition Movement],
-            ['Dividends equal to or greater than the share price', '1 →'],
-            ['Dividends above £0 but lower than the share price', 'No change'],
-            ['Withholding dividends', '1 ←'],
+            *dividend_price_movements,
             ['Each share sold by a player', '1 ↓'],
             ['Sold Out at the end of the SR', '1 ↑'],
             ['Main Supporter of the Governing Faction during Turmoil', '1 →'],

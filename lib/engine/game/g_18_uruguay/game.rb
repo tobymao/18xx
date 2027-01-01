@@ -160,8 +160,10 @@ module Engine
         def price_movement_chart
           [
             ['Action', 'Share Price Change'],
-            ['Dividend 0 or withheld', '1 ←'],
-            ['Dividend paid', '1 →'],
+            *dividend_price_movements,
+            ['RPTLA in phase 2: any dividend or none', 'none'],
+            ['RPTLA from phase 3: dividend < share price', 'none'],
+            ['RPTLA from phase 3: dividend ≥ 2x share price', '2 →'],
             ['One or more shares sold (Except RPTLA)', '1 ↓'],
             ['Corporation sold out at end of SR', '1 ↑'],
           ]
