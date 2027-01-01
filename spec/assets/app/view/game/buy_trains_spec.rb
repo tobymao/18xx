@@ -52,7 +52,7 @@ describe View::Game::BuyTrains do
     end
     allow(component).to receive(:process_action) { |action| round.process_action(action) }
     allow(component).to receive(:store)
-    game.singleton_class.send(:public, :president_assisted_buy, :info_train_name, :info_train_price)
+    game.singleton_class.send(:public, :president_assisted_buy)
   end
 
   it 'names the selling railroad on an upgrade exchange line' do
@@ -109,7 +109,7 @@ describe View::Game::BuyTrains, 'an 1822 L to 2 exchange' do
       node
     end
     allow(component).to receive(:store)
-    game.singleton_class.send(:public, :president_assisted_buy, :info_train_name, :info_train_price)
+    game.singleton_class.send(:public, :president_assisted_buy)
   end
 
   it 'names no seller for the corporation own L' do
@@ -155,7 +155,7 @@ describe View::Game::BuyTrains, 'a forced conversion (§11.6.4)' do
       node
     end
     allow(component).to receive(:store)
-    game.singleton_class.send(:public, :president_assisted_buy, :info_train_name, :info_train_price)
+    game.singleton_class.send(:public, :president_assisted_buy)
   end
 
   it 'never offers bankruptcy for a major' do
@@ -202,11 +202,11 @@ describe View::Game::BuyTrains, 'a forced conversion (§11.6.4)' do
   end
 end
 
-describe View::Game::BuyTrains, 'train discounts' do
+describe View::Game::BuyTrains, 'in a saved game' do
   def load_game(fixture, at_action)
     data = JSON.parse(File.read("#{FIXTURES_DIR}/#{fixture}.json"))
     game = Engine::Game.load(data, at_action: at_action)
-    game.singleton_class.send(:public, :president_assisted_buy, :info_train_name, :info_train_price, :train_purchase_name)
+    game.singleton_class.send(:public, :president_assisted_buy, :train_purchase_name)
     game
   end
 
@@ -269,6 +269,29 @@ describe View::Game::BuyTrains, 'train discounts' do
       action = buy_first_depot_train(game, nil)
 
       expect([action.entity, action.price]).to eq([game.current_entity, 450])
+    end
+  end
+
+  context 'when showing the upcoming trains card' do
+    def rendered_tags(game, **needs)
+      component = described_class.new(nil, game: game, **needs)
+      tags = []
+      allow(component).to receive(:h) { |tag, *_| tags << tag }
+      allow(component).to receive(:store)
+      component.render
+      tags
+    end
+
+    it 'includes it in an operating round' do
+      expect(rendered_tags(load_game('1889/314', 23))).to include(View::Game::TrainSchedule)
+    end
+
+    it 'leaves it to the stock round page in a stock round' do
+      game = load_game('1877Venezuela/1877Venezuela_game_end_bankrupt', 13)
+      tags = rendered_tags(game, corporation: game.corporation_by_id('BPC'))
+
+      expect(tags).to include('div#buy_trains')
+      expect(tags).not_to include(View::Game::TrainSchedule)
     end
   end
 end

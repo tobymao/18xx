@@ -11,6 +11,8 @@ TEST_CASES = [
     [21, 'lay_track', '1889: Phase 2 - Operating Round 1.1 (of 1) - Lay/Upgrade Track'],
     [23, 'buy_train',
      ['KO must buy an available train',
+      'Upcoming Trains',
+      'rusts 2',
       '!!Player 1 must contribute']],
     [48, 'run_routes', '1889: Phase 2 - Operating Round 2.1 (of 1) - Run Routes'],
     [49, 'dividends', '1889: Phase 2 - Operating Round 2.1 (of 1) - Pay or Withhold Dividends'],
@@ -52,6 +54,7 @@ TEST_CASES = [
      ['1846: Phase I - Operating Round 1.1 (of 2) - Place a Token or Lay Track',
       # Minor charter stuff
       'Michigan Southern', 'Trains', '2', 'Cash', 'C15', '$60']],
+    [57, 'buy_train', ['1846: Phase I - Operating Round 1.1 (of 2) - Buy Trains', 'obsoletes 4, 3/5']],
     [74,
      'issue_shares',
      ['1846: Phase I - Operating Round 1.1 (of 2) - Place a Token or Lay Track',
@@ -236,6 +239,10 @@ TEST_CASES = [
   ['1837',
    '1837_game_end_bank',
    [[821, 'exchange_round', 'Exchange Round before Operating Round 8.2']]],
+  ['18CZ', 29_247, [[25, 'buy_train', ['4e rusts 2a, 2b', '4f rusts 2a, 2b', '4+4f rusts 2+2b, 2+2c']]]],
+  ['1836Jr56',
+   '1836jr56_game_end_bank',
+   [[404, 'borrow_train', ['may borrow an available train', 'Upcoming Trains', '!!Remaining Trains']]]],
 ].freeze
 
 AUTO_ACTIONS_TEST_CASES = [

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'view/game/actionable'
+require 'view/game/train_schedule'
 
 module View
   module Game
@@ -12,8 +13,6 @@ module View
         step = @game.round.active_step
         @corporation ||= step.current_entity
         @ability = @game.abilities(@selected_company, :borrow_train)
-
-        @depot = @game.depot
 
         available = step.borrowable_trains(@corporation)
         children = []
@@ -40,8 +39,7 @@ module View
           ])
         end
 
-        children << h(:h3, h3_props, 'Remaining Trains')
-        children << remaining_trains
+        children << h(TrainSchedule, game: @game)
 
         props = {
           style: {
@@ -65,31 +63,6 @@ module View
             h('button.no_margin', { on: { click: borrow_train } }, 'Borrow'),
           ]
         end
-      end
-
-      def remaining_trains
-        div_props = {
-          style: {
-            display: 'grid',
-            grid: 'auto / repeat(3, max-content)',
-            gap: '0 1rem',
-            justifyItems: 'right',
-          },
-        }
-
-        rows = @depot.upcoming.group_by(&:name).flat_map do |_, trains|
-          names_to_prices = trains.first.names_to_prices
-          [h(:div, names_to_prices.keys.join(', ')),
-           h(:div, names_to_prices.values.map { |p| @game.format_currency(p) }.join(', ')),
-           h(:div, trains.first.unlimited ? '∞' : trains.size)]
-        end
-
-        h(:div, div_props, [
-          h('div.bold', 'Train'),
-          h('div.bold', 'Cost'),
-          h('div.bold', 'Qty'),
-          *rows,
-        ])
       end
     end
   end

@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require 'lib/settings'
+require 'view/game/rust_schedule'
 
 module View
   module Game
     class TrainSchedule < Snabberb::Component
       include Lib::Settings
+      include RustSchedule
 
       needs :game
 
@@ -16,20 +18,18 @@ module View
         max_size == 1 ? '.right' : ''
       end
 
-      def rust_obsolete_schedule
-        rust_schedule = Hash.new { |h, k| h[k] = [] }
-        obsolete_schedule = Hash.new { |h, k| h[k] = [] }
-        @game.depot.trains.group_by(&:name).each do |_name, trains|
-          trains.first.variants.each do |name, train_variant|
-            Array(train_variant[:rusts_on]).each do |rusts_on|
-              rust_schedule[rusts_on].append(name) unless rust_schedule[rusts_on].include?(name)
-            end
-            Array(train_variant[:obsolete_on]).each do |obsolete_on|
-              obsolete_schedule[obsolete_on].append(name) unless obsolete_schedule[obsolete_on].include?(name)
-            end
+      def rusts_by_variant?(schedules)
+        triggers = schedules.values.flat_map(&:keys)
+        @game.depot.upcoming.any? { |train| train.variants.keys.drop(1).intersect?(triggers) }
+      end
+
+      def render_events(train, schedules, name_trigger)
+        train.variants.keys.flat_map do |trigger|
+          prefix = name_trigger && train.variants.size > 1 ? "#{trigger} " : ''
+          schedules.select { |_verb, schedule| schedule.key?(trigger) }.map do |verb, schedule|
+            h('div.left', "#{prefix}#{verb} #{schedule[trigger].join(', ')}")
           end
         end
-        [rust_schedule, obsolete_schedule]
       end
 
       def render
@@ -50,13 +50,13 @@ module View
         }
 
         rust_schedule, obsolete_schedule = rust_obsolete_schedule
+        schedules = { 'obsoletes' => obsolete_schedule, 'rusts' => rust_schedule }
+        name_trigger = rusts_by_variant?(schedules)
         trs = if @game.depot.upcoming.empty?
                 'No Upcoming Trains'
               else
-                @game.depot.upcoming.reject(&:reserved).group_by(&:name).map do |name, trains|
-                  events = []
-                  events << h('div.left', "obsoletes #{obsolete_schedule[name].join(', ')}") unless obsolete_schedule[name].empty?
-                  events << h('div.left', "rusts #{rust_schedule[name].join(', ')}") unless rust_schedule[name].empty?
+                @game.depot.upcoming.reject(&:reserved).group_by(&:name).map do |_name, trains|
+                  events = render_events(trains.first, schedules, name_trigger)
 
                   count_str = trains.first.unlimited ? 'Unlimited' : "×#{trains.size}"
 
