@@ -1,12 +1,10 @@
 x-rack: &rack
-  command: bash -c "bundle exec rake prod_up && bundle exec unicorn -c config/unicorn.rb"
+  command: bash -c "bundle exec rake prod_up && bundle exec pitchfork -c config/pitchfork.rb"
   image: 18xx_rack:prod
   environment:
     RACK_ENV: production
     DATABASE_URL: $DATABASE_URL
     ELASTIC_KEY: $ELASTIC_KEY
-    NEW_RELIC_LICENSE_KEY: $NEW_RELIC_LICENSE_KEY
-    NEW_RELIC_DISABLE_MIDDLEWARE_INSTRUMENTATION: 1
     SLACK_WEBHOOK_URL: $SLACK_WEBHOOK_URL
     TURNSTILE_SECRET: $TURNSTILE_SECRET
     # No RUBYOPT: --yjit. YJIT pins the method entries it compiles in its root

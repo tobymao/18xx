@@ -70,7 +70,6 @@ class Api < Roda
   plugin :json_parser
   plugin :halt
   plugin :cookies
-  plugin :new_relic if PRODUCTION
 
   unless PRODUCTION
     plugin :assets, {

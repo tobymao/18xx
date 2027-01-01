@@ -67,6 +67,14 @@ jobs:
     - name: Migrate the database
       run: |
         bundle exec rake dev_up
+    # the specs never start the web server, so check that it can answer a request
+    - name: Web server
+      env:
+        RACK_ENV: production
+        TURNSTILE_SECRET: unused
+      run: |
+        bundle exec pitchfork -c config/pitchfork.rb &
+        curl --fail --silent --show-error --output /dev/null --max-time 10 --retry 30 --retry-delay 1 --retry-max-time 60 --retry-connrefused http://localhost:9292/map/1889
     - name: RSpec
       run: |
         bundle exec rake spec_parallel
