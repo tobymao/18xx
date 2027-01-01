@@ -24,6 +24,8 @@ module Engine
                         entity == @game.angertalbahn))
 
             %i[tile_lay teleport].each do |type|
+              next if type == :teleport && teleport_token_pending?
+
               ability = @game.abilities(
                               entity,
                               type,
@@ -102,6 +104,10 @@ module Engine
           end
 
           private
+
+          def teleport_token_pending?
+            @round.teleported && !@round.teleported.tokens_by_type.empty?
+          end
 
           def lay_of_osterath_tile?(entity, hex, tile)
             hex.name == 'E8' && entity == @game.konzession_essen_osterath && tile == @game.osterath_tile
