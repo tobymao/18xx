@@ -6,16 +6,6 @@ require 'view/game/entity_list'
 
 describe View::Game::EntityOrder do
   let(:game) { Engine::Game::G18OE::Game.new(%w[a b c], seed: 1) }
-  let(:nodes) { [] }
-
-  def capture(component)
-    allow(component).to receive(:h) do |tag, props = {}, children = nil|
-      node = [tag, props, children]
-      nodes << node
-      node
-    end
-    component
-  end
 
   def concession_round!(owners)
     concessions = game.companies.select { |company| game.concession?(company) }.first(owners.size)
@@ -28,32 +18,68 @@ describe View::Game::EntityOrder do
     game.instance_variable_set(:@round, game.new_concession_round)
   end
 
-  def bold_names
-    component = capture(View::Game::EntityList.new(nil, game: game, round: game.round, **list_needs))
-    allow(component).to receive(:setting_for).and_return(nil)
-    component.render
-    nodes.select { |tag, _, _| tag == :li }
-      .select { |_, props, _| props[:style][:fontWeight] == 'bold' }
-      .map { |_, props, _| props[:key] }
+  def fixture_game(path, action)
+    game = Engine::Game.load(File.join(FIXTURES_DIR, path), at_action: action).maybe_raise!
+    game.singleton_class.send(:public, :corporation_size)
+    game
   end
 
-  def list_needs
-    order = capture(described_class.new(nil, round: game.round))
-    order.render
-    nodes.find { |tag, _, _| tag == View::Game::EntityList }[1].tap { nodes.clear }
+  def rendered(component, tag)
+    nodes = []
+    allow(component).to receive(:h) { |*node| node.tap { nodes << node } }
+    allow(component).to receive(:setting_for).and_return(nil)
+    component.render
+    nodes.select { |node| node[0] == tag }.map { |node| node[1] }
+  end
+
+  def lists
+    rendered(described_class.new(nil, round: game.round), View::Game::EntityList)
+  end
+
+  def bold_indexes(needs)
+    items = rendered(View::Game::EntityList.new(nil, game: game, **needs), :li)
+    items.each_index.select { |index| items[index][:style][:fontWeight] == 'bold' }
+  end
+
+  def bold_entities
+    lists.map { |needs| needs[:entities].values_at(*bold_indexes(needs)).map(&:name) }
   end
 
   it 'bolds only the current turn when a player has several turns in the order' do
     concession_round!(%w[a b a c])
     game.round.entity_index = 2
 
-    expect(bold_names).to eq(['entity_2'])
+    expect(bold_indexes(lists.last)).to eq([2])
   end
 
   it 'keeps the default highlighting when the order has no repeats' do
     concession_round!(%w[a b c])
 
-    expect(bold_names).to eq(['entity_0'])
-    expect(list_needs[:acting_index]).to be_nil
+    expect(bold_indexes(lists.last)).to eq([0])
+    expect(lists.last[:acting_index]).to be_nil
+  end
+
+  context 'with a 1870 connection run during another corporation\'s turn' do
+    let(:game) { fixture_game('1870/40469 white-to-yellow price protect allowed.json', 558) }
+
+    it 'bolds the operating corporation in the context list and the connecting one in the main list' do
+      expect(bold_entities).to eq([['TP'], ['MP']])
+    end
+  end
+
+  context 'with an 1893 optional train discard' do
+    let(:game) { fixture_game('1893/1893_game_end_bank.json', 112) }
+
+    it 'bolds the discarding corporation in the context list' do
+      expect(bold_entities.first).to eq(['AGV'])
+    end
+  end
+
+  context 'with a Rolling Stock acquisition round' do
+    let(:game) { fixture_game('RollingStock/108770.json', 103) }
+
+    it 'bolds every player who can act' do
+      expect(bold_entities).to eq([['Player 3', 'Player 1']])
+    end
   end
 end

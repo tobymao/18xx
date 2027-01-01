@@ -20,9 +20,7 @@ module View
           context_entities = @round.active_step.context_entities.dup
           active_context_entity = @round.active_step.active_context_entity
         end
-        if context_entities
-          children << h(EntityList, round: @round, entities: context_entities, acting_entity: active_context_entity)
-        end
+        children << h(EntityList, entities: context_entities, acting_entity: active_context_entity) if context_entities
 
         entities =
           if @round.active_step.respond_to?(:override_entities)
@@ -38,8 +36,8 @@ module View
                                               entities[@round.entity_index] == current &&
                                               entities.count(current) > 1
 
-        children << h(EntityList, round: @round, entities: entities, acting_entity: current,
-                                  acting_index: acting_index)
+        children << h(EntityList, entities: entities, acting_entity: current, acting_index: acting_index,
+                                  entities_on_turn: @round.entities_on_turn)
         h(:div, children)
       end
     end

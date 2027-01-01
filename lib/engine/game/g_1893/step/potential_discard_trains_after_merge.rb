@@ -65,7 +65,7 @@ module Engine
           end
 
           def active_context_entity
-            crowded_corps
+            crowded_corps.first
           end
 
           def override_entities
