@@ -92,9 +92,10 @@ module Engine
         active_step&.active_entities || []
       end
 
-      # TODO: This is deprecated
-      def can_act?(entity)
-        active_step&.current_entity == entity
+      def entities_on_turn
+        return active_entities if unordered?
+
+        [active_step&.current_entity].compact
       end
 
       def pass_description

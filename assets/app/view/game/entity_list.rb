@@ -10,11 +10,11 @@ module View
       include Lib::Settings
       include Lib::ProfileLink
 
-      needs :round
       needs :entities
       needs :user, default: nil, store: true
       needs :acting_entity, default: nil
       needs :acting_index, default: nil
+      needs :entities_on_turn, default: []
       needs :game, store: true
       needs :game_data, default: {}, store: true
 
@@ -50,7 +50,7 @@ module View
 
           style = entity_props[:style]
 
-          if acting || (!@acting_index && @round.can_act?(entity))
+          if acting || (!@acting_index && @entities_on_turn.include?(entity))
             style[:textDecoration] = 'underline'
             style[:fontSize] = '1.1rem'
             style[:fontWeight] = 'bold'
