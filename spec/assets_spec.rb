@@ -1488,11 +1488,21 @@ describe 'Assets' do
           expect(html).to include(str)
         end
       end
+      html
     end
 
     def render_game(jsonfile, action_count, string)
       data = JSON.parse(File.read(jsonfile))
       render_game_at_action(data, action_count, string)
+    end
+
+    it 'keeps past events and dims sold-out trains on the info tab' do
+      data = JSON.parse(File.read('public/fixtures/18NY/110841.json'))
+      trains_table = render_game_at_action(data, 932, [], '#info')[/<h3>Trains<.*?<h3>/m]
+
+      expect(trains_table).to match(%r{<tr style="color: ?rgba[^>]*><td>2H</td>})
+      expect(trains_table).to match(/<span class="nowrap" style="color: ?rgba[^>]*>40% to Float</)
+      expect(trains_table).to include('Corporations must have 40% of their shares sold to float')
     end
 
     TEST_CASES.each do |game, game_id, actions|

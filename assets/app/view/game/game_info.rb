@@ -183,10 +183,11 @@ module View
         rust_schedule, obsolete_schedule = rust_obsolete_schedule
 
         show_obsolete_schedule = obsolete_schedule.keys.any?
-        show_upgrade = @depot.upcoming.any? { |train| train.variants.any? { |_k, v| v['discount'] } }
+        show_upgrade = @depot.trains.any? { |train| train.variants.any? { |_k, v| v['discount'] } }
         show_salvage = @depot.trains.any?(&:salvage)
-        show_available = @depot.upcoming.any?(&:available_on)
-        events = []
+        show_available = @depot.trains.any?(&:available_on)
+        past_events = visible_events(@game.phase.fired_events)
+        upcoming_events = visible_events(@depot.upcoming.flat_map { |train| train.events.map { |event| [train, event] } })
 
         first_train = @depot.upcoming.first
 
@@ -212,29 +213,12 @@ module View
 
           names_to_prices = train.names_to_prices
 
-          event_text = []
-          remaining.each do |train2|
-            train2.events.each do |event|
-              event_name = event['type']
-              next if event['hidden'] # don't show hidden events on the info page
-
-              if @game.class::EVENTS_TEXT[event_name]
-                events << event_name
-                event_name = @game.class::EVENTS_TEXT[event_name][0]
-              end
-
-              position = trains.index(train2)
-              event_text << if position.zero?
-                              event_name
-                            else
-                              "#{event_name} (on #{ordinal(position + 1)} train)"
-                            end
-            end
-          end
-          event_text = event_text.flat_map { |e| [h('span.nowrap', e), ', '] }[0..-2]
+          event_text = event_names(past_events, sym, trains).map { |e| h('span.nowrap', @dimmed_font_style, e) } +
+                       event_names(upcoming_events, sym, trains).map { |e| h('span.nowrap', e) }
+          event_text = event_text.flat_map { |e| [e, ', '] }[0..-2]
           name = (@game.info_available_train?(first_train, train) ? '→' : '') + @game.info_train_name(train)
 
-          remaining =
+          quantity =
             if train.unlimited
               remaining.empty? ? '0' : '∞'
             else
@@ -243,7 +227,7 @@ module View
           train_content = [
             h(:td, name),
             h("td#{price_str_class}", @game.info_train_price(train)),
-            h('td.center', remaining),
+            h('td.center', quantity),
           ]
 
           show_rusts_inline = true
@@ -280,9 +264,12 @@ module View
           h(:tr, tr_props, train_content)
         end
 
-        event_text = events.uniq.map do |sym|
-          desc = @game.class::EVENTS_TEXT[sym]
-          h(:tr, [h('td.nowrap', { style: { maxWidth: '30vw' } }, desc[0]), h(:td, desc[1])])
+        upcoming_types = upcoming_events.map { |(_train, event)| event['type'] }
+        types = past_events.map { |(_train, event)| event['type'] } | upcoming_types
+        event_text = types.select { |type| @game.class::EVENTS_TEXT[type] }.map do |type|
+          desc = @game.class::EVENTS_TEXT[type]
+          tr_props = upcoming_types.include?(type) ? {} : @dimmed_font_style
+          h(:tr, tr_props, [h('td.nowrap', { style: { maxWidth: '30vw' } }, desc[0]), h(:td, desc[1])])
         end
 
         unless event_text.empty?
@@ -326,6 +313,18 @@ module View
           ]),
           *event_text,
         ]
+      end
+
+      def visible_events(train_events)
+        train_events.select { |(_train, event)| !event['hidden'] }
+      end
+
+      def event_names(train_events, sym, trains)
+        train_events.select { |(train, _event)| train.sym == sym }.map do |(train, event)|
+          name = @game.class::EVENTS_TEXT[event['type']]&.first || event['type']
+          position = trains.index(train) || train.index
+          position.zero? ? name : "#{name} (on #{ordinal(position + 1)} train)"
+        end
       end
 
       def power
