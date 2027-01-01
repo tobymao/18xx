@@ -22,7 +22,7 @@ module Engine
 
           def update_token!(action, _entity, tile, _old_tile)
             super
-            tile.cities.each(&:reset!) if @game.oo_home_hex?(action.hex) && tile.cities.none?(&:tokened?)
+            tile.cities.each(&:reset!) if @game.two_city_home_hex?(action.hex) && tile.cities.none?(&:tokened?)
           end
 
           def calculate_railhead_hexes

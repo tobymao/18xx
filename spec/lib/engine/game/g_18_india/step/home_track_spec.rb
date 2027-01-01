@@ -320,4 +320,81 @@ describe Engine::Game::G18India::Game do
       expect(game.round.actions_for(p5)).to include('place_token')
     end
   end
+
+  describe 'TR-Nepal-Home-Token' do
+    let(:game) { fixture_at_action(123, clear_cache: true) }
+    let(:nepal) { game.hex_by_id('M10').tile }
+    let(:p5) { game.company_by_id('P5') }
+    let(:eir) { game.corporation_by_id('EIR') }
+    let(:ncr) { game.corporation_by_id('NCR') }
+    let(:nwr) { game.corporation_by_id('NWR') }
+    let(:tr) { game.corporation_by_id('TR') }
+    let(:step) { game.round.steps.find { |s| s.is_a?(Engine::Game::G18India::Step::HomeTrack) } }
+
+    def corporations_by_city
+      nepal.cities.map { |city| city.tokens.compact.map(&:corporation) }
+    end
+
+    def place_p5_station(city)
+      game.process_action(Engine::Action::PlaceToken.new(p5, city: city, tokener: eir)).maybe_raise!
+    end
+
+    it 'places TR alongside the P5 station when P5 took the last city in Nepal' do
+      place_p5_station(nepal.cities.first)
+      game.place_home_token(tr)
+
+      expect(step.can_replace_token?(tr, nepal.cities.first.tokens.first)).to be(true)
+      expect(step.can_replace_token?(tr, nepal.cities.last.tokens.first)).to be(false)
+      game.process_action(step.auto_actions(tr).first).maybe_raise!
+
+      expect(corporations_by_city).to eq([[eir, tr], [ncr]])
+      expect(game.round.pending_tokens).to be_empty
+    end
+
+    it 'places TR in the only open city in Nepal' do
+      place_p5_station(nepal.cities.last)
+      game.place_home_token(tr)
+      game.process_action(step.auto_actions(tr).first).maybe_raise!
+
+      expect(corporations_by_city).to eq([[tr], [ncr, eir]])
+    end
+
+    it 'keeps Nepal reserved for TR when the P5 station is removed' do
+      place_p5_station(nepal.cities.first)
+      nepal.cities.first.tokens.first.remove!
+
+      nepal.cities.each { |city| expect(city.tokenable?(nwr, free: true)).to be(false) }
+    end
+
+    it 'offers GIPR green city tiles on towns but not on cities' do
+      offered = ->(hex) { !step.potential_tiles(game.gipr, hex).empty? }
+
+      expect(game.town_to_green_city_hexes).to all(satisfy(&offered))
+      expect(game.open_city_hexes).not_to be_empty
+      expect(game.open_city_hexes).to all(satisfy { |hex| !offered.call(hex) })
+      expect(offered.call(nepal.hex)).to be(false)
+    end
+  end
+
+  context 'with BR in the game' do
+    let(:game) { described_class.new(%w[a b c], seed: 1) }
+    let(:mumbai) { game.hex_by_id('D23').tile }
+    let(:br) { game.corporation_by_id('BR') }
+
+    it 'lets BR use either city in Mumbai when both are full without a P5 station' do
+      2.times { game.next_round! }
+      others = game.corporations - [br, game.gipr]
+      mumbai.cities.each do |city|
+        city.slots.times { game.place_token_on_home_hex!(others.shift.find_token_by_type, city) }
+      end
+
+      game.place_home_token(br)
+
+      expect(game.round.active_step.auto_actions(br)).to be_nil
+      game.process_action(Engine::Action::PlaceToken.new(br, city: mumbai.cities.last)).maybe_raise!
+
+      expect(mumbai.cities.last.tokened_by?(br)).to be(true)
+      expect(mumbai.reservations).to be_empty
+    end
+  end
 end

@@ -118,7 +118,6 @@ module Engine
           'gauge_change_removal' => ['Gauge Change may be removed', 'Gauge Change markers may be removed as a track action.'],
         ).freeze
 
-        OO_HOME_HEXES = %w[G8 P17].freeze
         VARIABLE_VALUE_CITY_MIN_BASE_VALUE = 20
 
         COMMODITY_NAMES = %w[OIL ORE1 COTTON SPICES GOLD OPIUM TEA1 ORE2 TEA2 RICE JEWELRY].freeze
@@ -733,21 +732,28 @@ module Engine
           return place_gipr_home_token(corporation) if corporation == gipr
 
           hex = hex_by_id(corporation.coordinates)
-          return super unless oo_home_hex?(hex)
+          return super unless two_city_home_hex?(hex)
           return if @round.pending_tokens.any? { |p| p[:token].corporation == corporation }
           return super unless hex.tile.paths.empty?
 
-          place_oo_token!(corporation.find_token_by_type, oo_cities_for(corporation, hex).first)
+          place_token_on_home_hex!(corporation.find_token_by_type, home_hex_cities_for(corporation, hex).first)
         end
 
-        def oo_home_hex?(hex)
-          self.class::OO_HOME_HEXES.include?(hex.id)
+        def two_city_home_hex?(hex)
+          hex.original_tile.cities.size > 1
         end
 
-        def oo_cities_for(corporation, hex)
+        def home_hex_cities_for(corporation, hex)
           cities = cities_without_partner(corporation, hex)
           open_cities = cities.select { |city| open_slot?(city) }
-          open_cities.empty? ? cities : open_cities
+          return open_cities unless open_cities.empty?
+
+          p5_cities = cities.select { |city| city.tokens.any? { |token| p5_station?(token) } }
+          p5_cities.empty? ? cities : p5_cities
+        end
+
+        def p5_station?(token)
+          token.price.zero? && token != token.corporation.tokens.first && token.type != :exchange
         end
 
         def cities_without_partner(corporation, hex)
@@ -758,7 +764,7 @@ module Engine
           partner ? cities.reject { |city| city.tokened_by?(partner) } : cities
         end
 
-        def place_oo_token!(token, city)
+        def place_token_on_home_hex!(token, city)
           corporation = token.corporation
           city.place_token(corporation, token, free: true, check_tokenable: false, cheater: !open_slot?(city))
           @log << "#{corporation.name} places a token on #{city.hex.name} (#{city.hex.location_name})"
