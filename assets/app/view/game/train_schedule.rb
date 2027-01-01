@@ -18,11 +18,14 @@ module View
         max_size == 1 ? '.right' : ''
       end
 
-      def render_events(train, schedules)
-        triggers = train.variants.keys.select { |name| schedules.values.any? { |schedule| schedule.key?(name) } }
+      def rusts_by_variant?(schedules)
+        triggers = schedules.values.flat_map(&:keys)
+        @game.depot.upcoming.any? { |train| train.variants.keys.drop(1).intersect?(triggers) }
+      end
 
-        triggers.flat_map do |trigger|
-          prefix = triggers == [train.name] ? '' : "#{trigger} "
+      def render_events(train, schedules, name_trigger)
+        train.variants.keys.flat_map do |trigger|
+          prefix = name_trigger && train.variants.size > 1 ? "#{trigger} " : ''
           schedules.select { |_verb, schedule| schedule.key?(trigger) }.map do |verb, schedule|
             h('div.left', "#{prefix}#{verb} #{schedule[trigger].join(', ')}")
           end
@@ -47,11 +50,13 @@ module View
         }
 
         rust_schedule, obsolete_schedule = rust_obsolete_schedule
+        schedules = { 'obsoletes' => obsolete_schedule, 'rusts' => rust_schedule }
+        name_trigger = rusts_by_variant?(schedules)
         trs = if @game.depot.upcoming.empty?
                 'No Upcoming Trains'
               else
                 @game.depot.upcoming.reject(&:reserved).group_by(&:name).map do |_name, trains|
-                  events = render_events(trains.first, 'obsoletes' => obsolete_schedule, 'rusts' => rust_schedule)
+                  events = render_events(trains.first, schedules, name_trigger)
 
                   count_str = trains.first.unlimited ? 'Unlimited' : "×#{trains.size}"
 

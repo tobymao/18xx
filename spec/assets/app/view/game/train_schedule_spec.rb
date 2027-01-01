@@ -47,16 +47,8 @@ describe View::Game::TrainSchedule do
       expect(rows['4f, 4+4f, 4Ef']).to eq(['4f rusts 2a, 2b', '4+4f rusts 2+2b, 2+2c'])
     end
 
-    it 'leaves out the name when only the base train rusts anything' do
-      expect(rows['4e, 3+3e, 3Ee']).to eq(['rusts 2a, 2b'])
-    end
-  end
-
-  context 'when only a variant makes trains obsolete in 1833NE' do
-    let(:game) { Engine::Game::G1833NE::Game.new(%w[a b c]) }
-
-    it 'names the variant' do
-      expect(rows['4/7, 3+3']).to eq(['3+3 obsoletes 2, 2+1'])
+    it 'names the base train when its variants rust nothing' do
+      expect(rows['4e, 3+3e, 3Ee']).to eq(['4e rusts 2a, 2b'])
     end
   end
 

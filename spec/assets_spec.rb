@@ -239,7 +239,7 @@ TEST_CASES = [
   ['1837',
    '1837_game_end_bank',
    [[821, 'exchange_round', 'Exchange Round before Operating Round 8.2']]],
-  ['18CZ', 29_247, [[25, 'buy_train', ['4f rusts 2a, 2b', '4+4f rusts 2+2b, 2+2c']]]],
+  ['18CZ', 29_247, [[25, 'buy_train', ['4e rusts 2a, 2b', '4f rusts 2a, 2b', '4+4f rusts 2+2b, 2+2c']]]],
   ['1836Jr56',
    '1836jr56_game_end_bank',
    [[404, 'borrow_train', ['may borrow an available train', 'Upcoming Trains', '!!Remaining Trains']]]],
