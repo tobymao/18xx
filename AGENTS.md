@@ -9,6 +9,9 @@ Related docs:
 - [`TILES.md`](TILES.md): tile development and useful tile routes
 - [`lib/engine/GRAPH.md`](lib/engine/GRAPH.md): the route/connectivity graph
 - [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md): PR checklist
+- [18xx.games wiki](https://github.com/tobymao/18xx/wiki): the starting point for information about any title. Most
+  titles have a page with links to the rules and FAQs, rules clarifications and known problems. A title's `meta.rb`
+  links its page (`GAME_INFO_URL`) and rules (`GAME_RULES_URL`).
 - [Developing for 18xx.games](https://github.com/tobymao/18xx/wiki/Developing-for-18xx.games) (wiki): adding games,
   advice, troubleshooting. Pre-alpha titles only appear on the new game page with `?all` in the URL
   (e.g. `http://localhost:9292/new_game?all`).
@@ -110,7 +113,8 @@ for StackProf diagnosis only. Compare the same phase and warm/cold regime, and c
 ## Writing game code
 
 - **Follow the rulebook.** Every rule the code enforces should trace back to the title's rules; don't invent
-  behavior, and cite the rule in the PR when it isn't obvious. Check that the change still works with each optional
+  behavior, and cite the rule in the PR when it isn't obvious. Find the rules through the title's wiki page and `meta.rb`,
+  and check both, since the wiki may link a newer revision. Check that the change still works with each optional
   rule in the title's `meta.rb`. When the rules are ambiguous, follow
   [Common Rule Interpretations](https://github.com/tobymao/18xx/wiki/Common-Rule-Interpretations).
 - **Use what the engine already has.** Before writing custom code, look for an existing mechanism: company powers
