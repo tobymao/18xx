@@ -3,6 +3,7 @@
 require 'view/game/actionable'
 require 'view/game/emergency_money'
 require 'view/game/alternate_corporations'
+require 'view/game/train_schedule'
 
 module View
   module Game
@@ -302,8 +303,7 @@ module View
           end
         end
 
-        children << h(:h3, 'Remaining Trains')
-        children << remaining_trains
+        children << h(TrainSchedule, game: @game) unless @game.round.stock?
 
         children << h(:div, "#{@corporation.name} has #{available_cash_str(@corporation)}.")
         if @step.issuable_shares(@corporation).any? &&
@@ -624,30 +624,6 @@ module View
             size: @corporation.cash.to_s.size + 2,
           }
         end
-      end
-
-      def remaining_trains
-        div_props = {
-          style: {
-            display: 'grid',
-            grid: 'auto / repeat(3, max-content)',
-            gap: '0 1rem',
-            justifyItems: 'right',
-          },
-        }
-
-        rows = @depot.upcoming.reject(&:reserved).group_by(&:name).flat_map do |_, trains|
-          [h(:div, @game.info_train_name(trains.first)),
-           h(:div, @game.info_train_price(trains.first)),
-           h(:div, trains.first.unlimited ? '∞' : trains.size)]
-        end
-
-        h(:div, div_props, [
-          h('div.bold', 'Train'),
-          h('div.bold', 'Cost'),
-          h('div.bold', 'Qty'),
-          *rows,
-        ])
       end
 
       def render_shells

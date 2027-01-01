@@ -272,3 +272,27 @@ describe View::Game::BuyTrains, 'train discounts' do
     end
   end
 end
+
+describe View::Game::BuyTrains, 'the upcoming trains card' do
+  def rendered_components(fixture, at_action, **needs)
+    game = Engine::Game.load(JSON.parse(File.read("#{FIXTURES_DIR}/#{fixture}.json")), at_action: at_action)
+    game.singleton_class.send(:public, :president_assisted_buy, :train_purchase_name)
+    component = described_class.new(nil, game: game, **needs.transform_values { |id| game.corporation_by_id(id) })
+    tags = []
+    allow(component).to receive(:h) { |tag, *_| tags << tag }
+    allow(component).to receive(:store)
+    component.render
+    tags
+  end
+
+  it 'is shown when buying in an operating round' do
+    expect(rendered_components('1889/314', 23)).to include(View::Game::TrainSchedule)
+  end
+
+  it 'is left to the stock round page when buying in a stock round' do
+    tags = rendered_components('1877Venezuela/1877Venezuela_game_end_bankrupt', 13, corporation: 'BPC')
+
+    expect(tags).to include('div#buy_trains')
+    expect(tags).not_to include(View::Game::TrainSchedule)
+  end
+end

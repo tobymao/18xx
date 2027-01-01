@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require 'lib/settings'
+require 'view/game/rust_schedule'
 
 module View
   module Game
     class TrainSchedule < Snabberb::Component
       include Lib::Settings
+      include RustSchedule
 
       needs :game
 
@@ -14,22 +16,6 @@ module View
           trains.first.names_to_prices.keys.size
         end.max
         max_size == 1 ? '.right' : ''
-      end
-
-      def rust_obsolete_schedule
-        rust_schedule = Hash.new { |h, k| h[k] = [] }
-        obsolete_schedule = Hash.new { |h, k| h[k] = [] }
-        @game.depot.trains.group_by(&:name).each do |_name, trains|
-          trains.first.variants.each do |name, train_variant|
-            Array(train_variant[:rusts_on]).each do |rusts_on|
-              rust_schedule[rusts_on].append(name) unless rust_schedule[rusts_on].include?(name)
-            end
-            Array(train_variant[:obsolete_on]).each do |obsolete_on|
-              obsolete_schedule[obsolete_on].append(name) unless obsolete_schedule[obsolete_on].include?(name)
-            end
-          end
-        end
-        [rust_schedule, obsolete_schedule]
       end
 
       def render

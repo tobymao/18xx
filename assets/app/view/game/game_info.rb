@@ -4,6 +4,7 @@ require 'lib/settings'
 require 'lib/publisher'
 require 'lib/text'
 require 'view/game/game_meta'
+require 'view/game/rust_schedule'
 require 'view/game/timeline'
 
 module View
@@ -11,6 +12,7 @@ module View
     class GameInfo < Snabberb::Component
       include Lib::Settings
       include Lib::Text
+      include RustSchedule
 
       needs :game
       needs :layout, default: nil
@@ -145,38 +147,6 @@ module View
 
         train_limit.map { |type, limit| h('span.nowrap', "#{type}: #{limit}") }
           .flat_map { |e| [e, ', '] }[0..-2]
-      end
-
-      def rust_obsolete_schedule
-        rust_schedule = Hash.new { |h, k| h[k] = [] }
-        obsolete_schedule = Hash.new { |h, k| h[k] = [] }
-        @depot.trains.group_by(&:name).each do |_name, trains|
-          first = trains.first
-
-          # the first variant in this list should be the base variant
-          # per the train variant initialization.  If other variants
-          # do not have an explicit rust/obsolete, inherit the base
-          # values for display purposes.
-          base_variant = first.variants.values.find { |v| !v[:ignore_rust_obsolete_schedule] }
-
-          base_rust = base_variant[:rusts_on]
-          base_obsolete = base_variant[:obsolete_on]
-
-          first.variants.each do |name, train_variant|
-            next if train_variant[:ignore_rust_obsolete_schedule]
-
-            train_variant[:rusts_on] ||= base_rust
-            train_variant[:obsolete_on] ||= base_obsolete
-
-            Array(train_variant[:rusts_on]).each do |rusts_on|
-              rust_schedule[rusts_on].append(name) unless rust_schedule[rusts_on].include?(name)
-            end
-            Array(train_variant[:obsolete_on]).each do |obsolete_on|
-              obsolete_schedule[obsolete_on].append(name) unless obsolete_schedule[obsolete_on].include?(name)
-            end
-          end
-        end
-        [rust_schedule, obsolete_schedule]
       end
 
       def trains
