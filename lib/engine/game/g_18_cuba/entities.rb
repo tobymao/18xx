@@ -179,7 +179,7 @@ module Engine
 
         CORPORATIONS = [
           {
-            float_percent: 60,
+            float_percent: 50,
             sym: 'Oe',
             name: 'FC del Oeste',
             logo: '18_cuba/Oe',
@@ -192,7 +192,7 @@ module Engine
             always_market_price: true,
           },
           {
-            float_percent: 60,
+            float_percent: 50,
             sym: 'MS',
             name: 'FC de Matanzas a Sabanillas',
             logo: '18_cuba/MS',
@@ -205,7 +205,7 @@ module Engine
             always_market_price: true,
           },
           {
-            float_percent: 60,
+            float_percent: 50,
             sym: 'CVC',
             name: 'FC Cienfuegos y Villa Clara',
             logo: '18_cuba/CVC',
@@ -217,7 +217,7 @@ module Engine
             always_market_price: true,
           },
           {
-            float_percent: 60,
+            float_percent: 50,
             sym: 'NPP',
             name: 'FC Nuevitas-Puerto Príncipe',
             logo: '18_cuba/NPP',
@@ -229,7 +229,7 @@ module Engine
             always_market_price: true,
           },
           {
-            float_percent: 60,
+            float_percent: 50,
             sym: 'SdC',
             name: 'FC Santiago de Cuba',
             logo: '18_cuba/SdC',
@@ -241,7 +241,7 @@ module Engine
             always_market_price: true,
           },
           {
-            float_percent: 60,
+            float_percent: 50,
             sym: 'TSS',
             name: 'FC las Tunas – Sancti Spiritus',
             logo: '18_cuba/TSS',
@@ -253,7 +253,7 @@ module Engine
             always_market_price: true,
           },
           {
-            float_percent: 60,
+            float_percent: 50,
             sym: 'StSp',
             name: 'FC de Sancti Spiritus',
             logo: '18_cuba/StSp',
@@ -265,7 +265,7 @@ module Engine
             always_market_price: true,
           },
           {
-            float_percent: 60,
+            float_percent: 50,
             sym: 'FEC',
             name: 'Florida East Coast Railroad',
             logo: '18_cuba/FEC',

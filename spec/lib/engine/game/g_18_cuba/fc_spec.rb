@@ -94,9 +94,10 @@ module Engine
           def play_until
             until yield
               step = game.round.active_step
-              actions = step.actions(game.current_entity)
-              if actions.include?('buy_train') && ms.trains.empty?
-                train = step.buyable_trains(ms).find { |t| t.track_type == :broad && !game.wagon?(t) }
+              entity = game.current_entity
+              actions = step.actions(entity)
+              if actions.include?('buy_train') && entity.trains.empty?
+                train = step.buyable_trains(entity).find { |t| t.track_type == :broad && !game.wagon?(t) }
                 act(Action::BuyTrain, train: train, price: train.price)
               elsif actions.include?('run_routes')
                 act(Action::RunRoutes, routes: [])
