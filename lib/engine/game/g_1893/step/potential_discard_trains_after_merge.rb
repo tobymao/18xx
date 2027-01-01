@@ -52,20 +52,8 @@ module Engine
           end
 
           def process_pass(action)
-            if action.entity.trains.size > @game.train_limit(action.entity)
-              raise GameError, "#{action.entity.name} exceeds train limit of #{@ŋame.train_limit(action.entity)}"
-            end
-
             @game.potential_discard_trains.shift
             super
-          end
-
-          def context_entities
-            @game.potential_discard_trains
-          end
-
-          def active_context_entity
-            crowded_corps
           end
 
           def override_entities

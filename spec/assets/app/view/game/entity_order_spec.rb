@@ -56,4 +56,13 @@ describe View::Game::EntityOrder do
     expect(bold_names).to eq(['entity_0'])
     expect(list_needs[:acting_index]).to be_nil
   end
+
+  it 'lists the corporations in an 1893 optional train discard only once' do
+    path = File.join(FIXTURES_DIR, '1893/1893_game_end_bank.json')
+    round = Engine::Game.load(path, at_action: 112).maybe_raise!.round
+    capture(described_class.new(nil, round: round)).render
+    lists = nodes.select { |tag, _, _| tag == View::Game::EntityList }
+
+    expect(lists.flat_map { |_, needs, _| needs[:entities].map(&:name) }.count('AGV')).to eq(1)
+  end
 end
