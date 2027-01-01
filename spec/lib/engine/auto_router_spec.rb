@@ -40,6 +40,56 @@ describe Engine::AutoRouter do
       expect(built.map(&:train).uniq).to match_array(trains)
       expect(tokenless.map(&:train).uniq).to eq([trains.first])
     end
+
+    it 'sorts routes by revenue, then by subsidy' do
+      game = Engine::Game.load('public/fixtures/18ESP/18ESP_game_end_second_eight.json', at_action: 162)
+      corporation = game.round.current_entity
+      train_routes, = described_class.new(game).path(game.route_trains(corporation), corporation, path_timeout: 600)
+
+      train_routes.each_value do |routes|
+        earnings = routes.map { |route| [route.revenue, route.subsidy] }
+
+        expect(earnings.uniq.size).to be > earnings.uniq(&:first).size
+        expect(earnings).to eq(earnings.sort.reverse)
+      end
+    end
+  end
+
+  describe '#score' do
+    let(:game) { Engine::Game.load('public/fixtures/1862/1862_game_end_bank.json', at_action: 104) }
+    let(:corporation) { game.round.current_entity }
+    let(:router) { described_class.new(game) }
+    let(:routes) do
+      train_routes, = router.path(game.route_trains(corporation), corporation, path_timeout: 600)
+      hexes = [%w[D9 E10 F11], %w[D9 C10]]
+      train_routes.values.zip(hexes).map { |candidates, ids| candidates.find { |route| route.hexes.map(&:id) == ids } }
+    end
+
+    it 'recalculates subsidies that depend on the other routes' do
+      expect(routes.sum(&:subsidy)).to eq(50)
+
+      score = router.score(routes, 1_000, 0)
+
+      expect(game.routes_subsidy(routes)).to eq(40)
+      expect(score).to eq((game.routes_revenue(routes) * described_class::REVENUE_WEIGHT) + 40)
+    end
+
+    it 'keeps an illegal combination below every legal one' do
+      allow(game).to receive(:routes_revenue).and_raise(Engine::GameError, 'illegal')
+
+      expect(router.score(routes, 1_000, 0)).to eq(-1)
+    end
+
+    it 'skips the revenue calculation when the estimate cannot beat the best score' do
+      allow(game).to receive(:routes_revenue).and_call_original
+      best_score = (100 * described_class::REVENUE_WEIGHT) + 40
+
+      expect(router.score(routes, 100, best_score)).to eq(-1)
+      expect(game).not_to have_received(:routes_revenue)
+
+      router.score(routes, 100, best_score - 1)
+      expect(game).to have_received(:routes_revenue)
+    end
   end
 
   describe '#path with routes passed in' do

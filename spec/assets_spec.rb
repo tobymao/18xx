@@ -1767,22 +1767,27 @@ describe 'Assets' do
 
     [
       ['adds connection and coal bonuses to the total in 18NY 1st Edition',
-       '18NY1stEdition/18NY1stEdition_game_end_bank', 653, ['18NY', '18NY 1st Edition'], 620],
-      ['adds connection and coal bonuses to the total in 18NY', '18NY/110841', 1402, ['18NY'], 500],
-    ].each do |description, fixture, at_action, titles, expected|
+       '18NY1stEdition/18NY1stEdition_game_end_bank', 653, ['18NY', '18NY 1st Edition'], 620, 0],
+      ['adds connection and coal bonuses to the total in 18NY', '18NY/110841', 1402, ['18NY'], 500, 0],
+      ['has routes with equal revenue but different subsidies in 18ESP', '18ESP/18ESP_game_end_second_eight', 162, ['18ESP'],
+       100, 40],
+    ].each do |description, fixture, at_action, titles, revenue, subsidy|
       it "finds the best routes when the game #{description}" do
         result = run_autorouter_script(<<~RUBY, at_action: at_action, fixture: fixture, titles: titles)
-          result = `{ revenue: null }`
+          result = `{ revenue: null, subsidy: null }`
           `globalThis.requestAnimationFrame = function(callback) { Promise.resolve().then(function() { callback(0); }); return 0; }`
 
           router = Engine::AutoRouter.new(game)
           router.compute(corp, route_timeout: 1_000_000, callback: lambda { |routes|
-            `result.revenue = \#{game.routes_revenue(routes)}` unless router.running
+            next if router.running
+
+            `result.revenue = \#{game.routes_revenue(routes)}`
+            `result.subsidy = \#{game.routes_subsidy(routes)}`
           })
           result
         RUBY
 
-        expect(result['revenue']).to eq(expected)
+        expect(result).to eq('revenue' => revenue, 'subsidy' => subsidy)
       end
     end
 
@@ -1818,10 +1823,10 @@ describe 'Assets' do
         flashes = []
         router = Engine::AutoRouter.new(game, ->(message) { flashes << message })
         searching = false
-        real_revenue = router.method(:real_revenue)
-        router.define_singleton_method(:real_revenue) do |routes|
+        score = router.method(:score)
+        router.define_singleton_method(:score) do |*args|
           searching = true
-          real_revenue.call(routes)
+          score.call(*args)
         end
         routes_revenue = game.method(:routes_revenue)
         game.define_singleton_method(:routes_revenue) do |routes|

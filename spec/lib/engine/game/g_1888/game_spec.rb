@@ -1,0 +1,23 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+
+describe Engine::Game::G1888::Game do
+  let(:game) { described_class.new(%w[a b c], optional_rules: [:north]) }
+  let(:hex) { game.hex_by_id('C5') }
+
+  describe '#subsidy_for' do
+    it 'pays for a stop at the mine tile' do
+      hex.lay(game.tile_by_id('L41-0'))
+
+      expect(game.subsidy_for(nil, hex.tile.towns)).to eq(40)
+    end
+
+    it 'pays nothing for a normal tile on the mine hex, and leaves the tile as it was' do
+      hex.lay(game.tile_by_id('58-0'))
+
+      expect(game.subsidy_for(nil, hex.tile.towns)).to eq(0)
+      expect(hex.tile.name).to eq('58')
+    end
+  end
+end
