@@ -217,14 +217,16 @@ class Game < Base
   end
 
   def archive!
-    Action.where(game: self).delete
-    settings.delete('pin')
-    archive_data = { status: 'archived', settings: settings }
-    unless finished_at
-      archive_data[:finished_at] = updated_at
-      archive_data[:manually_ended] = true
+    db.transaction do
+      Action.where(game: self).delete
+      settings.delete('pin')
+      archive_data = { status: 'archived', settings: settings }
+      unless finished_at
+        archive_data[:finished_at] = updated_at
+        archive_data[:manually_ended] = true
+      end
+      update(archive_data)
     end
-    update(archive_data)
   end
 
   def to_h(include_actions: false, logged_in_user_id: nil, admin: false)
