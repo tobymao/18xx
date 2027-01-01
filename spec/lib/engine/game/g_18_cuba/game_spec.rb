@@ -177,6 +177,21 @@ module Engine
             expect(step.names_of_cheapest_variants(four_n)).to eq(['4-1n'])
           end
 
+          it 'removes a traded-in train from the game' do
+            player = game.players.first
+            float_minor!(minor, player)
+            act(Action::Pass) until game.round.active_step.is_a?(described_class) && game.current_entity == minor
+            old_train = depot_train('2n')
+            act(Action::BuyTrain, train: old_train, price: 80)
+            game.bank.spend(10, minor)
+            game.export_train_to_fc! until game.phase.name == '3'
+            act(Action::BuyTrain, train: depot_train('3n'), price: 140, exchange: old_train)
+
+            expect(minor.trains.map(&:name)).to eq(['3n'])
+            expect(game.depot.discarded).to be_empty
+            expect(game.trains).not_to include(old_train)
+          end
+
           describe '#spend_minmax' do
             it 'forces face value for a wagon bought from another company (rule VII.12)' do
               wagon = give_train(minor, '1w')
