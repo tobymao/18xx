@@ -194,6 +194,23 @@ module Engine
         @tokens = Array.new(@slots)
       end
 
+      def remove_cheater_slot!
+        while @tokens.size > normal_slots
+          if @tokens.last.nil?
+            break unless @reservations[@tokens.size - 1].nil?
+
+            @tokens.pop
+          else
+            empty_slot = @tokens.zip(@reservations).index(&:none?)
+            break unless empty_slot
+
+            @tokens[empty_slot] = @tokens.pop
+          end
+          @reservations.delete_at(@tokens.size)
+          @reservations << nil
+        end
+      end
+
       def delete_token!(token, remove_slot: false)
         if remove_slot
           # This can make the reservations out of sync.  Delete the reservation in the same

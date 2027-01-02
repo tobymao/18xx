@@ -85,6 +85,33 @@ module Engine
         end
       end
 
+      describe '#remove_cheater_slot!' do
+        let(:cheater_corporation) { Engine::Corporation.new(sym: 'CC', name: 'Cheater Corp', tokens: [0]) }
+        let(:cheater_token) { cheater_corporation.next_token }
+
+        before do
+          subject.place_token(corporation, unplaced_token, free: true)
+          subject.place_token(cheater_corporation, cheater_token, free: true, cheater: true)
+        end
+
+        it 'removes the extra slot when the cheater token leaves' do
+          cheater_token.remove!
+          subject.remove_cheater_slot!
+
+          expect(subject.slots).to eq(subject.normal_slots)
+          expect(subject.tokens).to eq([unplaced_token])
+        end
+
+        it 'moves the cheater token into the vacated slot when another token leaves' do
+          unplaced_token.remove!
+          subject.remove_cheater_slot!
+
+          expect(subject.slots).to eq(subject.normal_slots)
+          expect(subject.tokens).to eq([cheater_token])
+          expect(cheater_token.cheater).to be true
+        end
+      end
+
       describe '#exits' do
         it "returns the correct edges for 18Chesapeake's tile X3" do
           game = Engine.game_by_title('18Chesapeake').new(%w[a b c])
