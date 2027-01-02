@@ -95,6 +95,88 @@ describe Engine::Game::G18USA::Game do
       end
     end
 
+    context 'when a corporation with a Pullman is about to run its trains' do
+      let(:game) { fixture_at_action(978, clear_cache: true) }
+      let(:tp) { game.corporation_by_id('TP') }
+      let(:buy_pullman) do
+        JSON.parse(File.read("#{FIXTURES_DIR}/18USA/109372.json"))['actions'].find { |action| action['id'] == 979 }
+      end
+
+      def auto_choices
+        game.raw_actions.last.fetch('auto_actions', []).select { |action| action['type'] == 'choose' }
+      end
+
+      it 'attaches the Pullman to its only train' do
+        game.process_action(buy_pullman, add_auto_actions: true).maybe_raise!
+
+        expect(auto_choices.map { |action| action.slice('entity', 'choice') }).to eq([{ 'entity' => 'TP', 'choice' => '0-0' }])
+        expect(tp.trains.map(&:name)).to eq(%w[5P P])
+        expect(game.round.active_step).to be_a(Engine::Game::G18USA::Step::Route)
+        expect(game.round.active_step.choices).to be_empty
+      end
+
+      it 'leaves the Switcher for the player to attach' do
+        game.company_by_id('P19').owner = tp
+        allow(game.company_by_id('P19')).to receive(:closed?).and_return(false)
+        game.process_action(buy_pullman, add_auto_actions: true).maybe_raise!
+
+        expect(auto_choices.map { |action| action['choice'] }).to eq(['0-1'])
+        expect(game.round.active_step.choices).to eq('0-0' => 'Attach Switcher upgrade to 5P train')
+      end
+
+      it 'lets the player choose when two trains can take the Pullman' do
+        train = game.depot.upcoming.find { |t| t.name == '7' }
+        train.owner = tp
+        tp.trains << train
+        allow(game).to receive(:train_limit).and_return(4)
+        game.process_action(buy_pullman, add_auto_actions: true).maybe_raise!
+
+        expect(auto_choices).to be_empty
+        expect(game.round.active_step.choices.size).to eq(2)
+      end
+
+      it 'lets the player choose when the corporation can still buy a train with P25' do
+        p25 = game.class.new(%w[a b c], seed: 1).company_by_id('P25')
+        p25.owner = tp
+        tp.companies << p25
+        game.process_action(buy_pullman, add_auto_actions: true).maybe_raise!
+
+        expect(auto_choices).to be_empty
+        expect(game.round.active_step.choices.size).to eq(1)
+      end
+
+      it 'detaches the Pullman when the corporation scraps it before running' do
+        game.process_action(buy_pullman, add_auto_actions: true).maybe_raise!
+        pullman = tp.trains.find { |train| game.pullman_train?(train) }
+        game.process_action(Engine::Action::ScrapTrain.new(tp, train: pullman), add_auto_actions: true).maybe_raise!
+
+        run = JSON.parse(File.read("#{FIXTURES_DIR}/18USA/109372.json"))['actions'].find { |action| action['id'] == 981 }
+        run['routes'].each { |route| route.delete('revenue') }
+
+        expect(tp.trains.map(&:name)).to eq(%w[5])
+        expect(Engine::Action::RunRoutes.from_h(run, game).routes.sum(&:revenue)).to eq(330)
+      end
+
+      it 'keeps the Switcher attached when the Pullman is scrapped' do
+        game.company_by_id('P19').owner = tp
+        allow(game.company_by_id('P19')).to receive(:closed?).and_return(false)
+        game.process_action(buy_pullman, add_auto_actions: true).maybe_raise!
+        game.process_action(Engine::Action::Choose.new(tp, choice: '0-0')).maybe_raise!
+        pullman = tp.trains.find { |train| game.pullman_train?(train) }
+        game.process_action(Engine::Action::ScrapTrain.new(tp, train: pullman)).maybe_raise!
+
+        expect(tp.trains.map { |train| [train.name, train.distance] }).to eq([['5/1', 6]])
+      end
+
+      it 'still replays games where the player attached it by hand' do
+        game.process_to_action(979).maybe_raise!
+        expect(tp.trains.map(&:name)).to eq(%w[5 P])
+
+        game.process_to_action(980).maybe_raise!
+        expect(tp.trains.map(&:name)).to eq(%w[5P P])
+      end
+    end
+
     context 'resource tile revenue' do
       let(:game) { fixture_at_action(244, clear_cache: true) }
 

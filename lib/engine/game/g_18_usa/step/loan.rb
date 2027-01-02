@@ -16,6 +16,11 @@ module Engine
             actions
           end
 
+          def scrap_train(train)
+            super
+            @round.steps.find { |step| step.is_a?(G18USA::Step::Route) }.detach_pullman
+          end
+
           def can_payoff?(entity)
             super && !@loan_taken
           end
