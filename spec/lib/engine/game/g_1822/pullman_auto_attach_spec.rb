@@ -70,6 +70,17 @@ module Engine
       expect(corporation.trains.map(&:name)).to eq(%w[3 P+])
     end
 
+    it 'does not attach it through a chat message, which would survive an undo' do
+      game = Engine::Game.load(fixture_data('1822/33845'), at_action: 1086)
+      game.process_action(Action::Message.new(game.players.first, message: 'hi'), add_auto_actions: true).maybe_raise!
+
+      expect(auto_choices(game)).to be_empty
+      expect(game.round.active_step.actions(game.current_entity)).to include('choose')
+
+      undone = game.process_action(Action::Undo.new(game.current_entity)).maybe_raise!
+      expect(undone.round.active_step).not_to be_a(Game::G1822::Step::Route)
+    end
+
     it 'undoes the attachment along with the action before it' do
       game = submit('1822/33845', 1086)
       undone = game.process_action(Action::Undo.new(game.current_entity)).maybe_raise!

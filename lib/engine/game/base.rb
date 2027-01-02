@@ -922,7 +922,7 @@ module Engine
 
         if new_action
           auto_actions = []
-          until (actions = round.auto_actions || []).empty?
+          until action.is_a?(Action::Message) || (actions = round.auto_actions || []).empty?
             actions.each { |a| process_single_action(a) }
             return self if @exception
 
