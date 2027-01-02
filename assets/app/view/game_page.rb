@@ -122,7 +122,8 @@ module View
       end
 
       return h('div.padded', 'Loading game...') unless @game
-      return open_bg_stats if @game.finished && Lib::Params['bgstats']
+      return open_bg_stats if @game.finished && Lib::Params['bgstats'] && setting_for(:bg_stats) &&
+        @game.player_by_id(@user&.dig('id'))
 
       LOGGER.debug do
         @_logger ||= {}

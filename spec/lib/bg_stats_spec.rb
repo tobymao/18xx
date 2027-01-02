@@ -5,7 +5,7 @@ require 'lib/bg_stats'
 
 describe Lib::BgStats do
   let(:meta) { Engine.meta_by_title('1889') }
-  let(:finished_at) { Time.new(2026, 11, 24, 22, 30, 5) }
+  let(:finished_at) { Time.new(2026, 11, 24, 22, 30, 5, '-05:00') }
   let(:gdata) do
     {
       'id' => 123,
@@ -18,8 +18,9 @@ describe Lib::BgStats do
   end
   let(:play) { described_class.play(gdata, meta) }
 
-  it 'describes the play in local time' do
-    expect(play).to include(sourceName: '18xx.games', sourcePlayId: '123', playDate: '2026-11-24 22:30:05',
+  it 'describes the play in UTC' do
+    allow(Time).to receive(:at).with(finished_at.to_i).and_return(finished_at)
+    expect(play).to include(sourceName: '18xx.games', sourcePlayId: '123', playDate: '2026-11-25 03:30:05',
                             location: '18xx.games', comments: 'Mtl trains (18xx.games #123)')
   end
 

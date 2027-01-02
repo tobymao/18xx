@@ -31,4 +31,32 @@ describe 'View::GamePage' do
 
     expect(result).to be(true)
   end
+
+  it 'opens BG Stats from a notification only for players in the game with the setting on' do
+    script = <<~RUBY
+      # backtick_javascript: true
+      require 'app'
+      require_tree 'engine/game/g_1889'
+      `globalThis.URLSearchParams = function() { this.get = function(key) { return key == 'bgstats' ? '1' : null } }`
+      `window.location.replace = function() {}`
+      data = {
+        'id' => 1,
+        'title' => '1889',
+        'user' => { 'id' => 1, 'name' => 'A' },
+        'players' => [{ 'id' => 1, 'name' => 'A' }, { 'id' => 2, 'name' => 'B' }],
+        'actions' => [{ 'id' => 1, 'type' => 'end_game', 'entity' => 1, 'entity_type' => 'player' }],
+        'result' => { '1' => 420, '2' => 420 },
+      }
+      player = { 'id' => 1, 'name' => 'A', 'settings' => { 'bg_stats' => true } }
+      setting_off = player.merge('settings' => {})
+      spectator = player.merge('id' => 3)
+      logged_out = nil
+      [player, setting_off, spectator, logged_out].map do |user|
+        View::GamePage.html(game_data: data, user: user, app_route: '/game/1').include?('Opening BG Stats')
+      end
+    RUBY
+    result = Assets.new.context(['1889']).eval(Opal.compile(script))
+
+    expect(result).to eq([true, false, false, false])
+  end
 end

@@ -18,7 +18,7 @@ module Lib
       {
         sourceName: SOURCE,
         sourcePlayId: gdata['id'].to_s,
-        playDate: Time.at(gdata['finished_at'].to_i).strftime('%F %T'),
+        playDate: Time.at(gdata['finished_at'].to_i).utc.strftime('%F %T'),
         location: SOURCE,
         comments: comments(gdata),
         game: {
