@@ -91,6 +91,14 @@ module View
 
           expect([halt_angle, town_angle]).to eq([330, 180])
         end
+
+        it 'places the 1894 Arlon revenue on the side of the straight track away from the curves' do
+          game_1894 = Engine::Game::G1894::Game.new(%w[a b c], seed: 1)
+          tile = game_1894.hex_by_id('I16').tile
+          angle, = render_revenue(tile, 0, layout: game_1894.class::LAYOUT)
+
+          expect(angle).to eq(50)
+        end
       end
     end
   end

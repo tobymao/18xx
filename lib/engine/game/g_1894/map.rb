@@ -268,7 +268,7 @@ module Engine
             ['G18'] => 'city=revenue:yellow_20|brown_30;path=a:0,b:1;path=a:1,b:2;path=a:0,b:_0;path=a:2,b:_0',
             ['H1'] => 'town=revenue:20;path=a:4,b:_0;path=a:5,b:_0',
             ['H3'] => 'city=revenue:yellow_20|brown_30;path=a:1,b:_0;path=a:3,b:_0;path=a:4,b:_0',
-            ['I16'] => 'town=revenue:20;path=a:1,b:_0;path=a:4,b:_0;path=a:1,b:2;path=a:2,b:3;path=a:3,b:4',
+            ['I16'] => 'town=revenue:20,loc:4;path=a:1,b:_0;path=a:4,b:_0;path=a:1,b:2;path=a:2,b:3;path=a:3,b:4',
           },
           blue: {
             ['A10'] => 'city=revenue:yellow_30|brown_80;path=a:0,b:_0;path=a:1,b:_0;path=a:5,b:_0',
