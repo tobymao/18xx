@@ -357,7 +357,7 @@ module Engine
                 close_unexchanged_concessions
               end
               @operating_rounds = @phase.operating_rounds
-              reorder_players
+              reorder_players(log_player_order: true)
               new_operating_round
             when Engine::Round::Operating
               if @round.round_num < @operating_rounds
@@ -376,6 +376,12 @@ module Engine
               reorder_players(:least_cash, log_player_order: true)
               new_draft_round
             end
+        end
+
+        def next_sr_player_order
+          return super if @round.is_a?(Engine::Round::Draft)
+
+          @round.auction? ? :least_cash : :most_cash
         end
 
         def home_token_locations(corporation)
