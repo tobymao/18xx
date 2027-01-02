@@ -318,8 +318,11 @@ module Engine
           PULLMAN_TOWNS
         end
 
-        def optimize_express_stops?
-          false
+        def express_bonus_key(stop)
+          @express_bonus_names ||= EAST_WEST_BONUSES.flatten | FORTY_NINER_ROUTE
+          name = location_name(stop.hex.id)
+          [@express_bonus_names.include?(name) ? name : nil,
+           stop.groups.intersect?(NORTH_GROUPS), stop.groups.intersect?(SOUTH_GROUPS)]
         end
 
         def compute_stops(route)
