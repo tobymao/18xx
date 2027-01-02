@@ -25,9 +25,6 @@ module Engine
         AXES = { x: :number, y: :letter }.freeze
         SELL_BUY_ORDER = :sell_buy
         SELL_AFTER = :operate
-
-        ALLOW_RUN_AND_PAY = true
-
         TREASURY_SHARE_LIMIT = 50
         EBUY_FROM_OTHERS = :never
         DISCARDED_TRAINS = :remove

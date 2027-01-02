@@ -337,9 +337,6 @@ module Engine
         BANK_CASH = 50_000
         COMPANY_SALE_FEE = 30
         TRACK_RESTRICTION = :station_restrictive
-
-        ALLOW_RUN_AND_PAY = true
-
         TILE_LAYS = [{ lay: true, upgrade: true }, { lay: :not_if_upgraded, upgrade: false }].freeze
         GAME_END_CHECK = { bank: :current_or, stock_market: :immediate }.freeze
         TRAIN_PRICE_MIN = 10

@@ -6,17 +6,17 @@ require_relative 'program_enable'
 module Engine
   module Action
     class ProgramRunAndPay < ProgramEnable
-      attr_reader :corporation, :until_condition, :phase, :last_operated
+      attr_reader :corporation, :until_condition, :phase
+      attr_accessor :last_operated, :trains
 
       REQUIRED_ARGS = %i[corporation until_condition phase].freeze
       UNTIL_CONDITIONS = %w[turn phase end].freeze
 
-      def initialize(entity, corporation:, until_condition:, phase:, last_operated: nil)
+      def initialize(entity, corporation:, until_condition:, phase:)
         super(entity)
         @corporation = corporation
         @until_condition = until_condition
         @phase = phase
-        @last_operated = last_operated
       end
 
       def self.h_to_args(h, game)
@@ -24,7 +24,6 @@ module Engine
           corporation: game.corporation_by_id(h['corporation']),
           until_condition: h['until_condition'],
           phase: h['phase'],
-          last_operated: h['last_operated'],
         }
       end
 
@@ -33,7 +32,6 @@ module Engine
           'corporation' => @corporation.id,
           'until_condition' => @until_condition,
           'phase' => @phase,
-          'last_operated' => @last_operated,
         }
       end
 

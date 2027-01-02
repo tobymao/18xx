@@ -36,8 +36,6 @@ module Engine
 
         MUST_SELL_IN_BLOCKS = true
 
-        ALLOW_RUN_AND_PAY = true
-
         MARKET = [
           %w[0c 10 20 30
              40p 50p 60p 70p 80p 90p 100p 112p 124p 137p 150p

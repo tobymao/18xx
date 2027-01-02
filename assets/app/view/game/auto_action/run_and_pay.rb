@@ -16,8 +16,8 @@ module View
             h(:h3, 'Auto Run and Pay Out'),
             h(:p, 'Each operating turn, repeat the previous run, pay out in full and skip every other step. '\
                   'Steps that cannot be skipped (e.g. a forced train purchase) are left to you. '\
-                  'Deactivates if the previous run can no longer be repeated (e.g. a train is lost or a route '\
-                  'is blocked).'),
+                  'Deactivates if the previous run can no longer be repeated or now earns less, or if the '\
+                  'corporation gets a new train.'),
           ]
 
           corporations = @game.corporations.select { |corporation| corporation.owner == @sender }
@@ -94,7 +94,6 @@ module View
             corporation: corporation,
             until_condition: until_condition,
             phase: @game.phase.name,
-            last_operated: corporation.last_operated,
           )
           enable_program = -> { process_action(program) }
 
@@ -112,7 +111,7 @@ module View
         def idle_trains_warning(corporation, idle_trains)
           train_names = idle_trains.map(&:name).join(', ')
           "#{corporation.name} has trains that were not in its last run (#{train_names}). "\
-            'They will not run while Auto Run and Pay Out is on.'
+            'Auto Run and Pay Out will leave them out until you run them yourself.'
         end
 
         def disable_corporation(corporation)

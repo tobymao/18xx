@@ -58,10 +58,14 @@ module Engine
         routes = rebuild_last_run(entity)
         return [disable_run_and_pay(program, 'the previous run is no longer valid')] unless valid_routes?(routes)
 
+        extra_revenue = @game.extra_revenue(entity, routes)
+        revenue = @game.routes_revenue(routes) + extra_revenue
+        return [disable_run_and_pay(program, 'the previous run now earns less')] if revenue < entity.last_operating_info.revenue
+
         [Action::RunRoutes.new(
           entity,
           routes: routes,
-          extra_revenue: @game.extra_revenue(entity, routes),
+          extra_revenue: extra_revenue,
           subsidy: @game.routes_subsidy(routes),
         )]
       end

@@ -29,8 +29,6 @@ module Engine
 
         MUST_SELL_IN_BLOCKS = false
 
-        ALLOW_RUN_AND_PAY = true
-
         MARKET = [
           %w[80 85 90 100 110 125 140 160 180 200 225 250 275 300 325 350 375],
           %w[75 80 85 90 100 110 125 140 160 180 200 225 250 275 300 325 350],

@@ -24,7 +24,7 @@ module View
       def render_content
         children = [
           h(:h2, 'What are Auto Actions?'),
-          h(:p, "You can pre-program share purchases and passes during #{@game.stock_round_name}s."),
+          h(:p, auto_actions_summary),
           h(:p, 'Deactivates when players take actions that may affect you (e.g. shares are sold).'),
           h('p.bold', 'Your Auto Actions are not secret from other players.'),
           h(:p, render_wiki),
@@ -183,6 +183,13 @@ module View
 
       def render_close_pass(settings)
         h(AutoAction::ClosePass, game: @game, sender: sender, settings: settings)
+      end
+
+      def auto_actions_summary
+        summary = "You can pre-program share purchases and passes during #{@game.stock_round_name}s"
+        return "#{summary}." unless @game.available_programmed_actions.include?(Engine::Action::ProgramRunAndPay)
+
+        "#{summary}, and repeat your corporations' runs during operating turns."
       end
 
       def render_run_and_pay

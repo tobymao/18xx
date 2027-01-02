@@ -34,8 +34,6 @@ module Engine
         CERT_LIMIT = { 3 => 16, 4 => 12, 5 => 9 }.freeze
         STARTING_CASH = { 3 => 500, 4 => 390, 5 => 320 }.freeze
 
-        ALLOW_RUN_AND_PAY = true
-
         INVESTOR_COMPANIES = %w[MNR SCR VIW].freeze
         COMPANIES_PURCHASABLE_BY_PLAYERS = %w[R K W H MNR SCR VIW].freeze
 

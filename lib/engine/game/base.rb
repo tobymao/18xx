@@ -464,8 +464,6 @@ module Engine
       # (e.g. ProgramSharePass and ProgramBuyShares)
       ALLOW_MULTIPLE_PROGRAMS = false
 
-      ALLOW_RUN_AND_PAY = false
-
       CACHABLE = [
         %i[players player],
         %i[corporations corporation],
@@ -835,9 +833,7 @@ module Engine
 
       def available_programmed_actions
         # By default assume normal 1830esk buy shares
-        programs = [Action::ProgramBuyShares, Action::ProgramSharePass]
-        programs << Action::ProgramRunAndPay if self.class::ALLOW_RUN_AND_PAY
-        programs
+        [Action::ProgramBuyShares, Action::ProgramSharePass, Action::ProgramRunAndPay]
       end
 
       def self.filtered_actions(actions)
@@ -3480,7 +3476,9 @@ module Engine
       end
 
       def clear_programmed_actions
-        @programmed_actions.clear
+        @programmed_actions.each_value do |programs|
+          programs.select! { |program| program.is_a?(Action::ProgramRunAndPay) && !program.disable?(self) }
+        end
       end
 
       def check_programmed_actions

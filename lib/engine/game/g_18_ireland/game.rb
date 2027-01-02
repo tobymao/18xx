@@ -51,8 +51,6 @@ module Engine
 
         STARTING_CASH = { 3 => 330, 4 => 250, 5 => 200, 6 => 160 }.freeze
 
-        ALLOW_RUN_AND_PAY = true
-
         LIMIT_TOKENS_AFTER_MERGER = 3
 
         GAME_END_CHECK = { bankrupt: :immediate, stock_market: :current_round, bank: :full_or }.freeze

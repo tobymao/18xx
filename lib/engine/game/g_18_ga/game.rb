@@ -40,8 +40,6 @@ module Engine
 
         MUST_SELL_IN_BLOCKS = false
 
-        ALLOW_RUN_AND_PAY = true
-
         GAME_END_CHECK = { bankrupt: :immediate, stock_market: :current_or, bank: :current_or }.freeze
 
         COTTON_REMOVE_HEXES = ['G13'].freeze

@@ -26,8 +26,6 @@ module Engine
 
         STARTING_CASH = { 3 => 800, 4 => 600, 5 => 480, 6 => 400 }.freeze
 
-        ALLOW_RUN_AND_PAY = true
-
         NZO_HOME_HEX = 'H13'
 
         MARKET = [

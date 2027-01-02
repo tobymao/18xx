@@ -31,7 +31,9 @@ module Engine
         trains = entity.last_run_trains
         return 'there is no previous run' if trains.empty?
 
-        'a train from the previous run is gone' unless (trains - entity.trains).empty?
+        return 'a train from the previous run is gone' unless (trains - entity.trains).empty?
+
+        "#{entity.name} has a new train" unless (entity.trains - program.trains).empty?
       end
 
       def disable_run_and_pay(program, reason)

@@ -62,6 +62,10 @@ module Engine
           raise GameError, "Unknown until condition '#{action.until_condition}'"
         end
 
+        mid_turn = @round.operating? && @round.current_operator == corporation && @round.current_operator_acted
+        action.last_operated = mid_turn ? [@game.turn, @round.round_num] : corporation.last_operated
+        action.trains = corporation.trains.dup
+
         remove_run_and_pay_program(player, corporation)
         @game.player_log(player, "Enabled programmed action '#{action}'")
         @game.programmed_actions[player] << action
