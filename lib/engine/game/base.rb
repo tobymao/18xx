@@ -150,6 +150,8 @@ module Engine
 
       AXES = nil
 
+      MAP_BACKGROUND = nil
+
       TRAINS = [].freeze
 
       # Array of groups (arrays) of train names; trains within a group cannot
@@ -1136,6 +1138,10 @@ module Engine
 
       def layout
         self.class::LAYOUT
+      end
+
+      def map_background
+        self.class::MAP_BACKGROUND
       end
 
       def axes

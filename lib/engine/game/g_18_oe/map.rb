@@ -6,6 +6,13 @@ module Engine
       module Map
         LAYOUT = :pointy
         AXES = { x: :number, y: :letter }.freeze
+        MAP_BACKGROUND = {
+          href: '/images/18_oe/map_background.svg',
+          width: 7821,
+          height: 5150,
+          first_column: -1,
+          first_row: 0,
+        }.freeze
         TILE_TYPE = :lawson
 
         TILES = {
