@@ -455,14 +455,14 @@ module View
     }.freeze
 
     def submit
+      return unless webhook_credentials_valid?
+
       case @type
       when :signup
         create_user(params)
       when :login
         login(params)
       when :profile
-        return unless webhook_credentials_valid?
-
         edit_user(params)
         `setTimeout(function() { location.reload() }, 1000)`
       end
@@ -563,7 +563,8 @@ module View
     end
 
     def webhook_service
-      return if @webhook.to_s != 'custom' || !@inputs[:webhook_url]
+      return :slack if @webhook.to_s == 'slack'
+      return unless @inputs[:webhook_url]
 
       webhook_service_for_url(input_elm(:webhook_url).value)
     end
