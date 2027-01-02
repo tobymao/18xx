@@ -85,53 +85,52 @@ describe Engine::Game::G18ESP::Game do
     end
   end
 
-  describe '18ESP_unreached_destination_phase_8' do
-    describe 'destination connection short-circuits' do
-      let(:game) { fixture_at_action(600) }
-
-      def by_graph?(corp)
-        return false unless corp&.corporation?
-        return true if corp.destination_connected?
-
-        Engine::Graph.new(game, no_blocking: true).reachable_hexes(corp).include?(game.hex_by_id(corp.destination))
-      end
-
-      it 'answers false for a corporation without a destination, without walking' do
-        minor = game.corporations.find { |c| !c.destination }
-        expect(minor).not_to be_nil
-        expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection?(minor)).to be(false)
-      end
-
-      it 'answers false without walking while the destination has no track' do
-        corp = game.corporations.find do |c|
-          c.destination && !c.destination_connected? && game.hex_by_id(c.destination).tile.paths.empty?
-        end
-        expect(corp).not_to be_nil
-        expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection?(corp)).to be(false)
-      end
-
-      it 'agrees with the graph walk for every corporation' do
-        walked = 0
-        game.corporations.each do |corp|
-          destination = corp.destination && game.hex_by_id(corp.destination)
-          walked += 1 if destination && !destination.tile.paths.empty? && !corp.destination_connected?
-          expect(game.check_for_destination_connection?(corp)).to eq(by_graph?(corp)), corp.id
-        end
-        expect(walked).to be_positive
-      end
+  describe 'destination connection' do
+    def play_live(fixture, action_id)
+      data = JSON.parse(File.read("#{FIXTURES_DIR}/18ESP/#{fixture}.json"))
+      action = data['actions'].find { |a| a['id'] == action_id }.except('auto_actions')
+      game = Engine::Game.load(data, at_action: action_id - 1)
+      game.process_action(action, add_auto_actions: true).maybe_raise!
     end
 
-    describe 'the last playable action, GSSR still short of its destination' do
-      let(:game) { fixture_at_action(1072) }
+    it "connects through cities full of other corporations' tokens" do
+      game = play_live('18ESP_destination_token_release', 719)
+      mza = game.corporation_by_id('MZA')
 
-      it 'answers without walking, with no track on the destination hex' do
-        gssr = game.corporation_by_id('GSSR')
-        expect(game.hex_by_id(gssr.destination).tile.paths).to be_empty
-        expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection?(gssr)).to be(false)
-      end
+      expect(game.graph.reachable_hexes(mza)).not_to include(game.hex_by_id(mza.destination))
+      expect(mza.destination_connected?).to be(true)
+    end
+
+    it 'does not connect a corporation without track to its destination' do
+      game = play_live('18ESP_game_end_second_eight', 96)
+
+      expect(game.round.current_entity.id).to eq('SFVA')
+      expect(game.corporation_by_id('SFVA').destination_connected?).to be_falsy
+    end
+
+    it 'frees the token in the turn the corporation connects' do
+      game = play_live('18ESP_game_end_second_eight', 104)
+      fdsb = game.corporation_by_id('FdSB')
+
+      expect(fdsb.destination_connected?).to be(true)
+      expect(game.round.actions_for(fdsb)).to include('place_token')
+    end
+
+    it 'rejects a connection sent for a corporation that is not connected' do
+      data = JSON.parse(File.read("#{FIXTURES_DIR}/18ESP/18ESP_game_end_second_eight.json"))
+      game = Engine::Game.load(data, at_action: 96)
+      sfva = game.corporation_by_id('SFVA')
+      connection = Engine::Action::DestinationConnection.new(sfva, corporations: [sfva])
+
+      expect { game.process_action(connection).maybe_raise! }.to raise_error(Engine::GameError, /not connected/)
+      expect(sfva.cash).to eq(350)
+    end
+
+    it 'loads without walking the map' do
+      expect_any_instance_of(described_class).not_to receive(:check_for_destination_connection?)
+
+      data = JSON.parse(File.read("#{FIXTURES_DIR}/18ESP/18ESP_destination_token_release.json"))
+      Engine::Game.load(data).maybe_raise!
     end
   end
 end

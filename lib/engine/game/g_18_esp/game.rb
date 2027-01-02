@@ -325,7 +325,7 @@ module Engine
         end
 
         def operating_round(round_num)
-          Engine::Round::Operating.new(self, [
+          G18ESP::Round::Operating.new(self, [
             Engine::Step::Bankrupt,
             G18ESP::Step::CheckDestinationConnection,
             Engine::Step::Assign,
@@ -737,25 +737,15 @@ module Engine
         end
 
         def check_for_destination_connection?(entity)
-          return false unless entity&.corporation?
-          return true if entity.destination_connected?
-
+          return false if !entity&.corporation? || entity.destination_connected?
           return false unless (destination = hex_by_id(entity.destination))
-          return false if destination.tile.paths.empty?
 
-          @no_blocking_graph ||= Graph.new(self, no_blocking: true)
-          @no_blocking_graph.reachable_hexes(entity).include?(destination)
-        end
-
-        def new_destination_connection?(entity)
-          entity&.corporation? &&
-            !entity.destination_connected? &&
-            check_for_destination_connection?(entity)
-        end
-
-        def clear_graph_for_entity(entity)
-          super
-          @no_blocking_graph&.clear
+          destination.tile.nodes.each do |node|
+            node.walk do |path|
+              return true if path.nodes.any? { |path_node| path_node.city? && path_node.tokened_by?(entity) }
+            end
+          end
+          false
         end
 
         def check_offboard_goal(entity, routes)
