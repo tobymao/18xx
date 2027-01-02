@@ -116,6 +116,31 @@ module Engine
           end
         end
 
+        describe 'station hexes' do
+          let(:game) { new_game(3) }
+          let(:gj) { game.corporation_by_id('GJ') }
+
+          before do
+            par = game.stock_market.par_prices.find { |price| price.price == 100 }
+            gj.ipoed = true
+            gj.par_price = par
+            gj.share_price = par
+            5.times { game.share_pool.transfer_shares(gj.ipo_shares.first.to_bundle, game.players.first) }
+            game.bank.spend(500, gj)
+            game.place_home_token(gj)
+            game.instance_variable_set(:@round, game.operating_round(1))
+            game.round.goto_entity!(gj)
+          end
+
+          it 'does not highlight a reachable hex where the Corporation already has a station' do
+            home = game.hex_by_id('M6')
+            step = game.round.steps.find { |s| s.is_a?(Step::Token) }
+
+            expect(game.token_graph_for_entity(gj).reachable_hexes(gj)).to include(home)
+            expect(step.available_hex(gj, home)).to be_falsey
+          end
+        end
+
         it 'ends only when the Bank breaks' do
           expect(Game::GAME_END_CHECK).to eq(bank: :full_or)
         end
