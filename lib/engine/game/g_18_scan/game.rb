@@ -350,7 +350,7 @@ module Engine
         end
 
         def check_connected(route, corporation)
-          super(route, corporation)
+          super
 
           route.visited_stops.each do |node|
             # Cannot rely on offboard? because all of them are cities
@@ -377,7 +377,7 @@ module Engine
           super
         end
 
-        def copenhagen_dit_upgrade(from, to)
+        def copenhagen_dit_upgrade?(from, to)
           from.name == '403' && to.name == '121'
         end
 
