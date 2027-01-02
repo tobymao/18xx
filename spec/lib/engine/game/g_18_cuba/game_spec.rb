@@ -285,6 +285,26 @@ module Engine
           end
         end
 
+        describe 'player order after a stock round' do
+          let(:players) { %w[a b c d e] }
+
+          it 'seats players by cash, ties in the old order' do
+            float_major!(game.corporation_by_id('MS'))
+            old_order = game.players.dup
+            act(Action::Pass) while game.round.is_a?(Round::Stock)
+
+            expect(game.players).to eq(old_order.sort_by.with_index { |player, index| [-player.cash, index] })
+          end
+
+          it 'announces the order that applies after the auction, the draft and the stock round' do
+            expect(game.next_sr_player_order).to eq(:least_cash)
+            game.next_round!
+            expect(game.next_sr_player_order).to eq(:after_last_to_act)
+            game.next_round!
+            expect(game.next_sr_player_order).to eq(:most_cash)
+          end
+        end
+
         describe '#clear_graph_for_entity' do
           it 'recomputes the graphs of majors and minors, whichever of them acts' do
             [[minor, major], [major, minor]].each do |acting, other|
