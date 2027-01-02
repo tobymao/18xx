@@ -6,6 +6,7 @@ require_relative 'map'
 require_relative 'meta'
 require_relative 'round/industry_auction'
 require_relative 'round/stock'
+require_relative 'step/buy_sell_par_shares'
 require_relative 'step/buy_train'
 require_relative 'step/first_turn_housekeeping'
 require_relative 'step/industry_auction'
@@ -168,6 +169,7 @@ module Engine
         ].freeze
 
         UPGRADE_COST_L_TO_2 = 80
+        SUPER_PASS_CASH = 20
 
         EXCHANGE_TOKENS = MAJORS.to_h { |sym, *| [sym, 0] }.freeze
         TWO_HOME_CORPORATION = 'NP'
@@ -240,11 +242,24 @@ module Engine
           @round = new_stock_round
         end
 
+        attr_reader :super_pass_holder
+
         def stock_round
           G1887::Round::Stock.new(self, [
             G1822::Step::DiscardTrain,
-            G1822::Step::BuySellParShares,
+            G1887::Step::BuySellParShares,
           ])
+        end
+
+        def take_super_pass!(player)
+          @super_pass_holder = player
+          @bank.spend(self.class::SUPER_PASS_CASH, player)
+          @log << "#{player.name} takes the super-pass and #{format_currency(self.class::SUPER_PASS_CASH)}, "\
+                  'and must pass for the rest of the stock round'
+        end
+
+        def return_super_pass!
+          @super_pass_holder = nil
         end
 
         def remove_unbid_private!(company)
