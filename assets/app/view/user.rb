@@ -539,22 +539,23 @@ module View
     private
 
     def webhook_credentials_valid?
-      return true if @notifications.to_s != 'webhook' || !@inputs[:webhook_user_id]
+      error = webhook_credentials_error
+      store(:flash_opts, error) if error
+      !error
+    end
+
+    def webhook_credentials_error
+      return if @notifications.to_s != 'webhook' || !@inputs[:webhook_user_id]
 
       service = webhook_service
       check = WEBHOOK_CHECKS[service]
       id = normalize_webhook_user_id(input_elm(:webhook_user_id).value, upcase: check&.dig(:upcase))
       input_elm(:webhook_user_id).value = id
 
-      return webhook_error('Please enter your Webhook User ID.') if id.empty?
-      return true if !check || id.match?(check[:id_regexp])
+      return 'Please enter your Webhook User ID.' if id.empty?
+      return if !check || id.match?(check[:id_regexp])
 
-      webhook_error("Your #{service.to_s.capitalize} User ID looks incorrect. See the Learn about Notifications link.")
-    end
-
-    def webhook_error(message)
-      store(:flash_opts, message)
-      false
+      "Your #{service.to_s.capitalize} User ID looks incorrect. See the Learn about Notifications link."
     end
 
     def normalize_webhook_user_id(raw, upcase: false)
