@@ -10,7 +10,6 @@ module Engine
           def initialize(game, steps, **opts)
             super
 
-            @entity_index = @game.players.index(@game.minor_exchange_priority)
             @game.minor_exchange = :in_progress
           end
 
@@ -27,7 +26,7 @@ module Engine
           end
 
           def select_entities
-            @game.players.reject(&:bankrupt)
+            @game.players.rotate(@game.players.index(@game.minor_exchange_priority)).reject(&:bankrupt)
           end
 
           def finished?
