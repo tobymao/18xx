@@ -5,7 +5,7 @@ require_relative 'action/buy_train'
 module Engine
   class Phase
     attr_accessor :next_on
-    attr_reader :name, :operating_rounds, :tiles, :phases, :status, :corporation_sizes
+    attr_reader :name, :operating_rounds, :tiles, :phases, :status, :corporation_sizes, :fired_events
 
     def initialize(phases, game)
       @index = 0
@@ -13,6 +13,7 @@ module Engine
       @game = game
       @depot = @game.depot
       @log = @game.log
+      @fired_events = []
       setup_phase!
     end
 
@@ -23,6 +24,7 @@ module Engine
       @depot.depot_trains(clear: true)
 
       train.events.each do |event|
+        @fired_events << [train, event]
         @game.send("event_#{event['type']}!")
       end
       train.events.clear
