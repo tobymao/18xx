@@ -547,6 +547,68 @@ describe 'Assets' do
       end
     end
 
+    describe '18OE blank hexes on the map background' do
+      let(:fixture) { JSON.parse(File.read('public/fixtures/18OE/full_game_7p.json')) }
+
+      def blank_hex_attributes(at_action, hex_ids, selected_id = nil)
+        script = <<~RUBY
+          require_tree 'engine/game/g_18_oe'
+
+          game = Engine::Game.load(JSON.parse(#{fixture.to_json.inspect}), at_action: #{at_action})
+          selected = #{selected_id.inspect}
+          selector = Lib::TileSelector.new(game.hex_by_id(selected), nil, [0, 0], nil, game.current_entity, :map) if selected
+          user = { 'settings' => { 'white' => '#fafafa' } }
+          html = View::Game::Map.html(game: game, user: user, tile_selector: selector)
+          start_pos = [game.hexes.map(&:x).min + 1, game.hexes.map(&:y).min + 1]
+          #{hex_ids}.map do |id|
+            x, y = View::Game::Hex.coordinates(game.hex_by_id(id), start_pos)
+            html[/<g [^>]*translate\\(\#{x}, \#{y}\\)[^>]*><polygon[^>]*>/]
+          end
+        RUBY
+        subject.context(['18OE']).eval(Opal.compile(script))
+      end
+
+      it 'veils the blank hexes a railroad cannot use while it lays track' do
+        usable, unusable = blank_hex_attributes(935, %w[L61 L63])
+
+        expect(usable).to include('fill="transparent"', 'opacity="1"')
+        expect(unusable).to include('fill="#fafafa"', 'opacity="0.5"')
+      end
+
+      it 'keeps the background clear when no hex can be used' do
+        expect(blank_hex_attributes(0, %w[L61 L63])).to all(include('fill="transparent"'))
+      end
+
+      it 'outlines usable and selected blank hexes at full strength' do
+        selected, usable, unusable = blank_hex_attributes(935, %w[L61 O64 L63], 'L61')
+
+        expect(selected).to include('stroke-width="5"')
+        expect([selected, usable]).to all(satisfy { |html| !html.include?('stroke-opacity') })
+        expect(unusable).to include('stroke-opacity="0.3"')
+      end
+    end
+
+    it 'shows the map background by default and hides it on request for every 18OE title' do
+      titles = Engine::GAME_TITLES.grep(/\A18OE/)
+      script = <<~RUBY
+        # backtick_javascript: true
+        require_tree 'engine/game/g_18_oe'
+        #{titles.map { |title| "require_tree 'engine/game/#{Engine.meta_by_title(title).fs_name}'" }.join("\n")}
+
+        `globalThis.localStorage = { getItem: (key) => globalThis.stored[key] || '' }`
+        #{titles}.map do |title|
+          game = Engine.game_by_title(title).new({ 1 => 'Player 1', 2 => 'Player 2', 3 => 'Player 3' }, id: 1, seed: 1)
+          `globalThis.stored = {}`
+          shown = View::Game::Map.html(game: game)
+          `globalThis.stored = { show_background: 'false' }`
+          [shown, View::Game::Map.html(game: game)].map { |html| html.include?('map_background.svg') }
+        end
+      RUBY
+
+      expect(titles.size).to eq(12)
+      expect(subject.context(titles).eval(Opal.compile(script))).to all(eq([true, false]))
+    end
+
     it 'draws no map background for a title without one' do
       rendered = render(titles: ['1889'], app_route: '/map/1889')
       expect(rendered).not_to include('map_background')

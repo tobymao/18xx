@@ -73,8 +73,11 @@ module View
         routes = @routes
         routes = @historical_routes if routes.none?
 
+        clickable_hexes = @show_starting_map ? {} : @hexes.to_h { |hex| [hex, step&.available_hex(entity_or_entities, hex)] }
+        veil_unusable = !@opacity && clickable_hexes.any? { |_, clickable| clickable }
+
         @hexes.map! do |hex|
-          clickable = @show_starting_map ? false : step&.available_hex(entity_or_entities, hex)
+          clickable = clickable_hexes[hex]
           opacity = clickable ? 1.0 : 0.5
           h(
             Hex,
@@ -87,6 +90,7 @@ module View
             start_pos: @start_pos,
             highlight: laid_hexes.include?(hex),
             background: background?,
+            veiled: veil_unusable && !clickable,
           )
         end
         @hexes.compact!

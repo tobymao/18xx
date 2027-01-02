@@ -51,6 +51,7 @@ module View
       needs :highlight, default: false
       needs :faded, default: false
       needs :background, default: false
+      needs :veiled, default: false
 
       def render
         return '' if @hex.empty
@@ -138,7 +139,7 @@ module View
 
       def fill_color
         return FADED_FILL if @faded
-        return 'transparent' if shows_background?
+        return @veiled ? color_for(:white) : 'transparent' if shows_background?
 
         color_for(@tile&.color) || Lib::Hex::COLOR[@tile&.color || 'white']
       end
@@ -149,7 +150,7 @@ module View
 
       def hex_outline
         polygon_props = { attrs: { points: Lib::Hex::POINTS } }
-        polygon_props[:attrs]['stroke-opacity'] = BACKGROUND_STROKE_OPACITY if shows_background?
+        polygon_props[:attrs]['stroke-opacity'] = BACKGROUND_STROKE_OPACITY if shows_background? && !@clickable && !@selected
         polygon_props[:attrs]['fill-opacity'] = BACKGROUND_FADED_OPACITY if @faded && @background
 
         invisible_edges = @tile.borders.select { |b| b.type.nil? }.map(&:edge) if @tile
