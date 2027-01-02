@@ -85,6 +85,59 @@ module Engine
         end
       end
 
+      describe '#remove_cheater_slot!' do
+        let(:cheater_corporation) { Engine::Corporation.new(sym: 'CC', name: 'Cheater Corp', tokens: [0]) }
+        let(:cheater_token) { cheater_corporation.next_token }
+
+        before do
+          subject.place_token(corporation, unplaced_token, free: true)
+          subject.place_token(cheater_corporation, cheater_token, free: true, cheater: true)
+        end
+
+        it 'removes the extra slot when the cheater token leaves' do
+          cheater_token.remove!
+          subject.remove_cheater_slot!
+
+          expect(subject.slots).to eq(subject.normal_slots)
+          expect(subject.tokens).to eq([unplaced_token])
+        end
+
+        it 'moves the cheater token into the vacated slot when another token leaves' do
+          unplaced_token.remove!
+          subject.remove_cheater_slot!
+
+          expect(subject.slots).to eq(subject.normal_slots)
+          expect(subject.tokens).to eq([cheater_token])
+        end
+
+        it 'keeps the second extra slot while its token has no normal slot' do
+          second_cheater_token = corporation3.next_token
+          subject.place_token(corporation3, second_cheater_token, free: true, cheater: true)
+          unplaced_token.remove!
+          subject.remove_cheater_slot!
+
+          expect(subject.tokens).to eq([second_cheater_token, cheater_token])
+        end
+
+        it 'removes two extra slots at once' do
+          second_cheater_token = corporation3.next_token
+          subject.place_token(corporation3, second_cheater_token, free: true, cheater: true)
+          unplaced_token.remove!
+          cheater_token.remove!
+          subject.remove_cheater_slot!
+
+          expect(subject.tokens).to eq([second_cheater_token])
+        end
+
+        it 'keeps the extra slot when the vacated slot is reserved' do
+          unplaced_token.remove!
+          subject.add_reservation!(corporation2)
+          subject.remove_cheater_slot!
+
+          expect(subject.tokens).to eq([nil, cheater_token])
+        end
+      end
+
       describe '#exits' do
         it "returns the correct edges for 18Chesapeake's tile X3" do
           game = Engine.game_by_title('18Chesapeake').new(%w[a b c])

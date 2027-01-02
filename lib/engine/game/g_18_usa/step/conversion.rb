@@ -16,6 +16,12 @@ module Engine
             actions << 'scrap_train' if can_scrap_train?(entity)
             actions
           end
+
+          def remove_duplicate_tokens(surviving, others)
+            cities = surviving.tokens.filter_map(&:city)
+            super
+            cities.each(&:remove_cheater_slot!)
+          end
         end
       end
     end

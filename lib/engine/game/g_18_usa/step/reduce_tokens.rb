@@ -30,6 +30,11 @@ module Engine
             @game.jump_graph.clear_graph_for(surviving)
           end
 
+          def process_remove_token(action)
+            super
+            action.city.remove_cheater_slot!
+          end
+
           def process_choose(action)
             entity = action.entity
             raise GameError, "#{entity.name} does not own #{p8.name}" unless owns_p8?(entity)

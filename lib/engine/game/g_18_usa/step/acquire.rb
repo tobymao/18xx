@@ -29,6 +29,18 @@ module Engine
             super
           end
 
+          def remove_duplicate_tokens(surviving, others)
+            cities = surviving.tokens.filter_map(&:city)
+            super
+            cities.each(&:remove_cheater_slot!)
+          end
+
+          def process_bank_liquidate(acquired_corp)
+            cities = acquired_corp.tokens.filter_map(&:city)
+            super
+            cities.each(&:remove_cheater_slot!)
+          end
+
           def process_scrap_train(action)
             super
             acquire_post_loan if @buyer && !can_take_loan?(@buyer)

@@ -136,4 +136,46 @@ describe Engine::Game::G18USA::Game do
       end
     end
   end
+
+  describe 110_327 do
+    it 'removes the extra city slot when a cheater token is removed in a merger' do
+      game = fixture_at_action(273, clear_cache: true)
+      city = game.hex_by_id('G3').tile.cities.first
+      wp = game.corporation_by_id('WP')
+      slsf = game.corporation_by_id('SLSF')
+
+      game.process_action(Engine::Action::Merge.new(wp, corporation: slsf))
+
+      expect(game.exception).to be_nil
+      expect(city.slots).to eq(city.normal_slots)
+      expect(city.available_slots).to eq(0)
+    end
+
+    it 'removes the extra city slot when a token is removed' do
+      game = fixture_at_action(273, clear_cache: true)
+      city = game.hex_by_id('G3').tile.cities.first
+      wp = game.corporation_by_id('WP')
+      slsf = game.corporation_by_id('SLSF')
+      game.round.corporations_removing_tokens = [wp, slsf]
+
+      game.process_action(Engine::Action::RemoveToken.new(wp, city: city, slot: 1))
+
+      expect(game.exception).to be_nil
+      expect(city.slots).to eq(city.normal_slots)
+      expect(city.available_slots).to eq(0)
+    end
+
+    it 'removes the extra city slot when a corporation is liquidated' do
+      game = fixture_at_action(573, clear_cache: true)
+      city = game.hex_by_id('G3').tile.cities.first
+      sr = game.corporation_by_id('SR')
+      step = Engine::Game::G18USA::Step::Acquire.new(game, game.round)
+      allow(step).to receive(:settle_president)
+
+      step.process_bank_liquidate(sr)
+
+      expect(city.slots).to eq(city.normal_slots)
+      expect(city.available_slots).to eq(0)
+    end
+  end
 end
