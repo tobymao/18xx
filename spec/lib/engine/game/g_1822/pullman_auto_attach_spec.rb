@@ -4,8 +4,12 @@ require './spec/spec_helper'
 
 module Engine
   describe 'attaching the Pullman automatically in the 1822 family' do
+    def fixture_data(fixture)
+      JSON.parse(File.read("#{FIXTURES_DIR}/#{fixture}.json"))
+    end
+
     def submit(fixture, action_id)
-      data = JSON.parse(File.read("#{FIXTURES_DIR}/#{fixture}.json"))
+      data = fixture_data(fixture)
       game = Engine::Game.load(data, at_action: action_id - 1)
       action = data['actions'].find { |a| a['id'] == action_id }
       game.process_action(action, add_auto_actions: true).maybe_raise!
@@ -48,7 +52,7 @@ module Engine
 
     it 'sends the server the same attachment that it works out itself' do
       action = submit('1822/33845', 1086).raw_actions.last
-      game = Engine::Game.load(JSON.parse(File.read("#{FIXTURES_DIR}/1822/33845.json")), at_action: 1085)
+      game = Engine::Game.load(fixture_data('1822/33845'), at_action: 1085)
       game.process_action(action, validate_auto_actions: true).maybe_raise!
 
       expect(auto_choices(game).size).to eq(1)
@@ -59,8 +63,7 @@ module Engine
       reloaded = game.clone(game.raw_actions)
       expect(reloaded.current_entity.trains.map(&:name)).to eq(%w[3+ P+])
 
-      data = JSON.parse(File.read("#{FIXTURES_DIR}/1822/33845.json"))
-      run = data['actions'].find { |a| a['id'] > 1086 && a['type'] == 'run_routes' }
+      run = fixture_data('1822/33845')['actions'].find { |a| a['id'] > 1086 && a['type'] == 'run_routes' }
       corporation = reloaded.current_entity
       reloaded.process_action(run).maybe_raise!
 

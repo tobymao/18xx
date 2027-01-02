@@ -98,10 +98,8 @@ describe Engine::Game::G18USA::Game do
     context 'when a corporation with a Pullman is about to run its trains' do
       let(:game) { fixture_at_action(978, clear_cache: true) }
       let(:tp) { game.corporation_by_id('TP') }
-      let(:buy_pullman) { fixture_action(979) }
-
-      def fixture_action(id)
-        JSON.parse(File.read("#{FIXTURES_DIR}/18USA/109372.json"))['actions'].find { |action| action['id'] == id }
+      let(:buy_pullman) do
+        JSON.parse(File.read("#{FIXTURES_DIR}/18USA/109372.json"))['actions'].find { |action| action['id'] == 979 }
       end
 
       def auto_choices
@@ -148,10 +146,10 @@ describe Engine::Game::G18USA::Game do
       end
 
       it 'still replays games where the player attached it by hand' do
-        game.process_action(buy_pullman).maybe_raise!
+        game.process_to_action(979).maybe_raise!
         expect(tp.trains.map(&:name)).to eq(%w[5 P])
 
-        game.process_action(fixture_action(980)).maybe_raise!
+        game.process_to_action(980).maybe_raise!
         expect(tp.trains.map(&:name)).to eq(%w[5P P])
       end
     end
