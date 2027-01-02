@@ -41,6 +41,7 @@ module Engine
           act(Action::Pass) until game.current_entity == ju && game.round.active_step.is_a?(Engine::Step::Track)
           tile = game.tiles.find { |t| t.name == tile_name }
           act(Action::LayTile, ju, tile: tile, hex: game.hex_by_id(hex_id), rotation: rotation)
+          pass_track_step
         end
 
         describe '#extra_revenue' do

@@ -282,6 +282,7 @@ module Engine
                                  .flat_map { |t| step.legal_tile_rotations(ms, hex, t).map { |r| [t, r] } }
                                  .find { |t, r| exit.nil? || t.rotate!(r).exits.include?(exit) }
             act(Action::LayTile, tile: tile, hex: hex, rotation: rotation)
+            pass_track_step
           end
 
           it 'places the first FC marker in Havana city 1 at setup and keeps seven unplaced' do
@@ -491,6 +492,29 @@ module Engine
                 expect(fc_token.type).to eq(:neutral)
               end
 
+              it 'offers the rental on the new tile when B11 is upgraded before a commissioner is used' do
+                game.export_train_to_fc! until game.phase.tiles.include?(:brown)
+                expect(step.choices.keys).to eq([city('B11').id])
+                hex = game.hex_by_id('B11')
+                tile = step.potential_tiles(ms, hex).first
+                act(Action::LayTile, tile: tile, hex: hex, rotation: step.legal_tile_rotations(ms, hex, tile).first)
+
+                expect(step.choices.keys).to eq([tile.cities.first.id])
+              end
+
+              it 'lets the company issue a share to rent B11 for a commissioner' do
+                c1 = game.company_by_id('C1')
+                ms.spend(ms.cash - 10, game.bank)
+                act(Action::LayTile, tile: game.tiles.find { |t| t.name == '15' }, hex: game.hex_by_id('B9'), rotation: 1)
+                expect(step).to be_a(G18Cuba::Step::Track)
+
+                act(Action::SellShares, shares: game.issuable_shares(ms).first.shares)
+                act(Action::Choose, choice: city('B11').id)
+                act(Action::LayTile, c1, tile: game.tiles.find { |t| t.name == '8' }, hex: game.hex_by_id('D13'), rotation: 2)
+
+                expect(c1).to be_closed
+              end
+
               it 'keeps the FC marker when the rented B11 itself is upgraded' do
                 game.export_train_to_fc! until game.phase.tiles.include?(:brown)
                 act(Action::Choose, choice: city('B11').id)
@@ -552,6 +576,7 @@ module Engine
               expect(game).not_to receive(:fc_rental_opens_city?)
 
               act(Action::LayTile, tile: game.tiles.find { |t| t.name == '57' }, hex: game.hex_by_id('B9'), rotation: 1)
+              pass_track_step
 
               expect(game.round.active_step.actions(ms)).to include('choose', 'skip')
             end
@@ -560,6 +585,7 @@ module Engine
               float_major!(ms)
               advance until game.current_entity == ms && game.round.active_step.is_a?(G18Cuba::Step::Track)
               act(Action::LayTile, tile: game.tiles.find { |t| t.name == '57' }, hex: game.hex_by_id('B9'), rotation: 1)
+              pass_track_step
               cash = ms.cash
 
               expect(game.round.active_step).not_to be_a(G18Cuba::Step::Token)

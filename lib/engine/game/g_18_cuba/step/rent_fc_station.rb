@@ -5,11 +5,6 @@ module Engine
     module G18Cuba
       module Step
         module RentFcStation
-          def setup
-            super
-            @fc_rentable_cities = nil
-          end
-
           def actions(entity)
             actions = super
             return actions unless can_rent_fc_station?(entity)
@@ -27,7 +22,7 @@ module Engine
           end
 
           def fc_rentable_cities(entity)
-            @fc_rentable_cities ||= fc_rental_useful?(entity) ? @game.fc_blocking_cities(entity) : []
+            fc_rental_useful?(entity) ? @game.fc_blocking_cities(entity) : []
           end
 
           def choice_name
@@ -46,7 +41,6 @@ module Engine
             raise GameError, 'Cannot rent this FC station' unless city
 
             @game.rent_fc_station!(action.entity, city)
-            @fc_rentable_cities = nil
           end
 
           def rental_city(action)
