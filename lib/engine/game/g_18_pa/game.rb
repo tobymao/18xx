@@ -131,7 +131,9 @@ module Engine
         SCRANTON_MARKER_ICON = 'mine'
         SCRANTON_MARKER_COST = 40
         DOUBLING_TOKEN_CORPS = %w[B&A ERIE PRR].freeze
-        FERRY_HEXES = %w[H23 H25 G26].freeze
+        FERRY_BUILD_HEX = 'H23'
+        FERRY_STOP_HEX = 'H25'
+        FERRY_HEXES = [FERRY_BUILD_HEX, FERRY_STOP_HEX, 'G26'].freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
           'ferry_closes' => ['Fall River ferry closes', 'The Fall River ferry can no longer be used'],
@@ -277,8 +279,16 @@ module Engine
           "#{format_currency(revenue + bonus)} (#{format_currency(revenue)} routes + #{format_currency(bonus)} Scranton)"
         end
 
+        def ferry_builder
+          @ferry_builder ||= minor_by_id('5')
+        end
+
+        def ferry_build_hex?(hex)
+          hex.id == FERRY_BUILD_HEX
+        end
+
         def ferry_open?
-          !@phase.available?('5') && hex_by_id('H23').tile.name == '9'
+          !@phase.available?('5') && hex_by_id(FERRY_BUILD_HEX).tile.name == '9'
         end
 
         def graph_skip_paths(_entity)
@@ -288,7 +298,7 @@ module Engine
         end
 
         def event_ferry_closes!
-          hex = hex_by_id('H23')
+          hex = hex_by_id(FERRY_BUILD_HEX)
           if hex.tile != hex.original_tile
             @tiles << hex.tile unless hex.tile.unlimited
             hex.lay_downgrade(hex.original_tile)
@@ -299,11 +309,11 @@ module Engine
 
         def check_other(route)
           super
-          return unless route.hexes.any? { |hex| hex.id == 'H25' }
+          stop_hexes = route.visited_stops.map { |stop| stop.hex.id }
+          return unless stop_hexes.include?(FERRY_STOP_HEX)
 
           raise GameError, 'The Fall River ferry is closed' unless ferry_open?
 
-          stop_hexes = route.visited_stops.map { |stop| stop.hex.id }
           return if stop_hexes.include?('H21') && stop_hexes.include?('F27')
 
           raise GameError, 'A ferry route must include Islip and Providence'
