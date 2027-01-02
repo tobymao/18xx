@@ -61,6 +61,20 @@ module Engine
         expect(one.map { |pair| router.real_revenue(pair) }.max).to eq(450)
       end
 
+      it 'refuses a route that bypasses two tokened-out cities' do
+        route = Engine::Route.new(game, game.phase, trains.first, connection_hexes: [
+          { 'from' => 'I3-0', 'hexes' => %w[I3 J4], 'to' => 'J4-0' },
+          { 'from' => 'J4-0', 'hexes' => %w[J4 J6], 'to' => 'J6-0' },
+          { 'from' => 'J6-0', 'hexes' => %w[J6 I5], 'to' => 'I5-0' },
+          { 'from' => 'I5-0', 'hexes' => %w[I5 H6 G5], 'to' => 'G5-1' },
+          { 'from' => 'G5-1', 'hexes' => %w[G5], 'to' => 'G5-0' },
+        ])
+
+        expect(game.bypassed_cities(route).map { |city| city.hex.id }).to eq(%w[J4 J6])
+        expect { route.revenue(suppress_check_route_combination: true) }
+          .to raise_error(GameError, 'Route can only bypass one tokened-out city')
+      end
+
       it 'counts a bypassed city when the first connection lists its ends in reverse' do
         route = routes.find { |r| r.connection_data.size > 1 && game.bypassed_cities(r).include?(r.connection_data[1][:left]) }
         first, *rest = route.connection_data
