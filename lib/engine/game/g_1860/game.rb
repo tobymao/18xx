@@ -325,10 +325,6 @@ module Engine
           @optional_rules&.include?(:simplified_insolvency)
         end
 
-        def option_re_enter_hexes?
-          @optional_rules&.include?(:re_enter_hexes)
-        end
-
         def optional_hexes
           return self.class::HEXES unless option_23p_map?
 
@@ -911,11 +907,6 @@ module Engine
           true
         end
 
-        def tokened_out_cities(corporation)
-          cities = hexes.flat_map { |hex| hex.tile.cities }
-          cities.select { |city| custom_blocks?(city, corporation) }.to_h { |city| [city, true] }
-        end
-
         def legal_tile_rotation?(_entity, _hex, tile)
           return true unless NO_ROTATION_TILES.include?(tile.name)
 
@@ -960,33 +951,25 @@ module Engine
           raise GameError, 'Routes must intersect with each other' if visited.size != actual_routes.size
         end
 
-        def tokened_out?(route)
+        def bypassed_cities(route)
           visits = route.visited_stops
-          return false unless visits.size > 2
+          return [] unless visits.size > 2
 
           corporation = route.corporation
-          visits[1..-2].any? { |node| node.city? && custom_blocks?(node, corporation) }
+          visits[1..-2].select { |node| custom_blocks?(node, corporation) }
         end
 
-        def check_connected(route, corporation)
-          visits = route.visited_stops
-          blocked = nil
-
-          if visits.size > 2
-            visits[1..-2].each do |node|
-              next if !node.city? || !custom_blocks?(node, corporation)
-              raise GameError, 'Route can only bypass one tokened-out city' if blocked
-
-              blocked = node
-            end
-          end
+        def check_connected(route, _corporation)
+          raise GameError, 'Route can only bypass one tokened-out city' if bypassed_cities(route).size > 1
 
           # no need to check whether cities are tokened out because of the above
           super(route, nil)
         end
 
         def check_single_bypass(routes)
-          raise GameError, 'Only one train can bypass a tokened-out city' if routes.count { |route| tokened_out?(route) } > 1
+          return if routes.count { |route| !bypassed_cities(route).empty? } <= 1
+
+          raise GameError, 'Only one train can bypass a tokened-out city'
         end
 
         def check_distance(route, visits)
@@ -1011,7 +994,7 @@ module Engine
           last_hex = nil
           route.ordered_paths.each do |path|
             hex = path.hex
-            raise GameError, 'Route cannot re-enter a hex' if hex != last_hex && visited_hexes[hex]
+            raise ReusesCity, 'Route cannot re-enter a hex' if hex != last_hex && visited_hexes[hex]
 
             visited_hexes[hex] = true
             last_hex = hex
@@ -1019,7 +1002,7 @@ module Engine
         end
 
         def check_other(route)
-          check_hex_reentry(route) unless option_re_enter_hexes?
+          check_hex_reentry(route) unless @optional_rules&.include?(:re_enter_hexes)
         end
 
         def check_route_combination(routes)
