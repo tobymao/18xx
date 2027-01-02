@@ -43,6 +43,8 @@ module Engine
             end
           end
 
+          def run_and_pay_actions(_entity, _program); end
+
           def process_hex_token(action)
             entity = action.entity
             hex = action.hex

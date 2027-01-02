@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../action/program_run_and_pay'
 require_relative 'base'
 
 module Engine
@@ -97,6 +98,18 @@ module Engine
       def recalculate_order
         unsorted_corps = @entities.pop(@entities.size - @entity_index - 1)
         @entities.concat(@game.operating_order.select { |e| unsorted_corps.include?(e) })
+      end
+
+      def auto_actions
+        actions = super
+        return actions if actions && !actions.empty?
+
+        program = @game.programmed_actions[current_entity&.player].find do |action|
+          action.is_a?(Action::ProgramRunAndPay) && action.corporation == current_entity
+        end
+        return unless program
+
+        active_step(current_entity)&.activate_program_run_and_pay(current_entity, program)
       end
 
       def operating?

@@ -430,7 +430,7 @@ module Engine
           end
           return add_single_node_connection(city_node) if city_node
         end
-        @connection_hexes.clear
+        @connection_hexes = []
       end
 
       used = compute_other_paths

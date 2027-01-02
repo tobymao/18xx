@@ -2,12 +2,14 @@
 
 require_relative '../helper/type'
 require_relative '../passer'
+require_relative 'programmer_run_and_pay'
 
 module Engine
   module Step
     class Base
       include Helper::Type
       include Passer
+      include ProgrammerRunAndPay
 
       attr_accessor :acted
 

@@ -685,6 +685,10 @@ module Engine
           @bankrupt_corps.delete(corp)
         end
 
+        def available_programmed_actions
+          super - [Action::ProgramRunAndPay]
+        end
+
         def nationalized?(corp)
           @nationalized_corps.include?(corp)
         end

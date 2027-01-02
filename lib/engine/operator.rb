@@ -44,6 +44,19 @@ module Engine
       !@operating_history.empty?
     end
 
+    def last_operated
+      @operating_history.keys.max
+    end
+
+    def last_operating_info
+      @operating_history[last_operated]
+    end
+
+    def last_run_trains
+      routes = last_operating_info&.routes || {}
+      routes.reject { |_train, connection_hexes| connection_hexes.empty? }.keys
+    end
+
     def next_token
       @tokens.find { |t| !t.used }
     end
