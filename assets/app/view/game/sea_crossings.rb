@@ -188,11 +188,12 @@ module View
         @instances = {}
 
         def self.for(game)
-          @instances[game] ||= new(game.hexes)
+          @instances[game] ||= new(game)
         end
 
-        def initialize(hexes)
-          @hexes = hexes
+        def initialize(game)
+          @game = game
+          @hexes = game.hexes
           @paths = {}
           @straightened = {}
         end
@@ -242,7 +243,24 @@ module View
           1 + (self.class::COAST_COST * shortfall)
         end
 
+        def passage_links
+          @passage_links ||= begin
+            arrows = @hexes.filter_map do |hex|
+              image = hex.tile.icons.map(&:image).grep(/channel_passage/).first
+              [hex, image[/passage_(\d+)/, 1].to_i] if image
+            end
+            arrows.to_h { |hex, angle| [hex, arrows.filter_map { |other, back| other if (back - angle).abs == 180 }] }
+          end
+        end
+
+        def next_zone?(from, to, target)
+          from == to || (@game.sea_zone_neighbors[from].include?(to) &&
+            @game.sea_zone_distance(to, target) == @game.sea_zone_distance(from, target) - 1)
+        end
+
         def cheapest_path(from_hex, to_hex, crossing)
+          target = @game.sea_zone(to_hex.id)
+          zones = { from_hex => @game.sea_zone(from_hex.id) }
           costs = { from_hex => 0 }
           previous = {}
           frontier = [from_hex]
@@ -255,18 +273,22 @@ module View
             done[current] = true
             break if current == to_hex
 
-            current.all_neighbors.each_value do |neighbor|
+            (current.all_neighbors.values + passage_links.fetch(current, [])).each do |neighbor|
+              zone = @game.sea_zone(neighbor.id)
+              next unless zone ? next_zone?(zones[current], zone, target) : %i[blue red].include?(neighbor.tile.color)
+
               cost = costs[current] + step_cost(neighbor, crossing)
               next if costs[neighbor] && costs[neighbor] <= cost
 
               costs[neighbor] = cost
+              zones[neighbor] = zone || zones[current]
               previous[neighbor] = current
               frontier << neighbor
             end
           end
           found = [to_hex]
           found.unshift(previous[found.first]) while previous[found.first]
-          found
+          found.reject { |hex| hex.tile.color == :red && !@game.sea_zone(hex.id) }
         end
 
         def straighten_path(path, crossing)
@@ -276,7 +298,11 @@ module View
           while index < path.size - 1
             jump = (path.size - 1).downto(index + 1).find do |candidate|
               line = line_hexes(path[index], path[candidate])
-              next unless line.all? { |hex| hex && (crossing.sea_hex?(hex) || allowed[hex]) }
+              zones = path[index..candidate].filter_map { |hex| @game.sea_zone(hex.id) }.uniq
+              next unless line.all? do |hex|
+                zone = hex && @game.sea_zone(hex.id)
+                zone ? zones.include?(zone) : allowed[hex]
+              end
 
               line.map { |hex| land_distance(hex, crossing) }.min >=
                 path[index..candidate].map { |hex| land_distance(hex, crossing) }.min
