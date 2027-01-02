@@ -110,4 +110,64 @@ describe View::Game::GameInfo do
       expect(event_names_with(dimmed)).to include('40% to Float')
     end
   end
+
+  describe 'optional train columns' do
+    def column_headers
+      nodes.clear
+      component.send(:trains)
+      nodes.select { |tag, _| tag == :th }.map { |_, text| text }
+    end
+
+    def sell(trains)
+      trains.each { |train| game.depot.remove_train(train) }
+    end
+
+    context 'when a train has an upgrade discount' do
+      let(:game) { Engine::Game::G1836Jr30::Game.new(%w[a b c]) }
+
+      it 'keeps the discount column once those trains are gone' do
+        expect(column_headers).to include('Upgrade Discount')
+
+        sell(game.depot.upcoming.select { |train| train.variants.values.any? { |variant| variant[:discount] } })
+
+        expect(column_headers).to include('Upgrade Discount')
+      end
+    end
+
+    context 'when a train is only available from a later phase' do
+      let(:game) { Engine::Game::G1849::Game.new(%w[a b c]) }
+
+      it 'keeps the available column once those trains are gone' do
+        expect(column_headers).to include('Available')
+
+        sell(game.depot.upcoming.select(&:available_on))
+
+        expect(column_headers).to include('Available')
+      end
+    end
+
+    context 'when only a variant has an availability phase' do
+      let(:game) { Engine::Game::G1822::Game.new(%w[a b c]) }
+
+      it 'leaves out the available column before and after the variant is bought' do
+        expect(column_headers).not_to include('Available')
+
+        train = game.depot.upcoming.first
+        train.variant = '2'
+        sell([train])
+
+        expect(train.available_on).to eq('1')
+        expect(column_headers).not_to include('Available')
+      end
+    end
+
+    context 'when only reserved trains have an availability phase' do
+      let(:game) { Engine::Game::G1825::Game.new(%w[a b], optional_rules: [:unit_3]) }
+
+      it 'leaves out the available column' do
+        expect(game.depot.trains.select(&:available_on).map(&:reserved).uniq).to eq([true])
+        expect(column_headers).not_to include('Available')
+      end
+    end
+  end
 end

@@ -183,9 +183,9 @@ module View
         rust_schedule, obsolete_schedule = rust_obsolete_schedule
 
         show_obsolete_schedule = obsolete_schedule.keys.any?
-        show_upgrade = @depot.trains.any? { |train| train.variants.any? { |_k, v| v['discount'] } }
+        show_upgrade = @depot.trains.any? { |train| train.variants.any? { |_k, v| v[:discount] } }
         show_salvage = @depot.trains.any?(&:salvage)
-        show_available = @depot.trains.any?(&:available_on)
+        show_available = @depot.trains.any? { |t| t.available_on && !t.reserved && !t.variant[:available_on] }
         past_events = visible_events(@game.phase.fired_events)
         upcoming_events = visible_events(@depot.upcoming.flat_map { |train| train.events.map { |event| [train, event] } })
 
@@ -202,8 +202,8 @@ module View
 
           unless discounts
             # if no overall discount found, attempt to find discounts for specific variants inside the group
-            discounts = train.variants.select { |_k, v| v['discount'] }.map do |variant_sym, variant_discount_hash|
-              price_string = variant_discount_hash['discount'].group_by { |_k, v| v }&.map do |price, price_discounts|
+            discounts = train.variants.select { |_k, v| v[:discount] }.map do |variant_sym, variant_discount_hash|
+              price_string = variant_discount_hash[:discount].group_by { |_k, v| v }&.map do |price, price_discounts|
                 "[#{variant_sym}] #{price_discounts.map(&:first).join(', ')} → #{@game.format_currency(price)}"
               end
               h('span.nowrap', price_string)
