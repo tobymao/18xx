@@ -19,6 +19,29 @@ module Engine
       Action::LayTile.new(entity, hex: hex, tile: tile, rotation: rotation)
     end
 
+    it 'allows a public company to lay two yellow tiles, but not a third' do
+      corporation = game.corporation_by_id('PRR')
+      game.bank.spend(100, corporation)
+      step = game.operating_round(1).steps.grep(described_class).first
+      step.process_lay_tile(lay(corporation, game.hex_by_id('I6'), '9', 1))
+      expect(step.can_lay_tile?(corporation)).to be(true)
+      expect(step.get_tile_lay(corporation)[:upgrade]).to be(false)
+
+      step.process_lay_tile(lay(corporation, game.hex_by_id('I4'), '9', 1))
+      expect(step.can_lay_tile?(corporation)).to be(false)
+      expect(step).to be_passed
+    end
+
+    it 'ends public track construction after a single upgrade' do
+      corporation = game.corporation_by_id('PRR')
+      step = game.operating_round(1).steps.grep(described_class).first
+      game.phase.next!
+      step.process_lay_tile(lay(corporation, game.hex_by_id('I8'), '15', 4))
+
+      expect(step.can_lay_tile?(corporation)).to be(false)
+      expect(step).to be_passed
+    end
+
     it 'allows one free yellow tile in phase 2' do
       minor, step = track_for('5')
       islip = game.hex_by_id('H21')

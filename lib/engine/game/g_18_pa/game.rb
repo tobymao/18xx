@@ -44,6 +44,8 @@ module Engine
         ].freeze
 
         STATION_BONUS = { '2' => 0, '3' => 10, '4' => 10, '5' => 20, '3D' => 30 }.freeze
+        TILE_LAYS = [{ lay: true, upgrade: true }, { lay: :not_if_upgraded, upgrade: false }].freeze
+        MINOR_TILE_LAYS = [{ lay: true, upgrade: true }].freeze
 
         PHASES = [{ name: '2', train_limit: 2, tiles: [:yellow], operating_rounds: 2 },
                   {
@@ -207,6 +209,10 @@ module Engine
 
         def cert_limit(_player = nil)
           self.class::CERT_LIMIT.fetch(@players.size).fetch(0)
+        end
+
+        def tile_lays(entity)
+          entity.minor? ? self.class::MINOR_TILE_LAYS : super
         end
 
         def revenue_for(route, stops)
