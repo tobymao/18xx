@@ -86,61 +86,22 @@ module Engine
 
     # inputs:
     #   connection is a route's connection_data
-    #   hexside_bits is a map of hexside_id to bit number
+    #   hexside_bits is a map of hexside_id, or path id for track between two stops on one tile, to bit number
     # returns:
-    #   the bitfield (array of ints) representing all hexsides in the connection path
+    #   the bitfield (array of ints) representing all hexsides and stop-to-stop track in the connection path
     # updates:
-    #   new hexsides are added to hexside_bits
+    #   new ids are added to hexside_bits
     def bitfield_from_connection(connection, hexside_bits)
       bitfield = [0]
       connection.each do |conn|
-        all_paths = conn[:chain][:paths]
-        paths = all_paths.reject { |path| shared_track?(path) }
-        next if paths.empty?
+        conn[:chain][:paths].each do |path|
+          next if shared_track?(path)
 
-        if paths.size == 1 && all_paths.size > 1
-          paths[0].edges.each { |edge| check_edge_and_set(bitfield, edge.id, hexside_bits) }
-        elsif paths.size == 1 # special case for tiny intra-tile path like in 18NewEngland (issue #6890)
-          hexside_left = paths[0].nodes[0].id
-          check_edge_and_set(bitfield, hexside_left, hexside_bits)
-          if paths[0].nodes.size > 1 # local trains may not have a second node
-            hexside_right = paths[0].nodes[1].id
-            check_edge_and_set(bitfield, hexside_right, hexside_bits)
-          end
-        else
-          (paths.size - 1).times do |index|
-            # hand-optimized ruby gives faster opal code
-            node1 = paths[index]
-            node2 = paths[index + 1]
-            case node1.edges.size
-            when 1
-              # node1 has 1 edge, connect it to first edge of node2
-              hexside_left = node1.edges[0].id
-              hexside_right = node2.edges[0].id
-              check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
-            when 2
-              # node1 has 2 edges, connect them as well as 2nd edge to first node2 edge
-              hexside_left = node1.edges[0].id
-              hexside_right = node1.edges[1].id
-              check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
-              hexside_left = hexside_right
-              hexside_right  = node2.edges[0].id
-              check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
-            else
-              LOGGER.debug do
-                "  ERROR: auto-router found unexpected number of path node edges #{node1.edges.size}. "\
-                  'Route combos may be be incorrect'
-              end
-            end
-          end
+          path.edges.each { |edge| check_edge_and_set(bitfield, edge.id, hexside_bits) }
+          check_edge_and_set(bitfield, path.id, hexside_bits) if path.nodes.size > 1
         end
       end
       bitfield
-    end
-
-    def check_and_set(bitfield, hexside_left, hexside_right, hexside_bits)
-      check_edge_and_set(bitfield, hexside_left, hexside_bits)
-      check_edge_and_set(bitfield, hexside_right, hexside_bits)
     end
 
     def check_edge_and_set(bitfield, hexside_edge, hexside_bits)

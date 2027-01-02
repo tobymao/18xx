@@ -1769,6 +1769,7 @@ describe 'Assets' do
       ['adds connection and coal bonuses to the total in 18NY 1st Edition',
        '18NY1stEdition/18NY1stEdition_game_end_bank', 653, ['18NY', '18NY 1st Edition'], 620],
       ['adds connection and coal bonuses to the total in 18NY', '18NY/110841', 1402, ['18NY'], 500],
+      ['lets two trains meet at a town inside one tile in 1860', '1860/1860_game_end_bank', 144, ['1860'], 180],
     ].each do |description, fixture, at_action, titles, expected|
       it "finds the best routes when the game #{description}" do
         result = run_autorouter_script(<<~RUBY, at_action: at_action, fixture: fixture, titles: titles)
