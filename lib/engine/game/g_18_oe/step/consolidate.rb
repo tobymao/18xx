@@ -15,7 +15,7 @@ module Engine
           end
 
           def help
-            return super if @converting || @converted
+            return super if @converted
 
             player = current_entity
             regionals = @game.corporations.select { |c| c.type == :regional && c.president?(player) }

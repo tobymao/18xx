@@ -2048,7 +2048,11 @@ module Engine
             share.corporation.treasury_shares.reject(&:president) == [share]
         end
 
-        def refresh_reserved_shares!(shares = [*@reserved_shares, @custodial_share].compact)
+        def set_aside_shares
+          [*@reserved_shares, @custodial_share].compact
+        end
+
+        def refresh_reserved_shares!(shares = set_aside_shares)
           shares.each do |share|
             corporation = share.corporation
             share.buyable = reserved_share(corporation) != share && custodial_share(corporation) != share

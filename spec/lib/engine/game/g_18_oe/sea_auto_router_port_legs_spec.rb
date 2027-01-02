@@ -18,7 +18,7 @@ describe '18OE auto-router port legs' do
   end
 
   it 'does not offer a 2+2 route whose ferry leg exceeds its city limit' do
-    game = fixture_game('18OEUKPrussiaScandinaviaScenario/uk_prussia_scandinavia_4p.json', 796)
+    game = fixture_game('18OEUKPrussiaScandinaviaScenario/uk_prussia_scandinavia_4p.json', 792)
     gswr = game.corporation_by_id('GSWR')
     train = gswr.trains.find { |t| t.id == '2+2-4' }
     routes = auto_routes(game, gswr, train)
@@ -29,7 +29,7 @@ describe '18OE auto-router port legs' do
   end
 
   it 'does not run a 3 train through a full city after a land leg' do
-    game = fixture_game('18OE/full_game_7p.json', 3522)
+    game = fixture_game('18OE/full_game_7p.json', 3512)
     sfai = game.corporation_by_id('SFAI')
     train = sfai.trains.find { |t| t.name == '3' }
     routes = auto_routes(game, sfai, train)

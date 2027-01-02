@@ -68,7 +68,6 @@ module G18OESpecHelpers
   def convert!(round, regional)
     president = regional.owner
     act!(round, Engine::Action::Convert.new(regional))
-    act!(round, Engine::Action::Pass.new(president))
     act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 10))
     act!(round, Engine::Action::Pass.new(president)) if round.current_entity == president
     regional

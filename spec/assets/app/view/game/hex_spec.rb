@@ -30,7 +30,7 @@ module View
 
       it 'clicks a lit port hex, picks the fitting port on Y34, and ignores a dimmed port hex' do
         fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))
-        fixture_game = Engine::Game.load(fixture, at_action: 399, strict: false)
+        fixture_game = Engine::Game.load(fixture, at_action: 396, strict: false)
         plm = fixture_game.corporation_by_id('PLM')
         train = fixture_game.trains.find { |t| t.name == '2+2' && !t.owner.is_a?(Engine::Corporation) }
         fixture_game.buy_train(plm, train, :free)

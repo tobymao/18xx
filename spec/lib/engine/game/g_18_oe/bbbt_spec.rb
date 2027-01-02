@@ -466,8 +466,6 @@ describe 'G18OE Barclay, Bevan, Barclay and Tritton (§14.4)' do
       expect(regional.ipo_shares).to eq([reserved])
 
       act!(round, Engine::Action::Convert.new(regional))
-      expect(step.actions(player)).to include('buy_shares', 'pass')
-      act!(round, Engine::Action::Pass.new(player))
 
       expect(regional.type).to eq(:major)
       expect(round.current_entity).to eq(player)

@@ -16,7 +16,7 @@ describe Engine::AutoRouter do
   describe '#path' do
     it 'finds a legal loop after walking the same track in an order that reuses a city' do
       fixture = JSON.parse(File.read('public/fixtures/18OEFrancePrussiaScenario/france_prussia_3p.json'))
-      game = Engine::Game.load(fixture, at_action: 708)
+      game = Engine::Game.load(fixture, at_action: 705)
       corporation = game.round.current_entity
       train_routes, = described_class.new(game).path(game.route_trains(corporation), corporation, path_timeout: 600)
 
