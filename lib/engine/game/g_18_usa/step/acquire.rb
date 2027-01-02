@@ -32,13 +32,13 @@ module Engine
           def remove_duplicate_tokens(surviving, others)
             cities = surviving.tokens.filter_map(&:city)
             super
-            cities.each { |city| city.remove_cheater_slot! }
+            cities.each(&:remove_cheater_slot!)
           end
 
           def process_bank_liquidate(acquired_corp)
             cities = acquired_corp.tokens.filter_map(&:city)
             super
-            cities.each { |city| city.remove_cheater_slot! }
+            cities.each(&:remove_cheater_slot!)
           end
 
           def process_scrap_train(action)

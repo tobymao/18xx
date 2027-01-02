@@ -20,7 +20,7 @@ module Engine
           def remove_duplicate_tokens(surviving, others)
             cities = surviving.tokens.filter_map(&:city)
             super
-            cities.each { |city| city.remove_cheater_slot! }
+            cities.each(&:remove_cheater_slot!)
           end
         end
       end

@@ -195,19 +195,12 @@ module Engine
       end
 
       def remove_cheater_slot!
-        while @tokens.size > normal_slots
-          if @tokens.last.nil?
-            break unless @reservations[@tokens.size - 1].nil?
+        while slots > normal_slots
+          empty_slot = @tokens.zip(@reservations).index(&:none?)
+          return unless empty_slot
 
-            @tokens.pop
-          else
-            empty_slot = @tokens.zip(@reservations).index(&:none?)
-            break unless empty_slot
-
-            @tokens[empty_slot] = @tokens.pop
-          end
-          @reservations.delete_at(@tokens.size)
-          @reservations << nil
+          token = @tokens.pop
+          @tokens[empty_slot] = token if token
         end
       end
 

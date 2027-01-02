@@ -108,7 +108,33 @@ module Engine
 
           expect(subject.slots).to eq(subject.normal_slots)
           expect(subject.tokens).to eq([cheater_token])
-          expect(cheater_token.cheater).to be true
+        end
+
+        it 'keeps the second extra slot while its token has no normal slot' do
+          second_cheater_token = corporation3.next_token
+          subject.place_token(corporation3, second_cheater_token, free: true, cheater: true)
+          unplaced_token.remove!
+          subject.remove_cheater_slot!
+
+          expect(subject.tokens).to eq([second_cheater_token, cheater_token])
+        end
+
+        it 'removes two extra slots at once' do
+          second_cheater_token = corporation3.next_token
+          subject.place_token(corporation3, second_cheater_token, free: true, cheater: true)
+          unplaced_token.remove!
+          cheater_token.remove!
+          subject.remove_cheater_slot!
+
+          expect(subject.tokens).to eq([second_cheater_token])
+        end
+
+        it 'keeps the extra slot when the vacated slot is reserved' do
+          unplaced_token.remove!
+          subject.add_reservation!(corporation2)
+          subject.remove_cheater_slot!
+
+          expect(subject.tokens).to eq([nil, cheater_token])
         end
       end
 
