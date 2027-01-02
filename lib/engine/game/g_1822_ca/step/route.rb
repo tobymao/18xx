@@ -22,6 +22,12 @@ module Engine
             @game.train_with_grain = @grain_train = nil
           end
 
+          # Attaching the Pullman can cost money here: its train loses the grain and port
+          # bonuses and cannot take the grain train, so the player has to decide.
+          def auto_attach_pullman?(_entity)
+            false
+          end
+
           def choosing?(entity)
             @choosing =
               if choosing_pullman?(entity)

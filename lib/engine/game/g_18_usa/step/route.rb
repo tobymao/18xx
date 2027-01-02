@@ -15,6 +15,19 @@ module Engine
             actions
           end
 
+          def auto_actions(entity)
+            return super unless auto_attach_pullman?(entity)
+
+            pullman_index = upgrade_choices(entity).index { |upgrade| upgrade[:id] == 'P' }
+            [Engine::Action::Choose.new(entity, choice: "0-#{pullman_index}")]
+          end
+
+          def auto_attach_pullman?(entity)
+            upgrade_choices(entity).any? { |upgrade| upgrade[:id] == 'P' } &&
+              train_choices(entity, true).one? &&
+              entity.companies.none? { |company| @game.abilities(company, :train_discount) }
+          end
+
           def round_state
             super.merge({
                           train_upgrade_assignments: {},

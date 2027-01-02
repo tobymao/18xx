@@ -12,6 +12,12 @@ module Engine
           include G1822Africa::ChooseSafariTrain
           include G1822Africa::ChooseExpressTrain
 
+          # The train with the Pullman cannot also be the safari train, so the player has to
+          # decide which one it gets.
+          def auto_attach_pullman?(_entity)
+            false
+          end
+
           def choosing?(entity)
             choosing_express?(entity) || choosing_pullman?(entity) || choosing_safari?(entity)
           end

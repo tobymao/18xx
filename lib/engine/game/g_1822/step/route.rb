@@ -16,6 +16,16 @@ module Engine
             actions
           end
 
+          def auto_actions(entity)
+            return super unless auto_attach_pullman?(entity)
+
+            [Engine::Action::Choose.new(entity, choice: '0')]
+          end
+
+          def auto_attach_pullman?(entity)
+            choosing_pullman?(entity) && pullman_train_choices(entity).one?
+          end
+
           def choosing?(entity)
             choosing_pullman?(entity)
           end
