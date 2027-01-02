@@ -1135,7 +1135,7 @@ module Engine
           total = count * mine_value(entity)
           entity.add_ability(Engine::Ability::Base.new(
                 type: :mine_income,
-                description: "#{count} mine#{count > 1 ? 's' : ''} x
+                description: "#{count} mine#{'s' if count > 1} x
                             #{format_currency(mine_value(entity))} =
                             #{format_currency(total)} to Treasury",
                 count_per_or: count,
@@ -1260,7 +1260,7 @@ module Engine
         def remove_corporations_if_no_home(city)
           tile = city.tile
 
-          return unless tile_has_max_stations(tile)
+          return unless tile_has_max_stations?(tile)
 
           @corporations.dup.each do |corp|
             next if corp.ipoed
@@ -1273,7 +1273,7 @@ module Engine
           end
         end
 
-        def tile_has_max_stations(tile)
+        def tile_has_max_stations?(tile)
           tile.color == :red || MAX_STATION_TILES.include?(tile.name)
         end
 
@@ -1285,7 +1285,7 @@ module Engine
           slot = city.get_slot(corporation)
           tile.add_reservation!(corporation, slot ? corporation.city : nil, slot)
           log << "#{corporation.name} reserves station on #{tile.hex.name}"\
-                 "#{slot ? '' : " which must be upgraded to place the #{corporation.name} home station"}"
+                 "#{" which must be upgraded to place the #{corporation.name} home station" unless slot}"
         end
 
         def check_distance(route, visits)
@@ -1513,11 +1513,11 @@ module Engine
         def reduced_bundle_price_for_market_drop(bundle)
           return bundle if bundle.num_shares == 1
 
-          new_price = (0..bundle.num_shares - 1).sum do |max_drops|
+          new_price = (0..(bundle.num_shares - 1)).sum do |max_drops|
             @stock_market.find_share_price(bundle.corporation, (1..max_drops).map { |_| :down }).price
           end
 
-          bundle.share_price = new_price / bundle.num_shares
+          bundle.share_price = new_price.to_f / bundle.num_shares
 
           bundle
         end
@@ -1554,11 +1554,8 @@ module Engine
           entity.corporation? && entity == company.owner
         end
 
-        def player_value(player)
-          value = player.value
-          return value unless drgr&.owner == player
-
-          value - drgr.value
+        def player_companies_value(player)
+          (player.companies - [drgr]).sum(&:value)
         end
       end
     end

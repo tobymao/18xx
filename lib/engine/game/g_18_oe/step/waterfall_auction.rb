@@ -54,13 +54,16 @@ module Engine
           end
 
           def active_entities
-            return super unless @open_company
+            return [open_bidder_after(highest_bid(@open_company).entity)] if @open_company
 
-            [open_bidder_after(highest_bid(@open_company).entity)]
+            active_auction do |company, bids|
+              return [bidder_after(highest_bid(company).entity, bids)]
+            end
+
+            super
           end
 
           def actions(entity)
-            return super unless @open_company
             return [] if @companies.empty? || entity != current_entity
 
             ACTIONS
@@ -145,9 +148,14 @@ module Engine
             @open_bidders[(@open_bidders.index(player) + 1) % @open_bidders.size]
           end
 
+          def bidder_after(player, bids)
+            bid_entities = bids.map(&:entity)
+            entities.rotate(entities.index(player) + 1).find { |entity| bid_entities.include?(entity) }
+          end
+
           def resolve_bids
             while (row = tiered_auction_companies.first)
-              contested = row.find { |company| @bids[company].any? && !resolve_bids_for_company(company) }
+              contested = row.find { |company| @bids[company].any? && !resolve_bids_for_company!(company) }
               return if contested || row.any? { |company| @companies.include?(company) }
             end
           end

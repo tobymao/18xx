@@ -8,12 +8,46 @@ module Engine
     module G18OE
       module Step
         class BuyTrain < Engine::Step::BuyTrain
-          include SkipAbbreviatedRound
+          prepend SkipAbbreviatedRound
 
           def actions(entity)
-            actions = super - ['sell_shares']
-            actions += ['choose'] if entity == current_entity && (forced_national?(entity) || insolvency?(entity))
+            actions = super
+            return actions if entity != current_entity
+
+            actions -= ['sell_shares']
+            actions += ['choose'] if forced_national?(entity) || insolvency?(entity)
+            unless scrappable_trains(entity).empty?
+              actions += ['pass'] if actions.empty?
+              actions += ['scrap_train']
+            end
             actions
+          end
+
+          def setup
+            super
+            @train_bought = false
+          end
+
+          def scrappable_trains(entity)
+            return [] if @train_bought || @game.national?(entity)
+
+            entity.trains.select { |train| @game.pullman?(train) && !@game.minor_m_pullman?(train) }
+          end
+
+          def scrap_header_text
+            'Pullman to Discard'
+          end
+
+          def scrap_button_text(_train)
+            'Discard'
+          end
+
+          def process_scrap_train(action)
+            entity = action.entity
+            train = action.train
+            raise GameError, "#{entity.name} cannot discard #{train.name}" unless scrappable_trains(entity).include?(train)
+
+            @game.discard_pullman!(entity, train)
           end
 
           def can_sell?(_entity, _bundle)
@@ -22,6 +56,10 @@ module Engine
 
           def show_president_contributions?(entity, shell = nil)
             super && !forced_national?(entity) && !insolvency?(entity)
+          end
+
+          def cheapest_train_price(entity)
+            @depot.min_depot_price(entity)
           end
 
           def forced_national?(entity)
@@ -35,12 +73,12 @@ module Engine
           def choice_name
             entity = current_entity
             if insolvency?(entity)
-              shortfall = @game.format_currency(@game.reserved_train_price - entity.cash - entity.owner.cash)
+              shortfall = @game.format_currency(@game.reserved_train_price(entity) - entity.cash - entity.owner.cash)
               return "#{entity.owner.name} cannot cover #{entity.name}'s #{shortfall} shortfall for its reserved " \
                      "#{@game.reserved_train_name}"
             end
 
-            shortfall = @game.format_currency(@game.forced_train_price(entity) - entity.cash)
+            shortfall = @game.format_currency(@depot.min_depot_price(entity) - entity.cash)
             "#{entity.owner.name} cannot cover #{entity.name}'s #{shortfall} shortfall for the cheapest train"
           end
 
@@ -81,24 +119,28 @@ module Engine
           def buyable_trains(entity)
             return [] if @game.national?(entity)
 
-            trains = super.reject(&:rusted)
-            trains = trains.reject { |t| @game.pullman?(t) && t.owned_by_corporation? } if cannot_afford_transfer?(entity)
-            trains = trains.reject { |t| @game.pullman?(t) } if @game.pullman(entity)
-            trains = trains.reject { |t| abandoned_minor_train?(t) }
-            trains = trains.reject { |t| t.owned_by_corporation? && @game.national?(t.owner) }
-            trains = trains.select { |t| @game.pullman?(t) } if at_train_limit?(entity)
+            obligation_active = @game.train_obligation_active?
+            obligation_fulfilled = obligation_active && @game.fulfilled_train_obligation?(entity)
+            return [] if obligation_fulfilled && !@game.non_starter_trains_available?
 
-            # Level 8 trains visible via available_on:'7+7' but gated until 4th L7 purchase (§11.6)
-            trains = trains.reject { |t| t.name == '8+8' } unless @game.level8_train_available?
+            obligation_pending = obligation_active && !obligation_fulfilled
+            reserved_train_name = @game.reserved_train_name if obligation_pending
+            cannot_afford_transfer = cannot_afford_transfer?(entity)
+            owns_pullman = @game.pullman(entity)
+            at_train_limit = at_train_limit?(entity)
+            level8_available = @game.level8_train_available?
 
-            return trains unless @game.train_obligation_active?
+            super.reject do |train|
+              pullman = @game.pullman?(train)
+              owned_by_corporation = train.owned_by_corporation?
 
-            if @game.fulfilled_train_obligation?(entity)
-              return [] unless @game.non_starter_trains_available?
-
-              trains.reject { |t| t.name == @game.reserved_train_name }
-            else
-              trains.select { |t| t.name == @game.reserved_train_name && t.from_depot? }
+              train.rusted ||
+                (pullman && (owns_pullman || (cannot_afford_transfer && owned_by_corporation))) ||
+                (!pullman && at_train_limit) ||
+                (owned_by_corporation && @game.national?(train.owner)) ||
+                (!level8_available && train.name == '8+8') ||
+                (obligation_fulfilled && @game.reserved_train?(train)) ||
+                (obligation_pending && (train.name != reserved_train_name || !train.from_depot?))
             end
           end
 
@@ -115,11 +157,7 @@ module Engine
           end
 
           def pullman_buyable?(entity)
-            !@game.pullman(entity) && @depot.available(entity).any? { |t| @game.pullman?(t) && !abandoned_minor_train?(t) }
-          end
-
-          def abandoned_minor_train?(train)
-            train.owned_by_corporation? && @game.abandoned_minor?(train.owner)
+            !@game.pullman(entity) && @depot.available(entity).any? { |t| @game.pullman?(t) }
           end
 
           def at_train_limit?(entity)
@@ -134,9 +172,13 @@ module Engine
 
           def buyable_train_variants(train, entity)
             variants = super
-            return variants unless train.owned_by_corporation?
+            return variants.select { |variant| variant[:name] == train.name } if train.owned_by_corporation?
+            return variants if !train.from_depot? || !president_may_contribute?(entity)
 
-            variants.select { |variant| variant[:name] == train.name }
+            cheapest_names = names_of_cheapest_variants(@depot.min_depot_train)
+            variants.select do |variant|
+              cheapest_names.include?(variant[:name]) || depot_train_price(entity, train, variant[:price]) <= buying_power(entity)
+            end
           end
 
           def process_buy_train(action)
@@ -152,13 +194,13 @@ module Engine
             if @game.pullman?(train) && @game.pullman(action.entity)
               raise GameError, "#{action.entity.name} already owns a Pullman"
             end
-            raise GameError, "#{train.owner.name} is abandoned and its trains cannot be bought" if abandoned_minor_train?(train)
             if !@game.pullman?(train) && at_train_limit?(action.entity)
               raise GameError, "#{action.entity.name} has no room for another train"
             end
 
             reserved = train.name == @game.reserved_train_name && train.from_depot?
             royalty = @game.pullman?(train) && train.from_depot? && !@depot.discarded.include?(train)
+            @train_bought = true
             super
             @game.pay_pullman_royalty! if royalty
             @game.fulfill_train_obligation!(action.entity) if reserved

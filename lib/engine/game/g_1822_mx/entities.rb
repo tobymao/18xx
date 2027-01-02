@@ -373,8 +373,8 @@ module Engine
             value: 100,
             discount: -100,
             revenue: 10,
-            desc: 'Has a face value of $100 and contributes $100 to conversion into the FCM director’s certificate.'\
-                  ' M18 is purchased along with the FCM concession for a minimum bid of $200.',
+            desc: 'Has a face value of $100 and contributes $100 to conversion into the FCM director’s certificate. '\
+                  'M18 is purchased along with the FCM concession for a minimum bid of $200.',
             abilities: [
               {
                 type: 'exchange',

@@ -33,6 +33,21 @@ module Engine
       @router_cost = opts[:router_cost] # extra connection cost used only by auto-routing algorithm
     end
 
+    def self.reused_node(connection_data)
+      seen = {}
+      index = 0
+      while index < connection_data.size
+        connection = connection_data[index]
+        right = connection[:right]
+        seen[connection[:left]] = true
+        return right if right && seen[right] && !right.revisitable?
+
+        seen[right] = true
+        index += 1
+      end
+      nil
+    end
+
     # Scratch cache shared by callers that derive values from this route.
     def shared_cache
       @shared_cache ||= {}
@@ -44,6 +59,8 @@ module Engine
       @node_signatures = nil if all
       @revenue = nil
       @revenue_str = nil
+      @check_distance = nil
+      @stops = nil
 
       return if !all && only_routes
 
@@ -53,11 +70,9 @@ module Engine
       @distance = nil
       @hexes = nil
       @paths = nil
-      @stops = nil
       @subsidy = nil
       @visited_stops = nil
       @check_connected = nil
-      @check_distance = nil
     end
 
     def reset!
@@ -115,7 +130,7 @@ module Engine
         other_paths.concat(c[:chain][:paths])
       end
 
-      get_node_chains(node, other).select { |c| (c[:paths] & other_paths).empty? }
+      get_node_chains(node, other).reject { |c| c[:paths].intersect?(other_paths) }
     end
 
     # walk paths from start_node, and only keep connections that end at end_node
@@ -203,20 +218,18 @@ module Engine
       @routes.each { |r| r.clear_cache!(all: true) }
     end
 
-    # hex with multiple offboards was clicked - determine which one to
+    # multiple nodes on a hex were clicked - determine which one to
     # connect to the route
     #
     # we pick the one next to the first/last node in connected_data
     # If both nodes could connect, cycle through them
     def disambiguate_node(nodes)
-      onodes = nodes.select(&:offboard?)
-
       # find first and last nodes in current route
       list = connection_data.empty? ? [@last_node].compact : [head[:left], tail[:right]]
       return if list.empty?
 
       # if those match either of the nodes in the tile, use it and remember it
-      if (match = onodes.find { |n| list.include?(n) })
+      if (match = nodes.find { |n| list.include?(n) })
         touch_node(match)
         @last_offboard = [match]
         return
@@ -224,7 +237,7 @@ module Engine
 
       # otherwise use a node on the tile that connects to the current route
       # if multiple, ignore the most recently used one
-      candidates = onodes.select { |node| list.any? { |last| select(last, node)[0] } }
+      candidates = nodes.select { |node| list.any? { |last| select(last, node)[0] } }
       if candidates.size > 1
         touch_node((candidates - @last_offboard)[0])
         @last_offboard = []
@@ -251,19 +264,25 @@ module Engine
     end
 
     def hexes
-      # find unique node hexes
-      @hexes ||= connection_data
-        .flat_map { |c| [c[:left], c[:right]] }
-        .chunk(&:itself)
-        .to_a # opal has a bug that needs this conversion from enum
-        .map(&:first)
-        .map(&:hex)
-        .compact
+      @hexes ||= unique_node_hexes
     end
 
     def all_hexes
       # All hexes, including those not considered stops (1817 mines)
-      paths.map(&:hex).uniq
+      # collect unique hexes in path order
+      hexes = []
+      seen = {}
+      route_paths = paths
+      index = 0
+      while index < route_paths.size
+        hex = route_paths[index].hex
+        unless seen[hex]
+          seen[hex] = true
+          hexes << hex
+        end
+        index += 1
+      end
+      hexes
     end
 
     def check_cycles!
@@ -271,15 +290,8 @@ module Engine
                 connection_data.one? &&
                 connection_data[0][:left] == connection_data[0][:right]
 
-      cycles = {}
-
-      connection_data.each do |c|
-        right = c[:right]
-        cycles[c[:left]] = true
-        raise ReusesCity, "Cannot use #{right.hex.name} twice" if cycles[right] && !right.revisitable?
-
-        cycles[right] = true
-      end
+      node = self.class.reused_node(connection_data)
+      raise ReusesCity, "Cannot use #{node.hex.name} twice" if node
     end
 
     def check_overlap!
@@ -304,9 +316,18 @@ module Engine
     end
 
     def check_terminals!
-      return if paths.size < 3
+      route_paths = paths
+      return if route_paths.size < 3
 
-      raise GameError, 'Route cannot pass through terminal' if ordered_paths[1..-2].any?(&:terminal?)
+      ordered = ordered_paths
+      # terminals cannot be in the middle of the route
+      index = 1
+      last = ordered.size - 1
+      while index < last
+        raise GameError, 'Route cannot pass through terminal' if ordered[index].terminal?
+
+        index += 1
+      end
     end
 
     def distance_str
@@ -335,7 +356,17 @@ module Engine
           visited = visited_stops
           raise RouteTooShort, 'Route must have at least 2 stops' if !connection_data.empty? && visited.size < 2 && !@train.local?
 
-          token = visited.find { |stop| @game.city_tokened_by?(stop, corporation) }
+          token = nil
+          visited_index = 0
+          # find the first tokened stop
+          while visited_index < visited.size
+            stop = visited[visited_index]
+            if @game.city_tokened_by?(stop, corporation)
+              token = stop
+              break
+            end
+            visited_index += 1
+          end
           @game.check_route_token(self, token) unless supress_route_token_check
 
           visited.flat_map(&:groups).flatten.group_by(&:itself).each do |key, group|
@@ -420,6 +451,24 @@ module Engine
 
     private
 
+    def unique_node_hexes
+      # faster than chunk in Opal: about 5% off an 18FL auto-router path search
+      hexes = []
+      previous = nil
+      index = 0
+      connections = connection_data
+      while index < connections.size
+        connection = connections[index]
+        left = connection[:left]
+        right = connection[:right]
+        hexes << left.hex if left && left != previous && left.hex
+        hexes << right.hex if right && right != left && right.hex
+        previous = right
+        index += 1
+      end
+      hexes
+    end
+
     def chain_id(paths)
       # deal with ambiguous intra-tile path
       if paths.one? && paths[0].tile.ambiguous_connection?
@@ -463,13 +512,13 @@ module Engine
         to = node_by_signature(saved['to'])
         if from && to
           found = (get_node_chains(from, to) + get_node_chains(to, from)).find do |ch|
-            ch[:id] == saved['hexes'] && (ch[:paths] & used).empty?
+            ch[:id] == saved['hexes'] && !ch[:paths].intersect?(used)
           end
           return segment(found, left: from) if found
         end
       end
 
-      candidates = find_matching_chains(hex_ids).reject { |chain| (chain[:paths] & used).any? }
+      candidates = find_matching_chains(hex_ids).reject { |chain| chain[:paths].intersect?(used) }
       if previous
         picked = prefer_saved_nodes(candidates.select { |ch| ch[:nodes].include?(previous[:right]) }) { |ch| ch[:nodes] }
         picked && segment(picked, left: previous[:right])
@@ -487,11 +536,11 @@ module Engine
     end
 
     def read_first_connection(candidates, next_hex_ids, used)
-      next_candidates = find_matching_chains(next_hex_ids).reject { |chain| (chain[:paths] & used).any? }
+      next_candidates = find_matching_chains(next_hex_ids).reject { |chain| chain[:paths].intersect?(used) }
       triples = candidates.flat_map do |a|
         next_candidates.map do |b|
           shared = a[:nodes] & b[:nodes]
-          next if !shared.one? || (a[:paths] & b[:paths]).any?
+          next if !shared.one? || a[:paths].intersect?(b[:paths])
 
           [a, (a[:nodes] - shared)[0], shared[0], (b[:nodes] - shared)[0]]
         end.compact

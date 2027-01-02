@@ -187,7 +187,7 @@ module Engine
                       }
                     end
 
-          trains.concat([
+          trains.push(
             {
               name: '5',
               distance: [{ 'nodes' => %w[city offboard pass], 'pay' => 5, 'visit' => 5 },
@@ -218,7 +218,7 @@ module Engine
               price: 1450,
               num: 7,
             },
-          ])
+          )
 
           trains
         end
@@ -254,10 +254,10 @@ module Engine
         # Per railhead/base (needs special code in track step)
         TILE_LAYS = [
           { lay: true, upgrade: true, cost: 0 },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
-          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true  },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
+          { lay: true, upgrade: true, cost: 0, cannot_reuse_same_hex: true },
         ].freeze
 
         REAL_PHASE_TO_REV_PHASE = {
@@ -473,7 +473,7 @@ module Engine
             next if hex_border_edges.empty?
 
             hex.tile.paths.each do |path|
-              b_paths[path] = true unless (path.edges.map(&:num) & hex_border_edges).empty?
+              b_paths[path] = true if path.edges.map(&:num).intersect?(hex_border_edges)
             end
           end
           b_paths
@@ -994,12 +994,12 @@ module Engine
         end
 
         def operated?(entity)
-          return nil unless entity&.corporation?
+          return false unless entity&.corporation?
 
           @corporation_info[entity][:operated]
         end
 
-        def check_sale_timing(_entity, bundle)
+        def check_sale_timing?(_entity, bundle)
           operated?(bundle.corporation)
         end
 
@@ -1371,10 +1371,10 @@ module Engine
           tp = total_percent(entity, @merger_corpa, @merger_corpb)
           pres_share = @merger_target.shares_of(@merger_target).find(&:president)
           if @merger_state == :exchange_pass1
-            if tp >= 40 || !pres_share || !entity.player? || !afford_upgrade_to_pres?(entity, tp, @merger_target)
+            if tp >= 40 || !pres_share || !entity.player || !afford_upgrade_to_pres?(entity, tp, @merger_target)
               merger_do_exchange(:no)
             else
-              # ask to see if the player wants to upgrade to president's share
+              # ask to see if the shareholder wants to upgrade to the president's share
               @round.pending_options << {
                 title: @merger_title,
                 entity: entity,
@@ -1391,7 +1391,7 @@ module Engine
             current_shares = entity.shares_of(@merger_target)
 
             options = [:cash]
-            options << :pres if entity.player? && pres_share && afford_upgrade_to_pres?(entity, tp, @merger_target)
+            options << :pres if entity.player && pres_share && afford_upgrade_to_pres?(entity, tp, @merger_target)
             options << :full if entity.player && normal_share && afford_upgrade_to_full?(entity, @merger_target)
             if entity.player && !normal_share && pres_share && !current_shares.empty? &&
                 afford_upgrade_to_full?(entity, @merger_target)
@@ -1424,8 +1424,8 @@ module Engine
           share_list = (entity.shares_of(@merger_corpa) + entity.shares_of(@merger_corpb)).sort_by(&:percent).reverse
           tp = total_percent(entity, @merger_corpa, @merger_corpb)
           if tp > 10
-            # player/corp has at least one pair of shares. Answer indicates whether the player
-            # wants to upgrade to a president's share (always no for corps)
+            # shareholder has at least one pair of shares. Answer indicates whether they
+            # want to upgrade to a president's share
 
             if answer == :pres
               # upgrade to president's share
@@ -1593,12 +1593,12 @@ module Engine
 
           @merger_state = :select_tokens
           # delete duplicate tokens between corporations
-          @merger_dup_tokens = 0
+          @merger_dup_hexes = []
           @merger_corpb.tokens.select(&:used).each do |t|
             next unless t.city.tokened_by?(@merger_corpa)
 
             @log << "Removing duplicate token in hex #{t.city.hex.id}"
-            @merger_dup_tokens += 1
+            @merger_dup_hexes << t.city.hex
             t.remove!
           end
 
@@ -1613,11 +1613,11 @@ module Engine
           end
           return merger_tokens_finish unless oo_hex
 
-          @log << "#{@merger_corpa.name} and #{@merger_corpb.name} both have tokens in #{oo_hex.id}. Must remove one."
+          @log << "#{@merger_corpa.name} and #{@merger_corpb.name} both have tokens in #{oo_hex.id}." \
+                  "#{' Must remove one.' if @merger_tuscan}"
           unless @merger_target.player
             @log << "-- The rules do not say how to handle this. #{@merger_decider.name} will decide. --"
           end
-          @merger_dup_tokens += 1
           @round.pending_removals << {
             entity: @merger_target.player ? @merger_target : @merger_decider,
             hexes: [oo_hex],
@@ -1626,6 +1626,7 @@ module Engine
             max: 1,
             count: 0,
             oo: true,
+            target: (@merger_target unless @merger_tuscan),
           }
           @round.clear_cache!
         end
@@ -1671,33 +1672,24 @@ module Engine
               return merger_finish
             end
           else
-            total_token_cnt = @merger_corpa.tokens.size + @merger_corpb.tokens.size - @merger_dup_tokens
-            @merger_token_cnt = [total_token_cnt, 5].min
+            total_token_cnt = set_merger_token_count
             unplaced_token_cnt = total_token_cnt - map_token_cnt
 
-            max_unplaced = [unplaced_token_cnt, @merger_token_cnt - 1].min
-            min_unplaced = [@merger_token_cnt - map_token_cnt, 0].max
-
-            max_placed = @merger_token_cnt - min_unplaced
-            min_placed = @merger_token_cnt - max_unplaced
-
-            min_to_remove = map_token_cnt - max_placed
-            max_to_remove = map_token_cnt - min_placed
-
-            @log << "#{@merger_target.name} will have #{total_token_cnt} tokens."\
-                    " Up to #{max_unplaced} tokens can be on the charter."
-            @log << "Any token of #{@merger_corpa.name} or #{@merger_corpb.name} left on the map will be"\
-                    " automatically replaced by a token of #{@merger_target.name}"
+            min_to_remove = [map_token_cnt - 5, 0].max
+            max_to_remove = [map_token_cnt - 1, map_token_cnt + unplaced_token_cnt - 2].min
+            max_to_remove = [max_to_remove, 0].max
           end
 
           if max_to_remove.positive?
-            @log << if min_to_remove == max_to_remove
-                      "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name}"\
-                        " and/or #{@merger_corpb.name} from map"
-                    else
-                      "Must remove #{min_to_remove} to #{max_to_remove} tokens of "\
-                        "#{@merger_corpa.name} and/or #{@merger_corpb.name} from map"
-                    end
+            if @merger_tuscan
+              @log << if min_to_remove == max_to_remove
+                        "Must remove #{min_to_remove} token(s) of #{@merger_corpa.name} "\
+                          "and/or #{@merger_corpb.name} from map"
+                      else
+                        "Must remove #{min_to_remove} to #{max_to_remove} tokens of "\
+                          "#{@merger_corpa.name} and/or #{@merger_corpb.name} from map"
+                      end
+            end
             @round.pending_removals << {
               entity: @merger_target.player ? @merger_target : @merger_decider,
               hexes: hexes,
@@ -1705,11 +1697,17 @@ module Engine
               min: min_to_remove,
               max: max_to_remove,
               count: 0,
+              target: (@merger_target unless @merger_tuscan),
+              duplicate_hexes: @merger_dup_hexes,
             }
             @round.clear_cache!
           else
             merger_finish
           end
+        end
+
+        def token_word(count)
+          count == 1 ? 'token' : 'tokens'
         end
 
         def swap_token(target, old_corp, old_token)
@@ -1721,9 +1719,23 @@ module Engine
           old_corp.tokens.delete(old_token)
         end
 
+        def set_merger_token_count
+          total_token_cnt = @merger_corpa.tokens.size + @merger_corpb.tokens.size - @merger_dup_hexes.size
+          @merger_token_cnt = merger_token_limit(total_token_cnt)
+          total_token_cnt
+        end
+
+        def merger_token_limit(total_token_cnt)
+          total_token_cnt.clamp(2, 5)
+        end
+
         def merger_finish
-          # create new tokens if needed
-          (@merger_token_cnt - 2).times { @merger_target.tokens << Token.new(@merger_target, price: 0) } if @merger_token_cnt > 2
+          set_merger_token_count unless @merger_tuscan
+
+          # create new tokens
+          @merger_target.tokens.clear
+          @merger_token_cnt.times { @merger_target.tokens << Token.new(@merger_target, price: 0) }
+          @log << "#{@merger_target.name} has #{@merger_token_cnt} tokens" unless @merger_tuscan
 
           # copy tokens on map to target
           @merger_corpa.tokens.select(&:used).each { |t| swap_token(@merger_target, @merger_corpa, t) }
@@ -1741,7 +1753,7 @@ module Engine
           @round.clear_cache!
           @merger_state = nil
 
-          return tuscan_merge_post_merge if @merger_tuscan
+          tuscan_merge_post_merge if @merger_tuscan
         end
 
         def restart_corporation!(corporation)
@@ -1890,7 +1902,7 @@ module Engine
           title = if @secession_state
                     'Ferdinandea Secession: '
                   else
-                    "#{@transform_tuscan ? 'Tuscan Merge - ' : ''}Transforming #{@transform_corp.name}: "
+                    "#{'Tuscan Merge - ' if @transform_tuscan}Transforming #{@transform_corp.name}: "
                   end
 
           @round.pending_options << {
@@ -1972,7 +1984,7 @@ module Engine
           @round.clear_cache!
           @transform_state = nil
 
-          return tuscan_merge_post_transform if @transform_tuscan
+          tuscan_merge_post_transform if @transform_tuscan
         end
 
         def secession_replace_price_tokens(old, newa, newb)
@@ -2148,12 +2160,9 @@ module Engine
             return
           end
 
-          # IRSFF pres cert is in share pool - move both newa and newb pres cert to share pool
           @share_pool.transfer_shares(presa.to_bundle, @share_pool, allow_president_change: true)
-          @share_pool.transfer_shares(presa.to_bundle, @share_pool, allow_president_change: true)
-
-          # by definition, no one else has a pair of IRSFF shares, so go to single share exchange
-          secession_exchange_singles
+          simple_transfer_share(@share_pool.shares_of(old).find(&:president), old)
+          secession_exchange_pairs(newb)
         end
 
         # build a list of stockholders that own percent shares of the old company
@@ -2384,11 +2393,17 @@ module Engine
           return secession_finish if version == 1
 
           @secession_state = :tokens
+          update_frozen!
           @secession_tokens_corp = @secession_newa
           secession_tokens
         end
 
         def secession_tokens
+          if frozen?(@secession_tokens_corp)
+            @log << "#{@secession_tokens_corp.name} is frozen and cannot buy additional tokens"
+            return secession_tokens_next
+          end
+
           token_cnt = @secession_tokens_corp.tokens.size
           if token_cnt == 5 || @secession_tokens_corp.cash < SECESSION_OPT_TOKEN_COST
             @log << "#{@secession_tokens_corp.name} cannot buy additional tokens"
@@ -2399,8 +2414,7 @@ module Engine
           max = [(@secession_tokens_corp.cash / SECESSION_OPT_TOKEN_COST).to_i, available].min
 
           @round.buy_tokens << {
-            entity: @secession_tokens_corp.player ? @secession_tokens_corp : @secession_decider,
-            corp: @secession_tokens_corp,
+            entity: @secession_tokens_corp,
             type: :secession,
             first_price: SECESSION_OPT_TOKEN_COST,
             price: SECESSION_OPT_TOKEN_COST,
@@ -2498,7 +2512,7 @@ module Engine
 
         def tuscan_merge_finish
           @done_this_round[@tuscan_merge_sfli] = !@tuscan_merge_run
-          @log << "#{@tuscan_merge_sfli.name} will #{@tuscan_merge_run ? '' : 'not '} run this OR"
+          @log << "#{@tuscan_merge_sfli.name} will #{'not ' unless @tuscan_merge_run} run this OR"
           if @tuscan_merge_run
             @round.entities << @tuscan_merge_sfli
             @round.recalculate_order
@@ -2693,11 +2707,11 @@ module Engine
         end
 
         def player_value(player)
-          player.value - @loans[player]
+          super - @loans[player]
         end
 
         # Firenze is off limits for tokens until either SFMA starts or phase 4
-        def check_token_hex(entity, hex)
+        def check_token_hex?(entity, hex)
           return true if lite? || version == 1 || @phase.name.to_i >= 4 || sfma.floated? || entity == sfma
 
           hex.id != FIRENZE
@@ -2772,8 +2786,8 @@ module Engine
                              " : Game Ends at conclusion of #{round_end.short_name} #{turn}.#{@phase.operating_rounds}"
                            end
                          when :one_more_full_or_set
-                           " : Game Ends at conclusion of #{round_end.short_name}"\
-                           " #{@final_turn}.#{final_operating_rounds}"
+                           " : Game Ends at conclusion of #{round_end.short_name} "\
+                           "#{@final_turn}.#{final_operating_rounds}"
                          when :current_turn
                            if @round.is_a?(Round::Operating)
                              ' : Game Ends at conclusion of this turn'

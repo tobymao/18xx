@@ -10,6 +10,7 @@ module View
     class CashCrisis < Snabberb::Component
       include Actionable
       include EmergencyMoney
+
       needs :selected_corporation, default: nil, store: true
 
       def render
@@ -28,6 +29,7 @@ module View
       end
 
       def corporation_cash_crisis(entity, funds_required)
+        @corporation = entity
         actions = @game.round.actions_for(entity)
         owner = entity.player
         owner_actions = @game.round.actions_for(owner)

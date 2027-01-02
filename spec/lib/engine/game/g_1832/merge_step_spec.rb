@@ -63,13 +63,39 @@ module Engine
         expect(round.post_merge_entity).to eq(system)
       end
 
-      it 'takes over the other corporation when that is chosen' do
+      it 'takes over the other corporation when that is chosen, without giving the buyer another turn' do
         step.process_merge(Action::Merge.new(acl, corporation: salr))
         step.process_choose(Action::Choose.new(acl, choice: 'takeover'))
 
         expect(salr).to be_closed
         expect(acl).not_to be_closed
-        expect(round.post_merge_entity).to eq(acl)
+        expect(round.post_merge_entity).to be_nil
+      end
+    end
+
+    describe 'the target president\'s consent' do
+      before do
+        give(player_a, salr.ipo_shares.reject(&:president).first(2))
+        game.instance_variable_set(:@round, round)
+      end
+
+      it 'is needed for a takeover or a system once a merger is proposed' do
+        step.process_merge(Action::Merge.new(acl, corporation: salr))
+
+        expect(game.consenter_for_choice(acl, 'takeover', 'Takeover SALR')).to eq(player_b)
+        expect(game.consenter_for_choice(acl, 'system_AMTK', 'System Formation')).to eq(player_b)
+      end
+
+      it 'is not needed when one player is president of both corporations' do
+        give(player_a, salr.ipo_shares.reject(&:president).first(2))
+        step.process_merge(Action::Merge.new(acl, corporation: salr))
+
+        expect(acl.owner).to eq(salr.owner)
+        expect(game.consenter_for_choice(acl, 'takeover', 'Takeover SALR')).to be_nil
+      end
+
+      it 'is not asked for outside a merger' do
+        expect(game.consenter_for_choice(acl, 'Buy Coal Token', 'Buy Coal Token')).to be_nil
       end
     end
 

@@ -27,7 +27,7 @@ module Engine
           end
 
           def change_share_price(entity, payout)
-            return super unless entity == @game.boe
+            super unless entity == @game.boe
           end
 
           def process_dividend(action)
@@ -38,6 +38,14 @@ module Engine
             revenue = calculate_boe_revenue
             payout = send(:payout, entity, revenue)
             payout_shares(entity, revenue) if payout[:per_share].positive?
+            dividend = Action::Dividend.new(entity, kind: action.kind)
+            dividend.id = @game.actions.last.id + 1 if @game.actions.last
+            entity.operating_history[[@game.turn, @round.round_num]] = OperatingInfo.new(
+              [],
+              dividend,
+              revenue,
+              @round.laid_hexes
+            )
             pass!
           end
 

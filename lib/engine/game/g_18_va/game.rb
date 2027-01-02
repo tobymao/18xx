@@ -4,6 +4,7 @@ require_relative 'entities'
 require_relative 'map'
 require_relative 'meta'
 require_relative '../base'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -12,6 +13,7 @@ module Engine
         include_meta(G18VA::Meta)
         include Entities
         include Map
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '$%s'
 
@@ -24,6 +26,9 @@ module Engine
         CAPITALIZATION = :incremental
 
         MUST_SELL_IN_BLOCKS = true
+
+        DIVIDEND_PRICE_MULTIPLES = [1].freeze
+        SOLD_OUT_LABEL = '10-share corporation sold out at end of SR'
 
         MARKET = [
           %w[82 90 100 110 122 135 150 165 180 200 220 245 270 300 330 360 400],
@@ -234,6 +239,7 @@ module Engine
         ).freeze
 
         include CompanyPrice50To150Percent
+
         MIN_BID_INCREMENT = 5
         ASSIGNMENT_TOKENS = {
           'P1' => '/icons/18_va/port.svg',
@@ -377,7 +383,7 @@ module Engine
           stops = visits.count { |s| !s.groups.include?('PORT') && (!s.town? || train_type(train) == :freight) }
           raise GameError, 'Train must visit at least 2 paying non-port stops' if stops < 2
 
-          cities = visits.count { |s| (s.city? && !s.groups.include?('CMD')) }
+          cities = visits.count { |s| s.city? && !s.groups.include?('CMD') }
           raise GameError, "#{cities} is too many stops for a #{train.name} train" if cities > train_size
 
           check_port(visits)
@@ -425,7 +431,8 @@ module Engine
 
         def status_array(corp)
           return ['5-Share'] if corp.type == :five_share
-          return ['10-Share'] if corp.type == :ten_share
+
+          ['10-Share'] if corp.type == :ten_share
         end
 
         def corporation_opts

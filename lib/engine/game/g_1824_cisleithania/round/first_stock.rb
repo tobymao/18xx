@@ -78,7 +78,7 @@ module Engine
           end
 
           def finish_round_text
-            return super unless @game.two_player?
+            super unless @game.two_player?
           end
 
           private

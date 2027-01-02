@@ -50,10 +50,6 @@ module Engine
             true
           end
 
-          def visible
-            true
-          end
-
           def players_visible?
             true
           end
@@ -131,6 +127,10 @@ module Engine
             affordable.empty? ? [prices.min_by(&:price)] : affordable
           end
 
+          def available_par_cash(entity, _corporation, share_price: nil)
+            entity.cash - (share_price ? share_price.price * 2 : 0)
+          end
+
           def min_increment
             MIN_BID_RAISE
           end
@@ -149,10 +149,6 @@ module Engine
             company.value
           end
 
-          def companies_pending_par
-            false
-          end
-
           def committed_cash(player, _show_hidden = false)
             if @bids[player] && !@bids[player].negative?
               @bids[player] + cheapest_price
@@ -164,7 +160,7 @@ module Engine
           private
 
           def in_auction?
-            @bids.any?
+            !@bids.empty?
           end
 
           def highest_player_bid
@@ -184,7 +180,6 @@ module Engine
             @first_player = current_entity
             start_idx = entity_index
             size = entities.size
-            # initialize bids to preserve player order starting with current player
             entities.each_index do |idx|
               @bids[entities[idx]] = -size + ((idx - start_idx) % size)
             end
@@ -195,12 +190,12 @@ module Engine
             return if @bids.size > 1
             return if @bids.one? && highest_bid.negative?
 
-            if @bids.any?
-              player, price = @bids.first
-              player.spend(price, @game.bank) if price.positive?
-            else
+            if @bids.empty?
               player = @first_player
               price = 0
+            else
+              player, price = @bids.first
+              player.spend(price, @game.bank) if price.positive?
             end
             @log << "#{player.name} wins auction for #{@game.format_currency(price)}"
             @bids.clear
@@ -272,13 +267,8 @@ module Engine
             @game.par_corporation(corporation, share_price)
             corporation.ipoed = true
             price = [share_price.price * 2, player.cash].min
-            @game.share_pool.transfer_shares(
-              corporation.shares.first.to_bundle,
-              player,
-              spender: player,
-              receiver: @game.bank,
-              price: price
-            )
+            player.spend(price, @game.bank) if price.positive?
+            corporation.par_pending = false
             @log << "#{player.name} pars #{corporation.name} at #{@game.format_currency(share_price.price)} "\
                     "(pays #{@game.format_currency(price)})"
           end

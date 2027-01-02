@@ -24,7 +24,7 @@ module Engine
           end
 
           def ability_gold_mine?(entity)
-            return unless entity.corporation?
+            return false unless entity.corporation?
 
             entity.companies.any? { |c| c.id == @game.class::COMPANY_GOLD_MINE }
           end

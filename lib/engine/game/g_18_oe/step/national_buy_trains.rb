@@ -37,10 +37,10 @@ module Engine
 
             [
               'First, nationals may claim rusted trains from the Locomotive Works, exchange a rusted train for ' \
-              'a higher-level one, or exchange a rusted train for its + version, all for free.',
+              'a higher-level one, or flip a rusted train from its express side to its local side, all for free.',
               'Then a national may upgrade a rusted train with a non-rusted train from a floated major run by its president; ' \
               "the bank pays that major half the train's price.",
-              'Claims and exchanges close once a national upgrades a train; upgrades remain available.',
+              'Claims, exchanges and flips close once a national upgrades a train; upgrades remain available.',
             ]
           end
 
@@ -130,8 +130,8 @@ module Engine
           def flip(entity, train, variant)
             raise GameError, 'Flips are closed after an upgrade' unless @game.national_swaps_open?
 
-            other_side = variant != train.name && train.variants.key?(variant)
-            raise GameError, "#{variant} is not the other side of #{train.name}" unless other_side
+            allowed = @game.national_flip_variants(train).include?(variant)
+            raise GameError, "#{train.name} cannot be flipped to #{variant}" unless allowed
 
             @game.national_flip_train!(entity, train, variant)
           end

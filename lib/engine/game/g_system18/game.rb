@@ -275,7 +275,7 @@ module Engine
         TILE_LAYS = [{ lay: true, upgrade: true, cost: 0 }].freeze
         EBUY_FROM_OTHERS = :never
         EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST = true
-        COLOR_SEQUENCE = %i[white yellow green brown gray].freeze
+        COLOR_SEQUENCE = Engine::Tile::COLORS
         SELL_BUY_ORDER = :sell_buy_sell
         SELL_AFTER = :first
         SELL_MOVEMENT = :down_share
@@ -356,8 +356,7 @@ module Engine
         end
 
         def game_trains
-          trains = []
-          S18_TRAINS.each { |t| trains << t.dup }
+          trains = S18_TRAINS.map(&:dup)
           send("map_#{map_name}_game_trains", trains)
         end
 
@@ -366,7 +365,7 @@ module Engine
 
           custom_depot = send("map_#{map_name}_custom_depot")
           trains = game_trains.flat_map do |train|
-            Array.new((train[:num] || num_trains(train))) do |index|
+            Array.new(train[:num] || num_trains(train)) do |index|
               Train.new(**train, index: index)
             end
           end
@@ -375,9 +374,7 @@ module Engine
         end
 
         def game_phases
-          phases = []
-          proto = send("map_#{cmap_name}_game_phases")
-          proto.each { |pp| phases << pp.dup }
+          phases = send("map_#{cmap_name}_game_phases").map(&:dup)
 
           if respond_to?("map_#{cmap_name}_post_game_phases")
             phases = send("map_#{cmap_name}_post_game_phases", phases)
@@ -391,15 +388,15 @@ module Engine
         end
 
         def half_dividend_by_map?
-          return game_capitalization == :incremental unless respond_to?("map_#{cmap_name}_half_dividend")
+          return game_capitalization == :incremental unless respond_to?("map_#{cmap_name}_half_dividend?")
 
-          send("map_#{cmap_name}_half_dividend")
+          send("map_#{cmap_name}_half_dividend?")
         end
 
         def share_price_change_for_dividend_as_full_cap_by_map?
-          return game_capitalization == :full unless respond_to?("map_#{cmap_name}_share_price_change_for_dividend_as_full_cap")
+          return game_capitalization == :full unless respond_to?("map_#{cmap_name}_share_price_change_for_dividend_as_full_cap?")
 
-          send("map_#{cmap_name}_share_price_change_for_dividend_as_full_cap")
+          send("map_#{cmap_name}_share_price_change_for_dividend_as_full_cap?")
         end
 
         def movement_type_at_emr_share_issue_by_map
@@ -441,7 +438,7 @@ module Engine
           # (to be re-overridden if needed by specific maps)
           #
           redef_const(:CURRENCY_FORMAT_STR, '$%s')
-          redef_const(:COLOR_SEQUENCE, %i[white yellow green brown gray])
+          redef_const(:COLOR_SEQUENCE, Engine::Tile::COLORS)
           redef_const(:GAME_END_CHECK, { bankrupt: :immediate, final_phase: :one_more_full_or_set })
           redef_const(:TILE_LAYS, [{ lay: true, upgrade: true, cost: 0 }])
           redef_const(:EBUY_DEPOT_TRAIN_MUST_BE_CHEAPEST, true)
@@ -570,21 +567,16 @@ module Engine
           return [] if game_capitalization != :incremental
           return [] if entity.trains.any?
           return [] unless @depot.min_depot_train
+          return [] if @round.emergency_issued
 
           min_train_price = @depot.min_depot_price
           return [] if entity.cash >= min_train_price
 
-          @corporations.flat_map do |corp|
+          @corporations.map do |corp|
             bundles = bundles_for_corporation(entity, corp)
             bundles.select! { |b| @share_pool.fit_in_bank?(b) }
-
-            # Cannot issue more shares than needed to buy the train from the bank
-            train_buying_bundles = bundles.select { |b| (entity.cash + b.price) >= min_train_price }
-            if train_buying_bundles.size > 1
-              excess_bundles = train_buying_bundles[1..-1]
-              bundles -= excess_bundles
-            end
-            bundles
+            bundles.sort_by!(&:price)
+            bundles.find { |b| entity.cash + b.price >= min_train_price } || bundles.last
           end.compact
         end
 
@@ -592,10 +584,10 @@ module Engine
           COLOR_SEQUENCE.index(to.color) == (COLOR_SEQUENCE.index(from.color) + 1)
         end
 
-        def upgrade_ignore_num_cities(from)
-          return false unless respond_to?("map_#{cmap_name}_upgrade_ignore_num_cities")
+        def upgrade_ignore_num_cities?(from)
+          return false unless respond_to?("map_#{cmap_name}_upgrade_ignore_num_cities?")
 
-          send("map_#{cmap_name}_upgrade_ignore_num_cities", from)
+          send("map_#{cmap_name}_upgrade_ignore_num_cities?", from)
         end
 
         def or_round_finished
@@ -617,11 +609,24 @@ module Engine
         end
 
         def close_corporation_with_reset(corporation, quiet: false, reset: true)
+          if reset
+            home_locations = Array(corporation.coordinates).filter_map do |coord|
+              hex = hex_by_id(coord)
+              home_city = hex.tile.cities.find do |city|
+                city.reserved_by?(corporation) || city.tokened_by?(corporation)
+              end
+              [hex, home_city] if home_city || hex.tile.reserved_by?(corporation)
+            end
+          end
+
           close_corporation(corporation, quiet: quiet)
 
           if reset
             corporation = reset_corporation(corporation)
-            hex_by_id(corporation.coordinates).tile.add_reservation!(corporation, corporation.city)
+            home_locations.each do |hex, home_city|
+              city = corporation.city ? home_city.index : nil
+              hex.tile.add_reservation!(corporation, city)
+            end
             @corporations << corporation
 
             @log << "#{corporation.name} is now available to start"
@@ -630,6 +635,16 @@ module Engine
           return unless respond_to?("map_#{cmap_name}_close_corporation_extra")
 
           send("map_#{cmap_name}_close_corporation_extra", corporation)
+        end
+
+        def sell_remaining_shares_for_bankruptcy(player, corporation)
+          @share_pool.sell_shares(ShareBundle.new(player.shares_of(corporation)), allow_president_change: true)
+
+          return unless corporation.owner == player
+          return unless corporation.share_price.price.positive?
+
+          @log << "-- #{corporation.name} enters receivership (it has no president) --"
+          corporation.owner = @share_pool
         end
 
         def check_other(route)
@@ -686,10 +701,10 @@ module Engine
           send("map_#{cmap_name}_tokener_check_connected", entity, city, hex)
         end
 
-        def tokener_available_hex(entity, hex)
-          return true unless respond_to?("map_#{cmap_name}_tokener_available_hex")
+        def tokener_available_hex?(entity, hex)
+          return true unless respond_to?("map_#{cmap_name}_tokener_available_hex?")
 
-          send("map_#{cmap_name}_tokener_available_hex", entity, hex)
+          send("map_#{cmap_name}_tokener_available_hex?", entity, hex)
         end
 
         def revenue_for(route, stops)
@@ -813,7 +828,7 @@ module Engine
         def player_value(player)
           return super unless respond_to?("map_#{cmap_name}_player_value")
 
-          send("map_#{cmap_name}_player_value", player)
+          send("map_#{cmap_name}_player_value", super)
         end
 
         def rust?(train, purchased_train)

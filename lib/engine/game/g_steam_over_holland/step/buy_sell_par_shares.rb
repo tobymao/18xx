@@ -16,7 +16,7 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle&.buyable
+            return false unless bundle&.buyable
             return false if entity == bundle.owner
 
             corporation = bundle.corporation

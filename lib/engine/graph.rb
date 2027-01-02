@@ -288,7 +288,8 @@ module Engine
 
           path.exits.each do |edge|
             hexes[hex][edge] = true
-            hexes[hex.neighbors[edge]][hex.invert(edge)] = true if !@check_regions || !@game.region_border?(hex, edge)
+            neighbor = hex.neighbors[edge]
+            hexes[neighbor][hex.invert(edge)] = true if neighbor && (!@check_regions || !@game.region_border?(hex, edge))
           end
         end
 
@@ -339,8 +340,8 @@ module Engine
       end
     end
 
-    def walk_token(node, links: false, **opts, &block)
-      node.walk(**opts, &block)
+    def walk_token(node, links: false, **, &block)
+      node.walk(**, &block)
     end
 
     class Pruner

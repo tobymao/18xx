@@ -12,6 +12,7 @@ module Engine
       include Passer
       include Programmer
       include ProgrammerRunAndPay
+
       attr_accessor :acted
 
       ACTIONS = [].freeze

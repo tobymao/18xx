@@ -4,9 +4,7 @@ module Engine
   module Game
     module G18Africa
       module Map
-        # Counts taken from the 18Africa tile sheet (8 pages).
         TILES = {
-          # yellow
           '1' => 2,
           '2' => 2,
           '3' => 5,
@@ -22,7 +20,6 @@ module Engine
           '115' => 3,
           '632' => 1,
 
-          # green
           '10' => 2,
           '12' => 3,
           '13' => 3,
@@ -45,7 +42,6 @@ module Engine
           '87' => 2,
           '88' => 2,
 
-          # brown
           '35' => 2,
           '36' => 2,
           '37' => 2,
@@ -64,9 +60,7 @@ module Engine
                       'path=a:5,b:_0',
           },
 
-          # gray
           '51' => 5,
-          # 18Africa's #169 is a plain four-way junction, unlike the engine's standard #169
           'AF169' => {
             'count' => 2,
             'color' => 'gray',
@@ -84,8 +78,6 @@ module Engine
             'code' => 'city=revenue:50;city=revenue:50;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;'\
                       'path=a:4,b:_1;path=a:0,b:_1',
           },
-          # through track N-S touching no City; from the N a branch ends in the western City, from the S a
-          # branch runs through the eastern City on to the NE edge
           'A22' => {
             'count' => 1,
             'color' => 'gray',
@@ -158,7 +150,6 @@ module Engine
                L7 L11 L13 L15 L17 L21 L23 L29 L35 M6 M8 M10 M12 M14 M16 M24 M30 N13 N25 N29
                O10 O18 O22 O26 P19 P25 P27 Q18 R17] => '',
 
-            # towns
             %w[B11 C6 E16 F3 F15 H13 I4 I18 I24 I26 J29 J31 K14 K16 L5 L9 L31 M28 N31 N33 Q14 R15] =>
               'town=revenue:0',
             %w[C14 M18] => 'town=revenue:0;town=revenue:0',
@@ -168,29 +159,24 @@ module Engine
             ['O28'] => 'town=revenue:0;upgrade=cost:50,terrain:water',
             %w[M34 P13 P15] => 'town=revenue:0;upgrade=cost:30,terrain:mountain',
 
-            # company home cities
             %w[D5 O20 P21] => 'city=revenue:0',
             %w[F11 O12] => 'city=revenue:0;upgrade=cost:30,terrain:water',
             ['N7'] => 'city=revenue:0;upgrade=cost:50,terrain:water',
 
-            # terrain
             %w[E12 M20 N17 O8] => 'upgrade=cost:20,terrain:mountain',
             %w[G8 H7 H9 J9 K10 O16 P17 Q16] => 'upgrade=cost:30,terrain:mountain',
             %w[L25] => 'upgrade=cost:20,terrain:water',
             %w[G12 G14 H15 J19 K18 K32 L19 L27 L33 N9 N11 N15 O14] => 'upgrade=cost:30,terrain:water',
           },
 
-          # Pre-printed yellow double cities; only upgradeable to #10 [3.2.3]
           yellow: {
             ['J21'] => 'city=revenue:20;city=revenue:20;upgrade=cost:60,terrain:water',
             ['M32'] => 'city=revenue:20;city=revenue:20',
           },
 
           gray: {
-            # blocked (lakes / Tibesti)
             %w[J13 M22 N19 O24] => '',
 
-            # plain track
             ['H1'] => 'path=a:1,b:5',
             ['H17'] => 'path=a:2,b:4',
             ['J35'] => 'path=a:4,b:5',
@@ -198,15 +184,12 @@ module Engine
             ['N23'] => 'path=a:0,b:4',
             ['Q20'] => 'path=a:1,b:3',
 
-            # towns
             ['B13'] => 'town=revenue:10;path=a:3,b:_0;path=a:5,b:_0',
             ['H19'] => 'town=revenue:10;path=a:4,b:_0;path=a:5,b:_0',
             ['I2'] => 'town=revenue:10;path=a:1,b:_0;path=a:2,b:_0',
             ['P11'] => 'town=revenue:10;path=a:0,b:_0;path=a:2,b:_0',
             ['R19'] => 'town=revenue:10;path=a:2,b:_0;path=a:3,b:_0',
 
-            # Variable Cities [3.4.4]; the value depends on the route, so only the label is shown,
-            # see VARIABLE_CITY_MODIFIERS
             ['D3'] => 'city=revenue:0;path=a:0,b:_0;path=a:4,b:_0;path=a:5,b:_0;label=?+20',
             ['E2'] => 'city=revenue:0;path=a:0,b:_0;path=a:1,b:_0;path=a:5,b:_0;label=?+0',
             ['G2'] => 'city=revenue:0;path=a:1,b:_0;path=a:4,b:_0;label=?+20',
@@ -220,18 +203,16 @@ module Engine
         LAYOUT = :flat
         AXES = { x: :letter, y: :number }.freeze
 
-        # Value of a Variable City = highest Non-Variable City on the route + modifier [3.4.4]
         VARIABLE_CITY_MODIFIERS = {
-          'D3' => 20, # Casablanca
-          'E2' => 0, # Tangier
-          'G2' => 20, # Algiers
-          'G16' => 20, # Lagos
-          'K36' => 40, # Cape Town
-          'N5' => 30, # Alexandria
-          'P23' => 10, # Dar es Salaam
+          'D3' => 20,
+          'E2' => 0,
+          'G2' => 20,
+          'G16' => 20,
+          'K36' => 40,
+          'N5' => 30,
+          'P23' => 10,
         }.freeze
 
-        # Concessions [3.4.5]: commodity hex + port hex(es) => bonus.
         CONCESSIONS = {
           'MINERALS' => { commodity: 'G8', ports: %w[D3], bonus: 40 },
           'DATES' => { commodity: 'E4', ports: %w[I2], bonus: 30 },
@@ -242,10 +223,9 @@ module Engine
           'GOLD' => { commodity: 'M32', ports: %w[K36], bonus: 30 },
         }.freeze
 
-        # Transcontinental Routes [3.4.6]
         TRANSCONTINENTAL_BONUSES = [
-          { hexes: %w[N7 K36], bonus: 80 }, # Cairo - Cape Town
-          { hexes: %w[B11 P23], bonus: 100 }, # Dakar - Dar es Salaam
+          { hexes: %w[N7 K36], bonus: 80 },
+          { hexes: %w[B11 P23], bonus: 100 },
         ].freeze
       end
     end

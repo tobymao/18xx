@@ -96,15 +96,15 @@ module Engine
 
         describe 'faction influence' do
           it 'is capped by the phase limit' do
-            6.times { expect(game.faction_influence_gain('LOR')).to be(true) }
+            6.times { expect(game.faction_influence_gain!('LOR')).to be(true) }
 
-            expect(game.faction_influence_gain('LOR')).to be(false)
+            expect(game.faction_influence_gain!('LOR')).to be(false)
             expect(game.faction_influence('LOR')).to eq(6)
             expect(messages).to include('Lords has reached the limit of 6 Influence in Parliament (discarded)')
           end
 
           it 'never goes below zero' do
-            expect(game.faction_influence_lose('GUA')).to be(false)
+            expect(game.faction_influence_lose!('GUA')).to be(false)
             expect(game.faction_influence('GUA')).to eq(0)
           end
         end
@@ -117,7 +117,7 @@ module Engine
           end
 
           it 'changes no influence at level 1' do
-            game.faction_influence_gain('GUA')
+            game.faction_influence_gain!('GUA')
             place_government(2, 3)
             game.event_turmoil!
 
@@ -126,7 +126,7 @@ module Engine
           end
 
           it 'moves influence from the opposition to the government from level 2' do
-            game.faction_influence_gain('GUA')
+            game.faction_influence_gain!('GUA')
             place_government(1, 2)
             game.event_turmoil!
 

@@ -22,6 +22,7 @@ module View
     needs :notifications, store: true, default: nil
     needs :webhook, store: true, default: nil
     needs :test_webhook_notification, store: true, default: false
+    needs :confirm_opts, store: true, default: {}
 
     TILE_COLORS = Lib::Hex::COLOR.freeze
     ROUTE_COLORS = Lib::Settings::ROUTE_COLORS.freeze
@@ -124,7 +125,7 @@ module View
         render_password_change,
         h('div#settings__buttons', { style: { marginTop: '1rem' } }, [
           render_button('Save Changes') { submit },
-          render_button('Reset to Defaults') { reset_settings },
+          render_button('Reset to Defaults') { confirm_reset_settings },
           render_button('Logout', { style: { display: 'block', margin: '1rem 0' } }) { logout },
           render_button('Delete Account and All Data', { style: { margin: '0 0.5rem 0 0' } }) { delete },
           render_input('Type your password to confirm',
@@ -195,21 +196,17 @@ module View
       [render_form(title, inputs)]
     end
 
-    def reset_settings
-      input_elm(:red_logo).checked = default_for(:red_logo)
-      %i[notifications webhook webhook_url webhook_user_id bg font bg2 font2 your_turn hotseat_game].each do |e|
-        input_elm(e).value = default_for(e)
-      end
-      TILE_COLORS.each { |color, hex_color| input_elm(color).value = hex_color }
-      ROUTE_COLORS.each_with_index do |hex_color, index|
-        input_elm(route_prop_string(index, :color)).value = hex_color
-        input_elm(route_prop_string(index, :dash)).value = '0'
-        input_elm(route_prop_string(index, :width)).value = 8
-      end
-      store(:notifications, default_for(:notifications), skip: true)
-      store(:webhook, default_for(:webhook))
+    def confirm_reset_settings
+      opts = {
+        message: 'Are you sure you want to reset all settings to their defaults?',
+        click: -> { reset_settings },
+        persistent: true,
+      }
+      store(:confirm_opts, opts, skip: false)
+    end
 
-      submit
+    def reset_settings
+      @connection.safe_post('/user/reset_settings') { `location.reload()` }
     end
 
     def render_username
@@ -404,7 +401,7 @@ module View
             '',
             route_prop_string(index, :color),
             route_prop(index, :color),
-            attrs: { title: "color of route, train and player #{index + 1}#{index.zero? ? ' (you)' : ''}" },
+            attrs: { title: "color of route, train and player #{index + 1}#{' (you)' if index.zero?}" },
           ),
           render_input(
             '',

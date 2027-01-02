@@ -20,7 +20,24 @@ module Engine
           move_operating_position!(@entity_index + 1)
         end
 
+        def skip_steps
+          super
+          port_authority_step.pass! if buy_trains_reached?
+        end
+
         private
+
+        def buy_trains_reached?
+          buy_train_step.passed? || @steps.find { |step| step.active? && step.blocking? } == buy_train_step
+        end
+
+        def buy_train_step
+          @buy_train_step ||= @steps.find { |step| step.is_a?(Engine::Game::G18OE::Step::BuyTrain) }
+        end
+
+        def port_authority_step
+          @port_authority_step ||= @steps.find { |step| step.is_a?(Engine::Game::G18OE::Step::BuyPortAuthority) }
+        end
 
         def move_operating_position!(start_index = 0)
           entity = @operating_position_entity

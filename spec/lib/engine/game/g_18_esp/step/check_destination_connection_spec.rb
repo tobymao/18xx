@@ -27,7 +27,7 @@ describe Engine::Game::G18ESP::Game do
 
           it 'returns ACTIONS when corp is not yet connected and check passes' do
             allow(sfva).to receive(:destination_connected?).and_return(false)
-            allow(game).to receive(:check_for_destination_connection).with(sfva).and_return(true)
+            allow(game).to receive(:check_for_destination_connection?).with(sfva).and_return(true)
             expect(described_class.new(game, game.round).actions(sfva)).to eq(%w[destination_connection])
           end
 
@@ -36,9 +36,9 @@ describe Engine::Game::G18ESP::Game do
             expect(described_class.new(game, game.round).actions(sfva)).to eq([])
           end
 
-          it 'returns [] when check_for_destination_connection returns false' do
+          it 'returns [] when check_for_destination_connection? returns false' do
             allow(sfva).to receive(:destination_connected?).and_return(false)
-            allow(game).to receive(:check_for_destination_connection).with(sfva).and_return(false)
+            allow(game).to receive(:check_for_destination_connection?).with(sfva).and_return(false)
             expect(described_class.new(game, game.round).actions(sfva)).to eq([])
           end
 
@@ -53,7 +53,7 @@ describe Engine::Game::G18ESP::Game do
 
           it 'returns ACTIONS when corp is newly connected — sub-action waits in log' do
             allow(sfva).to receive(:destination_connected?).and_return(false)
-            allow(game).to receive(:check_for_destination_connection).with(sfva).and_return(true)
+            allow(game).to receive(:check_for_destination_connection?).with(sfva).and_return(true)
             expect(described_class.new(game, game.round).actions(sfva)).to eq(%w[destination_connection])
           end
 
@@ -70,7 +70,7 @@ describe Engine::Game::G18ESP::Game do
 
           it 'emits DestinationConnection with the corporation when newly connected' do
             allow(sfva).to receive(:destination_connected?).and_return(false)
-            allow(game).to receive(:check_for_destination_connection).with(sfva).and_return(true)
+            allow(game).to receive(:check_for_destination_connection?).with(sfva).and_return(true)
             action = described_class.new(game, game.round).auto_actions(sfva).first
             expect(action).to be_a(Engine::Action::DestinationConnection)
             expect(action.corporations).to eq([sfva])
@@ -81,9 +81,9 @@ describe Engine::Game::G18ESP::Game do
             expect(described_class.new(game, game.round).auto_actions(sfva)).to eq([])
           end
 
-          it 'returns [] when check_for_destination_connection returns false' do
+          it 'returns [] when check_for_destination_connection? returns false' do
             allow(sfva).to receive(:destination_connected?).and_return(false)
-            allow(game).to receive(:check_for_destination_connection).with(sfva).and_return(false)
+            allow(game).to receive(:check_for_destination_connection?).with(sfva).and_return(false)
             expect(described_class.new(game, game.round).auto_actions(sfva)).to eq([])
           end
 
@@ -99,7 +99,7 @@ describe Engine::Game::G18ESP::Game do
           # Standalone destination_connection actions in the log are routed via process_action.
           it 'returns [] — CDC is non-blocking during load' do
             allow(sfva).to receive(:destination_connected?).and_return(false)
-            allow(game).to receive(:check_for_destination_connection).with(sfva).and_return(true)
+            allow(game).to receive(:check_for_destination_connection?).with(sfva).and_return(true)
             expect(described_class.new(game, game.round).auto_actions(sfva)).to eq([])
           end
 

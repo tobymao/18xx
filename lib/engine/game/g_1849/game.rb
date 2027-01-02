@@ -179,7 +179,7 @@ module Engine
         }.freeze
 
         ASSIGNMENT_TOKENS = {
-          CNM: '/icons/1849/cnm_token.svg',
+          'CNM' => '/icons/1849/cnm_token.svg',
         }.freeze
 
         EVENTS_TEXT = Base::EVENTS_TEXT.merge(
@@ -207,41 +207,41 @@ module Engine
 
         GRAY_REVENUE_CENTERS =
           {
-            C1:
+            'C1' =>
               {
-                '4H': 20,
-                '6H': 20,
-                '8H': 30,
-                '10H': 30,
-                '12H': 40,
-                '16H': 40,
+                '4H' => 20,
+                '6H' => 20,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 40,
+                '16H' => 40,
               },
-            E1:
+            'E1' =>
               {
-                '4H': 20,
-                '6H': 20,
-                '8H': 30,
-                '10H': 30,
-                '12H': 40,
-                '16H': 40,
+                '4H' => 20,
+                '6H' => 20,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 40,
+                '16H' => 40,
               },
-            C15:
+            'C15' =>
               {
-                '4H': 10,
-                '6H': 10,
-                '8H': 30,
-                '10H': 30,
-                '12H': 90,
-                '16H': 90,
+                '4H' => 10,
+                '6H' => 10,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 90,
+                '16H' => 90,
               },
-            M9:
+            'M9' =>
               {
-                '4H': 20,
-                '6H': 20,
-                '8H': 30,
-                '10H': 30,
-                '12H': 40,
-                '16H': 40,
+                '4H' => 20,
+                '6H' => 20,
+                '8H' => 30,
+                '10H' => 30,
+                '12H' => 40,
+                '16H' => 40,
               },
           }.freeze
 
@@ -442,10 +442,16 @@ module Engine
         end
 
         def close_corporation(corporation, quiet: false)
+          repay_bond!(corporation) unless corporation.loans.empty?
+          return @round.clear_cache! if corporation.cash.negative?
+
           remove_rsa_abilities(corporation)
           super
           corporation = reset_corporation(corporation)
-          @afg = corporation if corporation.id == self.class::CORP_CHOOSES_HOME
+          if corporation.id == self.class::CORP_CHOOSES_HOME
+            @afg = corporation
+            @pending_afg_closure = false
+          end
           hex_by_id(corporation.coordinates).tile.add_reservation!(corporation, 0) unless corporation == afg
           @corporations << corporation
           corporation.closed_recently = true
@@ -458,6 +464,12 @@ module Engine
           end
           corporation.next_to_par = true if @corporations[index - 1].floated?
           update_garibaldi
+        end
+
+        def repay_bond!(corporation)
+          loan = corporation.loans.pop
+          @log << "#{corporation.name} repays its outstanding bond for #{format_currency(loan.amount)}"
+          corporation.spend(loan.amount, @bank, check_cash: false)
         end
 
         def float_str(entity)
@@ -483,6 +495,9 @@ module Engine
 
         def stock_round
           G1849::Round::Stock.new(self, [
+            G1849::Step::LoanChoice,
+            G1849::Step::Bankrupt,
+            G1849::Step::EmergencyMoneyRaising,
             Engine::Step::DiscardTrain,
             G1849::Step::HomeToken,
             G1849::Step::SwapChoice,
@@ -517,6 +532,12 @@ module Engine
         def next_round!
           super
           @corporations.each { |c| c.sms_hexes = nil }
+        end
+
+        def reorder_players
+          player = @round.entities.rotate(@round.entity_index).find { |p| !p.bankrupt }
+          @players.rotate!(@players.index(player))
+          @log << "#{player.name} has priority deal"
         end
 
         def track_type(paths)
@@ -560,7 +581,7 @@ module Engine
 
         def check_other(route)
           check_e_train_track_type(route)
-          return unless (route.stops.map(&:hex).map(&:id) & PORT_HEXES).any?
+          return unless route.stops.map { |stop| stop.hex.id }.intersect?(PORT_HEXES)
 
           raise GameError, 'Route must include two non-port stops.' unless route.stops.size > 2
         end
@@ -630,7 +651,7 @@ module Engine
             .reject { |bundle| bundle.shares.size > 1 || entity.cash < bundle.price || !last_cert_last?(bundle) }
         end
 
-        def dumpable_on(bundle, would_be_pres)
+        def dumpable_on?(bundle, would_be_pres)
           return true unless bundle.presidents_share
           return false unless would_be_pres
 
@@ -665,7 +686,7 @@ module Engine
         def bundles_for_corporation(share_holder, corporation, shares: nil)
           return [] unless corporation.ipoed
 
-          shares = (shares || share_holder.shares_of(corporation))
+          shares ||= share_holder.shares_of(corporation)
 
           bundles = (1..shares.size).flat_map do |n|
             shares.combination(n).to_a.map { |ss| Engine::ShareBundle.new(ss) }
@@ -680,7 +701,7 @@ module Engine
           (if corporation.president?(share_holder)
              bundles << Engine::ShareBundle.new(corporation.presidents_share, 10)
              would_be_pres = find_would_be_pres(share_holder, corporation)
-             bundles.select { |b| dumpable_on(b, would_be_pres) }
+             bundles.select { |b| dumpable_on?(b, would_be_pres) }
            else
              bundles
            end).sort_by(&:percent)
@@ -777,7 +798,10 @@ module Engine
           city = messina.tile.cities[0]
 
           # If Garibaldi's only token removed, close Garibaldi
-          @pending_afg_closure = true if afg && city.tokened_by?(afg) && afg.placed_tokens.one?
+          if afg && city.tokened_by?(afg) && afg.placed_tokens.one?
+            @log << '-- AFG loses only token, closing. --'
+            @pending_afg_closure = true
+          end
 
           # Remove from game tokens on Messina
           @log << '-- Removing tokens from game. --'
@@ -795,10 +819,10 @@ module Engine
           @graph.clear_graph_for_all
         end
 
-        def close_afg_if_last_token_lost!
-          @pending_afg_closure = false
-          @log << '-- AFG loses only token, closing. --'
-          close_corporation(afg)
+        def can_go_bankrupt?(player, corporation)
+          return super unless corporation&.cash&.negative?
+
+          total_emr_buying_power(player, corporation).negative?
         end
 
         def bank_sort(corporations)
@@ -806,7 +830,7 @@ module Engine
         end
 
         def player_value(player)
-          player.value - player.shares_by_corporation.sum do |corp, _|
+          super - player.shares_by_corporation.sum do |corp, _|
             player.num_shares_of(corp) * corp.loans.size * 100
           end
         end
@@ -919,7 +943,7 @@ module Engine
 
         def init_train_handler
           trains = game_trains.flat_map do |train|
-            Array.new((train[:num] || num_trains(train))) do |index|
+            Array.new(train[:num] || num_trains(train)) do |index|
               Train.new(**train, index: index)
             end
           end

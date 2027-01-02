@@ -194,6 +194,7 @@ module Engine
                 count: 1,
                 when: %w[owning_player_or_turn],
                 free_tile_lay: true,
+                consume_tile_lay: false,
               },
             ],
           },
@@ -242,6 +243,7 @@ module Engine
                 count: 1,
                 when: %w[owning_player_or_turn],
                 free_tile_lay: true,
+                consume_tile_lay: false,
               },
             ],
           },
@@ -291,13 +293,13 @@ module Engine
         end
 
         def prinz_wilhelm_bahn
-          return if optional_ratingen_variant
+          return if optional_ratingen_variant?
 
           @prinz_wilhelm_bahn ||= company_by_id('PWB')
         end
 
         def angertalbahn
-          return unless optional_ratingen_variant
+          return unless optional_ratingen_variant?
 
           @angertalbahn ||= company_by_id('ATB')
         end
@@ -321,7 +323,7 @@ module Engine
         def game_companies
           # Private 1 is different in base game and in Ratingen Variant
           all = self.class::COMPANIES
-          return all.reject { |c| c[:sym] == 'ATB' } unless optional_ratingen_variant
+          return all.reject { |c| c[:sym] == 'ATB' } unless optional_ratingen_variant?
 
           all.reject { |c| c[:sym] == 'PWB' }
         end

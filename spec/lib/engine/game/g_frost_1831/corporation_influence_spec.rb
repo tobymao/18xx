@@ -35,7 +35,7 @@ module Engine
           expect(game.round.active_step).to be_a(GFrost1831::Step::ChooseInfluence)
           expect(game.round.active_step.ipo_type(cm)).to be_nil
           expect(game.round.active_step.choices.keys).to eq(%w[TEC LOR])
-          expect(game.round.active_step.choice_view).to eq(:influence_arena)
+          expect(game.round.active_step.choice_view).to eq('GFrost1831::InfluenceArena')
           expect(hex.tile.icons.map(&:name)).not_to include('influence_cube')
 
           choose('LOR')

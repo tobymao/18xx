@@ -4,6 +4,17 @@ require 'spec_helper'
 
 describe Engine::Game::G18RoyalGorge::Game do
   describe 'endgame_triggered_on_buy' do
+    it 'leaves Auto Pass on when another player buys the most shares of a metal company' do
+      game = fixture_at_action(192)
+      outgoing = game.gold_corp.owner
+      auto_pass = Engine::Action::ProgramSharePass.new(outgoing)
+      game.programmed_actions[outgoing] << auto_pass
+      game.process_to_action(193)
+
+      expect(game.gold_corp.owner).not_to eq(outgoing)
+      expect(game.programmed_actions[outgoing]).to eq([auto_pass])
+    end
+
     it 'endgame has not been triggered before last train rank is bought' do
       game = fixture_at_action(403)
 

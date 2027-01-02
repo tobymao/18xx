@@ -1,30 +1,49 @@
 # frozen_string_literal: true
 
 require_relative '../../../step/route'
+require_relative 'skip_auto_action'
 
 module Engine
   module Game
     module G18OE
       module Step
         class Route < Engine::Step::Route
+          include SkipAutoAction
+
           ORIENT_EXPRESS_HELP = '2+2, 3 and 4 trains may be combined into one train to make an Orient Express run. '\
                                 'A combined train must run an Orient Express route; use Undo to cancel a combination.'
-          SEA_HELP = 'Click a city or town across the sea to add a crossing; each sea zone and ferry distance counts '\
-                     "against the train's city limit, less 1 per port token on the route (2 from Phase 7)."
-          POOL_HELP = " Port authorities and Minor H reduce the railroad's total, shared by its trains; "\
-                      'the trains earning most use it first.'
+          SEA_HELP = 'To cross the sea, run to a city or town at a public port (or a private one with your token), '\
+                     'then click a city or town at another port (or its lit port hex). '\
+                     "Each sea zone uses 1 of the train's city limit; ferries are public track and use their distance. "\
+                     'Each port token on the route saves %d.'
+          POOL_HELP = ' Port authorities and Minor H save zones for the whole railroad. '\
+                      'Its trains share them, highest earners first.'
 
           ADD_ON_CHOICE_SEPARATOR = ':'
 
           def actions(entity)
-            return [] if @game.repeat_last_revenue?(entity) || @game.national?(entity)
+            return [] if @game.repeat_last_revenue?(entity)
+            return [] unless entity == current_entity
+            return %w[run_routes] if @game.national?(entity)
+            return [] if !entity.operator? || @game.route_trains(entity).empty?
+            return %w[skip] if !@game.loading && !@game.can_run_route?(entity)
 
-            actions = super
-            return actions if actions.empty?
-
+            actions = ACTIONS
             actions += %w[double_head_trains] if combining_offered?(entity)
             actions += %w[choose] if @game.train_add_ons(entity).any? { |type| !add_on_choices(entity, type).empty? }
+            actions += %w[skip] if @game.loading
             actions
+          end
+
+          def available_hex(entity, hex)
+            graph = @game.graph_for_entity(entity)
+            graph.reachable_hexes(entity)[hex] || graph.usable_port_hexes(entity)[hex]
+          end
+
+          def auto_actions(entity)
+            return super unless @game.national?(entity)
+
+            [Engine::Action::RunRoutes.new(entity, routes: [], extra_revenue: @game.national_revenue(entity).parts)]
           end
 
           def combining_offered?(entity)
@@ -41,7 +60,7 @@ module Engine
             @game.train_add_ons(current_entity).flat_map do |type|
               name = @game.train_add_on_name(type)
               add_on_choices(current_entity, type).map do |train|
-                ["#{type}#{ADD_ON_CHOICE_SEPARATOR}#{train.id}", "#{name} on #{train.name} train"]
+                ["#{type}#{ADD_ON_CHOICE_SEPARATOR}#{train.id}", "Attach #{name} to #{train.name} train"]
               end
             end.to_h
           end
@@ -61,25 +80,38 @@ module Engine
             train = add_on_choices(entity, type).find { |t| t.id == train_id }
             raise GameError, "Cannot attach the #{name} to that train" unless train
 
-            @round.add_on_trains[type] = train
             @log << "#{entity.name} attaches the #{name} to the #{train.name} train"
-          end
-
-          def train_name(_corporation, train)
-            names = @game.train_add_on_names(train)
-            names.empty? ? train.name : "#{train.name} (#{names.join(', ')})"
+            attach_add_on!(train, type)
           end
 
           def log_skip(entity)
-            return if @game.repeat_last_revenue?(entity) || @game.national?(entity)
+            return if @game.repeat_last_revenue?(entity)
 
             super
+          end
+
+          def log_extra_revenue(entity, parts)
+            return super unless @game.national?(entity)
+
+            revenue = @game.national_revenue(entity)
+            filler_cities = revenue.city_capacity - parts['linked_cities'] - parts['unlinked_cities']
+            filler_towns = revenue.town_capacity - parts['linked_towns'] - parts['unlinked_towns']
+            @log << "#{entity.name} runs as a national (capacity #{revenue.city_capacity} cities, "\
+                    "#{revenue.doubled_capacity} doubled, #{revenue.town_capacity} towns): "\
+                    "cities #{@game.format_currency(parts['city_revenue'])} (#{parts['linked_cities']} linked, "\
+                    "#{parts['unlinked_cities']} unlinked, #{filler_cities} at "\
+                    "#{@game.format_currency(@game.national_filler_city_revenue)}), "\
+                    "towns #{@game.format_currency(parts['town_revenue'])} (#{parts['linked_towns']} linked, "\
+                    "#{parts['unlinked_towns']} unlinked, #{filler_towns} at "\
+                    "#{@game.format_currency(@game.national_filler_town_revenue)}), "\
+                    "Pullman #{@game.format_currency(parts['pullman_revenue'])}"
           end
 
           def help
             base_help = super
             extra = []
-            extra << ORIENT_EXPRESS_HELP if current_entity.type == :major && @game.non_permanent_trains?
+            combined = @round.respond_to?(:combined_trains) && !@round.combined_trains.empty?
+            extra << ORIENT_EXPRESS_HELP if combining_offered?(current_entity) || combined
             extra << sea_help if @game.sea_connectivityable?(current_entity)
             return base_help if extra.empty?
 
@@ -88,7 +120,8 @@ module Engine
 
           def sea_help
             pool = !@game.port_authorities(current_entity).empty? || @game.minor_h_reduction?(current_entity)
-            pool ? SEA_HELP + POOL_HELP : SEA_HELP
+            help = format(SEA_HELP, @game.sea_reduction(@game.phase) || 1)
+            pool ? help + POOL_HELP : help
           end
 
           def round_state
@@ -106,14 +139,21 @@ module Engine
 
           def setup
             super
+            detach_add_ons!
             @round.combined_trains = {}
             @round.orient_express_revenue = nil
             @round.add_on_trains = {}
           end
 
           def process_run_routes(action)
+            @game.check_sea_pool_coverage!(action.routes)
             super
+            if @game.national?(action.entity)
+              @round.extra_revenue = action.extra_revenue.values_at('city_revenue', 'town_revenue', 'pullman_revenue').sum
+            end
             @round.orient_express_revenue = @game.orient_express_train_revenue(@round.routes)
+            detach_add_ons!
+            @round.add_on_trains = {}
             remove_combined_trains!
           end
 
@@ -129,13 +169,19 @@ module Engine
               raise GameError, "Cannot combine train #{train.id}" unless candidates.include?(train)
             end
 
+            carried = @round.add_on_trains.keys.select { |type| trains.include?(@round.add_on_trains[type]) }
+            carried.each do |type|
+              previous = @round.add_on_trains.delete(type)
+              refresh_add_on_train!(previous)
+            end
+
             trains.each { |train| train.operated = true }
 
             train = combined_train!(trains)
             train.owner = corporation
             corporation.trains << train
             @round.combined_trains[train] = trains
-            @round.add_on_trains.each { |type, add_on_train| @round.add_on_trains[type] = train if trains.include?(add_on_train) }
+            carried.each { |type| attach_add_on!(train, type) }
 
             @log << "#{corporation.name} combines #{trains.map(&:name).sort.join(', ')} into "\
                     "#{an(train.distance[1]['pay'])} #{train.name} train for the Orient Express"
@@ -151,6 +197,77 @@ module Engine
           end
 
           private
+
+          def attach_add_on!(train, type)
+            save_original_train!(train)
+            previous = @round.add_on_trains[type]
+            @round.add_on_trains[type] = train
+            refresh_add_on_train!(previous) if previous && previous != train
+            refresh_add_on_train!(train)
+          end
+
+          def save_original_train!(train)
+            @attached_originals ||= {}
+            @attached_originals[train] ||= { name: train.name, distance: train.distance }
+          end
+
+          def refresh_add_on_train!(train)
+            original = (@attached_originals ||= {})[train]
+            return unless original
+
+            types = @round.add_on_trains.keys.select { |type| @round.add_on_trains[type] == train }
+            if types.empty?
+              train.name = original[:name]
+              train.distance = original[:distance]
+              @attached_originals.delete(train)
+              return
+            end
+
+            name = original[:name]
+            distance = original[:distance]
+            if types.include?(:one_plus_one_marker)
+              name = one_plus_one_train_name(name)
+              distance = one_plus_one_distance(distance)
+            end
+            name = "#{name}#{@game.pullman_suffix}" if types.include?(:pullman)
+            train.name = name
+            train.distance = distance
+          end
+
+          def detach_add_ons!
+            (@attached_originals || {}).each do |train, original|
+              train.name = original[:name]
+              train.distance = original[:distance]
+            end
+            @attached_originals = {}
+          end
+
+          def one_plus_one_train_name(name)
+            if (match = name.match(/\A(\d+)\+(\d+)(C?)\z/))
+              "#{match[1].to_i + 1}+#{match[2].to_i + 1}#{match[3]}"
+            elsif (match = name.match(/\A(\d+)D\z/))
+              "#{match[1].to_i + 1}D+1"
+            elsif (match = name.match(/\A(\d+)\z/))
+              "#{match[1].to_i + 1}+1"
+            else
+              name
+            end
+          end
+
+          def one_plus_one_distance(distance)
+            return distance if distance.is_a?(Numeric)
+
+            distance.map do |row|
+              extended = row.dup
+              if row['nodes'].include?('city')
+                extended['visit'] = (row['visit'] || row['pay']) + 1
+                extended['pay'] = row['pay'] + 1
+              elsif row['nodes'] == ['town']
+                extended['pay'] = row['pay'] + 1
+              end
+              extended
+            end
+          end
 
           def remove_combined_trains!
             @round.combined_trains.each_key do |train|

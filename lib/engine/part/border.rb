@@ -8,6 +8,7 @@ module Engine
       attr_reader :edge, :cost, :type, :color
 
       def initialize(edge, type = nil, cost = nil, color = nil)
+        super()
         @edge = edge.to_i
         @type = type&.to_sym
         @cost = cost&.to_i

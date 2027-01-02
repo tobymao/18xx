@@ -12,8 +12,6 @@ require_relative 'lib/hooks'
 require_relative 'lib/mail'
 require_relative 'lib/user_stats'
 
-Sequel.extension :pg_json_ops
-
 PRODUCTION = ENV['RACK_ENV'] == 'production'
 
 QUEUE_LOGGER = Logger.new($stdout)
@@ -113,7 +111,7 @@ MessageBus.subscribe '/turn' do |msg|
     next true if /@(msn|hotmail|outlook|live|passport|icloud|yahoo)/.match?(user.email.downcase)
     next true if notifications != 'email'
     next false if data['force']
-    next true if (Bus[Bus::USER_TS % user.id].to_i || minute_ago) > minute_ago
+    next true if Bus[Bus::USER_TS % user.id].to_i > minute_ago
 
     email_sent = user.settings['email_sent'] || 0
     email_sent > minute_ago
@@ -130,8 +128,7 @@ MessageBus.subscribe '/turn' do |msg|
   users.each do |user|
     Mail.send(user, "18xx.games Game: #{game.title} - #{game.id} - #{data['type']}", html)
     QUEUE_LOGGER.info("mail sent for game: #{game.id} to user: #{user.id}")
-    user.settings['email_sent'] = Time.now.to_i
-    user.save
+    user.record_turn_email!
   end
 rescue Exception => e # rubocop:disable Lint/RescueException
   puts e.backtrace

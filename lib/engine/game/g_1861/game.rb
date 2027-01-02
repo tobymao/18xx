@@ -160,6 +160,20 @@ module Engine
             'last OR set is extended to three ORs.',
         ).freeze
 
+        SIX_TRAIN_GAME_END_CHECK = { bank: :current_or, first_six_train: :one_more_full_or_set }.freeze
+        SIX_TRAIN_GAME_END_REASON_TEXT =
+          'The first 6-train is purchased. Finish the current OR, then play two more ORs with a stock round ' \
+          'in the usual sequence'
+        SIX_TRAIN_PHASE = 6
+        SIX_TRAIN_FINAL_ORS = 2
+
+        GAME_END_REASONS_TEXT = Base::GAME_END_REASONS_TEXT.merge(
+          first_six_train: SIX_TRAIN_GAME_END_REASON_TEXT,
+        ).freeze
+        GAME_END_DESCRIPTION_REASON_MAP_TEXT = Base::GAME_END_DESCRIPTION_REASON_MAP_TEXT.merge(
+          first_six_train: 'First 6-train was purchased',
+        ).freeze
+
         STATUS_TEXT = Base::STATUS_TEXT.merge(
           'national_operates' => ['National railway operates',
                                   'After the minors and majors operates the national runs trains, '\
@@ -170,6 +184,23 @@ module Engine
         BONUS_CAPITALS = %w[H8].freeze
         BONUS_REVENUE = 'Q3'
         NATIONAL_RESERVATIONS = %w[E1 H8].freeze
+
+        def rsr_exports_instead_of_operating?
+          @optional_rules&.include?(:rsr_exports_instead_of_operating)
+        end
+
+        def first_six_train_ends_game?
+          @optional_rules&.include?(:first_six_train_ends_game)
+        end
+
+        def game_trains
+          return super unless @optional_rules&.include?(:phase_8_train_upgrades)
+
+          super.map do |train|
+            discount = G1867::Game::TRAINS.find { |t| t[:name] == train[:name] }&.dig(:discount)
+            discount ? train.merge(discount: discount) : train
+          end
+        end
 
         def game_market
           @optional_rules&.include?(:column_market) ? self.class::COLUMN_MARKET : self.class::GRID_MARKET
@@ -235,10 +266,14 @@ module Engine
 
           trains = transfer(:trains, corporation, @national).map(&:name)
           receiving << "trains (#{trains})" unless trains.empty?
-          conjunction = receiving.empty? ? '' : 'and '
-          receiving << (conjunction + format_currency(corporation.cash))
-          corporation.spend(corporation.cash, @national, check_positive: false)
-          @log << "#{@national.id} received #{receiving.join(', ')} from #{corporation.id}"
+          if rsr_exports_instead_of_operating?
+            corporation.spend(corporation.cash, @bank, check_positive: false)
+          else
+            conjunction = receiving.empty? ? '' : 'and '
+            receiving << (conjunction + format_currency(corporation.cash))
+            corporation.spend(corporation.cash, @national, check_positive: false)
+          end
+          @log << "#{@national.id} received #{receiving.join(', ')} from #{corporation.id}" unless receiving.empty?
         end
 
         def maximum_loans(entity)
@@ -247,7 +282,9 @@ module Engine
 
         def operating_order
           minors, majors = @corporations.select(&:floated?).sort.partition { |c| c.type == :minor }
-          minors + majors + [@national]
+          order = minors + majors
+          order << @national unless rsr_exports_instead_of_operating?
+          order
         end
 
         def operated_operators
@@ -289,14 +326,43 @@ module Engine
           ], round_num: round_num)
         end
 
-        def or_round_finished; end
+        def or_round_finished
+          return unless rsr_exports_instead_of_operating?
+          return unless @phase.status.include?('national_operates')
+
+          place_rsr_home_token
+          export_train! if final_or_in_set?(@round)
+        end
+
+        def export_train!
+          depot.export!
+          post_train_buy
+          game_end_check
+        end
+
+        def game_end_check_values
+          first_six_train_ends_game? ? SIX_TRAIN_GAME_END_CHECK : super
+        end
+
+        def game_end_check_first_six_train?
+          @phase.name.to_i >= SIX_TRAIN_PHASE
+        end
 
         def game_end_set_final_turn!(reason, after)
           return unless after == :one_more_full_or_set
+          return set_six_train_final_turn! if reason == :first_six_train
           return super unless @round.round_num == 1
 
           @operating_rounds = @final_operating_rounds = 3
           @final_turn = @turn
+        end
+
+        def set_six_train_final_turn!
+          return if @final_turn
+
+          operating_rounds_left_in_set = @operating_rounds - @round.round_num
+          @final_operating_rounds = SIX_TRAIN_FINAL_ORS - operating_rounds_left_in_set
+          @final_turn = @turn + 1
         end
       end
     end

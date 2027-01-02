@@ -48,7 +48,7 @@ module Engine
           def home_cities_upgraded?(entity)
             return false unless entity.corporation?
 
-            city_tiles = entity.placed_tokens.map(&:city).map(&:tile)
+            city_tiles = entity.placed_tokens.map { |token| token.city.tile }
             city_tiles.none? { |tile| tile_upgradeable?(tile) }
           end
 

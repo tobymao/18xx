@@ -508,7 +508,7 @@ module Engine
         def legal_tile_rotation?(_entity, hex, tile)
           return true unless abilities(river_company, :blocks_partition)
 
-          (tile.exits & hex.tile.borders.select { |b| b.type == :water }.map(&:edge)).empty? &&
+          !tile.exits.intersect?(hex.tile.borders.select { |b| b.type == :water }.map(&:edge)) &&
             hex.tile.partitions.all? do |partition|
               if partition.restrict != ''
                 # city and town river tiles restrict all paths to one partition

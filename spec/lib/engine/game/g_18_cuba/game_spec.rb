@@ -133,12 +133,11 @@ module Engine
             expect(game.must_buy_train?(major)).to be(true)
           end
 
-          it 'is false for a major when only narrow trains remain in the depot' do
-            # depot.trains holds all copies; depot_trains returns one representative per type
-            game.depot.trains.select { |t| t.track_type == :broad && !game.wagon?(t) }.each do |t|
+          it 'is true for a major when only broad trains remain in the depot' do
+            game.depot.trains.select { |t| t.track_type == :narrow }.each do |t|
               game.depot.remove_train(t)
             end
-            expect(game.must_buy_train?(major)).to be(false)
+            expect(game.must_buy_train?(major)).to be(true)
           end
 
           it 'is false for a minor when only broad trains remain in the depot' do
@@ -283,6 +282,107 @@ module Engine
             offered = step.trains(major)
             expect(offered.any? { |t| game.wagon?(t) }).to be(true)
             expect(offered.any? { |t| !game.wagon?(t) }).to be(true)
+          end
+        end
+
+        describe '#clear_graph_for_entity' do
+          it 'recomputes the graphs of majors and minors, whichever of them acts' do
+            [[minor, major], [major, minor]].each do |acting, other|
+              graph = game.graph_for_entity(other)
+              hexes = graph.connected_hexes(other)
+              game.clear_graph_for_entity(acting)
+
+              expect(graph.connected_hexes(other)).not_to be(hexes)
+            end
+          end
+        end
+
+        describe 'sugar mill in the home city of a major' do
+          it 'keeps the second slot of the yellow tile for the major' do
+            float_minor!(minor, game.players.first, hex_id: 'B9')
+            act(Engine::Action::Pass) until game.current_entity == minor
+
+            home = game.hex_by_id('B9')
+            step = game.round.active_step
+            tile = step.potential_tiles(minor, home).first
+            act(Engine::Action::LayTile, tile: tile, hex: home, rotation: step.legal_tile_rotations(minor, home, tile).first)
+
+            allowed = %w[MS CVC].select { |id| home.tile.cities.first.tokenable?(game.corporation_by_id(id), free: true) }
+            expect(allowed).to eq(%w[MS])
+          end
+
+          def pass_to_track_step(corporation)
+            until game.current_entity == corporation
+              step = game.round.active_step
+              next act(Engine::Action::Pass) if step.actions(game.current_entity).include?('pass')
+
+              train = step.buyable_trains(minor).find { |t| t.name == '2n' }
+              act(Engine::Action::BuyTrain, train: train, price: train.price)
+            end
+          end
+
+          it 'is closed to the major until the minor has laid its yellow tile' do
+            ms = game.corporation_by_id('MS')
+            home = game.hex_by_id('B9')
+            float_minor!(minor, game.players.first, hex_id: 'B9')
+            float_major!(ms)
+            pass_to_track_step(ms)
+
+            expect(game.round.active_step.available_hex(ms, home)).to be_nil
+            tile = game.tiles.find { |t| t.name == '57' }
+            expect { act(Engine::Action::LayTile, tile: tile, hex: home, rotation: 0) }
+              .to raise_error(Engine::GameError, 'MS cannot lay a tile in B9')
+          end
+
+          it 'is open to the major after the minor has laid its yellow tile' do
+            ms = game.corporation_by_id('MS')
+            home = game.hex_by_id('B9')
+            float_minor!(minor, game.players.first, hex_id: 'B9')
+            float_major!(ms)
+            pass_to_track_step(minor)
+            step = game.round.active_step
+            tile = step.potential_tiles(minor, home).first
+            act(Engine::Action::LayTile, tile: tile, hex: home, rotation: step.legal_tile_rotations(minor, home, tile).first)
+            pass_to_track_step(ms)
+
+            expect(game.round.active_step.available_hex(ms, home)).not_to be_nil
+          end
+        end
+
+        describe 'FEC' do
+          let(:fec) { game.corporation_by_id('FEC') }
+          let(:ms) { game.corporation_by_id('MS') }
+
+          before { float_major!(ms) }
+
+          it 'can be founded only from phase 4' do
+            expect(game.can_par?(fec, game.current_entity)).to be(false)
+            game.export_train_to_fc! until game.phase.name == '4'
+            expect(game.can_par?(fec, game.current_entity)).to be(true)
+          end
+
+          it 'places its free home station in an empty, unreserved city slot at its first turn' do
+            game.export_train_to_fc! until game.phase.name == '4'
+            float_major!(fec)
+            until game.current_entity == fec
+              step = game.round.active_step
+              train = step.actions(game.current_entity).include?('buy_train') && ms.trains.empty? &&
+                      step.buyable_trains(ms).find { |t| t.track_type == :broad && !game.wagon?(t) }
+              train ? act(Engine::Action::BuyTrain, train: train, price: train.price) : act(Engine::Action::Pass)
+            end
+
+            step = game.round.active_step
+            expect(step).to be_a(Engine::Step::HomeToken)
+            hexes = step.pending_token[:hexes]
+            expect(hexes).not_to be_empty
+            expect(hexes.map(&:id)).not_to include(game.corporation_by_id('CVC').coordinates)
+
+            city = hexes.first.tile.cities.first
+            cash = fec.cash
+            act(Engine::Action::PlaceToken, fec, city: city, slot: city.get_slot(fec))
+
+            expect(city.tokened_by?(fec)).to be(true)
+            expect(fec.cash).to eq(cash)
           end
         end
       end

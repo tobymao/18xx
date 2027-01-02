@@ -12,18 +12,18 @@ module Engine
 
             return actions unless @game.two_player?
 
-            actions.delete('pass') if stack_phase
-            actions.delete('par') if stack_phase || mr_phase
-            actions.delete('buy_shares') if stack_phase || mr_phase
+            actions.delete('pass') if stack_phase?
+            actions.delete('par') if stack_phase? || mr_phase?
+            actions.delete('buy_shares') if stack_phase? || mr_phase?
 
             actions
           end
 
-          def stack_phase
+          def stack_phase?
             @game.two_player? && @game.any_stacks_left?
           end
 
-          def mr_phase
+          def mr_phase?
             @game.two_player? && !@game.any_stacks_left? && @game.unbought_companies?
           end
 

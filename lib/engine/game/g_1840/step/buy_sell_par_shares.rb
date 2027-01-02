@@ -64,12 +64,12 @@ module Engine
           end
 
           def can_sell?(entity, bundle)
-            return unless bundle
+            return false unless bundle
             return false if entity != bundle.owner
 
             corporation = bundle.corporation
 
-            timing = @game.check_sale_timing(entity, bundle)
+            timing = @game.check_sale_timing?(entity, bundle)
 
             timing &&
               !(@game.class::MUST_SELL_IN_BLOCKS && @round.players_sold[entity][corporation] == :now) &&

@@ -10,11 +10,15 @@ module Engine
     # nil if original; original FutureLabel if it has been modified
     class FutureLabel < Base
       attr_accessor :sticker
-      attr_reader :color, :label
+      attr_reader :color, :label, :size, :x, :y
 
-      def initialize(label = nil, color = nil)
+      def initialize(label = nil, color = nil, size: nil, x: nil, y: nil)
+        super()
         @label = label
         @color = color
+        @size = size&.to_i
+        @x = x&.to_f
+        @y = y&.to_f
         @sticker = nil
       end
 

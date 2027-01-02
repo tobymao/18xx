@@ -4,6 +4,16 @@ module Engine
   module Game
     module G18OE
       class NationalRevenue
+        class VisitedPathPruner
+          def initialize(paths)
+            @paths = paths
+          end
+
+          def prune?(path)
+            @paths.key?(path)
+          end
+        end
+
         def initialize(game, corporation)
           @game = game
           @corporation = corporation
@@ -59,8 +69,16 @@ module Engine
           level ? level * @game.pullman_bonus_per_level : 0
         end
 
-        def total
-          city_revenue + town_revenue + pullman_revenue
+        def parts
+          {
+            'linked_cities' => linked_city_values.size,
+            'unlinked_cities' => unlinked_city_count,
+            'city_revenue' => city_revenue,
+            'linked_towns' => linked_town_values.size,
+            'unlinked_towns' => unlinked_town_count,
+            'town_revenue' => town_revenue,
+            'pullman_revenue' => pullman_revenue,
+          }
         end
 
         def city_stops
@@ -82,18 +100,14 @@ module Engine
           end
         end
 
+        def trains
+          @trains ||= @corporation.trains.reject { |train| @game.pullman?(train) }
+        end
+
         private
 
         def zone_hexes
-          @zone_hexes ||= begin
-            zone = @game.entity_track_rights_zone(@corporation)
-            @game.class::NATIONAL_REGION_HEXES[zone].map { |id| @game.hex_by_id(id) }.compact
-              .select { |hex| @game.region_for_hex(hex) == zone }
-          end
-        end
-
-        def trains
-          @trains ||= @corporation.trains.reject { |train| @game.pullman?(train) }
+          @zone_hexes ||= @game.national_zone_hexes(@corporation)
         end
 
         def capacities
@@ -125,18 +139,21 @@ module Engine
 
         def offshore_ferry?(path)
           path.exits.any? do |exit|
-            @game.ferry_links(path.hex.id, exit).any? { |(_, other_exit), _| other_exit == :offshore }
+            @game.ferry_links(path.hex.id, exit).any? do |(other_id, other_exit), _|
+              other_exit == :offshore && !@game.hex_by_id(other_id).assigned?(@game.class::BRANDT_TOKEN)
+            end
           end
         end
 
         def ferry_linked?(hex)
           @game.ferry_links(hex.id, :offshore).any? do |(other_id, exit), _|
-            exit.is_a?(Integer) && @game.hex_by_id(other_id).paths[exit].any? { |path| !path.nodes.empty? }
+            exit.is_a?(Integer) &&
+              @game.hex_by_id(other_id).paths[exit].any? { |path| !path.nodes.empty? && offshore_ferry?(path) }
           end
         end
 
         def sea_linked?(hex)
-          return false if hex.tile.color != :red || !(ports = @game.class::PORTS[hex.id])
+          return false if hex.tile.color != :red || !(ports = @game.ports[hex.id])
 
           exits = hex.tile.paths.flat_map(&:exits).uniq
           return false if exits.empty? || !exits.all? { |exit| ports.key?(exit) }
@@ -150,9 +167,12 @@ module Engine
             found = []
             visited = {}
             visited_paths = {}
-            zone_hexes.flat_map { |hex| hex.tile.cities }.reject { |city| city.paths.empty? }.each do |city|
-              found << offshore_sea(city.hex)
-              city.walk(visited: visited, visited_paths: visited_paths, converging_path: false) do |path, _, _|
+            paths = {}
+            pruner = VisitedPathPruner.new(paths)
+            zone_hexes.flat_map { |hex| hex.tile.cities }.each do |city|
+              city.walk(visited: visited, visited_paths: visited_paths, converging_path: false,
+                        pruner: pruner, skip_paths: brandt_paths) do |path, _, _|
+                paths[path] = true
                 found.concat(arrow_seas(path))
                 found.concat(path.nodes.select(&:city?).map { |node| offshore_sea(node.hex) })
               end
@@ -162,12 +182,12 @@ module Engine
         end
 
         def arrow_seas(path)
-          ports = @game.class::PORTS[path.hex.id] || {}
+          ports = @game.ports[path.hex.id] || {}
           path.exits.select { |exit| ports.dig(exit, :port) }.map { |exit| [path.hex.id, @game.port_sea_zone(path.hex.id, exit)] }
         end
 
         def offshore_sea(hex)
-          return unless @game.class::PORTS.dig(hex.id, :offshore, :port)
+          return unless @game.ports.dig(hex.id, :offshore, :port)
 
           [hex.id, @game.port_sea_zone(hex.id, :offshore)]
         end

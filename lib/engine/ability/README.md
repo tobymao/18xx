@@ -220,6 +220,8 @@ This company comes with a share of a corporation when acquired.
 
 Lay a tile and place a station token without connectivity.
 
+- `consume_tile_lay`: If true, using this private counts as a corporations tile
+  lay and must follow lay/upgrade rules. Default true.
 - `cost`: Cost to use the teleport ability.
 - `extra_action`: If true, this ability may be used in addition to the turn's
   normal token placement step. Default false.
@@ -358,6 +360,8 @@ discount can be used.
   Default false.
 - `discount`: Discount amount. If > 1 this is an absolute amount.
   If 0 < amount < 1 it is the fraction, e.g. 0.75 is a 75% discount.
+- `round_up`: If true, a fractional discount is rounded up, in the buyer's
+  favour. Default false, which rounds it down.
 - `trains`: An array of all train names that the discount applies to.
 
 ## train_limit

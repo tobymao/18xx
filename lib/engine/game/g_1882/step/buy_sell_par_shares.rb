@@ -8,7 +8,7 @@ module Engine
       module Step
         class BuySellParShares < Engine::Step::BuySellParShares
           def can_buy?(entity, bundle)
-            return unless bundle
+            return false unless bundle
 
             if bundle.corporation.id == 'SC' && !bundle.corporation.ipoed
               # SC is ipoed for half price.

@@ -18,12 +18,12 @@ module Engine
                   :name, :opposite, :reservations, :upgrades, :color, :future_label, :future_paths, :halts, :patronage
     attr_reader :borders, :cities, :edges, :junction, :nodes, :labels, :parts, :preprinted, :rotation, :stops, :towns,
                 :offboards, :blockers, :city_towns, :double_towns, :unlimited, :stubs, :partitions, :id, :frame, :stripes,
-                :hidden, :hidden_blockers, :code, :revisitable_nodes
+                :hidden, :hidden_blockers, :code, :revisitable_nodes, :location_name_locs, :upgrade_locs
     attr_writer :revenue_to_render
 
     ALL_EDGES = [0, 1, 2, 3, 4, 5].freeze
 
-    def self.for(name, **opts)
+    def self.for(name, **)
       if (code = WHITE[name])
         color = :white
       elsif (code = YELLOW[name])
@@ -63,7 +63,7 @@ module Engine
         raise Engine::GameError, "Tile '#{name}' not found"
       end
 
-      from_code(name, color, code, **opts)
+      from_code(name, color, code, **)
     end
 
     def self.decode(code, **opts)
@@ -79,8 +79,8 @@ module Engine
       end
     end
 
-    def self.from_code(name, color, code, **opts)
-      Tile.new(name, code: code, color: color, parts: decode(code, **opts), **opts)
+    def self.from_code(name, color, code, **)
+      Tile.new(name, code: code, color: color, parts: decode(code, **), **)
     end
 
     def self.part(type, params, cache, **opts)
@@ -216,7 +216,8 @@ module Engine
       when 'stripes'
         Part::Stripes.new(params['color'])
       when 'future_label'
-        Part::FutureLabel.new(params['label'], params['color'])
+        Part::FutureLabel.new(params['label'], params['color'], size: params['size'],
+                                                                x: params['x'], y: params['y'])
       end
     end
 
@@ -256,6 +257,8 @@ module Engine
       @junction = nil
       @icons = []
       @location_name = location_name
+      @location_name_locs = opts[:location_name_locs] || {}
+      @upgrade_locs = opts[:upgrade_locs] || {}
       @legal_rotations = []
       @blockers = []
       @hidden_blockers = []
@@ -287,6 +290,8 @@ module Engine
                preprinted: @preprinted,
                index: @index + 1,
                location_name: @location_name,
+               location_name_locs: @location_name_locs,
+               upgrade_locs: @upgrade_locs,
                reservation_blocks: @reservation_blocks,
                revisitable_nodes: @revisitable_nodes,
                unlimited: @unlimited,
@@ -306,6 +311,7 @@ module Engine
       @nodes.each(&:clear!)
       @junction&.clear!
       @_paths = nil
+      @_paths_by_exit = nil
       @_exits = nil
       @_exit_count = nil
       @preferred_city_town_edges = nil
@@ -318,6 +324,12 @@ module Engine
 
     def paths
       @_paths ||= @paths.map { |path| path.rotate(@rotation) }
+    end
+
+    def paths_by_exit
+      @_paths_by_exit ||= paths.each_with_object(Hash.new { |h, k| h[k] = [] }) do |path, by_exit|
+        path.exits.each { |exit| by_exit[exit] << path }
+      end
     end
 
     def exits
@@ -341,6 +353,7 @@ module Engine
       @nodes.each(&:clear!)
       @junction&.clear!
       @_paths = nil
+      @_paths_by_exit = nil
     end
 
     def ignore_gauge_compare=(val)
@@ -348,6 +361,7 @@ module Engine
       @nodes.each(&:clear!)
       @junction&.clear!
       @_paths = nil
+      @_paths_by_exit = nil
     end
 
     def terrain
@@ -552,10 +566,10 @@ module Engine
     def crossover?
       return @_crossover if defined?(@_crossover)
 
-      @_crossover = compute_crossover
+      @_crossover = compute_crossover?
     end
 
-    def compute_crossover
+    def compute_crossover?
       return false unless @paths.size > 1
 
       edge_paths = Hash.new { |h, k| h[k] = [] }

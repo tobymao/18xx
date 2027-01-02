@@ -9,6 +9,7 @@ module Engine
       module Step
         class SelectionAuction < Engine::Step::Base
           include Engine::Step::PassableAuction
+
           ACTIONS = %w[bid pass].freeze
 
           attr_reader :companies
@@ -123,12 +124,12 @@ module Engine
           private
 
           def add_bid(bid)
-            super(bid)
             company = bid.company
             entity = bid.entity
             price = bid.price
 
             @log << "#{entity.name} bids #{@game.format_currency(price)} for #{company.name}"
+            super
           end
 
           def win_bid(winner, _company)

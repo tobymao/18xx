@@ -64,6 +64,10 @@ module Engine
             transferable?(entity, token)
           end
 
+          def available_slot?(entity, city, slot)
+            !!transferable?(entity, (city.tokens + city.extra_tokens)[slot])
+          end
+
           def token_cost_override(entity, city, _slot, token)
             return unless token
 

@@ -31,6 +31,14 @@ module View
         peach: '#ffe5b4',
       }.freeze
 
+      ARROW_STYLE = { color: '#00000060', position: 'absolute', 'font-size': '110%' }.freeze
+      ARROWS = {
+        'down' => { style: { left: '2px', bottom: '1px' }, glyph: '↓' },
+        'up' => { style: { right: '2px', top: '1px' }, glyph: '↑' },
+        'left' => { style: { left: '2px', bottom: '1px' }, glyph: '←' },
+        'right' => { style: { right: '2px', top: '1px' }, glyph: '→' },
+      }.freeze
+
       # All markets
       PAD = 4                                     # between box contents and border
       BORDER = 1
@@ -54,6 +62,16 @@ module View
       RIGHT_TOKEN_POS = RIGHT_MARGIN - TOKEN_SIZE # left edge of rightmost token
       MID_TOKEN_POS = (LEFT_TOKEN_POS + RIGHT_TOKEN_POS) / 2
       TOKEN_BORDER_WIDTH = 2
+
+      # Par cards
+      PAR_CARD_BORDER = '#7a7a7a'
+      PAR_CARD_WIDTH = 150
+      PAR_CARD_HEIGHT = 48
+      PAR_CARD_GAP = 5
+      PAR_PRICE_WIDTH = 35
+      PAR_LOGO_PAD = 2
+      PAR_LOGO_GAP = 3
+      PAR_LOGO_SPAN = PAR_CARD_WIDTH - (2 * BORDER) - PAR_PRICE_WIDTH - (2 * PAR_LOGO_PAD)
 
       # Hex markets
       HEX_WIDTH_TOTAL = 20
@@ -111,7 +129,7 @@ module View
         color = @game.class::STOCKMARKET_COLORS[normal_types&.first]
         color_to_use = color ? COLOR_MAP[color] : color_for(:bg2)
 
-        style = if !(normal_types & CROSSHATCH_TYPES).empty? && normal_types.size > 1
+        style = if normal_types.intersect?(CROSSHATCH_TYPES) && normal_types.size > 1
                   secondary = @game.class::STOCKMARKET_COLORS[(normal_types & CROSSHATCH_TYPES).first]
                   secondary_color = secondary ? COLOR_MAP[secondary] : color_for(:bg2)
                   box_style.merge(background: "repeating-linear-gradient(45deg, #{color_to_use}, #{color_to_use} 10px,
@@ -120,7 +138,7 @@ module View
                   box_style.merge(backgroundColor: color_to_use)
                 end
 
-        unless (types & BORDER_TYPES).empty?
+        if types.intersect?(BORDER_TYPES)
           style[:borderRightWidth] = "#{BORDER * 4}px"
           style[:borderRightColor] = @game.class::STOCKMARKET_COLORS[(types & BORDER_TYPES).first]
           style[:width] = "#{WIDTH_TOTAL - (2 * PAD) - (2 * BORDER) - 3}px"
@@ -144,7 +162,7 @@ module View
       end
 
       def operated?(corporation)
-        return unless @game.round.operating?
+        return false unless @game.round.operating?
 
         order = @game.round.entities.index(corporation)
         idx = @game.round.entities.index(@game.round.current_entity)
@@ -400,56 +418,41 @@ module View
 
       def grid_2d
         # Need to peek at row below to know if sitting on ledge.
-        @game.stock_market.market.push([]).each_cons(2).each_with_index.map do |rows, row_i|
+        [*@game.stock_market.market, []].each_cons(2).with_index.map do |rows, row_i|
           row_prices, next_row = rows
           first_price = true
 
           row = row_prices.each_with_index.map do |price, col_i|
             if price
-              corporations = price.corporations
+              corporations = @game.market_corporations(price)
               num = corporations.size
               spacing = num > 1 ? (RIGHT_TOKEN_POS - LEFT_TOKEN_POS) / (num - 1) : 0
               tokens = corporations.map.with_index { |corp, index| h(:img, token_props(corp, index, num, spacing)) }
 
-              # first cell on left, not on bottom row, has price in cell below
-              if first_price && !next_row.empty? && next_row[col_i]
-                align = { left: 0, bottom: 0 }
-                arrow = '⭣'
-              # last cell on right, not top row
-              elsif !row_i.zero? && @game.stock_market.right_ledge?([row_i, col_i])
-                align = { right: 0, top: 0 }
-                arrow = '⭡'
-              else
-                align = {}
-                arrow = ''
-              end
-
-              if price.arrow
-                case price.arrow
-                when 'down'
-                  align = { left: 0, bottom: 0 }
-                  arrow = '⭣'
-                when 'up'
-                  align = { right: 0, top: 0 }
-                  arrow = '⭡'
-                when 'left'
-                  align = { left: 0, bottom: 0 }
-                  arrow = '⭠'
-                when 'right'
-                  align = { right: 0, bottom: 0 }
-                  arrow = '⭢'
-                when 'none'
-                  align = {}
-                  arrow = ''
+              directions =
+                if price.arrow
+                  price.arrow.split('|')
+                # first cell on left, not on bottom row, has price in cell below
+                elsif first_price && !next_row.empty? && next_row[col_i]
+                  ['down']
+                # last cell on right, not top row
+                elsif !row_i.zero? && @game.stock_market.right_ledge?([row_i, col_i])
+                  ['up']
+                else
+                  []
                 end
-              end
+              arrows = directions.map do |direction|
+                next unless (arrow = ARROWS[direction])
+
+                h(:div, { style: ARROW_STYLE.merge(arrow[:style]) }, arrow[:glyph])
+              end.compact
 
               first_price = false
-              h(:div, { style: cell_style(@box_style_2d, price.types) },
+              h(:div, { style: cell_style(@box_style_2d, @game.market_types(price)) },
                 [
                   h('div.xsmall_font', price.price),
                   h(:div, tokens),
-                  h(:div, { style: { color: '#00000060', position: 'absolute', 'font-size': '170%' }.merge(align) }, arrow),
+                  *arrows,
                   price.info ? h(:div, { style: PRICE_STYLE_INFO }, price.info) : nil,
                 ].compact)
             else
@@ -459,6 +462,71 @@ module View
 
           h(:div, { style: { width: 'max-content' } }, row)
         end
+      end
+
+      def par_card_logos(corporations)
+        step = [TOKEN_SIZE + PAR_LOGO_GAP, (PAR_LOGO_SPAN - TOKEN_SIZE).to_f / (corporations.size - 1)].min
+
+        corporations.map.with_index do |corporation, index|
+          h(:img, {
+              attrs: { src: logo_for_user(corporation), title: corporation.name },
+              style: {
+                position: 'absolute',
+                left: "#{PAR_LOGO_PAD + (index * step)}px",
+                top: '50%',
+                transform: 'translateY(-50%)',
+                zIndex: corporations.size - index,
+                width: "#{TOKEN_SIZE}px",
+                height: "#{TOKEN_SIZE}px",
+                borderRadius: '50%',
+                boxShadow: "0 0 0 1px #{PAR_CARD_BORDER}",
+              },
+            })
+        end
+      end
+
+      def par_card(price, corporations)
+        color = COLOR_MAP[@game.class::STOCKMARKET_COLORS[price.type]] || color_for(:bg2)
+        filled = !corporations.empty?
+
+        price_style = {
+          width: "#{PAR_PRICE_WIDTH}px",
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: '1.05rem',
+          backgroundColor: filled ? color : "#{color}40",
+        }
+        price_style[:color] = contrast_on(color) if filled
+        price_text = h(:span, { style: filled ? { fontWeight: 'bold' } : { opacity: '0.72' } }, price.price)
+
+        card_style = {
+          display: 'flex',
+          width: "#{PAR_CARD_WIDTH}px",
+          height: "#{PAR_CARD_HEIGHT}px",
+          boxSizing: 'border-box',
+          border: "#{BORDER}px solid #{PAR_CARD_BORDER}",
+          borderRadius: '8px',
+          overflow: 'hidden',
+        }
+
+        h(:div, { style: card_style }, [
+          h(:div, { style: price_style }, [price_text]),
+          h(:div, { style: { position: 'relative', flex: '1' } }, par_card_logos(corporations)),
+        ])
+      end
+
+      def par_cards(rows)
+        row_style = { display: 'flex', flexWrap: 'wrap', gap: "#{PAR_CARD_GAP}px", marginTop: "#{PAR_CARD_GAP}px" }
+        cards = rows.map do |row|
+          h(:div, { style: row_style }, row.map { |price, corporations| par_card(price, corporations) })
+        end
+
+        h('div#par_prices', { style: { width: '0', minWidth: '100%', marginTop: '1rem' } }, [
+          h(:div, { style: { fontWeight: 'bold', fontSize: '1.2rem' } }, 'Par Prices'),
+          *cards,
+        ])
       end
 
       def logo_for_user(entity)
@@ -511,6 +579,8 @@ module View
             overflow: 'auto',
           },
         }
+        par_rows = @game.market_par_rows
+        grid = [h(:div, { style: { width: 'max-content' } }, [*grid, par_cards(par_rows)])] unless par_rows.empty?
         children << h(:div, grid_props, grid)
 
         if @explain_colors
@@ -574,7 +644,7 @@ module View
           ])
         end
 
-        children << h(ParChart) if @game.respond_to?(:par_chart) && @game.par_chart
+        children << h(ParChart, game: @game) if @game.respond_to?(:par_chart) && @game.par_chart
         children << h(LoanChart) if @game.respond_to?(:loan_chart)
 
         h(:div, children)

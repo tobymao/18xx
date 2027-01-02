@@ -8,6 +8,7 @@ module View
   module Game
     class BuyCorporation < Snabberb::Component
       include Actionable
+
       needs :selected_corporation, default: nil, store: true
       needs :show_other_players, default: nil, store: true
 
@@ -19,7 +20,7 @@ module View
         children << h(:h3, @step.buyable_text(@corporation)) if @step.respond_to?(:buyable_text)
 
         hidden_corps = false
-        @show_other_players = true if @step.show_other_players
+        @show_other_players = true if @step.show_other_players?
         @step.buyable_entities(@corporation).each do |target|
           if @show_other_players || target.owner == @corporation.owner || !target.owner
             children << h(Corporation, corporation: target, selected_corporation: @selected_corporation)

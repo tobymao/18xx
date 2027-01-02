@@ -97,7 +97,7 @@ module Engine
                 owner_type: 'corporation',
                 hexes: ['P43'],
                 tiles: %w[X9 X15],
-                from_owner: false,  # uses an exchange token
+                from_owner: false, # uses an exchange token
                 extra_action: true,
               },
               {

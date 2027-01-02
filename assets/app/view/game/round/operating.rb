@@ -61,7 +61,7 @@ module View
           left << h(Choose) if @current_actions.include?('choose')
           left << h(BuyToken, entity: entity) if @current_actions.include?('buy_token')
 
-          if @current_actions.include?('buy_train') || @current_actions.include?('sell_train')
+          if @current_actions.include?('buy_train') || @current_actions.include?('sell_train') || train_exchanges?(entity)
             left << h(IssueShares) if @current_actions.include?('sell_shares') || @current_actions.include?('buy_shares')
             left << h(BuyTrains)
           elsif @current_actions.include?('buy_power')
@@ -71,7 +71,7 @@ module View
             left << h(BorrowTrain)
           elsif @step.respond_to?(:cash_crisis?) && @step.cash_crisis?
             left << h(CashCrisis)
-            loans_rendered = true if (%w[take_loan payoff_loan] & @current_actions).any?
+            loans_rendered = true if %w[take_loan payoff_loan].intersect?(@current_actions)
           elsif @current_actions.include?('buy_shares') || @current_actions.include?('sell_shares') ||
             @current_actions.include?('par')
             if @step.respond_to?(:price_protection) && (price_protection = @step.price_protection)
@@ -92,7 +92,7 @@ module View
             left << h(BuyCorporation)
           end
           left << h(ScrapTrains) if @current_actions.include?('scrap_train')
-          left << h(Loans, corporation: entity) if !loans_rendered && (%w[take_loan payoff_loan] & @current_actions).any?
+          left << h(Loans, corporation: entity) if !loans_rendered && %w[take_loan payoff_loan].intersect?(@current_actions)
           left << h(ViewMergeOptions, corporation: entity) if @current_actions.include?('view_merge_options')
 
           if entity.player?
@@ -169,6 +169,10 @@ module View
           ]
 
           h(:div, children)
+        end
+
+        def train_exchanges?(entity)
+          @step.respond_to?(:extra_train_exchanges) && !@step.extra_train_exchanges(entity).empty?
         end
 
         def render_choice_corporations

@@ -47,7 +47,64 @@ module Engine
         DH_COMPANY = 'P6'
         DH_HEX = 'A12'
         DH_PURCHASE_FEE = 40
-        OFFBOARD_TOKEN_COMPANIES = { 'P4' => 'A6', DH_COMPANY => DH_HEX }.freeze
+        OGDENSBURG_COMPANY = 'P4'
+        OGDENSBURG_HEX = 'A6'
+        OFFBOARD_TOKEN_COMPANIES = { OGDENSBURG_COMPANY => OGDENSBURG_HEX, DH_COMPANY => DH_HEX }.freeze
+        OGDENSBURG_DOUBLING_PHASES = %w[I II III].freeze
+        CONNECTION_BONUS_TIERS = { 'I' => :i_ii, 'II' => :i_ii, 'III' => :iii_iv, 'IV' => :iii_iv, 'V' => :v }.freeze
+
+        DIRECT_CONNECTION_BONUSES = [
+          {
+            label: 'Albany/Troy and Boston direct bonus',
+            pair: %w[Albany Boston],
+            values: { i_ii: 100, iii_iv: 0, v: 0 },
+          },
+          {
+            label: 'Albany/Troy and Boston direct bonus',
+            pair: %w[Troy Boston],
+            values: { i_ii: 100, iii_iv: 0, v: 0 },
+          },
+          {
+            label: 'NYC and Boston direct bonus',
+            pair: ['New York', 'Boston'],
+            values: { i_ii: 0, iii_iv: 60, v: 80 },
+          },
+          {
+            label: 'Montreal and Boston direct bonus',
+            pair: %w[Montreal Boston],
+            values: { i_ii: 150, iii_iv: 200, v: 0 },
+          },
+          {
+            label: 'Ogdensburg and Boston direct bonus',
+            pair: ['Ogdensburg RR', 'Boston'],
+            values: { i_ii: 120, iii_iv: 180, v: 0 },
+          },
+          {
+            label: 'Montreal and Portland direct bonus',
+            pair: %w[Montreal Portland],
+            values: { i_ii: 60, iii_iv: 120, v: 80 },
+          },
+          {
+            label: 'Montreal and New Haven/Norwich direct bonus',
+            pair: ['Montreal', 'New Haven'],
+            values: { i_ii: 0, iii_iv: 50, v: 80 },
+          },
+          {
+            label: 'Montreal and New Haven/Norwich direct bonus',
+            pair: %w[Montreal Norwich],
+            values: { i_ii: 0, iii_iv: 50, v: 80 },
+          },
+        ].map(&:freeze).freeze
+
+        EARLY_CLOSING_COMPANIES = %w[P1 P2].freeze
+
+        EVENTS_TEXT = Base::EVENTS_TEXT.merge(
+          'close_player_companies' => [
+            'Player Companies Close',
+            'Companies owned by players close, as do P1 and P2. Companies owned by corporations stop paying revenue',
+          ],
+          'close_companies' => ['Companies Close', 'All companies except P6 close'],
+        ).freeze
 
         BANKRUPTCY_ENDS_GAME_AFTER = :all_but_one
         GAME_END_CHECK = {
@@ -156,7 +213,7 @@ module Engine
                 price: 230,
               },
             ],
-            events: [{ 'type' => 'close_companies' }],
+            events: [{ 'type' => 'close_player_companies' }],
           },
           {
             name: '6/9',
@@ -172,6 +229,7 @@ module Engine
               },
             ],
             events: [
+              { 'type' => 'close_companies' },
               { 'type' => 'remove_bonuses' },
               { 'type' => 'remove_reservations' },
             ],
@@ -401,31 +459,31 @@ module Engine
                 text: 'Montreal to Portland',
                 props: { style: { border: "1px solid #{font_color}" } },
               },
-              { text: '30', props: { style: { border: '1px solid',  textAlign: 'center' } } },
-              { text: '60', props: { style: { border: '1px solid',  textAlign: 'center' } } },
-              { text: '40', props: { style: { border: '1px solid',  textAlign: 'center' } } },
+              { text: '30', props: { style: { border: '1px solid', textAlign: 'center' } } },
+              { text: '60', props: { style: { border: '1px solid', textAlign: 'center' } } },
+              { text: '40', props: { style: { border: '1px solid', textAlign: 'center' } } },
               {
                 text: 'Montreal ending at New Haven or Norwich',
                 props: { style: { border: "1px solid #{font_color}" } },
               },
               { text: '-', props: { style: { border: '1px solid', textAlign: 'center' } } },
-              { text: '50', props: { style: { border: '1px solid',  textAlign: 'center' } } },
-              { text: '80', props: { style: { border: '1px solid',  textAlign: 'center' } } },
+              { text: '50', props: { style: { border: '1px solid', textAlign: 'center' } } },
+              { text: '80', props: { style: { border: '1px solid', textAlign: 'center' } } },
             ],
             [
               {
                 text: 'Montreal to Boston',
                 props: { style: { border: "1px solid #{font_color}" } },
               },
-              { text: '70', props: { style: { border: '1px solid',  textAlign: 'center' } } },
-              { text: '90', props: { style: { border: '1px solid',  textAlign: 'center' } } },
+              { text: '70', props: { style: { border: '1px solid', textAlign: 'center' } } },
+              { text: '90', props: { style: { border: '1px solid', textAlign: 'center' } } },
               { text: '-', props: { style: { border: '1px solid', textAlign: 'center' } } },
               {
                 text: 'Montreal/Ogdensburg and Boston',
                 props: { style: { border: "1px solid #{font_color}" } },
               },
-              { text: '50', props: { style: { border: '1px solid',  textAlign: 'center' } } },
-              { text: '60', props: { style: { border: '1px solid',  textAlign: 'center' } } },
+              { text: '50', props: { style: { border: '1px solid', textAlign: 'center' } } },
+              { text: '60', props: { style: { border: '1px solid', textAlign: 'center' } } },
               { text: '-', props: { style: { border: '1px solid', textAlign: 'center' } } },
             ],
             [
@@ -433,16 +491,16 @@ module Engine
                 text: 'Ogdensburg to Boston',
                 props: { style: { border: "1px solid #{font_color}" } },
               },
-              { text: '40', props: { style: { border: '1px solid',  textAlign: 'center' } } },
-              { text: '70', props: { style: { border: '1px solid',  textAlign: 'center' } } },
+              { text: '40', props: { style: { border: '1px solid', textAlign: 'center' } } },
+              { text: '70', props: { style: { border: '1px solid', textAlign: 'center' } } },
               { text: '-', props: { style: { border: '1px solid', textAlign: 'center' } } },
               {
                 text: 'New York and Boston',
                 props: { style: { border: "1px solid #{font_color}" } },
               },
-              { text: '- ', props: { style: { border: '1px solid',  textAlign: 'center' } } },
-              { text: '60', props: { style: { border: '1px solid',  textAlign: 'center' } } },
-              { text: '80', props: { style: { border: '1px solid',  textAlign: 'center' } } },
+              { text: '- ', props: { style: { border: '1px solid', textAlign: 'center' } } },
+              { text: '60', props: { style: { border: '1px solid', textAlign: 'center' } } },
+              { text: '80', props: { style: { border: '1px solid', textAlign: 'center' } } },
             ],
             [
               {
@@ -466,8 +524,8 @@ module Engine
                 props: { style: { border: "1px solid #{font_color}" } },
               },
               { text: '30', props: { style: { border: '1px solid', textAlign: 'center' } } },
-              { text: '60', props: { style: { border: '1px solid',  textAlign: 'center' } } },
-              { text: '40', props: { style: { border: '1px solid',  textAlign: 'center' } } },
+              { text: '60', props: { style: { border: '1px solid', textAlign: 'center' } } },
+              { text: '40', props: { style: { border: '1px solid', textAlign: 'center' } } },
             ],
             [
               {
@@ -597,9 +655,24 @@ module Engine
           @graph.clear_graph_for(buyer) if OFFBOARD_TOKEN_COMPANIES.key?(company.id)
         end
 
+        def event_close_player_companies!
+          @log << '-- Event: Player-owned companies close; corporation-owned companies stop paying revenue --'
+          @companies.each do |company|
+            if company.owned_by_corporation? && !early_closing_company?(company)
+              company.revenue = 0
+            else
+              company.close!
+            end
+          end
+        end
+
+        def early_closing_company?(company)
+          self.class::EARLY_CLOSING_COMPANIES.include?(company.id)
+        end
+
         # P4 closing removes A6 as a token for its owner
         def event_close_companies!
-          owner = company_by_id('P4').owner
+          owner = ogdensburg_company.owner
           super
           @graph.clear_graph_for(owner) if owner&.corporation?
         end
@@ -614,10 +687,55 @@ module Engine
 
         # A12 is worth $0 unless the route goes to or through Montreal
         def revenue_for(route, stops)
-          revenue = super
+          revenue = super + direct_connection_bonuses(route).sum(&:last)
           return revenue if route.all_hexes.any? { |hex| hex.id == MONTREAL_HEX }
 
           revenue - stops.sum { |stop| stop.hex.id == DH_HEX ? stop.route_revenue(route.phase, route.train) : 0 }
+        end
+
+        def revenue_str(route)
+          bonuses = direct_connection_bonuses(route).map { |label, value| "#{label} #{format_currency(value)}" }
+          bonuses.empty? ? super : "#{super} (#{bonuses.join(', ')})"
+        end
+
+        def direct_connection_bonuses(route)
+          route.shared_cache[:direct_connection_bonuses] ||= find_direct_connection_bonuses(route)
+        end
+
+        def find_direct_connection_bonuses(route)
+          locations = route.visited_stops.map { |stop| stop.tile.location_name }
+
+          connections = self.class::DIRECT_CONNECTION_BONUSES.select do |connection|
+            (connection[:pair] & locations) == connection[:pair]
+          end
+
+          connections.uniq { |connection| connection[:label] }.filter_map do |connection|
+            value = bonus_value(connection, route)
+            [connection[:label], value] if value.positive?
+          end
+        end
+
+        def bonus_value(connection, route)
+          value = connection[:values][self.class::CONNECTION_BONUS_TIERS[route.phase.name]]
+          value *= 2 if ogdensburg_connection?(connection) && ogdensburg_doubling?(route)
+          value
+        end
+
+        def ogdensburg_connection?(connection)
+          connection[:pair].include?(ogdensburg_hex.location_name)
+        end
+
+        def ogdensburg_hex
+          @ogdensburg_hex ||= hex_by_id(self.class::OGDENSBURG_HEX)
+        end
+
+        def ogdensburg_doubling?(route)
+          self.class::OGDENSBURG_DOUBLING_PHASES.include?(route.phase.name) &&
+            ogdensburg_company.owner == route.corporation
+        end
+
+        def ogdensburg_company
+          @ogdensburg_company ||= company_by_id(self.class::OGDENSBURG_COMPANY)
         end
 
         def lowell_merchants_company
@@ -629,15 +747,16 @@ module Engine
         end
 
         def remove_lowell_merchants_ability!
+          @lowell_merchants_company_activated = false
+          return if lowell_merchants_company.closed?
+
           corp = lowell_merchants_company.owner
           ability = corp.all_abilities.find { |a| a.type == :tile_discount }
 
           corp.remove_ability(ability)
-          if hex_by_id('G20').tile.color == :white
-            @log << "#{corp.name} forfeits #{lowell_merchants_company.name}'s ability to lay a tile in G20 for free."
-          end
+          return unless hex_by_id('G20').tile.color == :white
 
-          @lowell_merchants_company_activated = false
+          @log << "#{corp.name} forfeits #{lowell_merchants_company.name}'s ability to lay a tile in G20 for free."
         end
       end
     end

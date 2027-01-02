@@ -18,8 +18,8 @@ module Engine
             sym: 'FB',
             value: 100,
             revenue: 0,
-            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share.'\
-                  ' Earns $15/round into company treasury.',
+            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share. '\
+                  'Earns $15/round into company treasury.',
             # TODO: Phase 7: add custom ability type for $15/round treasury income
             # TODO Phase 2: remove exchange ability; private transfers immediately to minor FB at purchase.
             #   The merge into AL is handled by the minor's own mechanics (Phase 9), not this private.
@@ -33,8 +33,8 @@ module Engine
             sym: 'IF',
             value: 100,
             revenue: 0,
-            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share.'\
-                  ' $10 bonus per Ice ore delivered. Must draw a second tile if first drawn has no Ice mines.',
+            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share. '\
+                  '$10 bonus per Ice ore delivered. Must draw a second tile if first drawn has no Ice mines.',
             delivery_bonus: :I,
             # TODO: Phase 7: add custom ability type for second-tile-draw-if-no-ice exploration rule
             # TODO Phase 2: remove exchange ability; private transfers immediately to minor IF at purchase.
@@ -48,8 +48,8 @@ module Engine
             sym: 'DH',
             value: 100,
             revenue: 0,
-            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share.'\
-                  ' $10 bonus per Rare ore delivered. Must draw a second tile if first drawn has no Rare mines.',
+            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share. '\
+                  '$10 bonus per Rare ore delivered. Must draw a second tile if first drawn has no Rare mines.',
             delivery_bonus: :R,
             # TODO: Phase 7: add custom ability type for second-tile-draw-if-no-rare exploration rule
             # TODO Phase 2: remove exchange ability; private transfers immediately to minor DH at purchase.
@@ -63,8 +63,8 @@ module Engine
             sym: 'OC',
             value: 100,
             revenue: 0,
-            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share.'\
-                  ' $10 bonus per Nickel ore delivered.',
+            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share. '\
+                  '$10 bonus per Nickel ore delivered.',
             delivery_bonus: :N,
             # TODO: Phase 2: remove exchange ability; private transfers immediately to minor OC at purchase.
             abilities: [
@@ -77,8 +77,8 @@ module Engine
             sym: 'TH',
             value: 100,
             revenue: 0,
-            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share.'\
-                  ' All spaceships operated by this company get +1 movement point.',
+            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share. '\
+                  'All spaceships operated by this company get +1 movement point.',
             # TODO: Phase 7: add custom ability type for +1 MP bonus
             # TODO Phase 2: remove exchange ability; private transfers immediately to minor TH at purchase.
             abilities: [
@@ -91,8 +91,8 @@ module Engine
             sym: 'LY',
             value: 100,
             revenue: 0,
-            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share.'\
-                  ' When exploring, draw 2 tiles and choose which to place (discard the other).',
+            desc: 'May form a Growth Corporation OR join the Asteroid League for 1 share. '\
+                  'When exploring, draw 2 tiles and choose which to place (discard the other).',
             # TODO: Phase 7: add custom ability type for draw-2-choose-1 exploration rule
             # TODO Phase 2: remove exchange ability; private transfers immediately to minor LY at purchase.
             abilities: [
@@ -105,8 +105,8 @@ module Engine
             sym: 'TS',
             value: 120,
             revenue: 5,
-            desc: 'Buyer receives a TSI Share. If owned by a corporation, may place 1 free Base on ANY'\
-                  ' explored and unclaimed tile.',
+            desc: 'Buyer receives a TSI Share. If owned by a corporation, may place 1 free Base on ANY '\
+                  'explored and unclaimed tile.',
             abilities: [
               { type: 'shares', shares: 'TSI_3' },
               # TODO: Phase 10: replace with custom base-placement ability (owning_corp_or_turn, free, anywhere)
@@ -118,8 +118,8 @@ module Engine
             sym: 'VA',
             value: 140,
             revenue: 10,
-            desc: 'Buyer receives a TSI Share. If owned by a corporation, may place 1 free'\
-                  ' Refueling Station within range.',
+            desc: 'Buyer receives a TSI Share. If owned by a corporation, may place 1 free '\
+                  'Refueling Station within range.',
             abilities: [
               { type: 'shares', shares: 'TSI_2' },
               # TODO: Phase 10: replace with custom refueling-station ability (owning_corp_or_turn, free, in range)
@@ -143,8 +143,8 @@ module Engine
             sym: 'ST',
             value: 180,
             revenue: 20,
-            desc: "Buyer receives TSI president's Share and flies probe if TSI isn't active. May not be owned"\
-                  ' by a corporation. Remove from the game after TSI buys a spaceship.',
+            desc: "Buyer receives TSI president's Share and flies probe if TSI isn't active. May not be owned "\
+                  'by a corporation. Remove from the game after TSI buys a spaceship.',
             abilities: [
               { type: 'shares', shares: 'TSI_0' },
               { type: 'no_buy' },
@@ -157,8 +157,8 @@ module Engine
             sym: 'AE',
             value: 180,
             revenue: 30,
-            desc: "Forms Asteroid League, receiving its President's certificate. May not be bought by a"\
-                  ' corporation. Remove from the game after AL acquires a spaceship.',
+            desc: "Forms Asteroid League, receiving its President's certificate. May not be bought by a "\
+                  'corporation. Remove from the game after AL acquires a spaceship.',
             abilities: [
               { type: 'close', when: 'bought_train', corporation: 'AL' },
               { type: 'no_buy' },

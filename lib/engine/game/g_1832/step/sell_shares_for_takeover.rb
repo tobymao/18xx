@@ -31,11 +31,14 @@ module Engine
           def can_sell?(entity, bundle)
             return false unless (pending = @round.pending_takeover)
             return false unless entity == pending[:buyer].owner
+            return false if @game.sell_queue.any? { |queued, _| queued.corporation == bundle.corporation }
 
-            entity == bundle.owner && @game.share_pool.fit_in_bank?(bundle)
+            @game.takeover_sellable?(pending[:buyer], pending[:target], bundle)
           end
 
           def process_sell_shares(action)
+            raise GameError, "Cannot sell #{action.bundle.corporation.name}" unless can_sell?(action.entity, action.bundle)
+
             @game.sell_shares_and_change_price(action.bundle)
 
             pending = @round.pending_takeover
@@ -43,12 +46,11 @@ module Engine
             return unless buyer.cash + buyer.owner.cash >= @game.takeover_cost(pending[:target])
 
             @game.perform_takeover(buyer, pending[:target])
-            @round.post_merge_entity = buyer
             @round.pending_takeover = nil
             pass!
           end
 
-          def show_other_players
+          def show_other_players?
             true
           end
         end

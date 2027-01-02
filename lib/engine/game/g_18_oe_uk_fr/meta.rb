@@ -9,17 +9,11 @@ module Engine
       module Meta
         include Game::Meta
         include G18OE::Meta
+        include G18OE::ScenarioMeta
 
-        DEPENDS_ON = '18OE'.freeze
-        GAME_IS_VARIANT_OF = G18OE::Meta
-
-        # GAME_PUBLISHER = ''
-        # GAME_RULES_URL = ''
-        GAME_TITLE = '18OE UK-France Scenario'.freeze
-        # GAME_VARIANTS = [].freeze
-        GAME_ISSUE_LABEL = '18OE'
+        GAME_TITLE = '18OE UK-France Scenario'
         PLAYER_RANGE = [2, 3].freeze
-        OPTIONAL_RULES = G18OE::Meta::OPTIONAL_RULES.select { |rule| rule[:sym] == :long_endgame }.freeze
+        OPTIONAL_RULES = G18OE::ScenarioMeta.optional_rules(PLAYER_RANGE)
 
         def self.fs_name
           @fs_name ||= 'g_18_oe_uk_fr'

@@ -11,6 +11,24 @@ require 'spec_helper'
 # hence goals=0.
 
 describe Engine::Game::G18ESP::Game do
+  it 'logs a bid before the players who drop out and the win' do
+    game = described_class.new(%w[a b c])
+    first, second = game.players
+    company = game.round.active_step.available.first
+    game.process_action(Engine::Action::Bid.new(first, company: company, price: company.min_bid)).maybe_raise!
+    game.process_action(Engine::Action::Bid.new(second, company: company, price: second.cash)).maybe_raise!
+
+    messages = game.log.map(&:message)
+    expect(messages[messages.index('b bids ₧860 for La Habana - Güines'), 4]).to eq(
+      [
+        'b bids ₧860 for La Habana - Güines',
+        'a cannot bid ₧865 and is out of the auction for La Habana - Güines',
+        'c cannot bid ₧865 and is out of the auction for La Habana - Güines',
+        'b wins the auction for La Habana - Güines with a bid of ₧860',
+      ]
+    )
+  end
+
   describe '18ESP_game_end_second_eight' do
     # 1335 = total action count for this fixture; loads the complete game.
     let(:game) { fixture_at_action(1335) }
@@ -71,7 +89,7 @@ describe Engine::Game::G18ESP::Game do
     describe 'destination connection short-circuits' do
       let(:game) { fixture_at_action(600) }
 
-      def by_graph(corp)
+      def by_graph?(corp)
         return false unless corp&.corporation?
         return true if corp.destination_connected?
 
@@ -82,7 +100,7 @@ describe Engine::Game::G18ESP::Game do
         minor = game.corporations.find { |c| !c.destination }
         expect(minor).not_to be_nil
         expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection(minor)).to be(false)
+        expect(game.check_for_destination_connection?(minor)).to be(false)
       end
 
       it 'answers false without walking while the destination has no track' do
@@ -91,7 +109,7 @@ describe Engine::Game::G18ESP::Game do
         end
         expect(corp).not_to be_nil
         expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection(corp)).to be(false)
+        expect(game.check_for_destination_connection?(corp)).to be(false)
       end
 
       it 'agrees with the graph walk for every corporation' do
@@ -99,7 +117,7 @@ describe Engine::Game::G18ESP::Game do
         game.corporations.each do |corp|
           destination = corp.destination && game.hex_by_id(corp.destination)
           walked += 1 if destination && !destination.tile.paths.empty? && !corp.destination_connected?
-          expect(game.check_for_destination_connection(corp)).to eq(by_graph(corp)), corp.id
+          expect(game.check_for_destination_connection?(corp)).to eq(by_graph?(corp)), corp.id
         end
         expect(walked).to be_positive
       end
@@ -112,7 +130,7 @@ describe Engine::Game::G18ESP::Game do
         gssr = game.corporation_by_id('GSSR')
         expect(game.hex_by_id(gssr.destination).tile.paths).to be_empty
         expect_any_instance_of(Engine::Graph).not_to receive(:reachable_hexes)
-        expect(game.check_for_destination_connection(gssr)).to be(false)
+        expect(game.check_for_destination_connection?(gssr)).to be(false)
       end
     end
   end

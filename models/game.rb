@@ -55,13 +55,45 @@ class Game < Base
     FROM (
       SELECT g.*
       FROM games g
-      LEFT JOIN user_games ug
-        ON g.id = ug.id
-      WHERE (ug.id IS NOT NULL OR g.user_id = :user_id)
+      WHERE g.id IN (
+          SELECT id FROM user_games
+          UNION
+          SELECT id FROM games WHERE user_id = :user_id
+        )
         AND g.status IN :status
       ORDER BY g.id DESC
       LIMIT :limit
     ) personal_games
+  SQL
+
+  # The active game that has waited longest for the user. To avoid replaying each
+  # game, the wait starts at the last action by anyone else. Chat and Auto
+  # settings only count when they carry auto actions, which can end a turn. If
+  # nobody else has acted, the wait starts when the game was last updated.
+  # games.acting has no index, so start from the user's own games.
+  NEXT_FOR_USER_QUERY = <<~SQL
+    SELECT g.*
+    FROM game_users gu
+    JOIN games g
+      ON g.id = gu.game_id
+    LEFT JOIN LATERAL (
+      SELECT a.created_at
+      FROM actions a
+      WHERE a.game_id = g.id
+        AND a.user_id <> :user_id
+        AND (
+          (a.action->>'type' <> 'message' AND a.action->>'type' NOT LIKE 'program%')
+          OR a.action->>'auto_actions' IS NOT NULL
+        )
+      ORDER BY a.action_id DESC
+      LIMIT 1
+    ) last_action ON true
+    WHERE gu.user_id = :user_id
+      AND g.status = 'active'
+      AND g.acting @> ARRAY[:user_id]::integer[]
+      AND g.id <> :current_game_id
+    ORDER BY COALESCE(last_action.created_at, g.updated_at), g.id
+    LIMIT 1
   SQL
 
   # rubocop:disable Style/FormatString
@@ -99,7 +131,7 @@ class Game < Base
       new_offset: opts['new'],
       active_offset: opts['active'],
       finished_offset: opts['finished'],
-    }.transform_values { |v| (v&.to_i || 0).clamp(0, offset_max) }
+    }.transform_values { |v| v.to_i.clamp(0, offset_max) }
 
     # Normalize titles to the valid, sorted set (an all-invalid request still
     # filters to nothing rather than falling back to every game).
@@ -135,6 +167,12 @@ class Game < Base
     end
   end
 
+  def self.next_for_user(user, current_game_id)
+    return unless user
+
+    fetch(NEXT_FOR_USER_QUERY, user_id: user.id, current_game_id: current_game_id).first
+  end
+
   def self.to_h_safe(games)
     games.filter_map do |game|
       game.to_h
@@ -163,6 +201,19 @@ class Game < Base
 
   def finished_at_ts
     finished_at&.to_i
+  end
+
+  def acting_users(engine, users = ordered_players)
+    active_player_ids = engine.active_players_id
+    users.select { |u| active_player_ids.include?(u.id) }
+  end
+
+  def update_state_from_engine(engine, users = ordered_players)
+    acting = acting_users(engine, users)
+    self.round = engine.round.name
+    self.turn = engine.turn
+    self.acting = acting.map(&:id)
+    acting
   end
 
   def archive!
@@ -223,13 +274,12 @@ class Game < Base
     actions.filter_map do |db_action|
       action = db_action.to_h
       if remove_messages && action['type'] == 'message'
-        # rubocop:disable Style/GuardClause
+        # rubocop:disable-next Style/GuardClause
         if undo_targets.include?(action['id']) || (action['auto_actions'] && !action['auto_actions'].empty?)
           action['message'] = ''
         else
           next
         end
-        # rubocop:enable Style/GuardClause
       end
       action
     end

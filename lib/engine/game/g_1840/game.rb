@@ -98,31 +98,33 @@ module Engine
           ],
         }.freeze
 
-        PROGRESS_INFORMATION = [
-          { type: :PRE },
-          { type: :SR, name: '1' },
-          { type: :CR, name: '1', value: '1x' },
-          { type: :LR, name: '1a' },
-          { type: :LR, name: '1b' },
-          { type: :CR, name: '2', value: '1x' },
-          { type: :SR, name: '2' },
-          { type: :LR, name: '2a' },
-          { type: :LR, name: '2b' },
-          { type: :CR, name: '3', value: '1x' },
-          { type: :SR, name: '3' },
-          { type: :LR, name: '3a' },
-          { type: :LR, name: '3b' },
-          { type: :CR, name: '4', value: '2x' },
-          { type: :SR, name: '4' },
-          { type: :LR, name: '4a' },
-          { type: :LR, name: '4b' },
-          { type: :CR, name: '5', value: '3x' },
-          { type: :SR, name: '5' },
-          { type: :LR, name: '5a' },
-          { type: :LR, name: '5b' },
-          { type: :LR, name: '5c' },
-          { type: :CR, name: '6', value: '10x' },
-          { type: :End },
+        TIMELINE = [
+          [
+            { type: :PRE },
+            { type: :SR, label: 'SR 1' },
+            { type: :CR, label: 'CR 1', value: '1x' },
+            { type: :LR, label: 'LR 1a' },
+            { type: :LR, label: 'LR 1b' },
+            { type: :CR, label: 'CR 2', value: '1x' },
+            { type: :SR, label: 'SR 2' },
+            { type: :LR, label: 'LR 2a' },
+            { type: :LR, label: 'LR 2b' },
+            { type: :CR, label: 'CR 3', value: '1x' },
+            { type: :SR, label: 'SR 3' },
+            { type: :LR, label: 'LR 3a' },
+            { type: :LR, label: 'LR 3b' },
+            { type: :CR, label: 'CR 4', value: '2x' },
+            { type: :SR, label: 'SR 4' },
+            { type: :LR, label: 'LR 4a' },
+            { type: :LR, label: 'LR 4b' },
+            { type: :CR, label: 'CR 5', value: '3x' },
+            { type: :SR, label: 'SR 5' },
+            { type: :LR, label: 'LR 5a' },
+            { type: :LR, label: 'LR 5b' },
+            { type: :LR, label: 'LR 5c' },
+            { type: :CR, label: 'CR 6', value: '10x' },
+            { type: :End },
+          ],
         ].freeze
 
         CITY_TRACK_EXITS = {
@@ -519,10 +521,6 @@ module Engine
           true
         end
 
-        def progress_information
-          self.class::PROGRESS_INFORMATION
-        end
-
         def corporate_card_minors(corporation)
           @tram_owned_by_corporation[corporation] || []
         end
@@ -614,7 +612,7 @@ module Engine
           "#{active_variant}, (#{names.join(', ')})"
         end
 
-        def info_available_train(_first_train, train)
+        def info_available_train?(_first_train, train)
           !active_variant(train).nil?
         end
 
@@ -658,7 +656,7 @@ module Engine
         def status_str(corporation)
           return "Maintenance: #{format_currency(maintenance_costs(corporation))}" if corporation.type == :minor
 
-          return 'Revenue' if corporation.type == :major
+          'Revenue' if corporation.type == :major
         end
 
         def status_array(corporation)
@@ -700,7 +698,7 @@ module Engine
           major_corp = owning_major_corporation(route.corporation)
           major_corp.companies.each do |company|
             abilities(company, :hex_bonus) do |ability|
-              bonus << company.name unless (ability.hexes & hex_ids).empty?
+              bonus << company.name if ability.hexes.intersect?(hex_ids)
             end
           end
 
@@ -729,7 +727,7 @@ module Engine
                   'Route may only contain narrow tracks'
           end
 
-          return if corporation.type != :minor || (track_types - ['broad']).empty?
+          return if corporation.type != :minor || (track_types - [:broad]).empty?
 
           raise GameError, 'Route may only contain broad tracks'
         end

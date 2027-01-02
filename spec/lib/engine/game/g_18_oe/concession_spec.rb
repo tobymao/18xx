@@ -41,7 +41,7 @@ describe 'G18OE Concession RR Phase (§8, §8.1)' do
   end
 
   it 'describes which stock action each concession gives the right to take (§8)' do
-    expect(game.company_by_id('CON4').desc).to eq('Right to take the fourth stock action in the first stock round.')
+    expect(game.company_by_id('CON4').desc).to eq('Right to take the fourth action in the Concession RR Phase.')
   end
 
   it 'keeps an executed concession in the list that sets the stock round order (§8.1)' do
@@ -102,8 +102,11 @@ describe 'G18OE Concession RR Phase (§8, §8.1)' do
 
     help = round.active_step.help
 
-    expect(help).to start_with('Executing the 1st Concession: float a minor you own or a regional you can afford')
-    expect(help).to include('Available track rights zones:')
+    expect(help.first).to eq('Executing the 1st Concession: float a minor you own or a regional you can afford')
+    expect(help).to include('Track rights zones:',
+                            'United Kingdom (UK): 2 left',
+                            'Prussia, Holland, Switzerland (PHS): 2 left')
+    expect(help).not_to include('Home station placement')
   end
 
   it 'tells a holder who can float neither a minor nor a regional to par only (§8.1)' do
@@ -251,7 +254,7 @@ describe 'G18OE Concession RR Phase (§8, §8.1)' do
       expect(round.active_step.must_par_only?(a)).to be(true)
       prices = round.active_step.get_par_prices(a, game.corporation_by_id('LNWR')).map(&:price)
       expect(prices).to eq(game.stock_market.par_prices.map(&:price))
-      expect(round.active_step.par_price_only(game.corporation_by_id('LNWR'), cell(game, 80, :par))).to be(true)
+      expect(round.active_step.par_price_only?(game.corporation_by_id('LNWR'), cell(game, 80, :par))).to be(true)
     end
 
     it 'does not require a par-only of a holder who owns a minor (§8.1)' do

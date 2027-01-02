@@ -42,7 +42,7 @@ module Engine
             player = entity.owner
             return false unless player&.player?
 
-            !player.companies.select { |c| c.type == :minor }.empty?
+            player.companies.any? { |c| c.type == :minor }
           end
         end
       end

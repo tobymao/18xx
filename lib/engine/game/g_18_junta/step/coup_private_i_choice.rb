@@ -33,7 +33,7 @@ module Engine
           end
 
           def choice_name
-            'Orejuela Abogados: discard 1 alignment token before the tokens cancel out?'
+            'Discard 1 alignment token before they cancel out?'
           end
 
           def choices

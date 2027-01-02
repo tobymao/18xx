@@ -40,7 +40,7 @@ module Engine
 
           def passed_next_entity_index!
             @game.next_turn!
-            @entity_index = @entity_index % @entities.size
+            @entity_index %= @entities.size
           end
 
           def skip_to_next_entity!

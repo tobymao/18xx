@@ -13,8 +13,12 @@ module Engine
             super
           end
 
+          def finished?
+            !@game.loan_choice_player && super
+          end
+
           def after_process(action)
-            @game.close_afg_if_last_token_lost! if @game.pending_afg_closure
+            @game.close_corporation(@game.afg) if @game.pending_afg_closure
             super
           end
         end

@@ -32,7 +32,7 @@ module Engine
             ['F10'] => 'city=revenue:yellow_40|brown_60,slots:2;path=a:1,b:_0;path=a:5,b:_0;label=S',
           },
           gray: {
-            ['B12'] => 'path=a:1,b:3;path=a:3,b:6',
+            ['B12'] => 'path=a:1,b:3;path=a:3,b:6;path=a:3,b:5',
           },
           red: {
             ['A13'] => 'offboard=revenue:yellow_40|brown_60;path=a:4,b:_0;path=a:5,b:_0;future_label=label:80,color:red',

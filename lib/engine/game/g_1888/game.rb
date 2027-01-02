@@ -5,6 +5,7 @@ require_relative '../base'
 require_relative 'entities'
 require_relative 'map'
 require_relative '../company_price_50_to_150_percent'
+require_relative '../price_movement_chart'
 
 module Engine
   module Game
@@ -14,6 +15,7 @@ module Engine
         include Entities
         include Map
         include CompanyPrice50To150Percent
+        include PriceMovementChart
 
         CURRENCY_FORMAT_STR = '¥%s'
 

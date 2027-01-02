@@ -422,7 +422,8 @@ module Engine
           {
             'count' => 'unlimited',
             'color' => 'brown',
-            'code' => 'junction;offboard=revenue:20,hide:1;path=a:0,b:_0;path=a:1,b:_0;path=a:3,b:_0;path=a:4,b:_0;' \
+            'code' => 'junction;offboard=revenue:yellow_10|brown_20,hide:1;' \
+                      'path=a:0,b:_0;path=a:1,b:_0;path=a:3,b:_0;path=a:4,b:_0;' \
                       "label=#{RESOURCE_LABELS[:oil]}",
             'hidden' => true,
           },
@@ -430,7 +431,8 @@ module Engine
           {
             'count' => 'unlimited',
             'color' => 'brown',
-            'code' => 'junction;offboard=revenue:20,hide:1;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;' \
+            'code' => 'junction;offboard=revenue:yellow_10|brown_20,hide:1;' \
+                      'path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;' \
                       "label=#{RESOURCE_LABELS[:oil]}",
             'hidden' => true,
           },
@@ -438,7 +440,8 @@ module Engine
           {
             'count' => 'unlimited',
             'color' => 'brown',
-            'code' => 'junction;offboard=revenue:20,hide:1;path=a:0,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0;' \
+            'code' => 'junction;offboard=revenue:yellow_10|brown_20,hide:1;' \
+                      'path=a:0,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0;' \
                       "label=#{RESOURCE_LABELS[:oil]}",
             'hidden' => true,
           },
@@ -562,7 +565,8 @@ module Engine
           {
             'count' => 'unlimited',
             'color' => 'brown',
-            'code' => 'junction;offboard=revenue:30,hide:1;path=a:0,b:_0;path=a:1,b:_0;path=a:3,b:_0;path=a:4,b:_0;' \
+            'code' => 'junction;offboard=revenue:yellow_20|brown_30,hide:1;' \
+                      'path=a:0,b:_0;path=a:1,b:_0;path=a:3,b:_0;path=a:4,b:_0;' \
                       "label=#{RESOURCE_LABELS[:coal]}#{RESOURCE_LABELS[:oil]}",
             'hidden' => true,
           },
@@ -570,7 +574,8 @@ module Engine
           {
             'count' => 'unlimited',
             'color' => 'brown',
-            'code' => 'junction;offboard=revenue:30,hide:1;path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;' \
+            'code' => 'junction;offboard=revenue:yellow_20|brown_30,hide:1;' \
+                      'path=a:0,b:_0;path=a:1,b:_0;path=a:2,b:_0;path=a:3,b:_0;' \
                       "label=#{RESOURCE_LABELS[:coal]}#{RESOURCE_LABELS[:oil]}",
             'hidden' => true,
           },
@@ -578,7 +583,8 @@ module Engine
           {
             'count' => 'unlimited',
             'color' => 'brown',
-            'code' => 'junction;offboard=revenue:30,hide:1;path=a:0,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0;' \
+            'code' => 'junction;offboard=revenue:yellow_20|brown_30,hide:1;' \
+                      'path=a:0,b:_0;path=a:2,b:_0;path=a:3,b:_0;path=a:4,b:_0;' \
                       "label=#{RESOURCE_LABELS[:coal]}#{RESOURCE_LABELS[:oil]}",
             'hidden' => true,
           },

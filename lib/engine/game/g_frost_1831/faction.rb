@@ -6,8 +6,6 @@ require_relative '../../token'
 module Engine
   module Game
     module GFrost1831
-      # Each Favor or new base takes a token out of Parliament and moves the Faction
-      # right, so its track position counts the tokens spent. Only bases are real tokens.
       class Faction < Engine::Corporation
         TOKENS = 9
 

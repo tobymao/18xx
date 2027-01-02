@@ -85,10 +85,17 @@ module Engine
           expect(step.actions(p1)).to eq(%w[par])
           expect(step.get_par_prices(p1, game.corporation_by_id('GJ')).map(&:price)).to match_array([60, 70, 80, 90, 100])
 
-          par(p1, 'GJ', 90)
-
           gj = game.corporation_by_id('GJ')
           expect(gj.owner).to eq(p1)
+          expect(p1.shares_of(gj).map(&:id)).to eq(['GJ_0'])
+          expect(gj.ipoed).to be(false)
+          expect(gj.par_price).to be_nil
+          expect(gj.floated?).to be(false)
+
+          par(p1, 'GJ', 90)
+
+          expect(gj.owner).to eq(p1)
+          expect(p1.shares_of(gj).map(&:id)).to eq(['GJ_0'])
           expect(gj.par_price.price).to eq(90)
           expect(gj.cash).to eq(0)
           expect(p1.cash).to eq(800 - 180)

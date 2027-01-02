@@ -9,6 +9,7 @@ module Engine
       module Step
         class UpwardsAuction < Engine::Step::Base
           include Engine::Step::PassableAuction
+
           ACTIONS = %w[bid pass].freeze
           PRICE_DROP = 5
 
@@ -111,11 +112,11 @@ module Engine
           private
 
           def add_bid(bid)
-            super(bid)
             entity = bid.entity
             price = bid.price
 
             @log << "#{entity.name} bids #{@game.format_currency(price)} for #{bid.company.name}"
+            super
           end
 
           def win_bid(winner, _company)

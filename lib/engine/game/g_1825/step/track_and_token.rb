@@ -95,14 +95,6 @@ module Engine
 
             # handle deferred tile lay
             @game.place_home_token(entity) if @game.minor_deferred_token?(entity) && @game.can_place_home_token?(entity)
-
-            return unless (abilities = @game.abilities(entity, :blocks_hexes))
-
-            # if this corp laid a hex on its reserved hex, remove the ability
-            abilities = Array(abilities)
-            abilities.each do |ability|
-              entity.abilities.delete(ability) if @game.hex_blocked_by_ability?(entity, ability, action.hex)
-            end
           end
 
           def pay_tile_cost!(entity, tile, rotation, hex, spender, cost, _extra_cost)
@@ -117,11 +109,11 @@ module Engine
             end
 
             @log << "#{spender.name}"\
-                    "#{spender == entity || !entity.company? ? '' : " (#{entity.sym})"}"\
-                    "#{cost.zero? ? '' : " spends #{@game.format_currency(cost)} and"}"\
-                    " lays tile ##{tile.name}"\
-                    " with rotation #{rotation} on #{hex.name}"\
-                    "#{tile.location_name.to_s.empty? ? '' : " (#{tile.location_name})"}"
+                    "#{" (#{entity.sym})" if spender != entity && entity.company?}"\
+                    "#{" spends #{@game.format_currency(cost)} and" unless cost.zero?} "\
+                    "lays tile ##{tile.name} "\
+                    "with rotation #{rotation} on #{hex.name}"\
+                    "#{" (#{tile.location_name})" unless tile.location_name.to_s.empty?}"
           end
 
           def buying_power(entity, **)
@@ -130,7 +122,6 @@ module Engine
 
           def place_token(entity, city, token, connected: true, extra_action: false,
                           special_ability: nil, check_tokenable: true, spender: nil)
-
             return super unless entity.receivership?
 
             hex = city.hex
@@ -199,7 +190,7 @@ module Engine
             multi_city_upgrade = new_ctedges.size > 1 && old_ctedges.size > 1
 
             new_exits.all? { |edge| hex.neighbors[edge] } &&
-              !(new_exits & hex_neighbors(entity, hex)).empty? &&
+              new_exits.intersect?(hex_neighbors(entity, hex) || []) &&
               # substituted path check:
               old_paths.all? { |path| new_paths.any? { |p| path_subset?(p, path) } } &&
               (!multi_city_upgrade || old_ctedges.all? { |oldct| new_ctedges.one? { |newct| (oldct & newct) == oldct } })
@@ -273,6 +264,7 @@ module Engine
             return nil if preprinted && !tile_lay[:lay]
             return nil if !preprinted && !tile_lay[:upgrade]
             return nil if !preprinted && tile_lay[:cannot_reuse_same_hex] && @round.laid_hexes.include?(hex)
+            return nil if ability_blocking_hex(entity, hex)
 
             connected
           end

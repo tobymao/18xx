@@ -12,10 +12,11 @@ raise 'You probably only want to import games into dev servers' unless ENV['RACK
 def create_user(player_id, name)
   return if User[id: player_id]
 
+  email_name = name.gsub(/[@\s+]/, '_')
   params = {
     id: player_id,
     name: name,
-    email: "#{name.gsub(/\s/, '_')}@example.com",
+    email: "#{email_name}_#{player_id}@example.com",
     password: 'password',
     settings: {
       notifications: 'none',
@@ -48,7 +49,7 @@ def import_game(game_id)
   User.unrestrict_primary_key
 
   players_json.each do |player_json|
-    create_user(player_json['id'], player_json['name'].delete('@'))
+    create_user(player_json['id'], player_json['name'])
   end
   create_user(user_json['id'], user_json['name'])
 

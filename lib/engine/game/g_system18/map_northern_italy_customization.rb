@@ -97,7 +97,7 @@ module Engine
           }
         end
 
-        # rubocop:disable Layout/LineLength
+        # rubocop:disable-next Layout/LineLength
         def map_northern_italy_game_hexes
           {
             gray: {
@@ -139,7 +139,6 @@ module Engine
             },
           }
         end
-        # rubocop:enable Layout/LineLength
 
         def map_northern_italy_game_companies
           [
@@ -211,11 +210,11 @@ module Engine
           :incremental
         end
 
-        def map_northern_italy_half_dividend
+        def map_northern_italy_half_dividend?
           false
         end
 
-        def map_northern_italy_share_price_change_for_dividend_as_full_cap
+        def map_northern_italy_share_price_change_for_dividend_as_full_cap?
           true
         end
 
@@ -348,7 +347,7 @@ module Engine
           raise GameError, "#{entity.name} can only place tokens in #{region} until phase 5"
         end
 
-        def map_northern_italy_tokener_available_hex(entity, hex)
+        def map_northern_italy_tokener_available_hex?(entity, hex)
           map_northern_italy_legal_token_hex?(entity, hex)
         end
 
@@ -358,6 +357,18 @@ module Engine
 
           region = NORTHERN_ITALY_CORP_REGIONS[entity&.name]
           NORTHERN_ITALY_REGION_HEXES[region].include?(hex&.id)
+        end
+
+        def close_bankrupt_corporation(corporation)
+          return super unless cmap_name == 'northern_italy'
+
+          player = corporation.owner
+          sell_remaining_shares_for_bankruptcy(player, corporation)
+
+          return unless player.cash.positive?
+
+          @log << "#{format_currency(player.cash)} is transferred from #{player.name} to #{corporation.name}"
+          player.spend(player.cash, corporation)
         end
 
         def map_northern_italy_operating_steps

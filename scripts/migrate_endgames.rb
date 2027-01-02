@@ -29,7 +29,7 @@ def migrate_endgames(ids, page_size: 50, filename: 'migrate_endgames.json')
       game_data['status_updated'] = false
 
       # remove actions after the game is over
-      if /GameIsOver/.match?(game_data['exception'])
+      if game_data['exception']&.include?('GameIsOver')
         broken_action = game_data['broken_action']
         db_broken_action_model = game.actions.find { |a| a.action_id == broken_action['id'] }
 

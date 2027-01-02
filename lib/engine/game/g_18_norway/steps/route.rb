@@ -17,7 +17,7 @@ module Engine
           end
 
           def available_hex(entity, hex)
-            return true if super(entity, hex)
+            return true if super
             return true if @game.ferry_graph.reachable_hexes(entity)[hex]
 
             return @game.jump_graph.connected_hexes(entity)[hex] if @game.switcher?(entity)

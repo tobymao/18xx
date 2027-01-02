@@ -14,6 +14,7 @@ module View
       needs :entities
       needs :user, default: nil, store: true
       needs :acting_entity, default: nil
+      needs :acting_index, default: nil
       needs :game, store: true
       needs :game_data, default: {}, store: true
 
@@ -34,7 +35,8 @@ module View
             },
           }
 
-          if @acting_entity == entity
+          acting = @acting_index ? index == @acting_index : @acting_entity == entity
+          if acting
             scroll_to = lambda do |vnode|
               elm = Native(vnode)['elm']
               elm['parentElement']['parentElement'].scrollLeft = elm['offsetLeft'] - 10
@@ -48,7 +50,7 @@ module View
 
           style = entity_props[:style]
 
-          if @acting_entity == entity || @round.can_act?(entity)
+          if acting || (!@acting_index && @round.can_act?(entity))
             style[:textDecoration] = 'underline'
             style[:fontSize] = '1.1rem'
             style[:fontWeight] = 'bold'

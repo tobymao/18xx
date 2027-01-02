@@ -36,7 +36,7 @@ module Engine
             # If owner don't have token in KHJ home, transfer it to owner
             @game.transfer_home_token(buyer, minor) unless duplicate_count.positive?
 
-            if minor.trains.size.zero?
+            if minor.trains.empty?
               transfer_trains(buyer, minor)
             else
               khj_train = minor.trains.first

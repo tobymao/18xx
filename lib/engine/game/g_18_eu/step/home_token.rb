@@ -32,7 +32,7 @@ module Engine
           end
 
           def can_buy?(entity, bundle)
-            return unless bundle&.buyable
+            return false unless bundle&.buyable
 
             can_gain?(entity, bundle)
           end

@@ -28,7 +28,7 @@ module Engine
           end
 
           def ability_chpr_lcdr?(entity)
-            return unless entity.corporation?
+            return false unless entity.corporation?
 
             # Special case if corporation has no tokens available, but does have
             # CHPR or LCDR and an exchange token

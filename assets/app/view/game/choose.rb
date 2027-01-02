@@ -8,6 +8,7 @@ module View
       include Actionable
 
       needs :entity, default: nil
+      needs :routes, default: [], store: true
 
       def render
         step = @game.round.active_step
@@ -15,6 +16,8 @@ module View
 
         choices = if step.respond_to?(:entity_choices)
                     step.entity_choices(@entity)
+                  elsif step.respond_to?(:choices_for_routes)
+                    step.choices_for_routes(@routes)
                   else
                     step.choices
                   end
@@ -63,17 +66,9 @@ module View
           children << h(:div, { style: { marginTop: '0.5rem' } }, paragraphs)
         end
         if step.respond_to?(:choice_view) && (view = step.choice_view)
-          children << send("render_#{view}")
+          children << h(View::Game.const_get(view), game: @game)
         end
         h(:div, children)
-      end
-
-      def render_faction_support
-        render_influence_arena
-      end
-
-      def render_influence_arena
-        h(GFrost1831::InfluenceArena, game: @game, scale: 0.67)
       end
 
       def render_choice_amount(amounts)

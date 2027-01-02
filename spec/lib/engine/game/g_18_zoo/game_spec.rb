@@ -320,7 +320,7 @@ module Engine
         { phase: :green, price: 9, expected_par_prices: [5, 6, 7, 9], gain: 5, trains: ['3S'] },
         { phase: :brown, price: 12, expected_par_prices: [5, 6, 7, 9, 12], gain: 10, trains: ['3S', '4S', '4S Perm'] },
       ].each do |data|
-        describe (data[:phase]).to_s do
+        describe data[:phase].to_s do
           let(:share_price) { stock_market.par_prices.find { |par_price| par_price.price == data[:price] } }
 
           it "should have only #{data[:expected_par_prices]} as valid par value" do

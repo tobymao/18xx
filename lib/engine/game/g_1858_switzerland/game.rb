@@ -64,6 +64,12 @@ module Engine
         ROBOT_MINOR_TILE_LAYS = [{ lay: true, upgrade: false }].freeze
         ROBOT_MAJOR_TILE_LAYS = [{ lay: true, upgrade: true }].freeze
 
+        MOUNTAIN_RAILWAYS = {
+          'X28' => { tile: 'X28', assignment: '+20', bonus: 20, cost: 60 },
+          'X29' => { tile: 'X29', assignment: '+30', bonus: 30, cost: 90 },
+          'X30' => { tile: 'X30', assignment: '+40', bonus: 40, cost: 120 },
+        }.freeze
+
         def game_phases
           unless @game_phases
             @game_phases = super.map(&:dup)
@@ -443,12 +449,6 @@ module Engine
         end
 
         private
-
-        MOUNTAIN_RAILWAYS = {
-          'X28' => { tile: 'X28', assignment: '+20', bonus: 20, cost: 60 },
-          'X29' => { tile: 'X29', assignment: '+30', bonus: 30, cost: 90 },
-          'X30' => { tile: 'X30', assignment: '+40', bonus: 40, cost: 120 },
-        }.freeze
 
         def sbb
           @sbb ||= corporation_by_id('SBB')

@@ -219,7 +219,7 @@ module Engine
         ).freeze
 
         def bank_starting_cash
-          optional_short_game ? 4_000 : BANK_CASH
+          optional_short_game? ? 4_000 : BANK_CASH
         end
 
         def new_auction_round
@@ -272,7 +272,7 @@ module Engine
 
           @corporations.reject! { |c| c.id == 'AL' }
 
-          return if optional_variant_start_pack
+          return if optional_variant_start_pack?
 
           @available_corp_group = :group_a
 
@@ -329,7 +329,7 @@ module Engine
         end
 
         def after_buy_company(player, company, _price)
-          target_price = optional_short_game ? 67 : 100
+          target_price = optional_short_game? ? 67 : 100
           share_price = stock_market.par_prices.find { |pp| pp.price == target_price }
 
           # NOTE: This should only ever be TSI
@@ -346,11 +346,11 @@ module Engine
           end
         end
 
-        def optional_short_game
+        def optional_short_game?
           @optional_rules&.include?(:optional_short_game)
         end
 
-        def optional_variant_start_pack
+        def optional_variant_start_pack?
           @optional_rules&.include?(:optional_variant_start_pack)
         end
       end

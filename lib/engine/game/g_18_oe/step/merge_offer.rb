@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require_relative '../../../step/base'
+require_relative 'merge_steps'
 
 module Engine
   module Game
     module G18OE
       module Step
         class MergeOffer < Engine::Step::Base
+          include MergeSteps
+
           def round_state
             super.merge(merge_offer: nil)
           end
@@ -52,7 +55,7 @@ module Engine
           end
 
           def choices
-            return { 'merge_offer' => asked.name } if asking?
+            return { asked.id => asked.name } if asking?
 
             @round.merge_offer[:offers].to_h { |major| [major.id, major.name] }
           end
@@ -89,7 +92,7 @@ module Engine
 
           def process_choose(action)
             if asking?
-              raise GameError, 'Cannot make that offer' unless action.choice == 'merge_offer'
+              raise GameError, "#{action.choice} is not being asked to offer for #{minor.name}" unless action.choice == asked.id
 
               major = @round.merge_offer[:queue].shift
               @round.merge_offer[:offers] << major
@@ -137,12 +140,7 @@ module Engine
             offer = @round.merge_offer
             @round.merge_offer = nil
             @log << "No offers for #{offer[:minor].name}"
-            if offer[:action].choice == 'offer_or_abandon'
-              @game.abandon_minor!(offer[:minor])
-            else
-              @round.merge_minor = offer[:minor]
-              buy_step.track_action(offer[:action], offer[:minor])
-            end
+            @game.abandon_minor!(offer[:minor])
           end
 
           def resolve!(major)
@@ -150,14 +148,6 @@ module Engine
             @round.merge_offer = nil
             buy_step.track_action(offer[:action], offer[:minor])
             merge_step.merge!(offer[:minor], major)
-          end
-
-          def buy_step
-            @round.steps.find { |step| step.is_a?(G18OE::Step::BuySellParShares) }
-          end
-
-          def merge_step
-            @round.steps.find { |step| step.is_a?(G18OE::Step::MergeMinor) }
           end
         end
       end

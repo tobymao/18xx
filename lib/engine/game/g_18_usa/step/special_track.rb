@@ -43,9 +43,9 @@ module Engine
           def available_hex(entity, hex)
             return false unless super
             return p9_available_hex(entity, hex) if entity.id == 'P9'
-            return p16_available_hex(entity, hex) if entity.id == 'P16'
-            return p26_available_hex(entity, hex) if entity.id == 'P26'
-            return p27_available_hex(entity, hex) if entity.id == 'P27'
+            return p16_available_hex?(entity, hex) if entity.id == 'P16'
+            return p26_available_hex?(entity, hex) if entity.id == 'P26'
+            return p27_available_hex?(entity, hex) if entity.id == 'P27'
 
             true
           end
@@ -54,18 +54,18 @@ module Engine
             @game.plain_yellow_city_tiles.find { |t| t.name == hex.tile.name }
           end
 
-          def p16_available_hex(_entity, hex)
+          def p16_available_hex?(_entity, hex)
             %i[green brown].include?(hex.tile.color) && !@game.active_metropolis_hexes.include?(hex)
           end
 
-          def p26_available_hex(entity, hex)
+          def p26_available_hex?(entity, hex)
             hex.tile.color == :white && @game.home_hex_for(entity.owner) != hex
           end
 
-          def p27_available_hex(_entity, hex)
+          def p27_available_hex?(_entity, hex)
             hex.tile.color == :white &&
               (hex.tile.cities.empty? || hex.tile.cities.none?(&:tokened?)) &&
-              (hex.neighbors.values & @game.active_metropolis_hexes).empty?
+              !hex.neighbors.values.intersect?(@game.active_metropolis_hexes)
           end
 
           def legal_tile_rotation?(entity, hex, tile)
@@ -90,7 +90,7 @@ module Engine
 
           def abilities(entity, **kwargs, &block)
             ability = super
-            return nil if ability&.type == :tile_lay && !(@game.class::RESOURCE_LABELS.values & ability&.tiles).empty?
+            return nil if ability&.type == :tile_lay && @game.class::RESOURCE_LABELS.values.intersect?(ability&.tiles)
 
             ability
           end

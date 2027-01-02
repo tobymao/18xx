@@ -24,7 +24,7 @@ module Engine
 
     attr_accessor :ipoed, :floated, :par_via_exchange, :max_ownership_percent, :float_percent, :capitalization, :second_share,
                   :type, :floatable, :original_par_price, :reservation_color, :min_price, :ipo_owner,
-                  :always_market_price, :full_name
+                  :always_market_price, :full_name, :par_pending
     attr_reader :companies, :name, :fraction_shares, :id, :needs_token_to_par,
                 :presidents_share, :price_multiplier, :treasury_as_holding
     attr_writer :par_price, :share_price, :forced_share_percent
@@ -37,8 +37,9 @@ module Engine
       @full_name = name
 
       @ipo_owner = opts[:ipo_owner] || self
+      share_class = opts[:share_class] || Share
       corp_shares = (opts[:shares] || SHARES).map.with_index do |percent, index|
-        Share.new(self, owner: @ipo_owner, president: index.zero?, percent: percent, index: index)
+        share_class.new(self, owner: @ipo_owner, president: index.zero?, percent: percent, index: index)
       end
       corp_shares.each { |share| @ipo_owner.shares_by_corporation[self] << share }
       share_holders[@ipo_owner] = corp_shares.sum(&:percent)
@@ -66,7 +67,7 @@ module Engine
       @float_percent = opts[:float_percent] || 60
       @float_excludes_market = opts[:float_excludes_market] || false
       @float_includes_reserved = opts[:float_includes_reserved] || false
-      @floatable = opts[:floatable].nil? ? true : opts[:floatable]
+      @floatable = opts[:floatable].nil? || opts[:floatable]
       @floated = false
       @max_ownership_percent = opts[:max_ownership_percent] || 60
       @min_price = opts[:min_price]
@@ -102,7 +103,7 @@ module Engine
     def sort_order_key
       return unless (sp = share_price)
 
-      [-sp.price, -sp.coordinates.last, sp.coordinates.first, (sp.corporations.find_index(self) || 0), name]
+      [-sp.price, -sp.coordinates.last, sp.coordinates.first, sp.corporations.find_index(self) || 0, name]
     end
 
     def counts_for_limit
@@ -200,6 +201,7 @@ module Engine
     end
 
     def floated?
+      return false if @par_pending
       return false unless @floatable
 
       @floated ||= @ipo_owner.percent_of(self) <= (
@@ -211,10 +213,11 @@ module Engine
     def percent_to_float
       return 0 if @floated
 
-      @ipo_owner.percent_of(self) -
+      percent = @ipo_owner.percent_of(self) -
         (100 - @float_percent -
          (@float_excludes_market ? percent_in_market : 0) +
          (@float_includes_reserved ? percent_in_reserved : 0))
+      percent.positive? ? percent : 0
     end
 
     def percent_in_market

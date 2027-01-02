@@ -27,7 +27,7 @@ module Engine
 
             # if ebuy hasn't really been entered then if the
             # corp can afford the cheapest they can't sell shares
-            return false if (entity.cash) >= @depot.min_depot_price
+            return false if entity.cash >= @depot.min_depot_price
 
             super
           end

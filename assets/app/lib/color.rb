@@ -9,7 +9,7 @@ module Lib
 
     def convert_rgba_to_hex(color)
       m = color.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*(\d(\.\d)?)/)
-      "##{(1..3).map { |e| format('%02x', (m[e].to_i * m[5].to_f)) }.join}"
+      "##{(1..3).map { |e| format('%02x', m[e].to_i * m[5].to_f) }.join}"
     end
 
     # helper functions to calc contrasting bg, font and logo colors

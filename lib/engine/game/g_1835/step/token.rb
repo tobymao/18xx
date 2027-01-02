@@ -34,7 +34,7 @@ module Engine
           def token_price(token, hex)
             home_hex = @game.hex_by_id(token.corporation.coordinates)
             token_cost = home_hex.distance(hex) * token.price
-            return token_cost unless bayern_tokens_dresden(hex, token)
+            return token_cost unless bayern_tokens_dresden?(hex, token)
 
             # token cost is "as the crow flies", but the crow is not allowed to leave the board,
             # so it has to take a detour from München to Dresden. Since this is the only edge
@@ -50,7 +50,7 @@ module Engine
             super
           end
 
-          def bayern_tokens_dresden(hex, token)
+          def bayern_tokens_dresden?(hex, token)
             hex.coordinates == 'H20' && token.corporation == @game.corporation_by_id('BY')
           end
         end

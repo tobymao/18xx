@@ -7,6 +7,7 @@ module Engine
     module G1858
       module Meta
         include Game::Meta
+
         DEV_STAGE = :production
 
         GAME_TITLE = '1858'

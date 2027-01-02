@@ -9,6 +9,7 @@ module Engine
       module Step
         class Dividend < Engine::Step::Dividend
           include Engine::Step::MinorHalfPay
+
           def actions(entity)
             return [] if routeless_minor?(entity)
 
