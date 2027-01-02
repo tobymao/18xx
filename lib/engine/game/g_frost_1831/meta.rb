@@ -8,7 +8,7 @@ module Engine
       module Meta
         include Game::Meta
 
-        DEV_STAGE = :prealpha
+        DEV_STAGE = :alpha
 
         GAME_TITLE = 'Frost 1831'.freeze
         FIXTURE_DIR_NAME = 'frost_1831'

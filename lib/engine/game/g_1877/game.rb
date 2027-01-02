@@ -185,7 +185,7 @@ module Engine
 
           G1817::Round::Stock.new(self, [
             Engine::Step::DiscardTrain,
-            Engine::Step::HomeToken,
+            G1817::Step::HomeToken,
             G1877::Step::BuySellParShares,
           ])
         end

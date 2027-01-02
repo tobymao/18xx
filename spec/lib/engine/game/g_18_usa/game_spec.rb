@@ -3,6 +3,18 @@
 require 'spec_helper'
 
 describe Engine::Game::G18USA::Game do
+  it 'does not carry subsidy home hexes or resources over to other games' do
+    first = described_class.new(%w[a b c], seed: 3)
+    first.add_subsidy(first.corporations.first, first.hex_by_id('D6'))
+    second = described_class.new(%w[a b c], seed: 4)
+    %w[B14 D6].each { |hex_id| second.add_subsidy(second.corporations.first, second.hex_by_id(hex_id)) }
+    boomtown, resource = %w[S8 S16].map { |id| second.company_by_id(id).all_abilities.first }
+
+    expect(boomtown.hexes).to eq(['B14'])
+    expect(resource.hexes).to eq(described_class::COAL_HEXES)
+    expect(resource.tiles).to eq([described_class::RESOURCE_LABELS[:coal]])
+  end
+
   describe 109_372 do
     def lay_tile(game, corporation, hex_id, tile_name, rotation)
       hex = game.hex_by_id(hex_id)
@@ -64,6 +76,22 @@ describe Engine::Game::G18USA::Game do
         expect(game.hex_by_id('D14').tile.name).to eq('63')
         expect(gn.cash).to eq(80)
         expect(game.round.active_step).not_to be_a(Engine::Game::G18USA::Step::Track)
+      end
+    end
+
+    context 'when the Free Station subsidy tries to place a token on the Company Town' do
+      let(:game) { fixture_at_action(369, clear_cache: true) }
+      let(:s9) { game.company_by_id('S9') }
+      let(:company_town) { game.hex_by_id('F18') }
+
+      it 'refuses the token placement' do
+        step = game.round.steps.find { |s| s.is_a?(Engine::Game::G18USA::Step::SpecialToken) }
+        expect(step.available_hex(s9, company_town)).to be_falsy
+
+        action = Engine::Action::PlaceToken.new(s9, city: company_town.tile.cities.first, slot: true, tokener: s9.owner)
+        expect { game.process_action(action).maybe_raise! }.to raise_error(Engine::GameError, 'Cannot place token on F18')
+        expect(company_town.tile.cities.first.tokens.map { |t| t.corporation.id }).to eq(%w[N SR])
+        expect(s9).not_to be_closed
       end
     end
 

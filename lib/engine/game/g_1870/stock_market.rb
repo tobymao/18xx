@@ -23,6 +23,19 @@ module Engine
           r, c = coordinates
           super || (@market.dig(r, c).type != :ignore_one_sale && @market.dig(r, c + 1)&.type == :ignore_one_sale)
         end
+
+        def move_down_for_sale(corporation, num_shares)
+          hit_soft_ledge = false
+          num_shares.times do
+            move_down(corporation) if hit_soft_ledge
+
+            r, c = corporation.share_price.coordinates
+            hit_soft_ledge = corporation.share_price.type != :ignore_one_sale &&
+                             @market.dig(r + 1, c)&.type == :ignore_one_sale
+            move_down(corporation) unless hit_soft_ledge
+          end
+          hit_soft_ledge
+        end
       end
     end
   end

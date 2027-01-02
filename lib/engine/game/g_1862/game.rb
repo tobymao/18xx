@@ -554,6 +554,7 @@ module Engine
           @global_stops = nil
           @deferred_rust = []
           @merging = nil
+          @token_placement_order = []
           @london_nodes = LONDON_HEXES.map do |h|
             hex_by_id(h).tile.nodes.find { |n| n.offboard? && n.groups.include?('London') }
           end
@@ -866,7 +867,7 @@ module Engine
           if city.tokenable?(corporation, free: true)
             # still a slot, use it
             token = corporation.find_token_by_type
-            city.place_token(corporation, token)
+            place_token!(city, corporation, token)
             remove_marker(corporation)
             graph.clear
             @log << "#{corporation.name} places home token on #{hex.name}"
@@ -877,15 +878,32 @@ module Engine
             @round.clear_cache!
           else
             # displace existing token
-            old_token = city.tokens.last
+            old_token = most_recently_placed_token(city)
             old_token.remove!
             new_token = corporation.find_token_by_type
-            city.exchange_token(new_token)
+            place_token!(city, corporation, new_token)
             remove_marker(corporation)
             graph.clear
             @log << "#{corporation.name} replaces #{old_token.corporation.name} token on #{hex.name} "\
                     'with home token'
           end
+        end
+
+        def place_token!(city, corporation, token, **)
+          city.place_token(corporation, token, **)
+          record_token_placement!(token)
+        end
+
+        def record_token_placement!(token, swapped_for: nil)
+          @token_placement_order.delete(token)
+          return @token_placement_order << token unless swapped_for
+
+          @token_placement_order[@token_placement_order.index(swapped_for)] = token
+        end
+
+        def most_recently_placed_token(city)
+          @token_placement_order.select!(&:city)
+          @token_placement_order.reverse.find { |token| token.city == city }
         end
 
         # Determine if an available legal upgrade for this hex has an additional slot
@@ -942,6 +960,7 @@ module Engine
 
         def upgrades_to?(from, to, special = false, selected_company: nil)
           return true if adding_town?(from, to)
+          return false if to.hidden && @tiles.none? { |t| t.name == base_tile_name(to) }
 
           super
         end
@@ -1342,7 +1361,7 @@ module Engine
           max_stops = nil
           possibilities.each do |p|
             rev = stop_revenues(unique_stops(p.flatten), routes[0]) # any route will do here
-            if rev > max_rev && rev.positive?
+            if rev > max_rev
               max_rev = rev
               max_stops = p
             end
@@ -1471,7 +1490,7 @@ module Engine
               ends = {}
               grouping.each_with_index { |set, index| set.each { |r| ends[r] = choices[index] } }
               stops = global_optimize(routes, ends)
-              rev = stops ? stop_revenues(unique_stops(stops.flatten), routes[0]) : 0
+              rev = stop_revenues(unique_stops(stops.flatten), routes[0])
               rev += grouping.each_with_index.sum do |set, index|
                 hex_crow_distance(set, *choices[index]) * freight_bonus(choices[index])
               end
@@ -1842,9 +1861,7 @@ module Engine
 
         # find which stop was left out of an M/N train route
         def missing_stop(route)
-          @global_stops ||= global_optimize(route.routes)
-
-          used_stops = @global_stops[route.routes.index(route)].select { |n| n.city? || n.offboard? }
+          used_stops = route.stops.select { |n| n.city? || n.offboard? }
           all_stops = route.visited_stops.select { |n| n.city? || n.offboard? }
           (all_stops - used_stops).first if all_stops != used_stops
         end
@@ -2397,6 +2414,7 @@ module Engine
           @log << "Replaced #{nonsurvivor.name} token in #{city.hex.id} with #{survivor.name} token"
           new_token.place(city)
           city.tokens[city.tokens.find_index(old_token)] = new_token
+          record_token_placement!(new_token, swapped_for: old_token)
           nonsurvivor.tokens.delete(old_token)
         end
 

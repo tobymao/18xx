@@ -669,6 +669,26 @@ module Engine
         # called by AutoRouter
         def check_other(route)
           check_local_cities(route.routes)
+          check_merthyr_tydfil_pontypool(route)
+        end
+
+        def check_merthyr_tydfil_pontypool(route)
+          terminus = merthyr_tydfil_pontypool_terminus(route)
+          return if !terminus || route.visited_stops.size <= 2
+
+          tokened_stops = route.visited_stops.select { |stop| stop.tokened_by?(route.corporation) }
+          return unless tokened_stops == [terminus]
+
+          raise GameError, 'Route cannot continue beyond Merthyr Tydfil or Pontypool'
+        end
+
+        def merthyr_tydfil_pontypool_terminus(route)
+          paths = route.ordered_paths
+          merthyr_tydfil_pontypool_terminus_on(paths.first) || merthyr_tydfil_pontypool_terminus_on(paths.last)
+        end
+
+        def merthyr_tydfil_pontypool_terminus_on(path)
+          path.nodes.first if path&.ignore?
         end
 
         def company_bought(company, entity)

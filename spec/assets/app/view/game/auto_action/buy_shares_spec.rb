@@ -77,7 +77,11 @@ describe View::Game::AutoAction::BuyShares do
   end
 
   def toggle_auto_pass(rendered)
-    node = find_node(rendered, :input, 'auto_pass_after')
+    toggle_checkbox(rendered, 'auto_pass_after')
+  end
+
+  def toggle_checkbox(rendered, id)
+    node = find_node(rendered, :input, id)
     expect(node).not_to be_nil
     node[1][:on][:change].call(nil)
     render_again(rendered)
@@ -374,6 +378,46 @@ describe View::Game::AutoAction::BuyShares do
     expect(action.until_condition).to eq(5)
     expect(action.auto_pass_after).to be(false)
     expect(action.from_market).to be(false)
+  end
+
+  it 'enables an unconditional program and describes it' do
+    game = fixture_game('public/fixtures/1830/29133.json', 23)
+    rendered = render_component(game, game.corporation_by_id('B&O'), sender: game.players[2])
+    actions = []
+    allow(rendered[:component]).to receive(:process_action) { |action| actions << action }
+    expect(find_node(rendered, :input, 'buy_unconditional')[1][:props][:checked]).to be(false)
+
+    rendered = toggle_checkbox(rendered, 'buy_unconditional')
+    expect(find_node(rendered, :input, 'buy_unconditional')[1][:props][:checked]).to be(true)
+    expect(find_node(rendered, :input, 'auto_pass_after')[1][:props][:checked]).to be(false)
+    expect(preview_text(rendered)).to eq(
+      'Buys B&O from the IPO until it floats, even when players take actions that may impact you.'
+    )
+
+    find_node(rendered, :button, 'enable_auto_buy')[1][:on][:click].call
+    expect(actions.first.unconditional).to be(true)
+    expect(actions.first.auto_pass_after).to be(false)
+  end
+
+  it 'shows and turns off the unconditional option of a saved program' do
+    game = fixture_game('public/fixtures/1830/29133.json', 23)
+    corporation = game.corporation_by_id('B&O')
+    sender = game.players[2]
+    settings = Engine::Action::ProgramBuyShares.new(
+      sender,
+      corporation: corporation,
+      until_condition: 3,
+      sources: %i[ipo],
+      unconditional: true
+    )
+    rendered = render_component(game, corporation, settings: settings, sender: sender)
+    actions = []
+    allow(rendered[:component]).to receive(:process_action) { |action| actions << action }
+    expect(find_node(rendered, :input, 'buy_unconditional')[1][:props][:checked]).to be(true)
+
+    rendered = toggle_checkbox(rendered, 'buy_unconditional')
+    find_node(rendered, :button, 'update_auto_buy')[1][:on][:click].call
+    expect(actions.first.unconditional).to be(false)
   end
 
   it 'shows and disables a saved program in the old format' do
