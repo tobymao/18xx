@@ -582,7 +582,7 @@ module Engine
 
           if end_game_trigger && !@game_ending
             @log << '-- Event: Endgame triggered --'
-            @log << "The final stock round follows this OR. Game ends at the end of OR #{@turn + 1}.#{@operating_rounds}"
+            @log << "The final stock round follows this OR. Game ends at the end of OR #{@turn + 1}.#{final_operating_rounds}"
             @operating_rounds = @round.round_num
             @game_ending = true
           end
