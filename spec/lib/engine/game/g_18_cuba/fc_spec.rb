@@ -502,6 +502,19 @@ module Engine
                 expect(step.choices.keys).to eq([tile.cities.first.id])
               end
 
+              it 'lets the company issue a share to rent B11 for a commissioner' do
+                c1 = game.company_by_id('C1')
+                ms.spend(ms.cash - 10, game.bank)
+                act(Action::LayTile, tile: game.tiles.find { |t| t.name == '15' }, hex: game.hex_by_id('B9'), rotation: 1)
+                expect(step).to be_a(G18Cuba::Step::Track)
+
+                act(Action::SellShares, shares: game.issuable_shares(ms).first.shares)
+                act(Action::Choose, choice: city('B11').id)
+                act(Action::LayTile, c1, tile: game.tiles.find { |t| t.name == '8' }, hex: game.hex_by_id('D13'), rotation: 2)
+
+                expect(c1).to be_closed
+              end
+
               it 'keeps the FC marker when the rented B11 itself is upgraded' do
                 game.export_train_to_fc! until game.phase.tiles.include?(:brown)
                 act(Action::Choose, choice: city('B11').id)

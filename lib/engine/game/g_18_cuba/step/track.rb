@@ -24,6 +24,7 @@ module Engine
 
           def auto_actions(entity)
             return if get_tile_lay(entity) || actions(entity).include?('choose')
+            return if !@game.issuable_shares(entity).empty? && !fc_rentable_cities(entity).empty?
             return if @game.commissioners.any? { |company| commissioner_usable?(company) }
 
             [Engine::Action::Pass.new(entity)]
