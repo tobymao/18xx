@@ -271,6 +271,7 @@ describe 'POST /api/game/<game_id>/action', :api do
         'hello' => [],
         'hello @all' => [1, 3],
         'hello @action_spec_344' => [3],
+        'hello @ACTION_SPEC_344' => [3],
       }.each do |text, pinged|
         it "notifies #{pinged.empty? ? 'nobody' : "player #{pinged.join(' and ')}"} about '#{text}'" do
           turn = broadcasts(message(player(2)).merge('message' => text), user: player(2))['/turn']
