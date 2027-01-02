@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'entities'
+require_relative 'graph'
 require_relative 'map'
 require_relative 'meta'
 require_relative '../base'
@@ -324,6 +325,10 @@ module Engine
           @optional_rules&.include?(:simplified_insolvency)
         end
 
+        def option_re_enter_hexes?
+          @optional_rules&.include?(:re_enter_hexes)
+        end
+
         def optional_hexes
           return self.class::HEXES unless option_23p_map?
 
@@ -415,6 +420,10 @@ module Engine
             G1860::Step::Dividend,
             G1860::Step::BuyTrain,
           ], round_num: round_num)
+        end
+
+        def init_graph
+          G1860::Graph.new(self)
         end
 
         def init_stock_market
@@ -902,6 +911,11 @@ module Engine
           true
         end
 
+        def tokened_out_cities(corporation)
+          cities = hexes.flat_map { |hex| hex.tile.cities }
+          cities.select { |city| custom_blocks?(city, corporation) }.to_h { |city| [city, true] }
+        end
+
         def legal_tile_rotation?(_entity, _hex, tile)
           return true unless NO_ROTATION_TILES.include?(tile.name)
 
@@ -969,10 +983,10 @@ module Engine
 
           # no need to check whether cities are tokened out because of the above
           super(route, nil)
+        end
 
-          return if !blocked || route.routes.none? { |r| r != route && tokened_out?(r) }
-
-          raise GameError, 'Only one train can bypass a tokened-out city'
+        def check_single_bypass(routes)
+          raise GameError, 'Only one train can bypass a tokened-out city' if routes.count { |route| tokened_out?(route) } > 1
         end
 
         def check_distance(route, visits)
@@ -1005,12 +1019,15 @@ module Engine
         end
 
         def check_other(route)
-          check_hex_reentry(route) unless @optional_rules&.include?(:re_enter_hexes)
+          check_hex_reentry(route) unless option_re_enter_hexes?
         end
 
         def check_route_combination(routes)
-          check_home_token(current_entity, routes) unless routes.empty?
-          check_intersection(routes) unless routes.empty?
+          return if routes.empty?
+
+          check_home_token(current_entity, routes)
+          check_intersection(routes)
+          check_single_bypass(routes)
         end
 
         # must stop at all towns on route or must maximize revenue
