@@ -29,7 +29,7 @@ describe '18OE auto-router port legs' do
   end
 
   it 'does not run a 3 train through a full city after a land leg' do
-    game = fixture_game('18OE/full_game_7p.json', 3509)
+    game = fixture_game('18OE/full_game_7p.json', 3512)
     sfai = game.corporation_by_id('SFAI')
     train = sfai.trains.find { |t| t.name == '3' }
     routes = auto_routes(game, sfai, train)

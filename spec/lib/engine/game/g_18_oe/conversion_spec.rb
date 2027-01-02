@@ -102,13 +102,33 @@ describe 'G18OE floating a major (§9.3)' do
       expect(round.current_entity).not_to eq(president)
     end
 
-    it 'ends the stock action after a step 1 purchase' do
-      act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 25))
-      act!(round, Engine::Action::Convert.new(regional))
+    context 'after a step 1 purchase' do
+      before do
+        act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 25))
+        act!(round, Engine::Action::Convert.new(regional))
+      end
 
-      expect(round.current_entity).not_to eq(president)
-      expect { act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: share.percent)) }
-        .to raise_error(Engine::GameError)
+      it 'keeps the turn open to sell and ends it once nothing is left to sell' do
+        expect(step.actions(president)).to eq(%w[sell_shares pass])
+        act!(round, Engine::Action::SellShares.new(president, shares: [share], percent: share.percent))
+
+        expect(president.shares_of(other)).not_to include(share)
+        expect(round.current_entity).not_to eq(president)
+      end
+
+      it 'does not let the president sell the new major' do
+        new_share = president.shares_of(regional).reject(&:president).first
+
+        expect(step.actions(president)).to eq(%w[sell_shares pass])
+        expect { act!(round, Engine::Action::SellShares.new(president, shares: [new_share], percent: 10)) }
+          .to raise_error(Engine::GameError)
+      end
+
+      it 'offers no second purchase' do
+        expect(step.actions(president)).to eq(%w[sell_shares pass])
+        expect { act!(round, Engine::Action::BuyShares.new(president, shares: regional.ipo_shares.first, percent: 10)) }
+          .to raise_error(Engine::GameError)
+      end
     end
   end
 

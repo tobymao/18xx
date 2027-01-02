@@ -485,6 +485,10 @@ module Engine
             super
           end
 
+          def can_sell_order?
+            (@converted && @round.current_actions.first.is_a?(Action::BuyShares)) || super
+          end
+
           def can_float_minor?(entity)
             return false unless entity.player?
 
