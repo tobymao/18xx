@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'entities'
+require_relative 'graph'
 require_relative 'map'
 require_relative 'meta'
 require_relative '../base'
@@ -415,6 +416,10 @@ module Engine
             G1860::Step::Dividend,
             G1860::Step::BuyTrain,
           ], round_num: round_num)
+        end
+
+        def init_graph
+          G1860::Graph.new(self)
         end
 
         def init_stock_market
@@ -946,31 +951,24 @@ module Engine
           raise GameError, 'Routes must intersect with each other' if visited.size != actual_routes.size
         end
 
-        def tokened_out?(route)
-          visits = route.visited_stops
-          return false unless visits.size > 2
-
+        def bypassed_cities(route)
           corporation = route.corporation
-          visits[1..-2].any? { |node| node.city? && custom_blocks?(node, corporation) }
+          route.visited_stops.select { |node| custom_blocks?(node, corporation) && passes_through?(route, node) }
         end
 
-        def check_connected(route, corporation)
-          visits = route.visited_stops
-          blocked = nil
+        def passes_through?(route, node)
+          route.connection_data.count { |connection| connection[:left] == node || connection[:right] == node } > 1
+        end
 
-          if visits.size > 2
-            visits[1..-2].each do |node|
-              next if !node.city? || !custom_blocks?(node, corporation)
-              raise GameError, 'Route can only bypass one tokened-out city' if blocked
-
-              blocked = node
-            end
-          end
+        def check_connected(route, _corporation)
+          raise GameError, 'Route can only bypass one tokened-out city' if bypassed_cities(route).size > 1
 
           # no need to check whether cities are tokened out because of the above
           super(route, nil)
+        end
 
-          return if !blocked || route.routes.none? { |r| r != route && tokened_out?(r) }
+        def check_single_bypass(routes)
+          return if routes.count { |route| !bypassed_cities(route).empty? } <= 1
 
           raise GameError, 'Only one train can bypass a tokened-out city'
         end
@@ -997,7 +995,7 @@ module Engine
           last_hex = nil
           route.ordered_paths.each do |path|
             hex = path.hex
-            raise GameError, 'Route cannot re-enter a hex' if hex != last_hex && visited_hexes[hex]
+            raise ReusesCity, 'Route cannot re-enter a hex' if hex != last_hex && visited_hexes[hex]
 
             visited_hexes[hex] = true
             last_hex = hex
@@ -1009,8 +1007,11 @@ module Engine
         end
 
         def check_route_combination(routes)
-          check_home_token(current_entity, routes) unless routes.empty?
-          check_intersection(routes) unless routes.empty?
+          return if routes.empty?
+
+          check_home_token(current_entity, routes)
+          check_intersection(routes)
+          check_single_bypass(routes)
         end
 
         # must stop at all towns on route or must maximize revenue
