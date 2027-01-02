@@ -6,6 +6,7 @@ require 'view/game/game_data'
 require 'view/game/game_details'
 require 'view/game/notepad'
 require 'view/game/actionable'
+require 'view/game/bg_stats_link'
 require 'view/game/auto_router_settings'
 
 module View
@@ -76,6 +77,7 @@ module View
       def render_tools
         children = [player_notification, master_mode]
         children << end_game unless @game.finished
+        children << h(BgStatsLink)
         children
       end
 
