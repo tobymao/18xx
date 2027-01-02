@@ -62,6 +62,15 @@ module Engine
             choices
           end
 
+          def detach_pullman
+            upgrade, train = @upgrade_train_assignments&.find { |assigned, _| assigned[:id] == 'P' }
+            return unless upgrade
+
+            train.name = train.name.sub(upgrade[:id], '')
+            @upgrade_train_assignments.delete(upgrade)
+            @round.train_upgrade_assignments[train].delete(upgrade)
+          end
+
           def detach_upgrades
             @upgrade_train_assignments.each do |upgrade, train|
               train.name = train.name.gsub(upgrade[:size] ? "#{upgrade[:id]}#{upgrade[:size]}" : upgrade[:id], '')

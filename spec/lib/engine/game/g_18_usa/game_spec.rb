@@ -145,6 +145,29 @@ describe Engine::Game::G18USA::Game do
         expect(game.round.active_step.choices.size).to eq(1)
       end
 
+      it 'detaches the Pullman when the corporation scraps it before running' do
+        game.process_action(buy_pullman, add_auto_actions: true).maybe_raise!
+        pullman = tp.trains.find { |train| game.pullman_train?(train) }
+        game.process_action(Engine::Action::ScrapTrain.new(tp, train: pullman), add_auto_actions: true).maybe_raise!
+
+        run = JSON.parse(File.read("#{FIXTURES_DIR}/18USA/109372.json"))['actions'].find { |action| action['id'] == 981 }
+        run['routes'].each { |route| route.delete('revenue') }
+
+        expect(tp.trains.map(&:name)).to eq(%w[5])
+        expect(Engine::Action::RunRoutes.from_h(run, game).routes.sum(&:revenue)).to eq(330)
+      end
+
+      it 'keeps the Switcher attached when the Pullman is scrapped' do
+        game.company_by_id('P19').owner = tp
+        allow(game.company_by_id('P19')).to receive(:closed?).and_return(false)
+        game.process_action(buy_pullman, add_auto_actions: true).maybe_raise!
+        game.process_action(Engine::Action::Choose.new(tp, choice: '0-0')).maybe_raise!
+        pullman = tp.trains.find { |train| game.pullman_train?(train) }
+        game.process_action(Engine::Action::ScrapTrain.new(tp, train: pullman)).maybe_raise!
+
+        expect(tp.trains.map { |train| [train.name, train.distance] }).to eq([['5/1', 6]])
+      end
+
       it 'still replays games where the player attached it by hand' do
         game.process_to_action(979).maybe_raise!
         expect(tp.trains.map(&:name)).to eq(%w[5 P])
