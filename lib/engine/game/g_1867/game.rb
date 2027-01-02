@@ -729,6 +729,12 @@ module Engine
 
           remaining_stops = mandatory_distance['pay'] - mandatory_stops.size
 
+          if remaining_stops > 1 && optional_stops.size >= 6 && optional_stops.size > remaining_stops + 1 &&
+              distance.count { |d| d['pay'].positive? } == 1 &&
+              visits.map(&:hex).uniq.size == visits.size
+            optional_stops = express_candidates(route, optional_stops, remaining_stops)
+          end
+
           # Allocate optional stops, combination returns nothing if stops doesn't cover the remaining stops
           combinations = optional_stops.combination(remaining_stops.to_i).to_a
           combinations = [optional_stops] if combinations.empty?
@@ -744,6 +750,18 @@ module Engine
           revenue ||= 0
 
           stops if revenue.positive?
+        end
+
+        def express_candidates(route, stops, count)
+          best = stops.each_with_index.sort_by { |stop, index| [-revenue_for(route, [stop]), index] }.map(&:first)
+          bonus = best.uniq do |stop|
+            [stop.tokened_by?(route.corporation), express_bonus_key(stop)]
+          end
+          stops & (best.take(count) | bonus)
+        end
+
+        def express_bonus_key(stop)
+          [self.class::BONUS_CAPITALS.include?(stop.hex.name), stop.hex.name == self.class::BONUS_REVENUE]
         end
 
         def post_train_buy

@@ -318,6 +318,13 @@ module Engine
           PULLMAN_TOWNS
         end
 
+        def express_bonus_key(stop)
+          @express_bonus_names ||= EAST_WEST_BONUSES.flatten | FORTY_NINER_ROUTE
+          name = location_name(stop.hex.id)
+          [@express_bonus_names.include?(name) ? name : nil,
+           stop.groups.intersect?(NORTH_GROUPS), stop.groups.intersect?(SOUTH_GROUPS)]
+        end
+
         def compute_stops(route)
           stops = super
           town_pay = route.train.distance.sum { |h| h['nodes'] == ['town'] ? h['pay'] : 0 }
