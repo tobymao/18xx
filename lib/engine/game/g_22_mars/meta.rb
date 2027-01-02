@@ -13,7 +13,7 @@ module Engine
 
         GAME_DESIGNER = 'Jonas Jones'
         GAME_LOCATION = 'Mars'
-        GAME_RULES_URL = 'https://boardgamegeek.com/filepage/270966/22mars-rules'
+        GAME_RULES_URL = 'https://docs.google.com/document/d/1o731hF2ZQk5jso4ntnRVvDZCck2Cb6U-VGVc1Tfdpos/edit'
         GAME_INFO_URL = 'https://github.com/tobymao/18xx/wiki/22Mars'
 
         PLAYER_RANGE = [3, 5].freeze
