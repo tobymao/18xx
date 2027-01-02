@@ -61,6 +61,16 @@ module Engine
         expect(one.map { |pair| router.real_revenue(pair) }.max).to eq(450)
       end
 
+      it 'counts a bypassed city when the first connection lists its ends in reverse' do
+        route = routes.find { |r| r.connection_data.size > 1 && game.bypassed_cities(r).include?(r.connection_data[1][:left]) }
+        first, *rest = route.connection_data
+        reversed = first.merge(left: first[:right], right: first[:left])
+        reversed_route = Engine::Route.new(game, game.phase, route.train, connection_data: [reversed, *rest])
+
+        expect(reversed_route.visited_stops.first).to eq(game.bypassed_cities(route).first)
+        expect(game.bypassed_cities(reversed_route)).to eq(game.bypassed_cities(route))
+      end
+
       it 'keeps tokened-out cities blocking in the graph used for track and tokens' do
         default_graph = Engine::Graph.new(game)
 

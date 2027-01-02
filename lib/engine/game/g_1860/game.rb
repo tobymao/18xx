@@ -952,11 +952,12 @@ module Engine
         end
 
         def bypassed_cities(route)
-          visits = route.visited_stops
-          return [] unless visits.size > 2
-
           corporation = route.corporation
-          visits[1..-2].select { |node| custom_blocks?(node, corporation) }
+          route.visited_stops.select { |node| custom_blocks?(node, corporation) && passes_through?(route, node) }
+        end
+
+        def passes_through?(route, node)
+          route.connection_data.count { |connection| connection[:left] == node || connection[:right] == node } > 1
         end
 
         def check_connected(route, _corporation)
